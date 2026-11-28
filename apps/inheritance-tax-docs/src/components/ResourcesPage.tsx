@@ -163,19 +163,21 @@ function SortableResourceCard({
 
 // --- Form Modal ---
 
-function ResourceFormModal({
-  resource, companies, onClose, onSaved,
+export function ResourceFormModal({
+  resource, companies, onClose, onSaved, initialFile, initialTitle,
 }: {
   resource: Resource | null; // null = create
   companies: Array<CompanyInfo & { id: number }>;
   onClose: () => void;
   onSaved: () => void;
+  initialFile?: File;
+  initialTitle?: string;
 }) {
-  const [title, setTitle] = useState(resource?.title ?? '');
+  const [title, setTitle] = useState(resource?.title ?? initialTitle ?? '');
   const [description, setDescription] = useState(resource?.description ?? '');
   const [url, setUrl] = useState(resource?.url ?? '');
   const [mode, setMode] = useState<'file' | 'url'>(resource?.url ? 'url' : 'file');
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [companyIds, setCompanyIds] = useState<number[]>(resource?.company_ids ?? []);
@@ -462,6 +464,10 @@ export const ResourcesPage = ({ embedded = false, readOnly = false }: { embedded
 
       <div className={embedded ? '' : 'p-4 md:px-8 md:py-6'}>
         <div className="max-w-4xl mx-auto">
+          <Link to="/resources/strategy-table" className="mb-5 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+            <span><strong className="block">相続税対策の一覧表を作成</strong><span className="text-sm">10項目のサンプル・表の取り込み・Excel出力・参考資料への登録</span></span>
+            <FileSpreadsheet className="h-6 w-6 shrink-0" aria-hidden="true" />
+          </Link>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
               {readOnly

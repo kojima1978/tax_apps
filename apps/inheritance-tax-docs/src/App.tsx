@@ -5,6 +5,7 @@ import { PoaPrincipalsPage } from '@/components/PoaPrincipalsPage'
 import { PowerOfAttorneyPage } from '@/components/PowerOfAttorneyPage'
 import { ResourcesPage } from '@/components/ResourcesPage'
 import { HelpPage } from '@/components/HelpPage'
+import { StrategyTablePage } from '@/components/StrategyTablePage'
 import { AppSidebar } from '@/components/ui/AppSidebar'
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/" element={<EditableListStep />} />
           <Route path="/acquisition-guides" element={<EditableListStep initialAcquisitionGuideSelectorOpen />} />
           <Route path="/resources" element={<ResourcesPage readOnly />} />
+          <Route path="/resources/strategy-table" element={<StrategyTablePage />} />
           <Route path="/masters" element={<MasterDataPage />} />
           <Route path="/power-of-attorney" element={<PowerOfAttorneyPage />} />
           <Route path="/power-of-attorney/principals" element={<PoaPrincipalsPage />} />

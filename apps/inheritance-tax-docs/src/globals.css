@@ -482,6 +482,25 @@ label:has(input[type="file"]:focus-visible) {
   }
 }
 
+/* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */
+@media print {
+  @page strategies {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  .strategy-document {
+    page: strategies;
+    padding: 0 !important;
+    border: 0 !important;
+    background: white !important;
+    color: #171717 !important;
+  }
+  .strategy-document .strategy-table-wrap { overflow: visible !important; }
+  .strategy-document table { min-width: 0 !important; font-size: 10px; }
+  .strategy-document th, .strategy-document td { padding: 2mm !important; overflow-wrap: anywhere; color: #171717 !important; }
+  .strategy-document th { background: #f0fdf4 !important; }
+}
+
 /* 使い方（/help）の印刷 — 書類リストの A4 横とは別に、名前付きページで A4 縦・複数枚に流す。
    規則は .help-doc の内側だけに閉じて、ほかの画面の印刷に漏らさない */
 @media print {
