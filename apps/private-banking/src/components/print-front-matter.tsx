@@ -28,9 +28,7 @@ export function PrintFrontMatter({
   return (
     <div className="print-front-matter" aria-hidden="true">
       <section className="print-cover">
-        <div className="print-cover-mark">PERSONAL ASSET BALANCE SHEET</div>
         <div className="print-cover-main">
-          <p>PRIVATE BANKING REPORT</p>
           <h1>個人資産・負債管理レポート</h1>
           <span className="print-cover-rule" />
           <dl>
@@ -40,7 +38,7 @@ export function PrintFrontMatter({
             <div><dt>B/S基準日</dt><dd>{dateJaWithWareki(snapshot.asOfDate)}</dd></div>
           </dl>
         </div>
-        <p className="print-cover-confidential">CONFIDENTIAL</p>
+        <p className="print-cover-confidential">取扱注意</p>
       </section>
 
       <section className="print-toc">

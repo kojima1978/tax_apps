@@ -2098,22 +2098,22 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 }
 @media print {
   .position-details-print { display: block; }
-  .position-details-print-heading { margin: 0 0 4mm; padding: 0 2mm 2mm; border-bottom: 2px solid #285f4d; display: flex; align-items: flex-end; justify-content: space-between; }
-  .position-details-print-heading h2 { margin: 0; color: #123c31; font-size: 18px; }
-  .position-details-print-heading p { margin: 1mm 0 0; color: #4a5761; font-size: 9px; }
-  .position-details-print-heading > span { color: #3f4c56; font-size: 10px; font-weight: 700; }
+  .position-details-print-heading { margin: 0 0 4mm; padding: 0 2mm 2mm; border-bottom: 2px solid #1a1a1a; display: flex; align-items: flex-end; justify-content: space-between; }
+  .position-details-print-heading h2 { margin: 0; color: #1a1a1a; font-size: 18px; }
+  .position-details-print-heading p { margin: 1mm 0 0; color: #4d4d4d; font-size: 9px; }
+  .position-details-print-heading > span { color: #4d4d4d; font-size: 10px; font-weight: 700; }
   /* 長い科目表まで全体を改ページ禁止にすると、Chromiumが収まらない行を次ページへ重複描画する。
      7行未満の短い表だけ一塊にし、長い表はtheadを再掲しながら自然に分割する。 */
   .position-detail-print-section { margin: 0 0 4mm; break-inside: auto; page-break-inside: auto; }
   .position-detail-print-section:not(:has(tbody tr:nth-child(7))) { break-inside: avoid; page-break-inside: avoid; }
-  .position-detail-print-section > header { min-height: 8mm; padding: 1.5mm 2.5mm; border: 1px solid #415a4a; border-bottom: 0; background: #edf7f0; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; break-after: avoid-page; page-break-after: avoid; }
-  .position-detail-print-section > header h3 { margin: 0; color: #123c31; font-size: 11px; }
-  .position-detail-print-section > header span { color: #4a5761; font-size: 9px; font-weight: 700; }
+  .position-detail-print-section > header { min-height: 8mm; padding: 1.5mm 2.5mm; border: 1px solid #3d3d3d; border-bottom: 0; background: #f0f0f0; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; break-after: avoid-page; page-break-after: avoid; }
+  .position-detail-print-section > header h3 { margin: 0; color: #1a1a1a; font-size: 11px; }
+  .position-detail-print-section > header span { color: #4d4d4d; font-size: 9px; font-weight: 700; }
   .position-detail-print-table { width: 100% !important; min-width: 0 !important; max-width: 100%; table-layout: fixed; border-collapse: collapse; }
   .position-detail-print-table thead { display: table-header-group; }
   .position-detail-print-table tr { break-inside: avoid; page-break-inside: avoid; }
-  .position-detail-print-table th, .position-detail-print-table td { min-width: 0; padding: 1.4mm 1.5mm; border: 1px solid #6f7f75; color: #263b34; font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; box-sizing: border-box; }
-  .position-detail-print-table th { border-color: #415a4a; color: #234b3d; background: #f7faf8; font-size: 7.5px; letter-spacing: 0; }
+  .position-detail-print-table th, .position-detail-print-table td { min-width: 0; padding: 1.4mm 1.5mm; border: 1px solid #8c8c8c; color: #1a1a1a; font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; box-sizing: border-box; }
+  .position-detail-print-table th { border-color: #3d3d3d; color: #1a1a1a; background: #f5f5f5; font-size: 7.5px; letter-spacing: 0; }
   .position-detail-print-table th.text, .position-detail-print-table td.text { text-align: left; }
   .position-detail-print-table th.number, .position-detail-print-table td.number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .position-detail-print-table th.center, .position-detail-print-table td.center { text-align: center; white-space: nowrap; }
@@ -2173,41 +2173,39 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   margin: 10mm 10mm 15mm;
   @bottom-center {
     content: counter(page);
-    color: #64748b;
+    color: #4d4d4d;
     font-family: Arial, "Noto Sans JP", sans-serif;
     font-size: 8pt;
   }
 }
 @media print {
-  :root { --line: #6f7f75; --line-strong: #415a4a; --field-border: #6f7f75; }
+  :root { --line: #8c8c8c; --line-strong: #3d3d3d; --field-border: #8c8c8c; }
   .print-front-matter { display: block !important; }
   /* 印刷できる中身が1つも無い画面（バックアップなど）の断り書き。表紙・目次は出さない。 */
-  .print-empty-notice { display: block !important; margin: 0; padding: 20mm 0; color: #3f4c56; font-size: 11.5px; text-align: center; }
+  .print-empty-notice { display: block !important; margin: 0; padding: 20mm 0; color: #4d4d4d; font-size: 11.5px; text-align: center; }
   .print-cover, .print-toc { min-height: 178mm; box-sizing: border-box; break-after: page; page-break-after: always; }
-  .print-cover { padding: 10mm 12mm 7mm; border: 1px solid var(--line); display: flex; flex-direction: column; color: #0f2f26; background: #fff; }
-  .print-cover-mark { font-size: 9.5px; font-weight: 700; letter-spacing: .24em; }
+  .print-cover { padding: 10mm 12mm 7mm; border: 1px solid var(--line); display: flex; flex-direction: column; color: #1a1a1a; background: #fff; }
   .print-cover-main { width: 72%; margin: auto; padding: 0 0 4mm; }
-  .print-cover-main > p { margin: 0 0 4mm; color: #4a5761; font-size: 10.5px; font-weight: 700; letter-spacing: .22em; }
-  .print-cover-main h1 { margin: 0; color: #123c31; font-family: Georgia, "Yu Mincho", serif; font-size: 31px; font-weight: 600; letter-spacing: .04em; }
-  .print-cover-rule { width: 24mm; height: 1.5px; margin: 7mm 0 9mm; background: #2f765e; display: block; }
+  .print-cover-main h1 { margin: 0; color: #1a1a1a; font-family: Georgia, "Yu Mincho", serif; font-size: 31px; font-weight: 600; letter-spacing: .04em; }
+  .print-cover-rule { width: 24mm; height: 1.5px; margin: 7mm 0 9mm; background: #1a1a1a; display: block; }
   .print-cover-main dl { width: 72%; margin: 0; }
   .print-cover-main dl > div { padding: 2.5mm 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 28mm 1fr; align-items: baseline; }
-  .print-cover-main dt { color: #4a5761; font-size: 10.5px; font-weight: 600; }
-  .print-cover-main dd { margin: 0; color: #172c25; font-size: 12.5px; font-weight: 700; }
-  .print-cover-confidential { margin: 0; color: #525f59; font-size: 9.5px; font-weight: 700; letter-spacing: .22em; text-align: right; }
-  .print-toc { height: 178mm; padding: 7mm 14mm 5mm; display: flex; flex-direction: column; color: #172c25; background: #fff; }
-  .print-toc header { padding-bottom: 4mm; border-bottom: 2px solid #285f4d; }
-  .print-toc header h2 { margin: 0; color: #123c31; font-family: Georgia, "Yu Mincho", serif; font-size: 23px; font-weight: 600; }
+  .print-cover-main dt { color: #4d4d4d; font-size: 10.5px; font-weight: 600; }
+  .print-cover-main dd { margin: 0; color: #1a1a1a; font-size: 12.5px; font-weight: 700; }
+  .print-cover-confidential { margin: 0; color: #4d4d4d; font-size: 10.5px; font-weight: 700; letter-spacing: .3em; text-align: right; }
+  .print-toc { height: 178mm; padding: 7mm 14mm 5mm; display: flex; flex-direction: column; color: #1a1a1a; background: #fff; }
+  .print-toc header { padding-bottom: 4mm; border-bottom: 2px solid #1a1a1a; }
+  .print-toc header h2 { margin: 0; color: #1a1a1a; font-family: Georgia, "Yu Mincho", serif; font-size: 23px; font-weight: 600; }
   .print-toc ol { margin: 4mm 0; padding: 0; list-style: none; }
   .print-toc li { min-height: 16mm; padding: 2.5mm 2mm; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 12mm minmax(0, 1fr); gap: 2.5mm; align-items: start; box-sizing: border-box; }
-  .print-toc-index { padding-top: .2mm; color: #2f765e; font-family: Georgia, serif; font-size: 15px; line-height: 1; }
+  .print-toc-index { padding-top: .2mm; color: #1a1a1a; font-family: Georgia, serif; font-size: 15px; line-height: 1; }
   .print-toc-copy { min-width: 0; display: flex; flex-direction: column; gap: 1mm; }
-  .print-toc-copy strong { color: #123c31; font-size: 12.5px; }
-  .print-toc-copy small { color: #4a5761; font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
+  .print-toc-copy strong { color: #1a1a1a; font-size: 12.5px; }
+  .print-toc-copy small { color: #4d4d4d; font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
   /* 免責は目次ページの下端（margin-top: auto）。毎ページに固定で重ねると明細表と
      かぶるため、ページ内固定ではなくフローの最後に置いている。 */
-  .print-disclaimer { margin: auto 0 0; padding: 2.5mm 4mm; color: #3f4c56; border: 1px solid var(--line); border-left: 2.5px solid #2f765e; background: #fbfcfc; font-size: 8.5px; line-height: 1.5; break-inside: avoid; page-break-inside: avoid; }
-  .print-disclaimer strong { margin: 0 0 .8mm; color: #123c31; font-size: 9px; display: block; }
+  .print-disclaimer { margin: auto 0 0; padding: 2.5mm 4mm; color: #4d4d4d; border: 1px solid var(--line); border-left: 2.5px solid #1a1a1a; background: #fff; font-size: 8.5px; line-height: 1.5; break-inside: avoid; page-break-inside: avoid; }
+  .print-disclaimer strong { margin: 0 0 .8mm; color: #1a1a1a; font-size: 9px; display: block; }
   .print-only-document { display: block !important; }
   .print-excluded-document { display: none !important; }
   /* 印刷対象外の文書は DOM に残る（上の display:none）ため、隣接（+）で判定すると
@@ -2272,11 +2270,11 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .classified-bs-side > footer strong { font-size: 13.5px; }
   .bs-account.is-callout-active { outline: 0; }
   .bs-callout-marker { min-width: 13px; height: 13px; margin-top: -6.5px; left: -6.5px; font-size: 8.5px; }
-  .bs-callout-marker.is-active { background: #475569; }
+  .bs-callout-marker, .bs-callout-marker.is-active { background: #4d4d4d; }
   .bs-callout-notes { margin: 4px 14px 0; gap: 9px; }
   .bs-callout-column { gap: 2px; }
   .bs-callout-note { padding: 2px 6px; border-left-width: 3px; }
-  .bs-callout-note.is-active { background: #f8faf9; }
+  .bs-callout-note.is-active { background: #f5f5f5; }
   .bs-callout-note-head b { font-size: 10px; }
   .bs-callout-note-head strong, .bs-callout-note-head .bs-money { font-size: 9.5px; }
   .bs-callout-note .bs-subtotals { margin-top: 1px; padding-top: 1px; }
@@ -2335,20 +2333,20 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .print-profile-panel, .print-family-panel { width: 100%; max-width: 100%; box-shadow: none; overflow: visible; }
   .print-profile-panel { margin-bottom: 4mm; }
   .print-profile-panel > header, .print-family-panel > header { min-height: 38px; padding: 6px 10px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; justify-content: space-between; }
-  .print-profile-panel > header h3, .print-family-panel > header h3 { margin: 0; color: #123c31; font-size: 13px; }
-  .print-profile-panel > header p, .print-family-panel > header p { margin: 0; color: #4a5761; font-size: 10.5px; }
+  .print-profile-panel > header h3, .print-family-panel > header h3 { margin: 0; color: #1a1a1a; font-size: 13px; }
+  .print-profile-panel > header p, .print-family-panel > header p { margin: 0; color: #4d4d4d; font-size: 10.5px; }
   .print-profile-grid { margin: 0; padding: 5mm 9mm; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12mm; }
   /* 項目名を値の上に置く。横に並べると値の欄が半分以下になり、
      「1962（昭和37）年7月16日」が2行に折り返していた。 */
   .print-profile-grid > div { min-height: 15mm; padding: 3mm 2mm; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 1.2mm; }
-  .print-profile-grid dt { color: #4a5761; font-size: 10.5px; font-weight: 700; }
-  .print-profile-grid dd { min-width: 0; margin: 0; color: #172c25; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
+  .print-profile-grid dt { color: #4d4d4d; font-size: 10.5px; font-weight: 700; }
+  .print-profile-grid dd { min-width: 0; margin: 0; color: #1a1a1a; font-size: 13.5px; font-weight: 700; overflow-wrap: anywhere; }
   .print-family-panel { break-inside: auto; page-break-inside: auto; }
   .print-family-table { width: 100%; max-width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; }
   .print-family-table thead { display: table-header-group; }
   .print-family-table tr { break-inside: avoid; page-break-inside: avoid; }
-  .print-family-table th { padding: 7px 7px; color: #234b3d; background: #edf7f0; border: 1px solid var(--line-strong); font-size: 10px; line-height: 1.4; text-align: left; }
-  .print-family-table td { padding: 8px 7px; color: #263b34; border: 1px solid var(--line); overflow-wrap: anywhere; }
+  .print-family-table th { padding: 7px 7px; color: #1a1a1a; background: #f0f0f0; border: 1px solid var(--line-strong); font-size: 10px; line-height: 1.4; text-align: left; }
+  .print-family-table td { padding: 8px 7px; color: #1a1a1a; border: 1px solid var(--line); overflow-wrap: anywhere; }
   .print-family-table th:nth-child(1) { width: 15%; }
   .print-family-table th:nth-child(2) { width: 7%; }
   .print-family-table th:nth-child(3), .print-family-table th:nth-child(4) { width: 9%; }
@@ -2359,8 +2357,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .print-family-table th:nth-child(n+7) { width: 9.5%; }
   .print-family-table th.numeric, .print-family-table td.numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .print-family-table th.applicability, .print-family-table td.applicability { text-align: center; white-space: nowrap; }
-  .print-family-note { margin: 5px 0 0; color: #4a5761; font-size: 9.5px; line-height: 1.6; }
-  .print-family-empty { min-height: 45mm; margin: 0; display: grid; place-items: center; color: #4a5761; font-size: 11.5px; }
+  .print-family-note { margin: 5px 0 0; color: #4d4d4d; font-size: 9.5px; line-height: 1.6; }
+  .print-family-empty { min-height: 45mm; margin: 0; display: grid; place-items: center; color: #4d4d4d; font-size: 11.5px; }
   .trend-table tbody th, .trend-table tbody td { border-bottom-color: var(--line); }
   .trend-table thead th { border-bottom-color: var(--line-strong); }
   .category-tag { font-size: 10px; }
@@ -2510,4 +2508,68 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-edit { min-height: 0; padding: 0; color: inherit; text-decoration: none; }
   .property-plan-report .property-plan-badge { font-size: 8px; padding: 1px 3px; }
   .property-plan-screen-help { display: none; }
+}
+/* 印刷の配色。紙は黒の文字・グレーの罫線を基本にし、色は使わない（画面の緑・赤・青・黄をそのまま刷ると
+   色が多すぎて数字が読みにくく、白黒印刷では濃淡の差が意味を失う）。網掛けは見出しセル・区分の行・
+   データなしの列の薄いグレーだけ。強調は色ではなく太字と罫線の太さで付ける。
+   大きさ・余白・罫線の太さはここでは変えない（ページ数と割り付けを動かさないため）。色だけを上書きする。 */
+@media print {
+  :root {
+    --navy-950: #1a1a1a; --navy-900: #1a1a1a; --navy-800: #1a1a1a; --teal-700: #333; --gold-600: #333; --gold-100: #f0f0f0;
+    --slate-950: #1a1a1a; --slate-800: #2b2b2b; --slate-700: #3d3d3d; --slate-600: #4d4d4d; --slate-500: #595959;
+    --slate-400: #8c8c8c; --slate-300: #c8c8c8; --slate-200: #dedede; --slate-100: #efefef; --slate-50: #f6f6f6;
+    --danger: #1a1a1a;
+  }
+  body { color: #1a1a1a; }
+  th { background: #f5f5f5; }
+  .detail-heading-meta .detail-status.current, .current-badge { color: #1a1a1a; background: #efefef; }
+
+  /* 貸借対照表: 見出し・合計の帯は薄いグレー、区画の色分け（金融資産の青・税金の赤）は外して網掛けだけ残す */
+  .classified-bs-side h4, .classified-bs-side.funding-side h4,
+  .classified-bs-side > footer, .funding-side > footer { color: #1a1a1a; background: #f0f0f0; border-color: var(--line); }
+  .financial-account, .tax-account { --bs-accent: transparent; --bs-fill: #f2f2f2; }
+  .bs-callout-note { border-left-color: var(--line-strong); }
+  .bs-subtotals > div + div { box-shadow: inset 0 1px #e6e6e6; }
+  .insurance-data-note { color: #1a1a1a; background: #fff; border-color: var(--line); }
+
+  /* 相続税の概算: 濃い塗りの見出し・赤の合計・黄の前提を、グレーの見出しと黒の太枠へ */
+  .inheritance-tax-report-heading { border-bottom-color: #1a1a1a; }
+  .inheritance-tax-report-heading h1 { color: #1a1a1a; }
+  .tax-calc-statement h2, .tax-calc-basis h2 { color: #1a1a1a; background: #f0f0f0; border-bottom: 1px solid var(--line); }
+  .tax-calc-money-row strong, .tax-calc-operator, .tax-calc-basis li,
+  .tax-calc-heir-summary > strong, .tax-calc-heir-summary td strong { color: #1a1a1a; }
+  .tax-calc-heir-summary { border-color: var(--line); }
+  .tax-calc-heir-summary thead th { color: #4d4d4d; background: transparent; }
+  .tax-calc-money-row.subtotal { color: #1a1a1a; background: #f5f5f5; border-color: var(--line); }
+  .tax-calc-money-row.total { color: #1a1a1a; background: #f0f0f0; border-color: #1a1a1a; }
+  .tax-calc-money-row.total strong, .tax-calc-money-row.total .tax-calc-operator { color: #1a1a1a; }
+  .tax-calc-rate-badge { color: #1a1a1a; background: #fff; border-color: var(--line-strong); }
+  .tax-calc-assumptions { color: #1a1a1a; background: #f5f5f5; border-left-color: var(--line-strong); }
+  .tax-calc-stale { color: #1a1a1a; background: #f5f5f5; border-color: var(--line); }
+
+  /* 資産・負債一覧 */
+  .position-section-badge, .position-section-badge.section-LIABILITY, .position-section-badge.section-CONTINGENT { color: #1a1a1a; background: #efefef; }
+  .position-summary-table thead th,
+  .position-summary-table thead .position-summary-sticky-number, .position-summary-table thead .position-summary-sticky-section,
+  .position-summary-table thead .position-summary-sticky-subject, .position-summary-table thead .position-summary-sticky-money { background: #f0f0f0; }
+  .position-summary-primary-row > * { border-bottom-color: #c8c8c8; }
+  .position-summary-secondary-row > *, .position-summary-primary-row .position-summary-sticky-number,
+  .position-summary-primary-row .position-summary-sticky-section { border-bottom-color: #8c8c8c; }
+  .position-summary-totals th, .position-summary-totals td { border-top-color: #8c8c8c; background: #f5f5f5; }
+  .position-summary-totals tr:last-child > * { border-bottom-color: #3d3d3d; }
+  .position-summary-unallocated.has-unallocated { color: #1a1a1a; }
+
+  /* 年度比較 */
+  .trend-table .trend-section th, .trend-table .trend-section td { color: #1a1a1a; background: #f0f0f0; border-bottom-color: var(--line); }
+  .trend-table .trend-total th, .trend-table .trend-total td { color: #1a1a1a; background: #f5f5f5; }
+  .trend-table .trend-net th, .trend-table .trend-net td { color: #1a1a1a; background: #f0f0f0; }
+  .trend-table .trend-child th, .trend-table .trend-child td { color: #3d3d3d; background: #fff; }
+  .period-selector.period-no-data, .trend-table tbody td.trend-no-data, .position-trend-table thead th.period-no-data { background: #f0f0f0; }
+  .trend-change.positive, .trend-change.negative { color: #1a1a1a; }
+  .position-trend-tag.new, .position-trend-tag.ended { color: #1a1a1a; background: #efefef; }
+
+  /* 不動産の今後の方針・不動産一覧 */
+  .properties-table .properties-plan-mark.is-selected, .property-plan-report-table .plan-choice-cell.is-selected { color: #1a1a1a; background: #efefef; }
+  .property-plan-badge, .property-plan-badge.plan-keep, .property-plan-badge.plan-sell,
+  .property-plan-badge.plan-dispose, .property-plan-badge.plan-review { color: #1a1a1a; background: #efefef; }
 }
