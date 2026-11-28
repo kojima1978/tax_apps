@@ -1247,7 +1247,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-basis ol { margin: 0; padding: 8px 14px 5px 34px; }
 .tax-calc-basis li { padding: 5px 2px; color: #7c2d2d; font-size: var(--font-note); font-weight: 800; }
 .tax-calc-basis li p { margin: 2px 0 0; color: var(--slate-700); font-size: var(--font-note); font-weight: 500; line-height: 1.55; }
-.tax-calc-assumptions { margin: 5px 12px 12px; padding: 9px 10px; color: #713f12; background: #fffbeb; border-left: 3px solid #d97706; }
+.tax-calc-assumptions { margin: 5px 12px 12px; padding: 9px 10px; color: #1e3a8a; background: #eff6ff; border-left: 3px solid #2563eb; }
 .tax-calc-assumptions strong { font-size: var(--font-note); }
 .tax-calc-assumptions p { margin: 3px 0 0; font-size: var(--font-note); line-height: 1.55; }
 /* 生年月日は西暦を主・和暦を下段に添える（列幅を広げずに両方読めるようにする）。 */
@@ -2270,7 +2270,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .classified-bs-side > footer strong { font-size: 13.5px; }
   .bs-account.is-callout-active { outline: 0; }
   .bs-callout-marker { min-width: 13px; height: 13px; margin-top: -6.5px; left: -6.5px; font-size: 8.5px; }
-  .bs-callout-marker, .bs-callout-marker.is-active { background: #4d4d4d; }
+  .bs-callout-marker.is-active { background: #475569; }
   .bs-callout-notes { margin: 4px 14px 0; gap: 9px; }
   .bs-callout-column { gap: 2px; }
   .bs-callout-note { padding: 2px 6px; border-left-width: 3px; }
@@ -2509,9 +2509,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-report .property-plan-badge { font-size: 8px; padding: 1px 3px; }
   .property-plan-screen-help { display: none; }
 }
-/* 印刷の配色。紙は黒の文字・グレーの罫線を基本にし、色は使わない（画面の緑・赤・青・黄をそのまま刷ると
-   色が多すぎて数字が読みにくく、白黒印刷では濃淡の差が意味を失う）。網掛けは見出しセル・区分の行・
-   データなしの列の薄いグレーだけ。強調は色ではなく太字と罫線の太さで付ける。
+/* 印刷の配色。紙は黒の文字・グレーの罫線を基本にし、画面の色の大半は刷らない（そのまま刷ると色が多すぎて
+   数字が読みにくい）。網掛けは見出しセル・区分の行・データなしの列の薄いグレー。強調は太字と罫線の太さで付ける。
+   色を残すのは意味を持つ所だけ ── 貸借対照表の見出しと合計の緑、金融資産の青と税金の赤の色帯（注記の帯も同じ色）、
+   注記の番号、相続税の概算の納付税額欄と税率の赤、前提欄の青。これらはここで上書きしない。
    大きさ・余白・罫線の太さはここでは変えない（ページ数と割り付けを動かさないため）。色だけを上書きする。 */
 @media print {
   :root {
@@ -2525,10 +2526,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .detail-heading-meta .detail-status.current, .current-badge { color: #1a1a1a; background: #efefef; }
 
   /* 貸借対照表: 見出し・合計の帯は薄いグレー、区画の色分け（金融資産の青・税金の赤）は外して網掛けだけ残す */
-  .classified-bs-side h4, .classified-bs-side.funding-side h4,
-  .classified-bs-side > footer, .funding-side > footer { color: #1a1a1a; background: #f0f0f0; border-color: var(--line); }
-  .financial-account, .tax-account { --bs-accent: transparent; --bs-fill: #f2f2f2; }
-  .bs-callout-note { border-left-color: var(--line-strong); }
   .bs-subtotals > div + div { box-shadow: inset 0 1px #e6e6e6; }
   .insurance-data-note { color: #1a1a1a; background: #fff; border-color: var(--line); }
 
@@ -2541,10 +2538,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-calc-heir-summary { border-color: var(--line); }
   .tax-calc-heir-summary thead th { color: #4d4d4d; background: transparent; }
   .tax-calc-money-row.subtotal { color: #1a1a1a; background: #f5f5f5; border-color: var(--line); }
-  .tax-calc-money-row.total { color: #1a1a1a; background: #f0f0f0; border-color: #1a1a1a; }
-  .tax-calc-money-row.total strong, .tax-calc-money-row.total .tax-calc-operator { color: #1a1a1a; }
-  .tax-calc-rate-badge { color: #1a1a1a; background: #fff; border-color: var(--line-strong); }
-  .tax-calc-assumptions { color: #1a1a1a; background: #f5f5f5; border-left-color: var(--line-strong); }
   .tax-calc-stale { color: #1a1a1a; background: #f5f5f5; border-color: var(--line); }
 
   /* 資産・負債一覧 */
