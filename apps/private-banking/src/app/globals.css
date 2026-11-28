@@ -2511,7 +2511,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 }
 /* 印刷の配色。紙は黒の文字・グレーの罫線を基本にし、画面の色の大半は刷らない（そのまま刷ると色が多すぎて
    数字が読みにくい）。網掛けは見出しセル・区分の行・データなしの列の薄いグレー。強調は太字と罫線の太さで付ける。
-   色を残すのは意味を持つ所だけ ── 貸借対照表の見出しと合計の緑、金融資産の青と税金の赤の色帯（注記の帯も同じ色）、
+   色を残すのは意味を持つ所だけ ── 貸借対照表の金融資産の青と税金の赤の色帯（注記の帯も同じ色）、
    注記の番号、相続税の概算の納付税額欄と税率の赤、前提欄の青。これらはここで上書きしない。
    大きさ・余白・罫線の太さはここでは変えない（ページ数と割り付けを動かさないため）。色だけを上書きする。 */
 @media print {
@@ -2528,6 +2528,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   /* 貸借対照表: 見出し・合計の帯は薄いグレー、区画の色分け（金融資産の青・税金の赤）は外して網掛けだけ残す */
   .bs-subtotals > div + div { box-shadow: inset 0 1px #e6e6e6; }
   .insurance-data-note { color: #1a1a1a; background: #fff; border-color: var(--line); }
+
+  /* 貸借対照表: 見出し（資産の部・負債・純資産の部）と合計の帯は緑を抜いて薄いグレーに。金融資産・税金の色帯は残す */
+  .classified-bs-side h4, .classified-bs-side.funding-side h4,
+  .classified-bs-side > footer, .funding-side > footer { color: #1a1a1a; background: #f0f0f0; border-color: var(--line); }
 
   /* 相続税の概算: 濃い塗りの見出し・赤の合計・黄の前提を、グレーの見出しと黒の太枠へ */
   .inheritance-tax-report-heading { border-bottom-color: #1a1a1a; }
