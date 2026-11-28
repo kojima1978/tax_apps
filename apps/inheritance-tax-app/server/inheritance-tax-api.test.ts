@@ -69,6 +69,35 @@ describe('calculateInheritanceTaxApi', () => {
     expect(result.estateValueJpy).toBe(115_000_000);
   });
 
+  it('法定相続分で概算しても、登録済みの相続人以外に保険金を帰属させて税額を計算する', () => {
+    const namedOther = { kind: 'namedOther', id: '7', label: '受取人A', specialTaxAddition: true };
+    const result = calculateInheritanceTaxApi({
+      estateValueJpy: 60_000_000,
+      familyComposition: { hasSpouse: false, selectedRank: 'rank1', heirCount: 1 },
+      lifeInsurance: {
+        surrenderValueJpy: 0,
+        contracts: [
+          { deathBenefitJpy: 5_000_000, recipient: heir(0) },
+          { deathBenefitJpy: 15_000_000, recipient: namedOther },
+          { deathBenefitJpy: 5_000_000, recipient: namedOther },
+        ],
+      },
+    });
+
+    expect(result.legalHeirCount).toBe(1);
+    expect(result.insuranceNonTaxableAmountJpy).toBe(5_000_000);
+    expect(result.heirs).toHaveLength(2);
+    expect(result.heirs[1]).toMatchObject({
+      type: 'other',
+      label: '受取人A',
+      deemedBenefitJpy: 20_000_000,
+      deemedNonTaxableJpy: 0,
+      deemedTaxableJpy: 20_000_000,
+      proportionalTaxJpy: 1_700_000,
+    });
+    expect(result.heirs[1].finalTaxJpy).toBeGreaterThan(result.heirs[1].proportionalTaxJpy);
+  });
+
   it('法定相続人が受け取る死亡退職金に500万円×法定相続人数の非課税枠を適用する', () => {
     const result = calculateInheritanceTaxApi({
       estateValueJpy: 200_000_000,

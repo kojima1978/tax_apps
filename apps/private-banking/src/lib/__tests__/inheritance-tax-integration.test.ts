@@ -12,7 +12,7 @@ const portfolio = {
   familyMembers: [
     { name: "山田 花子", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" },
     { name: "山田 一郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
-    { name: "山田 次郎", relationship: "SIBLING", acquisitionReason: "INHERITANCE" },
+    { id: 4, name: "山田 次郎", relationship: "SIBLING", acquisitionReason: "INHERITANCE", specialTaxAddition: true },
   ],
   snapshots: [{
     id: 18,
@@ -191,7 +191,7 @@ describe("createInheritanceTaxRequest", () => {
     expect(createInheritanceTaxRequest(portfolio).request.retirementAllowance).toBeUndefined();
   });
 
-  it("受取人が法定相続人でなければ受取人へ帰属させず、非課税枠の対象にもしない", () => {
+  it("法定相続人以外の登録済み受取人を、法定相続分による概算でも個別に送る", () => {
     const result = createInheritanceTaxRequest({
       ...portfolio,
       snapshots: [{
@@ -206,12 +206,11 @@ describe("createInheritanceTaxRequest", () => {
       }],
     } as Portfolio);
 
-    expect(result.request.lifeInsurance?.contracts).toEqual([{ deathBenefitJpy: 10_000_000, recipient: { kind: "other" } }]);
+    expect(result.request.actualAcquisitionShares).toBeUndefined();
+    expect(result.request.lifeInsurance?.contracts).toEqual([{ deathBenefitJpy: 10_000_000, recipient: { kind: "namedOther", id: "4", label: "山田 次郎", specialTaxAddition: true } }]);
     expect(result.request.retirementAllowance?.contracts).toEqual([{ deathBenefitJpy: 10_000_000, recipient: { kind: "other" } }]);
     // 親族関係に登録の無い受取人だけを警告用に数える（登録済みの兄弟姉妹は数えない）。
     expect(result.unregisteredRecipientCount).toBe(1);
-    // 法定相続人以外は登録の有無にかかわらず数える（按分に混ぜていることを警告するため）。
-    expect(result.nonHeirRecipientCount).toBe(2);
   });
 
   it("受取人が複数なら分数で割り振って受取人ごとの契約にする", () => {
@@ -270,7 +269,6 @@ describe("createInheritanceTaxRequest", () => {
 
     // 配偶者は index に含めない。子の3人目なので index は 2。
     expect(result.request.lifeInsurance?.contracts).toEqual([{ deathBenefitJpy: 10_000_000, recipient: { kind: "heir", index: 2 } }]);
-    expect(result.nonHeirRecipientCount).toBe(0);
   });
 
   it("1万円単位で割り切れない分数でも、受取人ごとの合計は給付金と一致する", () => {

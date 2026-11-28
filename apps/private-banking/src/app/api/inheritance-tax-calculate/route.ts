@@ -78,14 +78,8 @@ export async function POST(request: Request) {
       ...(integration.negativeAcquisitionCount > 0
         ? [`負債負担額が資産取得額を上回る人が ${integration.negativeAcquisitionCount}名いるため、個人別の債務控除を自動適用せず、法定相続分による概算を表示しています。`]
         : []),
-      // 法定相続人以外が受取人の分は、按分に混ぜたうえで相続人だけで税額を割り振っている。
-      // 実務では相続人以外の取得者として2割加算まで含めて計算するので、差が出ることを明示する。
-      ...(integration.nonHeirRecipientCount > 0
-        ? [`死亡保険金・死亡退職金の受取人 ${integration.nonHeirRecipientCount}件は法定相続人ではないため、受取人へ帰属させず課税価格に加算したうえで相続人の按分に含めています（相続人以外の取得者としての税額計算は行っていません）。`]
-        : []),
-      // 受取人名が親族関係と一致しないと非課税枠が黙って0になるため、気づけるように明示する。
       ...(integration.unregisteredRecipientCount > 0
-        ? [`このうち ${integration.unregisteredRecipientCount}件は受取人が親族関係タブに登録されていません。受取人を登録者から選び直してください。`]
+        ? [`受取人を特定できない死亡保険金・死亡退職金が ${integration.unregisteredRecipientCount}件あります。この分は非課税枠を適用せず、他の財産と合わせて按分しています。親族関係タブで受取人を確認してください。`]
         : []),
     ],
   };

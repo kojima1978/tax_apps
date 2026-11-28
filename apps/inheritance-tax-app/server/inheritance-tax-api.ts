@@ -21,6 +21,12 @@ const recipientSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('spouse') }),
   z.object({ kind: z.literal('heir'), index: z.number().int().min(0).max(19) }),
   z.object({ kind: z.literal('other') }),
+  z.object({
+    kind: z.literal('namedOther'),
+    id: z.string().trim().min(1).max(100),
+    label: z.string().trim().min(1).max(100),
+    specialTaxAddition: z.boolean(),
+  }),
 ]);
 
 const deemedAssetSchema = z.object({
@@ -155,6 +161,7 @@ function createSpouseMode(input: InheritanceTaxApiRequest['spouseAcquisition']):
 
 /** 受取人を heirBreakdowns の heirId に対応づける。法定相続人以外は null。 */
 function recipientHeirId(recipient: RecipientInput, composition: FamilyCompositionInput): string | null {
+  if (recipient.kind === 'namedOther') return `other:${recipient.id}`;
   if (recipient.kind === 'spouse') return 'spouse';
   if (recipient.kind === 'heir' && composition.selectedRank !== 'none') {
     return `${heirTypeByRank[composition.selectedRank]}-${recipient.index + 1}`;
@@ -186,7 +193,7 @@ function summarizeDeemedAsset(
 ) {
   const contracts = asset?.contracts ?? [];
   const deathBenefitJpy = contracts.reduce((sum, contract) => sum + contract.deathBenefitJpy, 0);
-  const eligibleContracts = contracts.filter((contract) => contract.recipient.kind !== 'other');
+  const eligibleContracts = contracts.filter((contract) => contract.recipient.kind === 'spouse' || contract.recipient.kind === 'heir');
   const eligibleBenefitJpy = eligibleContracts.reduce((sum, contract) => sum + contract.deathBenefitJpy, 0);
   const nonTaxableLimitJpy = asset ? exemptionPerLegalHeirJpy * legalHeirCount : 0;
   const nonTaxableAmountJpy = Math.min(eligibleBenefitJpy, nonTaxableLimitJpy);
@@ -215,6 +222,12 @@ function summarizeDeemedAsset(
     addAmount(benefitByHeirId, heirId, contract.deathBenefitJpy);
     addAmount(nonTaxableByHeirId, heirId, nonTaxableJpy);
     addAmount(taxableByHeirId, heirId, contract.deathBenefitJpy - nonTaxableJpy);
+  }
+  for (const contract of contracts) {
+    if (contract.recipient.kind !== 'namedOther') continue;
+    const id = `other:${contract.recipient.id}`;
+    addAmount(benefitByHeirId, id, contract.deathBenefitJpy);
+    addAmount(taxableByHeirId, id, contract.deathBenefitJpy);
   }
 
   return {
@@ -245,8 +258,7 @@ export function calculateInheritanceTaxApi(payload: unknown) {
       - retirement.surrenderValueJpy + retirement.taxableDeathBenefitJpy,
   );
 
-  // 法定相続人が受け取る分は受取人の取得額へ直接帰属させ、残り（分割対象の財産と、
-  // 法定相続人以外が受け取る分）を法定相続分で按分する。
+  // 受取人を特定できた給付金は本人の取得額へ直接帰属させる。
   // 相続税の総額は課税価格の合計額から決まるので変わらない。変わるのは各人の取得額と、
   // そこから決まる按分税額・2割加算・配偶者の税額軽減。
   const deemedTaxableByHeirId = mergeAmounts(insurance.taxableByHeirId, retirement.taxableByHeirId);
@@ -255,23 +267,30 @@ export function calculateInheritanceTaxApi(payload: unknown) {
   const composition = createComposition(input.familyComposition);
   const spouseMode = createSpouseMode(input.spouseAcquisition);
   const baseResult = calculateDetailedInheritanceTax(adjustedEstateValueJpy / JPY_PER_MAN_YEN, composition, spouseMode);
-  if (input.actualAcquisitionShares) {
-    for (const recipient of input.actualAcquisitionShares.others) {
-      baseResult.heirBreakdowns.push({
-        heirId: `other:${recipient.id}`,
-        label: recipient.label,
-        // 計算内部では既存の型へ合わせる。API応答では下で other として返す。
-        type: 'child',
-        legalShareRatio: 0,
-        legalShareAmount: 0,
-        taxOnShare: 0,
-        acquisitionAmount: 0,
-        proportionalTax: 0,
-        surchargeAmount: 0,
-        spouseDeduction: 0,
-        finalTax: 0,
-      });
-    }
+  const otherRecipients = new Map<string, { label: string; share: number; specialTaxAddition: boolean }>(
+    (input.actualAcquisitionShares?.others ?? []).map((recipient) => [`other:${recipient.id}`, recipient]),
+  );
+  for (const contract of [...(input.lifeInsurance?.contracts ?? []), ...(input.retirementAllowance?.contracts ?? [])]) {
+    const recipient = contract.recipient;
+    if (recipient.kind !== 'namedOther' || contract.deathBenefitJpy === 0) continue;
+    const id = `other:${recipient.id}`;
+    if (!otherRecipients.has(id)) otherRecipients.set(id, { ...recipient, share: 0 });
+  }
+  for (const [heirId, recipient] of otherRecipients) {
+    baseResult.heirBreakdowns.push({
+      heirId,
+      label: recipient.label,
+      // 計算内部では既存の型へ合わせる。API応答では下で other として返す。
+      type: 'child',
+      legalShareRatio: 0,
+      legalShareAmount: 0,
+      taxOnShare: 0,
+      acquisitionAmount: 0,
+      proportionalTax: 0,
+      surchargeAmount: 0,
+      spouseDeduction: 0,
+      finalTax: 0,
+    });
   }
   const result = reapportionTax(
     baseResult,
@@ -281,9 +300,7 @@ export function calculateInheritanceTaxApi(payload: unknown) {
     (breakdowns: HeirTaxBreakdown[]) => {
       if (input.actualAcquisitionShares) {
         for (const breakdown of breakdowns) {
-          const other = breakdown.heirId?.startsWith('other:')
-            ? input.actualAcquisitionShares.others.find((recipient) => `other:${recipient.id}` === breakdown.heirId)
-            : undefined;
+          const other = otherRecipients.get(breakdown.heirId ?? '');
           const share = other?.share ?? (breakdown.type === 'spouse'
             ? input.actualAcquisitionShares.spouse
             : input.actualAcquisitionShares.heirs[Math.max(0, Number(breakdown.heirId?.split('-').at(-1) ?? 1) - 1)] ?? 0);
@@ -291,15 +308,16 @@ export function calculateInheritanceTaxApi(payload: unknown) {
         }
       }
       for (const breakdown of breakdowns) {
+        if (!input.actualAcquisitionShares && otherRecipients.has(breakdown.heirId ?? '')) breakdown.acquisitionAmount = 0;
         breakdown.acquisitionAmount += (deemedTaxableByHeirId.get(breakdown.heirId ?? '') ?? 0) / JPY_PER_MAN_YEN;
       }
     },
     // 按分の分母は課税価格の合計額
     () => adjustedEstateValueJpy / JPY_PER_MAN_YEN,
-    input.specialTaxAdditionTargets || input.actualAcquisitionShares?.others.length ? (breakdown) => {
-      if (breakdown.heirId?.startsWith('other:')) {
-        return input.actualAcquisitionShares?.others.find((recipient) => `other:${recipient.id}` === breakdown.heirId)?.specialTaxAddition ?? true;
-      }
+    input.specialTaxAdditionTargets || otherRecipients.size ? (breakdown) => {
+      const other = otherRecipients.get(breakdown.heirId ?? '');
+      if (other) return other.specialTaxAddition;
+      if (!input.specialTaxAdditionTargets) return breakdown.type !== 'spouse' && input.familyComposition.selectedRank === 'rank3';
       return breakdown.type === 'spouse'
         ? input.specialTaxAdditionTargets?.spouse ?? false
         : input.specialTaxAdditionTargets?.heirs[Math.max(0, Number(breakdown.heirId?.split('-').at(-1) ?? 1) - 1)] ?? false;

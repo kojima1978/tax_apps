@@ -211,11 +211,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bs-account strong .bs-money, .bs-subtotals dd .bs-money { display: block; color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; }
 .net-assets span, .net-assets strong { color: var(--navy-950); }
 .forecast-account { border-bottom: 2px solid var(--line-strong); }
-/* 大分類の識別色。金融資産と税金だけを左端の帯で強調する。
-   赤は近いうちに資金が出ていく税金の目印なので、固定負債の性質が強い借入金・その他負債には付けない。 */
-.bs-account { border-left: 5px solid var(--bs-accent, transparent); }
-.financial-account { --bs-accent: #2563eb; }
-.tax-account { --bs-accent: #b91c1c; }
+/* 区画の左端の帯と背景色は、同じ科目クラスで指定する。 */
+.bs-account { border-left: 5px solid var(--bs-accent, transparent); background-color: var(--bs-fill, transparent); }
+.financial-account { --bs-accent: #2563eb; --bs-fill: #dbeafe; }
+.tax-account { --bs-accent: #b91c1c; --bs-fill: #fee2e2; }
 .classified-bs-side > footer { min-height: 35px; margin-top: auto; padding: 6px 12px; color: #166534; background: #dcfce7; border-top: 1px solid #bbf7d0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .funding-side > footer { color: #166534; background: #dcfce7; }
 .classified-bs-side > footer span { font-size: var(--font-note); font-weight: 700; }

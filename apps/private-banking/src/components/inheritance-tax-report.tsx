@@ -95,7 +95,7 @@ function HeirSummary({
         {heirs.map((heir, index) => {
           // 氏名が引けたら氏名だけを出す。続柄（子1・子2…）は氏名を出せないときの代わりで、
           // 併記すると誰の行かを読むのに余計な情報になる。
-          const name = nameOf(heir.id);
+          const name = heir.type === "other" ? heir.label : nameOf(heir.id);
           return <tr key={heir.id ?? index}>
             <th scope="row">{name ? <PersonName name={name} /> : heir.label}</th>
             {columns.map((column) => {
