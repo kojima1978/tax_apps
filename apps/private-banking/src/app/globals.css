@@ -164,7 +164,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .insurance-data-note { min-height: 32px; margin: 10px 30px -10px; padding: 7px 10px; border: 1px solid #f1d49a; border-radius: 6px; color: #73510f; background: #fffaf0; font-size: var(--font-note); display: flex; align-items: center; gap: 7px; }
 .insurance-data-note svg { width: 14px; height: 14px; flex: 0 0 auto; }
 /* --bs-gutter: 表と注記の左右の余白。注記への矢印の通り道（表と注記で同じ幅にそろえ、矢印の縦線を表の端と平行に通す）。 */
-.balance-panel { --bs-gutter: 56px; }
+.balance-panel { --bs-gutter: 40px; }
 .classified-bs { height: clamp(420px, calc(100dvh - 330px), 720px); padding: 24px var(--bs-gutter) 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .classified-bs-side { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--field-border); background: white; }
 .classified-bs-side h4 { margin: 0; padding: 7px 13px; color: #166534; background: #dcfce7; border-bottom: 1px solid #bbf7d0; display: flex; align-items: baseline; gap: 7px; }
@@ -232,38 +232,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bs-callout-marker { anchor-name: var(--bs-src-anchor, none); }
 .bs-callout-note { anchor-name: var(--bs-note-anchor, none); }
 .bs-callout-note-head b { anchor-name: var(--bs-mark-anchor, none); }
-/* 区画の印 → 表の外の余白 → 注記の番号の行へ引く矢印。曲がり角の虫眼鏡（＋）で「区画を拡大して
-   下に出している」ことを示す。位置は CSS のアンカーでブラウザが解くので、画面幅・印刷でも付いてくる。
+/* 区画の印 → 表の外の余白 → 注記の番号の行へ引く矢印。
+   位置は CSS のアンカーでブラウザが解くので、画面幅・印刷でも付いてくる。
    アンカーに対応しないブラウザでは出さない（印と番号の対応だけで読める）。
    --bs-lane-gap は注記の端から一番内側の通り道まで、--bs-lane-step は通り道どうしの間隔。 */
 .bs-callout-link { display: none; }
 @supports (anchor-name: --bs-probe) {
   .balance-panel { position: relative; }
   .bs-callout-link {
-    --bs-link-color: #64748b; --bs-lane-gap: 24px; --bs-lane-step: 12px; --bs-badge: 22px; --bs-line: 2px; --bs-head: 10px;
-    /* 通り道の間隔。注記の数（--bs-lanes）が多いときは、一番外の虫眼鏡が余白からはみ出さない所まで詰める */
-    --bs-step: min(var(--bs-lane-step), (var(--bs-gutter) - var(--bs-lane-gap) - var(--bs-badge) / 2 - 4px) / max(1, var(--bs-lanes) - 1));
+    --bs-link-color: #64748b; --bs-lane-gap: 18px; --bs-lane-step: 10px; --bs-line: 2px; --bs-head: 10px; --bs-marker-r: 8px;
+    /* 通り道の間隔。注記の数（--bs-lanes）が多いときは、一番外の線が余白からはみ出さない所まで詰める */
+    --bs-step: min(var(--bs-lane-step), (var(--bs-gutter) - var(--bs-lane-gap) - 6px) / max(1, var(--bs-lanes) - 1));
     position: absolute; z-index: 0; display: block; box-sizing: border-box; pointer-events: none;
     top: anchor(var(--bs-src) center); bottom: anchor(var(--bs-mark) center);
     border: var(--bs-line) solid var(--bs-link-color);
   }
   .bs-callout-link.asset-link { left: calc(anchor(var(--bs-note) left) - var(--bs-lane-gap) - var(--bs-lane) * var(--bs-step)); right: anchor(var(--bs-note) left); border-right: 0; border-radius: 6px 0 0 6px; }
   .bs-callout-link.funding-link { right: calc(anchor(var(--bs-note) right) - var(--bs-lane-gap) - var(--bs-lane) * var(--bs-step)); left: anchor(var(--bs-note) right); border-left: 0; border-radius: 0 6px 6px 0; }
-  /* 矢じり（注記の端を指す）。線の中心は内側の縁から線幅の半分だけ外。 */
-  .bs-callout-link::after { content: ""; position: absolute; bottom: calc(var(--bs-line) / -2 - var(--bs-head) / 2); border-block: calc(var(--bs-head) / 2) solid transparent; }
-  .asset-link::after { right: 0; border-left: var(--bs-head) solid var(--bs-link-color); }
-  .funding-link::after { left: 0; border-right: var(--bs-head) solid var(--bs-link-color); }
-  /* 曲がり角の虫眼鏡。 */
-  .bs-callout-link::before {
-    content: ""; position: absolute; bottom: calc(var(--bs-badge) / -2 - var(--bs-line) / 2); width: var(--bs-badge); height: var(--bs-badge);
-    box-sizing: border-box; border: var(--bs-line) solid var(--bs-link-color); border-radius: 50%;
-    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='3' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m21 21-5.5-5.5M10.5 7.5v6M7.5 10.5h6'/%3E%3C/svg%3E") center / 72% no-repeat;
-    print-color-adjust: exact; -webkit-print-color-adjust: exact;
-  }
-  .asset-link::before { left: calc(var(--bs-badge) / -2 - var(--bs-line) / 2); }
-  .funding-link::before { right: calc(var(--bs-badge) / -2 - var(--bs-line) / 2); }
+  /* 矢じりは注記から区画の印を指す（印の手前で止める。--bs-marker-r は印の半径）。線の中心は内側の縁から線幅の半分だけ外。 */
+  .bs-callout-link::after { content: ""; position: absolute; top: calc(var(--bs-line) / -2 - var(--bs-head) / 2); border-block: calc(var(--bs-head) / 2) solid transparent; }
+  .asset-link::after { right: calc(var(--bs-marker-r) + 1px); border-left: var(--bs-head) solid var(--bs-link-color); }
+  .funding-link::after { left: calc(var(--bs-marker-r) + 1px); border-right: var(--bs-head) solid var(--bs-link-color); }
   .bs-callout-link.is-active { --bs-link-color: #c2410c; z-index: 1; }
-  .bs-callout-link.is-active::before { background-color: #fff7ed; }
 }
 .bs-callout-notes { margin: 8px var(--bs-gutter) 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-variant-numeric: tabular-nums; }
 .bs-callout-column { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1419,8 +1409,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .person-form-actions { align-items: stretch; flex-direction: column; }
   .person-form-actions .button { width: 100%; }
   .person-save-status { justify-content: center; }
-  /* 狭い画面は余白（矢印の通り道）を 40px に詰める。 */
-  .balance-panel { --bs-gutter: 40px; }
+  /* 狭い画面は余白（矢印の通り道）を 32px に詰める。 */
+  .balance-panel { --bs-gutter: 32px; }
   .classified-bs { height: auto; padding: 18px var(--bs-gutter) 0; grid-template-columns: 1fr; gap: 10px; }
   .classified-bs-side { height: auto; min-height: 0; }
   /* 1列に積むと区画エリアは中身の高さ（実測 131〜241px）まで縮む。内訳を表の下の注記へ回す判定
@@ -1428,7 +1418,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
      注記の付かない区画で行が切れる。判定の前提と同じ高さを、この幅でも確保する。 */
   .bs-account-area { flex: none; height: 326px; }
   .bs-callout-notes { margin-inline: var(--bs-gutter); grid-template-columns: 1fr; gap: 8px; }
-  .bs-callout-link { --bs-lane-gap: 18px; --bs-lane-step: 10px; --bs-badge: 18px; }
+  .bs-callout-link { --bs-lane-gap: 14px; --bs-lane-step: 8px; }
   .bs-callout-column-title { display: block; }
   .bs-account, .bs-account.grouped-account, .bs-account.compact-account { min-height: 0; }
   .guarantee-note { margin: 8px 16px 18px; text-align: left; }
@@ -2274,7 +2264,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .balance-panel .panel-header { min-height: 42px; padding: 7px 12px; }
   .balance-panel .panel-header h2 { font-size: 14px; }
   .balance-panel .panel-header p { font-size: 10.5px; }
-  .balance-panel { --bs-gutter: 36px; }
+  .balance-panel { --bs-gutter: 30px; }
   .classified-bs { height: 120mm; padding: 9px var(--bs-gutter) 0; gap: 9px; }
   /* 注記は区画エリアの下へ積むので、同じ側に2つ以上並ぶとA4横1枚に収まらなくなる。1枚に
      使えるのは 699px で、区画より上（表題・パネル見出し）に132px、合計欄から下（個人保証の行と
@@ -2314,11 +2304,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .bs-callout-marker { min-width: 13px; height: 13px; margin-top: -6.5px; left: -6.5px; font-size: 8.5px; }
   .funding-side .bs-callout-marker { left: auto; right: -6.5px; }
   .bs-callout-marker.is-active { background: #475569; }
-  /* 紙では余白（矢印の通り道）を 36px に詰める。 */
+  /* 紙では余白（矢印の通り道）を 30px に詰める。 */
   .bs-callout-notes { margin: 4px var(--bs-gutter) 0; gap: 9px; }
-  .bs-callout-link { --bs-link-color: #6b6b6b; --bs-lane-gap: 15px; --bs-lane-step: 8px; --bs-badge: 14px; --bs-line: 1.25px; --bs-head: 7px; }
+  .bs-callout-link { --bs-link-color: #6b6b6b; --bs-lane-gap: 12px; --bs-lane-step: 7px; --bs-line: 1.25px; --bs-head: 7px; --bs-marker-r: 6.5px; }
   .bs-callout-link.is-active { --bs-link-color: #6b6b6b; }
-  .bs-callout-link.is-active::before { background-color: #fff; }
   .bs-callout-column { gap: 2px; }
   .bs-callout-note { padding: 2px 6px; border-left-width: 3px; }
   .bs-callout-note.is-active { background: #f5f5f5; }

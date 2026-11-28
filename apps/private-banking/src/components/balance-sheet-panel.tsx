@@ -73,7 +73,7 @@ function BsCalloutNote({ callout, amountTotal, active, hover, anchors }: { callo
  * 貸借対照表1枚。区画の高さは金額比そのままなので、表示値の計算は `buildBalanceView` に寄せ、
  * ここは受け取った数値を描くだけにしている（税金なし・税金ありの2枚を同じ部品で出す）。
  * 面積が足りない区画は、区画に番号の印を付け、表の真下の同じ側へ注記を並べて補う。
- * 印から注記へは余白を通る矢印を引き、曲がり角の虫眼鏡で「その区画を拡大して下に出している」ことを示す
+ * 印から注記へは余白を通る矢印を引いて、どの区画の内訳かをたどれるようにする
  * （資産の部は左の余白、負債・純資産の部は右の余白。印も同じ側の端に置く）。
  */
 export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, guarantees, deemedBenefitMissingCount, action }: {
