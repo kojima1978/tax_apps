@@ -17,7 +17,9 @@ describe("不動産の今後の方針", () => {
     expect(container.querySelectorAll("tbody tr:first-child .property-plan-readonly-mark")[0].textContent).toBe("●");
     expect(screen.queryByText("相続後")).toBeNull();
     expect(container.textContent).not.toContain("境界確認");
-    expect([...container.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["No.", "土地・建物", "名称", "所在地", "面積（㎡）", "持分", "評価額（円）", "今後の方針", "未定", "保有・承継", "売却予定", "整理予定", "要検討"]);
+    expect([...container.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["No.", "土地・建物", "名称", "所在地", "面積（㎡）", "持分", "評価額（円）", "未定", "保有・承継", "売却予定", "整理予定", "要検討"]);
+    // 見出しは1段。「今後の方針」のまとめ見出しは置かない（画面の題と同じ言葉の行を重ねない）。
+    expect(container.querySelectorAll("thead tr")).toHaveLength(1);
     expect(container.querySelector("tbody tr")?.children[0].textContent).toBe("2");
     expect(container.querySelector("tbody tr")?.children[4].textContent).toBe("180.5");
     // 見出しの下に年度・基準日・件数の行や「未定」の説明は置かない（印刷にも出さない）。

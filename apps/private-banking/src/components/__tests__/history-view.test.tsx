@@ -35,8 +35,8 @@ describe("年度比較の列", () => {
     const bodyRows = [...document.querySelectorAll(".trend-table:not(.position-trend-table) tbody tr:not(.trend-section)")];
     expect(bodyRows.length).toBeGreaterThan(5);
     for (const row of bodyRows) expect([...row.querySelectorAll("td")].map((td) => td.textContent).slice(0, 2)).toEqual(["データなし", "データなし"]);
-    // 差が出せない理由は見出しで言う。
-    expect(document.querySelector(".trend-change-column small")?.textContent).toBe("直前年度のデータなし");
+    // 前年度差の見出しは1行。差が出せない理由の補足（「直前年度のデータなし」）は出さない（セルの「—」で足りる）。
+    expect(document.querySelector(".trend-change-column")?.textContent).toBe("前年度差");
     screen.getByRole("button", { name: "年度を追加" }).click();
     expect(onCreate).toHaveBeenCalled();
   });
@@ -47,7 +47,7 @@ describe("年度比較の列", () => {
     expect(screen.getAllByRole("combobox").map((select) => (select as HTMLSelectElement).value)).toEqual(["", "1", "2"]);
     expect(screen.getAllByRole("combobox").map((select) => (select as HTMLSelectElement).selectedOptions[0].textContent)).toEqual(["2024年度（データなし）", "2025年度", "2026年度"]);
     expect(document.querySelectorAll(".trend-table:not(.position-trend-table) td.trend-no-data").length).toBe(document.querySelectorAll(".trend-table:not(.position-trend-table) tbody tr:not(.trend-section)").length);
-    expect(document.querySelector(".trend-change-column small")?.textContent).toBe("最新 − 直前");
+    expect([...document.querySelectorAll(".trend-change-column")].map((th) => th.textContent)).toEqual(["前年度差", "前年度差"]);
   });
 
   it("年度の一覧の基準日は西暦に和暦の年を添える", () => {

@@ -46,7 +46,6 @@ export function HistoryView({ snapshots, onCreate, onEditSnapshot, onDeleteSnaps
   const previous = paddedPeriods[columnCount - 2]?.values;
   const hasEmptyPeriod = paddedPeriods.some((period) => period === null);
   // 差が出せないときは、どの期が無いからなのかを見出しで言う（セルの「—」だけでは理由が分からない）。
-  const changeBasis = !latest ? "最新年度のデータなし" : !previous ? "直前年度のデータなし" : "最新 − 直前";
   const childrenFor = (group: TrendGroup) => trendChildRows[group].filter((child) => periods.some((period) => period.values[child.key] !== 0));
   const visibleRows = trendRows.flatMap((row) => row.group && expandedGroups.has(row.group) ? [row, ...childrenFor(row.group)] : [row]);
   const periodSnapshots = paddedPeriods.map((period) => period?.snapshot ?? null);
@@ -84,7 +83,7 @@ export function HistoryView({ snapshots, onCreate, onEditSnapshot, onDeleteSnaps
         <table className="trend-table">
           <caption className="sr-only">貸借対照表の年度推移</caption>
           <thead><tr><th scope="col"><span className="sr-only">科目</span></th>{paddedPeriods.map((period, index) => <th scope="col" className={`center period-selector${period ? "" : " period-no-data"}`} key={`period-${index}`}><span className="period-position-label">{periodLabels[index]}</span><select aria-label={`${periodLabels[index]}の選択`} value={period?.snapshot.id ?? ""} onChange={(event) => selectPeriod(index, event.target.value)}>{/* 空の選択肢は空いている列にだけ出す。年度が3つ以上ある顧客で列を空にできると、
-              逆算した年度が登録済みの年度と重なり、登録があるのに「データなし」と書いた列ができる。 */}{period ? null : <option value="">{periodFiscalYears[index] ? `${periodFiscalYears[index]}年度（データなし）` : "データなし"}</option>}{[...orderedSnapshots].reverse().map((snapshot) => <option key={snapshot.id} value={snapshot.id} disabled={selectedSnapshotIds.some((selectedId, selectedIndex) => selectedIndex !== index && selectedId === snapshot.id)}>{fiscalYearLabel(snapshot)}{snapshot.isCurrent ? "（現在）" : ""}</option>)}</select>{period ? <button type="button" className="period-edit" onClick={() => onEditSnapshot(period.snapshot.id)}><Pencil />この年度を修正</button> : null}</th>)}<th scope="col" className="number trend-change-column"><span>前年度差</span><small>{changeBasis}</small></th></tr></thead>
+              逆算した年度が登録済みの年度と重なり、登録があるのに「データなし」と書いた列ができる。 */}{period ? null : <option value="">{periodFiscalYears[index] ? `${periodFiscalYears[index]}年度（データなし）` : "データなし"}</option>}{[...orderedSnapshots].reverse().map((snapshot) => <option key={snapshot.id} value={snapshot.id} disabled={selectedSnapshotIds.some((selectedId, selectedIndex) => selectedIndex !== index && selectedId === snapshot.id)}>{fiscalYearLabel(snapshot)}{snapshot.isCurrent ? "（現在）" : ""}</option>)}</select>{period ? <button type="button" className="period-edit" onClick={() => onEditSnapshot(period.snapshot.id)}><Pencil />この年度を修正</button> : null}</th>)}<th scope="col" className="number trend-change-column"><span>前年度差</span></th></tr></thead>
           <tbody>{visibleRows.map((row) => {
             if (row.tone === "section") return <tr className="trend-section" key={`section-${row.key}`}><th scope="rowgroup" colSpan={columnCount + 1}>{row.label}</th><td className="trend-change trend-section-change" aria-hidden="true" /></tr>;
             const change = latest && previous ? latest[row.key] - previous[row.key] : null;
@@ -105,7 +104,7 @@ export function HistoryView({ snapshots, onCreate, onEditSnapshot, onDeleteSnaps
         <ScrollRegion className="table-scroll trend-scroll" label="明細ごとの推移">
           <table className="trend-table position-trend-table">
             <caption className="sr-only">明細ごとの評価額の年度推移</caption>
-            <thead><tr><th scope="col">明細</th>{paddedPeriods.map((period, index) => <th scope="col" className={`number${period ? "" : " period-no-data"}`} key={`position-period-${index}`}><span className="period-position-label">{periodLabels[index]}</span><small>{period ? fiscalYearLabel(period.snapshot) : periodFiscalYears[index] ? `${periodFiscalYears[index]}年度（データなし）` : "データなし"}</small></th>)}<th scope="col" className="number trend-change-column"><span>前年度差</span><small>{changeBasis}</small></th></tr></thead>
+            <thead><tr><th scope="col">明細</th>{paddedPeriods.map((period, index) => <th scope="col" className={`number${period ? "" : " period-no-data"}`} key={`position-period-${index}`}><span className="period-position-label">{periodLabels[index]}</span><small>{period ? fiscalYearLabel(period.snapshot) : periodFiscalYears[index] ? `${periodFiscalYears[index]}年度（データなし）` : "データなし"}</small></th>)}<th scope="col" className="number trend-change-column"><span>前年度差</span></th></tr></thead>
             <tbody>{positionRows.map((row, rowIndex) => {
               const sectionStart = rowIndex === 0 || positionRows[rowIndex - 1].section !== row.section;
               return <PositionTrendRowView key={row.lineageKey} row={row} sectionStart={sectionStart} periods={paddedPeriods.map((period) => period !== null)} onOpen={() => setHistoryLineageKey(row.lineageKey)} />;

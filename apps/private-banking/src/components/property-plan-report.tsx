@@ -35,8 +35,8 @@ export function PropertyPlanReport({ snapshot, onEdit, onChangePlan }: { snapsho
     <p role="status" aria-live="polite" className="property-plan-save-status">{message}</p>
     {positions.length ? <ScrollRegion className="table-scroll" label="不動産の今後の方針"><table className="property-plan-report-table">
       <colgroup><col className="plan-no" /><col className="plan-type" /><col className="plan-name" /><col className="plan-address" /><col className="plan-area" /><col className="plan-share" /><col className="plan-value" />{propertyPlanOptions.map((option) => <col key={option.value} className="plan-choice" />)}</colgroup>
-      {/* 物件を名称・所在地・評価額で見分けてから方針を読む順に、方針の5択は右端に置く */}
-      <thead><tr><th scope="col" rowSpan={2} className="number">No.</th><th scope="col" rowSpan={2} className="plan-type-heading">土地・建物</th><th scope="col" rowSpan={2}>名称</th><th scope="col" rowSpan={2}>所在地</th><th scope="col" rowSpan={2} className="number">面積（㎡）</th><th scope="col" rowSpan={2} className="number">持分</th><th scope="col" rowSpan={2} className="number">評価額（円）</th><th scope="colgroup" colSpan={5} className="plan-group-heading">今後の方針</th></tr><tr>{propertyPlanOptions.map((option) => <th key={option.value} scope="col" className="plan-choice-heading">{option.label}</th>)}</tr></thead>
+      {/* 物件を名称・所在地・評価額で見分けてから方針を読む順に、方針の5択は右端に置く。見出しは1段（「今後の方針」のまとめ見出しは画面の題と重なるので置かない） */}
+      <thead><tr><th scope="col" className="number">No.</th><th scope="col" className="plan-type-heading">土地・建物</th><th scope="col">名称</th><th scope="col">所在地</th><th scope="col" className="number">面積（㎡）</th><th scope="col" className="number">持分</th><th scope="col" className="number">評価額（円）</th>{propertyPlanOptions.map((option) => <th key={option.value} scope="col" className="plan-choice-heading">{option.label}</th>)}</tr></thead>
       <tbody>{positions.map(({ position, number }) => {
         const plan = pending?.id === position.id ? pending.plan : normalizePropertyPlan(position.assetDetails?.propertyPlan);
         const propertyType = propertyTypeOf(position)!;
