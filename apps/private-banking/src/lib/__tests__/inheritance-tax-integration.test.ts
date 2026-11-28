@@ -239,13 +239,16 @@ describe("createInheritanceTaxRequest", () => {
       }],
     } as Portfolio);
 
-    // 受取人は「配偶者・何番目の相続人・それ以外」に解決して渡す。
+    // 受取人は「配偶者・何番目の相続人・親族関係に登録のある相続人以外（namedOther）・それ以外」に解決して渡す。
     // index は親族関係タブの並び（配偶者を除く、選択中の順位の親族）に対応する。
+    // 法定相続人でない兄弟姉妹も、登録済みなら氏名と2割加算の有無を付けて受取人ごとに計算させる。
     expect(result.request.lifeInsurance?.contracts).toEqual([
       { deathBenefitJpy: 15_000_000, recipient: { kind: "spouse" } },
       { deathBenefitJpy: 7_500_000, recipient: { kind: "heir", index: 0 } },
-      { deathBenefitJpy: 7_500_000, recipient: { kind: "other" } },
+      { deathBenefitJpy: 7_500_000, recipient: { kind: "namedOther", id: "4", label: "山田 次郎", specialTaxAddition: true } },
     ]);
+    // 登録済みの受取人だけなので未登録の警告は数えない。
+    expect(result.unregisteredRecipientCount).toBe(0);
   });
 
   it("相続人が複数いる場合、受取人のindexは親族関係タブの並びに対応する", () => {
