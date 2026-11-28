@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Calculator, LoaderCircle } from "lucide-react";
-import { ReactNode, useState } from "react";
+import { type CSSProperties, ReactNode, useState } from "react";
 import { PanelHeader } from "@/components/panel-header";
 import { DENSE_AREA_RATIO, MICRO_AREA_RATIO, SMALL_AREA_RATIO, type BalanceView, type BsAccount, type BsCallout } from "@/lib/balance-view";
 import { compactYen, percent } from "@/lib/format";
@@ -21,6 +21,14 @@ const percentOf = (value: number, total: number) => percent.format(value / Math.
 const calloutMark = (no: number) => no <= 20 ? String.fromCharCode(0x2460 + no - 1) : `(${no})`;
 
 type CalloutHover = (key: string) => { onPointerEnter: () => void; onPointerLeave: () => void };
+
+/**
+ * 区画の印・注記・注記の番号を CSS のアンカー（anchor-name）として名付ける。矢印（`.bs-callout-link`）は
+ * この3点の位置をブラウザに解かせて引くので、画面幅・印刷の寸法が変わっても JS で測り直さずに付いてくる。
+ * 税金なし・税金ありの2枚が同じ文書に並ぶ（印刷）ので、名前に B/S の別を入れて衝突させない。
+ */
+const calloutAnchors = (scope: string, key: string) => ({ src: `--bs-${scope}-${key}-src`, note: `--bs-${scope}-${key}-note`, mark: `--bs-${scope}-${key}-mark` });
+const cssVars = (vars: Record<string, string | number>) => vars as CSSProperties;
 
 function BsAmount({ value, total }: { value: number; total: number }) {
   return <><span className="bs-money">{compactYen(value)}</span><em className="bs-percent">{percentOf(value, total)}%</em></>;
@@ -54,9 +62,9 @@ function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, h
 }
 
 /** 表の下の注記1件。区画と同じ色の帯・番号で対応を示し、内訳があれば字下げして並べる。 */
-function BsCalloutNote({ callout, amountTotal, active, hover }: { callout: BsCallout; amountTotal: number; active: boolean; hover: CalloutHover }) {
-  return <div className={`bs-callout-note ${callout.tone}${active ? " is-active" : ""}`} {...hover(callout.key)}>
-    <div className="bs-callout-note-head"><b>{calloutMark(callout.no)}</b><strong>{callout.label}</strong><span className="bs-callout-note-amount"><BsAmount value={callout.value} total={amountTotal} /></span></div>
+function BsCalloutNote({ callout, amountTotal, active, hover, anchors }: { callout: BsCallout; amountTotal: number; active: boolean; hover: CalloutHover; anchors: ReturnType<typeof calloutAnchors> }) {
+  return <div className={`bs-callout-note ${callout.tone}${active ? " is-active" : ""}`} style={cssVars({ "--bs-note-anchor": anchors.note })} {...hover(callout.key)}>
+    <div className="bs-callout-note-head"><b style={cssVars({ "--bs-mark-anchor": anchors.mark })}>{calloutMark(callout.no)}</b><strong>{callout.label}</strong><span className="bs-callout-note-amount"><BsAmount value={callout.value} total={amountTotal} /></span></div>
     {callout.items.length > 0 ? <BsSubtotals items={callout.items} total={amountTotal} /> : null}
   </div>;
 }
@@ -65,6 +73,8 @@ function BsCalloutNote({ callout, amountTotal, active, hover }: { callout: BsCal
  * 貸借対照表1枚。区画の高さは金額比そのままなので、表示値の計算は `buildBalanceView` に寄せ、
  * ここは受け取った数値を描くだけにしている（税金なし・税金ありの2枚を同じ部品で出す）。
  * 面積が足りない区画は、区画に番号の印を付け、表の真下の同じ側へ注記を並べて補う。
+ * 印から注記へは余白を通る矢印を引き、曲がり角の虫眼鏡で「その区画を拡大して下に出している」ことを示す
+ * （資産の部は左の余白、負債・純資産の部は右の余白。印も同じ側の端に置く）。
  */
 export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, guarantees, deemedBenefitMissingCount, action }: {
   view: BalanceView;
@@ -92,7 +102,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
         <h4 id={entry.headingId}><span>{entry.heading}</span></h4>
         <div className="bs-account-area">
           {entry.accounts.map((account) => <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} active={account.key === activeKey} hover={hover} />)}
-          {entry.callouts.map((callout) => <span key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%` }} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.no)}</span>)}
+          {entry.callouts.map((callout) => <span key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ top: `${callout.anchor}%`, "--bs-src-anchor": calloutAnchors(headingSuffix, callout.key).src })} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.no)}</span>)}
         </div>
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
       </section>)}
@@ -101,10 +111,16 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       {sides.map((entry) => <div key={entry.side} className={`bs-callout-column ${entry.side}-notes`}>
         {entry.callouts.length > 0 ? <>
           <span className="bs-callout-column-title">{entry.heading}</span>
-          {entry.callouts.map((callout) => <BsCalloutNote key={callout.key} callout={callout} amountTotal={displayedAssetTotal} active={callout.key === activeKey} hover={hover} />)}
+          {entry.callouts.map((callout) => <BsCalloutNote key={callout.key} callout={callout} amountTotal={displayedAssetTotal} active={callout.key === activeKey} hover={hover} anchors={calloutAnchors(headingSuffix, callout.key)} />)}
         </> : null}
       </div>)}
     </div> : null}
+    {/* 矢印は表と注記の両方より後ろに置く（アンカーは先に配置が決まった要素しか参照できない）。
+        何本目か（--bs-lane）で余白の中の通り道をずらし、同じ側に注記が重なっても線が重ならないようにする。 */}
+    {sides.flatMap((entry) => entry.callouts.map((callout, lane) => {
+      const anchors = calloutAnchors(headingSuffix, callout.key);
+      return <span key={`link-${callout.key}`} className={`bs-callout-link ${entry.side}-link${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ "--bs-src": anchors.src, "--bs-note": anchors.note, "--bs-mark": anchors.mark, "--bs-lane": lane, "--bs-lanes": entry.callouts.length })} aria-hidden="true" />;
+    }))}
     <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong></p>
   </article>;
 }

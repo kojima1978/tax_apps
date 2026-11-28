@@ -105,6 +105,25 @@ describe("BalanceSheetPanel", () => {
     expect(rows[0].className).toContain("tax-account");
   });
 
+  it("注記ごとに区画の印から注記の番号へ矢印を引き、同じ側の注記は通り道をずらす", () => {
+    renderPanel("with-tax", {}, { estimatedInheritanceTax: 2_000_000, otherTaxes: 1_000_000 });
+    const style = (element: Element | null | undefined, name: string) => (element as HTMLElement).style.getPropertyValue(name);
+    const links = [...document.querySelectorAll(".bs-callout-link")];
+    // 負債・純資産側の注記は右の余白を通る（funding-link）。装飾なので読み上げない。
+    expect(links.map((link) => link.className)).toEqual(["bs-callout-link funding-link", "bs-callout-link funding-link"]);
+    expect(links.every((link) => link.getAttribute("aria-hidden") === "true")).toBe(true);
+    expect(links.map((link) => [style(link, "--bs-lane"), style(link, "--bs-lanes")])).toEqual([["0", "2"], ["1", "2"]]);
+    // 線の両端は、区画の印と注記の番号に付けたアンカー名で結ぶ。税金なし・ありの2枚が同じ画面（印刷）に並んでも名前が重ならないよう表の種類を含める。
+    const markers = [...document.querySelectorAll(".funding-side .bs-callout-marker")];
+    const notes = [...document.querySelectorAll(".funding-notes .bs-callout-note")];
+    links.forEach((link, index) => {
+      expect(style(link, "--bs-src")).toBe(style(markers[index], "--bs-src-anchor"));
+      expect(style(link, "--bs-note")).toBe(style(notes[index], "--bs-note-anchor"));
+      expect(style(link, "--bs-mark")).toBe(style(notes[index].querySelector(".bs-callout-note-head b"), "--bs-mark-anchor"));
+      expect(style(link, "--bs-src")).toMatch(/^--bs-with-tax-/);
+    });
+  });
+
   it("注記が無いときは印も注記も出さない", () => {
     renderPanel("without-tax");
     expect(document.querySelector(".bs-callout-marker")).toBeNull();
