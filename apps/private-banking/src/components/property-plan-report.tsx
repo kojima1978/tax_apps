@@ -1,8 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { dateJaWithWareki } from "@/lib/format";
-import { fiscalYearLabel, institutionOrPropertyAddress, ownershipFraction, propertyArea, propertyTypeLabels, propertyTypeOf, type Position, type Snapshot } from "@/lib/portfolio-view";
+import { institutionOrPropertyAddress, ownershipFraction, propertyArea, propertyTypeLabels, propertyTypeOf, type Position, type Snapshot } from "@/lib/portfolio-view";
 import { normalizePropertyPlan, propertyPlanOptions, type PropertyPlan } from "@/lib/property-plan";
 import { comparePositionClassification } from "@/lib/position-order";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -30,9 +29,9 @@ export function PropertyPlanReport({ snapshot, onEdit, onChangePlan }: { snapsho
   return <section className="panel property-plan-report">
     <header className="property-plan-report-heading">
       <h1>不動産の今後の方針</h1>
-      <p>{fiscalYearLabel(snapshot)} ／ 基準日：{dateJaWithWareki(snapshot.asOfDate)} ／ {positions.length}件</p>
     </header>
-    <p className="property-plan-report-help">方針が未登録の物件は「未定」と表示しています。方針は評価額・相続税の計算には影響しません。<span className="property-plan-screen-help">方針は1つ選ぶと保存されます。物件名から詳細を編集できます。</span></p>
+    {/* 操作の案内は画面だけ（印刷では隠す）。年度・基準日・件数の行と「未定」の説明は置かない */}
+    <p className="property-plan-screen-help">方針は1つ選ぶと保存されます。物件名から詳細を編集できます。</p>
     <p role="status" aria-live="polite" className="property-plan-save-status">{message}</p>
     {positions.length ? <ScrollRegion className="table-scroll" label="不動産の今後の方針"><table className="property-plan-report-table">
       <colgroup><col className="plan-no" /><col className="plan-type" /><col className="plan-name" /><col className="plan-address" /><col className="plan-area" /><col className="plan-share" /><col className="plan-value" />{propertyPlanOptions.map((option) => <col key={option.value} className="plan-choice" />)}</colgroup>

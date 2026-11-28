@@ -4,7 +4,6 @@ import { legalHeirRoster } from "@/lib/family";
 import { compactYen, dateJaWithWareki } from "@/lib/format";
 import { taxCalcLabel, type InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import { fiscalYearLabel, totals, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
-import { calculationBasisLabel, isKnownCalculationVersion } from "@/lib/tax-calculation-basis";
 
 type HeirCalculation = InheritanceTaxCalculation["heirs"][number];
 
@@ -138,8 +137,6 @@ export function InheritanceTaxReport({
   const surcharge = calculation.heirs.reduce((sum, heir) => sum + heir.surchargeAmountJpy, 0);
   // 受取人へ帰属させた課税対象のみなし相続財産。0なら全額が法定相続分の按分対象なので、按分の内訳行は出さない。
   const deemedAttributed = calculation.heirs.reduce((sum, heir) => sum + heir.deemedTaxableJpy, 0);
-  const calculatedAt = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" })
-    .format(new Date(calculation.calculatedAt));
 
   return <section className="inheritance-tax-report" aria-labelledby="inheritance-tax-report-title">
     <header className="inheritance-tax-report-heading">
@@ -149,8 +146,6 @@ export function InheritanceTaxReport({
       <dl>
         <div><dt>対象</dt><dd><PersonName name={household.name} /></dd></div>
         <div><dt>年度</dt><dd>{fiscalYearLabel(snapshot)}</dd></div>
-        <div><dt>計算日時</dt><dd>{calculatedAt}</dd></div>
-        <div><dt>計算の基準</dt><dd>{calculationBasisLabel(calculation.calculationVersion)}{isKnownCalculationVersion(calculation.calculationVersion) ? <small className="tax-calc-version">版 {calculation.calculationVersion}</small> : null}</dd></div>
       </dl>
     </header>
 

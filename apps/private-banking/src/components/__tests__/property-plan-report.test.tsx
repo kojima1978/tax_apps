@@ -20,8 +20,9 @@ describe("不動産の今後の方針", () => {
     expect([...container.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["No.", "土地・建物", "名称", "所在地", "面積（㎡）", "持分", "評価額（円）", "今後の方針", "未定", "保有・承継", "売却予定", "整理予定", "要検討"]);
     expect(container.querySelector("tbody tr")?.children[0].textContent).toBe("2");
     expect(container.querySelector("tbody tr")?.children[4].textContent).toBe("180.5");
-    // 基準日は西暦に和暦の年を添える（印刷にも出る）。
-    expect(container.textContent).toContain("基準日：2024（令和6）年12月31日");
+    // 見出しの下に年度・基準日・件数の行や「未定」の説明は置かない（印刷にも出さない）。
+    expect(container.textContent).not.toContain("基準日");
+    expect(container.textContent).not.toContain("計算には影響しません");
     expect(container.querySelector("tfoot")?.textContent).toContain("246,000");
     fireEvent.click(screen.getByRole("button", { name: "物件2の方針を編集" }));
     expect(onEdit).toHaveBeenCalledWith(sell);
