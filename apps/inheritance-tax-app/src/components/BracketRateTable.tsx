@@ -36,8 +36,8 @@ export const BracketRateTable: React.FC<BracketRateTableProps> = memo(({ data, h
 
   return (
     <div className={`${CARD} overflow-x-auto table-scroll-hint`} role="region" aria-label="加重平均適用税率表">
-      <div className="flex items-baseline gap-4 mb-1">
-        <h2 className="text-xl font-bold text-gray-800" id="bracket-table-heading">加重平均適用税率表</h2>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-1">
+        <h2 className="shrink-0 text-xl font-bold text-gray-800" id="bracket-table-heading">加重平均適用税率表</h2>
         {conditionLabel && (
           <span className="text-sm text-gray-500">{conditionLabel}</span>
         )}

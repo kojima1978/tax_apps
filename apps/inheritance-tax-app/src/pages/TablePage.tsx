@@ -13,28 +13,19 @@ import type { BracketAnalysisRow } from '../utils';
 import { TABLE_CONFIG, createDefaultComposition, RANK_LABELS } from '../constants';
 import { TABLE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateInheritanceTax, calculateBracketAnalysis, getHeirInfo } from '../utils';
-
-function buildConditionLabel(composition: HeirComposition): string {
-  const { rank, rankHeirsCount } = getHeirInfo(composition);
-  const parts = [`配偶者：${composition.hasSpouse ? 'あり' : 'なし'}`];
-  if (rank > 0 && rankHeirsCount > 0) {
-    parts.push(`${RANK_LABELS[rank]}：${rankHeirsCount}人`);
-  }
-  return parts.join(' ／ ');
-}
+import { buildTableConditionLabel } from '../utils/tableConditionLabel';
 
 interface TableResults {
   tableData: TaxCalculationResult[];
   bracketData: BracketAnalysisRow[];
   secondaryTableData: TaxCalculationResult[];
+  composition: HeirComposition;
 }
-
-const EMPTY_RESULTS: TableResults = { tableData: [], bracketData: [], secondaryTableData: [] };
 
 export const TablePage: React.FC = () => {
   const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
   const [maxValue, setMaxValue] = useState<number>(TABLE_CONFIG.DEFAULT_MAX_VALUE);
-  const [results, setResults] = useState<TableResults>(EMPTY_RESULTS);
+  const [results, setResults] = useState<TableResults | null>(null);
 
   const handleCalculate = useCallback(() => {
     const tableData: TaxCalculationResult[] = [];
@@ -48,13 +39,14 @@ export const TablePage: React.FC = () => {
         secondaryTableData.push(calculateInheritanceTax(value, noSpouseComposition));
       }
     }
-    setResults({ tableData, bracketData, secondaryTableData });
+    setResults({ tableData, bracketData, secondaryTableData, composition });
   }, [maxValue, composition]);
 
-  const { rank } = getHeirInfo(composition);
+  const resultComposition = results?.composition ?? composition;
+  const { rank } = getHeirInfo(resultComposition);
   const heirLabel = RANK_LABELS[rank] || '子';
-  const hasData = results.tableData.length > 0;
-  const conditionLabel = buildConditionLabel(composition);
+  const hasData = results !== null && results.tableData.length > 0;
+  const conditionLabel = buildTableConditionLabel(resultComposition);
   const resultRef = useScrollToResult(hasData);
 
   return (
@@ -72,13 +64,13 @@ export const TablePage: React.FC = () => {
       resultRef={resultRef}
       resultSection={
         <>
-          {hasData && (
+          {hasData && results && (
             <div className="result-fade-in">
               <PrintHeader title="相続税早見表" />
-              <TaxTable data={results.tableData} hasSpouse={composition.hasSpouse} secondaryData={results.secondaryTableData} conditionLabel={conditionLabel} />
+              <TaxTable data={results.tableData} hasSpouse={resultComposition.hasSpouse} secondaryData={results.secondaryTableData} conditionLabel={conditionLabel} />
               <div className="mt-6 print-page-break">
                 <PrintHeader title="加重平均適用税率表" />
-                <BracketRateTable data={results.bracketData} hasSpouse={composition.hasSpouse} heirLabel={heirLabel} conditionLabel={conditionLabel} />
+                <BracketRateTable data={results.bracketData} hasSpouse={resultComposition.hasSpouse} heirLabel={heirLabel} conditionLabel={conditionLabel} />
               </div>
             </div>
           )}
