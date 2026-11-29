@@ -2552,22 +2552,30 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-screen-help { display: none; }
 }
 /* 帳票の配色（画面・印刷で同じ）。濃紺寄りのグレーの文字・青みのグレーの罫線を基本にし、色は多く付けない（色が多いと数字が読みにくい）。
-   網掛けは見出しセル・区分の行の薄いグレー（年度比較の各行の見出し・データなしの列と資産・負債詳細の科目見出しは白地）、
-   区切りの見出しの帯（貸借対照表の部・合計、相続税の概算の見出し、年度比較の区分の行）だけアプリの色の薄いティール。強調は太字と罫線の太さで付ける。
+   地の色は下の --rpt-* の5つだけを使う（濃さの違うグレーを場所ごとに書き足さない）:
+   - --rpt-fill: 見出しセル・小計・合計の行の薄いグレー
+   - --rpt-fill-strong: 一段強い所（年度比較の純資産の行、区分などの小さな札）
+   - --rpt-band / --rpt-band-ink: 区切りの見出しの帯（貸借対照表の部・合計、相続税の概算の見出し、年度比較の区分の行）と、
+     不動産の今後の方針で選んだ方針の欄。アプリの色の薄いティール
+   - --rpt-rule: 細い区切り線
+   行の見出しは白地（年度比較・明細ごとの推移の各行の見出し、相続税の概算の取得者の名前、データなしの列、資産・負債詳細の科目見出し）。
+   年度比較の案内文も帯にせず白地の注記にする。強調は太字と罫線の太さで付ける。
    色を残すのは意味を持つ所だけ ── 貸借対照表の金融資産の青と税金の赤の色帯（注記の帯も同じ色）、
-   注記の番号、相続税の概算の納付税額欄と税率の赤、前提欄の青。これらはここで上書きしない。
+   注記の番号、相続税の概算の納付税額欄と税率の赤、前提欄の青。これらはここで上書きしない（ユーザー指定「赤と青は変えない」）。
    画面では帳票の本文（印刷に出る各資料と、資産・負債詳細の画面）だけをこの配色にし、サイドバー・ヘッダーはアプリの色のまま。
    本文の中のボタン・入力欄・リンクは操作できると分かるようアプリの色に戻す（--app-* は :root の値の控え）。
    大きさ・余白・罫線の太さはここでは変えない（ページ数と割り付けを動かさないため）。色だけを上書きする。 */
 :root {
+  --rpt-ink: #222a35; --rpt-ink-sub: #4c5767; --rpt-rule: #d7dde5;
+  --rpt-fill: #f3f5f8; --rpt-fill-strong: #e7ebf0; --rpt-band: #e3f5f2; --rpt-band-ink: #134e4a;
   --app-navy-950: var(--navy-950); --app-navy-900: var(--navy-900); --app-navy-800: var(--navy-800); --app-teal-700: var(--teal-700);
   --app-slate-950: var(--slate-950); --app-slate-700: var(--slate-700); --app-slate-600: var(--slate-600); --app-slate-500: var(--slate-500);
   --app-slate-100: var(--slate-100); --app-line: var(--line); --app-field-border: var(--field-border); --app-danger: var(--danger);
 }
 :is([id^="print-section-"], .position-details-screen) {
-  --navy-950: #222a35; --navy-900: #222a35; --navy-800: #222a35; --teal-700: #344051; --gold-600: #344051; --gold-100: #eceff4;
+  --navy-950: #222a35; --navy-900: #222a35; --navy-800: #222a35; --teal-700: #344051; --gold-600: #344051; --gold-100: var(--rpt-fill-strong);
   --slate-950: #222a35; --slate-800: #2e3948; --slate-700: #3b495c; --slate-600: #4c5767; --slate-500: #556274;
-  --slate-400: #7b899d; --slate-300: #bdc6d3; --slate-200: #d7dde5; --slate-100: #ebeef3; --slate-50: #f4f6f8;
+  --slate-400: #7b899d; --slate-300: #bdc6d3; --slate-200: #d7dde5; --slate-100: var(--rpt-fill-strong); --slate-50: var(--rpt-fill);
   --line: #7b899d; --line-strong: #3b495c; --field-border: #7b899d; --danger: #222a35;
   color: #222a35;
 }
@@ -2577,87 +2585,91 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   --slate-100: var(--app-slate-100); --line: var(--app-line); --field-border: var(--app-field-border); --danger: var(--app-danger);
 }
 /* 見出しセルの網掛けは、色を決めていない th にだけ効かせる（印刷で th 1つだったときと同じ強さ） */
-:where([id^="print-section-"], .position-details-screen) th { background: #f2f5f8; }
-:where([id^="print-section-"], .position-details-screen) :is(.detail-heading-meta .detail-status.current, .current-badge) { color: #222a35; background: #ebeef3; }
+:where([id^="print-section-"], .position-details-screen) th { background: var(--rpt-fill); }
+:where([id^="print-section-"], .position-details-screen) :is(.detail-heading-meta .detail-status.current, .current-badge) { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
 /* 画面にだけ出る部品（印刷では外れる）も、本文の中では同じグレーに揃える */
-:where([id^="print-section-"], .position-details-screen) tbody tr:hover { background: #f4f6f8; }
-:where([id^="print-section-"], .position-details-screen) tfoot td { background: #f2f5f8; }
-.balance-scenario-switch { background: #f2f5f8; border-color: #d7dde5; }
-.inheritance-tax-report { border-color: #d7dde5; }
-.inheritance-tax-report-heading { border-bottom-color: #222a35; }
-.tax-empty-state { color: #556274; background: #f4f6f8; }
-.history-tax-rate { color: #556274; }
-.trend-guidance { color: #4c5767; background: #f4f6f8; border-bottom-color: #d7dde5; }
-.position-summary-detail-target:hover { background-color: #f2f5f8 !important; }
-.category-detail-table th, .category-detail-table th.fixed-number, .category-detail-table th.fixed-name { background: #f2f5f8; }
-.secondary-sim { background: #fff; border-color: #d7dde5; }
-.secondary-sim-heading svg { color: #4c5767; }
-.secondary-sim-heading h2, .secondary-sim-table tbody th, .secondary-sim-table td.emphasis, .secondary-sim-best td.emphasis { color: #222a35; }
-.secondary-sim-heading p, .secondary-sim-table thead th { color: #4c5767; }
-.secondary-sim-table thead th { background: #f2f5f8; }
-.secondary-sim-best { background: #f4f6f8; }
-.secondary-sim-badge { color: #222a35; background: #d7dde5; }
-.secondary-sim-note { color: #4c5767; background: #f4f6f8; border-color: #d7dde5; }
+:where([id^="print-section-"], .position-details-screen) tbody tr:hover { background: var(--rpt-fill); }
+:where([id^="print-section-"], .position-details-screen) tfoot td { background: var(--rpt-fill); }
+.balance-scenario-switch { background: var(--rpt-fill); border-color: var(--rpt-rule); }
+.inheritance-tax-report { border-color: var(--rpt-rule); }
+.inheritance-tax-report-heading { border-bottom-color: var(--rpt-ink); }
+.tax-empty-state { color: var(--rpt-ink-sub); background: var(--rpt-fill); }
+.history-tax-rate { color: var(--rpt-ink-sub); }
+/* 年度を追加する案内は帯にせず白地の注記に（直下の年度の選択欄の見出しと網掛けが2段に重なって重かった） */
+.trend-guidance { color: var(--rpt-ink-sub); background: transparent; border-bottom-color: var(--rpt-rule); }
+.position-summary-detail-target:hover { background-color: var(--rpt-fill) !important; }
+.category-detail-table th, .category-detail-table th.fixed-number, .category-detail-table th.fixed-name { background: var(--rpt-fill); }
+.secondary-sim { background: #fff; border-color: var(--rpt-rule); }
+.secondary-sim-heading svg { color: var(--rpt-ink-sub); }
+.secondary-sim-heading h2, .secondary-sim-table tbody th, .secondary-sim-table td.emphasis, .secondary-sim-best td.emphasis { color: var(--rpt-ink); }
+.secondary-sim-heading p, .secondary-sim-table thead th { color: var(--rpt-ink-sub); }
+.secondary-sim-table thead th { background: var(--rpt-fill); }
+.secondary-sim-best { background: var(--rpt-fill); }
+.secondary-sim-badge { color: var(--rpt-ink); background: var(--rpt-rule); }
+.secondary-sim-note { color: var(--rpt-ink-sub); background: var(--rpt-fill); border-color: var(--rpt-rule); }
 @media print {
   /* 表紙・目次など本文の外も紙では同じ配色に */
   :root {
-    --navy-950: #222a35; --navy-900: #222a35; --navy-800: #222a35; --teal-700: #344051; --gold-600: #344051; --gold-100: #eceff4;
+    --navy-950: #222a35; --navy-900: #222a35; --navy-800: #222a35; --teal-700: #344051; --gold-600: #344051; --gold-100: var(--rpt-fill-strong);
     --slate-950: #222a35; --slate-800: #2e3948; --slate-700: #3b495c; --slate-600: #4c5767; --slate-500: #556274;
-    --slate-400: #7b899d; --slate-300: #bdc6d3; --slate-200: #d7dde5; --slate-100: #ebeef3; --slate-50: #f4f6f8;
+    --slate-400: #7b899d; --slate-300: #bdc6d3; --slate-200: #d7dde5; --slate-100: var(--rpt-fill-strong); --slate-50: var(--rpt-fill);
     --danger: #222a35;
   }
-  body { color: #222a35; }
-  th { background: #f2f5f8; }
-  .detail-heading-meta .detail-status.current, .current-badge { color: #222a35; background: #ebeef3; }
+  body { color: var(--rpt-ink); }
+  th { background: var(--rpt-fill); }
+  .detail-heading-meta .detail-status.current, .current-badge { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
 }
 
 /* 貸借対照表: 小計の区切り線と保険の注意書き */
 .bs-subtotals > div + div { box-shadow: inset 0 1px #dfe5ed; }
-.insurance-data-note { color: #222a35; background: #fff; border-color: var(--line); }
+.insurance-data-note { color: var(--rpt-ink); background: #fff; border-color: var(--line); }
 
 /* 貸借対照表: 見出し（資産の部・負債・純資産の部）と合計の帯は薄いティール。金融資産・税金の色帯は残す */
 .classified-bs-side h4, .classified-bs-side.funding-side h4,
-.classified-bs-side > footer, .funding-side > footer { color: #134e4a; background: #e3f5f2; border-color: var(--line); }
+.classified-bs-side > footer, .funding-side > footer { color: var(--rpt-band-ink); background: var(--rpt-band); border-color: var(--line); }
 
 /* 相続税の概算: 見出しは薄いティールの帯、合計は濃いグレーの太枠。納付税額欄と税率の赤・前提の青は残す */
-.inheritance-tax-report-heading h1 { color: #222a35; }
-.tax-calc-statement h2, .tax-calc-basis h2 { color: #134e4a; background: #e3f5f2; border-bottom: 1px solid var(--line); }
+.inheritance-tax-report-heading h1 { color: var(--rpt-ink); }
+.tax-calc-statement h2, .tax-calc-basis h2 { color: var(--rpt-band-ink); background: var(--rpt-band); border-bottom: 1px solid var(--line); }
 .tax-calc-money-row strong, .tax-calc-operator, .tax-calc-basis li,
-.tax-calc-heir-summary > strong, .tax-calc-heir-summary td strong { color: #222a35; }
+.tax-calc-heir-summary > strong, .tax-calc-heir-summary td strong { color: var(--rpt-ink); }
 .tax-calc-heir-summary { border-color: var(--line); }
-.tax-calc-heir-summary thead th { color: #4c5767; background: transparent; }
-.tax-calc-money-row.subtotal { color: #222a35; background: #f2f5f8; border-color: var(--line); }
-.tax-calc-stale { color: #222a35; background: #f2f5f8; border-color: var(--line); }
+.tax-calc-heir-summary thead th { color: var(--rpt-ink-sub); background: transparent; }
+/* 取得者の名前は行の見出し。年度比較の各行の見出しと同じく網掛けせず白地にする */
+.tax-calc-heir-summary tbody th { background: transparent; }
+.tax-calc-money-row.subtotal { color: var(--rpt-ink); background: var(--rpt-fill); border-color: var(--line); }
+.tax-calc-stale { color: var(--rpt-ink); background: var(--rpt-fill); border-color: var(--line); }
 
 /* 資産・負債一覧 */
-.position-section-badge, .position-section-badge.section-LIABILITY, .position-section-badge.section-CONTINGENT { color: #222a35; background: #ebeef3; }
+.position-section-badge, .position-section-badge.section-LIABILITY, .position-section-badge.section-CONTINGENT { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
 .position-summary-table thead th,
 .position-summary-table thead .position-summary-sticky-number, .position-summary-table thead .position-summary-sticky-section,
-.position-summary-table thead .position-summary-sticky-subject, .position-summary-table thead .position-summary-sticky-money { background: #eceff4; }
+.position-summary-table thead .position-summary-sticky-subject, .position-summary-table thead .position-summary-sticky-money { background: var(--rpt-fill); }
 .position-summary-primary-row > * { border-bottom-color: #bdc6d3; }
 .position-summary-secondary-row > *, .position-summary-primary-row .position-summary-sticky-number,
 .position-summary-primary-row .position-summary-sticky-section { border-bottom-color: #7b899d; }
-.position-summary-totals th, .position-summary-totals td { border-top-color: #7b899d; background: #f2f5f8; }
+.position-summary-totals th, .position-summary-totals td { border-top-color: #7b899d; background: var(--rpt-fill); }
 .position-summary-totals tr:last-child > * { border-bottom-color: #3b495c; }
-.position-summary-unallocated.has-unallocated { color: #222a35; }
+.position-summary-unallocated.has-unallocated { color: var(--rpt-ink); }
 
 /* 年度比較 */
-.trend-table .trend-section th, .trend-table .trend-section td { color: #134e4a; background: #e3f5f2; border-bottom-color: var(--line); }
-.trend-table .trend-total th, .trend-table .trend-total td { color: #222a35; background: #f2f5f8; }
-.trend-table .trend-net th, .trend-table .trend-net td { color: #222a35; background: #eceff4; }
+.trend-table .trend-section th, .trend-table .trend-section td { color: var(--rpt-band-ink); background: var(--rpt-band); border-bottom-color: var(--line); }
+.trend-table .trend-total th, .trend-table .trend-total td { color: var(--rpt-ink); background: var(--rpt-fill); }
+.trend-table .trend-net th, .trend-table .trend-net td { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
 .trend-table .trend-child th, .trend-table .trend-child td { color: #3b495c; background: #fff; }
 /* 各行の見出し（金融資産・明細名など）は網掛けせず、数字のセルと同じ白地にする（ユーザー指定）。
    区分の帯・合計・純資産の行は行ごとの地のまま。透明にして、行に触れたときの地は数字のセルと揃える */
 .trend-table tbody tr:not(.trend-section, .trend-total, .trend-net, .trend-child) th { background: transparent; }
 /* データなしの列に専用の網掛けを付けず、同じ行のほかのセルと同じ地にする（「データなし」の文字で分かる） */
-.period-selector.period-no-data, .position-trend-table thead th.period-no-data { background: #f2f5f8; }
+.period-selector.period-no-data, .position-trend-table thead th.period-no-data { background: var(--rpt-fill); }
 .trend-table tbody td.trend-no-data { background: transparent; }
-.trend-table .trend-total td.trend-no-data { background: #f2f5f8; }
-.trend-table .trend-net td.trend-no-data { background: #eceff4; }
-.trend-change.positive, .trend-change.negative { color: #222a35; }
-.position-trend-tag.new, .position-trend-tag.ended { color: #222a35; background: #ebeef3; }
+.trend-table .trend-total td.trend-no-data { background: var(--rpt-fill); }
+.trend-table .trend-net td.trend-no-data { background: var(--rpt-fill-strong); }
+.trend-change.positive, .trend-change.negative { color: var(--rpt-ink); }
+.position-trend-tag.new, .position-trend-tag.ended { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
 
 /* 不動産の今後の方針・不動産一覧 */
-.properties-table .properties-plan-mark.is-selected, .property-plan-report-table .plan-choice-cell.is-selected { color: #222a35; background: #ebeef3; }
+/* 選んだ方針の欄は、区分の札と同じグレーだと見分けにくいので区切りの帯と同じ薄いティールにする */
+.properties-table .properties-plan-mark.is-selected, .property-plan-report-table .plan-choice-cell.is-selected { color: var(--rpt-band-ink); background: var(--rpt-band); }
 .property-plan-badge, .property-plan-badge.plan-keep, .property-plan-badge.plan-sell,
-.property-plan-badge.plan-dispose, .property-plan-badge.plan-review { color: #222a35; background: #ebeef3; }
+.property-plan-badge.plan-dispose, .property-plan-badge.plan-review { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
