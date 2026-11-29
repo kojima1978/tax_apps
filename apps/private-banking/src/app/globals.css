@@ -2457,7 +2457,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .property-plan-report { padding: 20px; min-width: 0; }
 .property-plan-report .table-scroll { overflow-x: auto; }
 .property-plan-report-heading h1 { margin: 0 0 8px; color: var(--navy-950); font-size: 24px; }
-@media print { .property-plan-report-heading h1 { font-size: 20px; } }
 .property-plan-screen-help { color: var(--slate-500); font-size: var(--font-body); line-height: 1.6; }
 /* 画面の列幅。サイドバーを開いた 1280px の画面（枠の幅 934px）で、右端の方針5列まで横スクロールなしに見える幅にしている。
    方針の5列は見出し（5文字・10px）が1行に収まる 54px を下限に取り、残りを名称と所在地へ回す。
@@ -2524,9 +2523,13 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-report-table .plan-choice-cell { grid-column: span 3; }
 }
 @media print {
-  .property-plan-report { padding: 0; break-inside: auto !important; }
+  /* 紙では資産・負債詳細と同じく、表題は枠の外に置いて下線で区切り、枠は表にだけ付ける
+     （パネルの枠のままだと表題まで表の枠に入る）。表題の寸法は .position-details-print-heading と同じ。 */
+  .property-plan-report { padding: 0; border: 0; break-inside: auto !important; }
+  .property-plan-report-heading { margin: 0 0 4mm; padding: 0 2mm 2mm; border-bottom: 2px solid #222a35; break-after: avoid-page; page-break-after: avoid; }
+  .property-plan-report-heading h1 { margin: 0; color: #222a35; font-size: 18px; }
   .property-plan-report .table-scroll { overflow: visible; }
-  .property-plan-report-table { min-width: 0; }
+  .property-plan-report-table { min-width: 0; border: 1px solid #3b495c; }
   .property-plan-report-table .plan-choice { width: 5%; }
   .property-plan-report-table .plan-no { width: 4%; }
   .property-plan-report-table .plan-type { width: 5%; }
