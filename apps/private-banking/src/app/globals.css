@@ -232,6 +232,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .bs-callout-marker { anchor-name: var(--bs-src-anchor, none); }
 .bs-callout-note { anchor-name: var(--bs-note-anchor, none); }
 .bs-callout-note-head b { anchor-name: var(--bs-mark-anchor, none); }
+/* 注記は画面と印刷で別々に要る・要らないが決まる（balance-view.ts の balanceCallouts）。片方だけの要素は、もう片方で出さない。 */
+@media screen { .bs-only-print { display: none !important; } }
+@media print { .bs-only-screen { display: none !important; } }
 /* 区画の印 → 表の外の余白 → 注記の番号の行へ引く矢印。
    位置は CSS のアンカーでブラウザが解くので、画面幅・印刷でも付いてくる。
    アンカーに対応しないブラウザでは出さない（印と番号の対応だけで読める）。
@@ -1416,9 +1419,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .balance-panel { --bs-gutter: 40px; }
   .classified-bs { height: auto; padding: 18px var(--bs-gutter) 0; grid-template-columns: 1fr; gap: 10px; }
   .classified-bs-side { height: auto; min-height: 0; }
-  /* 1列に積むと区画エリアは中身の高さ（実測 131〜241px）まで縮む。内訳を表の下の注記へ回す判定
-     （balance-view.ts の AREA_HEIGHT = 326）はエリアが 326px 以上ある前提なので、縮んだままだと
-     注記の付かない区画で行が切れる。判定の前提と同じ高さを、この幅でも確保する。 */
+  /* 1列に積むと区画エリアは中身の高さ（実測 131〜241px）まで縮み、区画が金額比の高さを持てなくなる。
+     広い画面の下限と同じ高さを確保する（それでもはみ出す内訳は、画面で測って表の下の注記へ回す）。 */
   .bs-account-area { flex: none; height: 326px; }
   .bs-callout-notes { margin-inline: var(--bs-gutter); grid-template-columns: 1fr; gap: 8px; }
   .bs-callout-link { --bs-lane-step: 8px; --bs-head: 8px; --bs-radius: 5px; }
@@ -2275,11 +2277,11 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
      ままで足りるが、2つ3つ積むと注記だけで120px前後になり、縮めないと4ページ目へこぼれる
      （中身は消えないが、注記が途中で切られた数行だけのページが出る。顧客8・9で実測）。
      縮めた先の 106mm(401px) から見出しと合計欄（計約70px）を引くと区画エリアは約330px
-     （実測329.6〜331.6px。見出しの折返しでウィンドウ幅により±2px動く）で、
-     balance-view.ts の AREA_HEIGHT（画面の下限326px）を上回る。**これより小さくしないこと** ──
-     下回ると「一番狭いのは画面」という注記の判定前提が崩れ、印刷だけ注記の無い切れた区画が
-     できる。内訳3行の注記が3つ並ぶような回はこの高さでも収まらないので、縮めずにこぼす。 */
-  .balance-panel:has(.bs-callout-column > .bs-callout-note + .bs-callout-note) .classified-bs { height: 106mm; }
+     （実測329.6〜331.6px。見出しの折返しでウィンドウ幅により±2px動く）。どの区画を注記へ回すかは
+     balance-view.ts が 120mm／106mm それぞれの区画エリアの高さ（PRINT_AREA_HEIGHT／_SHRUNK）で
+     判定しているので、**ここの高さを変えたらあちらの値も実測し直すこと**。数えるのは印刷に出る注記だけ
+     （画面だけの注記 .bs-only-screen は除く）。内訳3行の注記が3つ並ぶような回はこの高さでも収まらないので、縮めずにこぼす。 */
+  .balance-panel:has(.bs-callout-column > .bs-callout-note:not(.bs-only-screen) ~ .bs-callout-note:not(.bs-only-screen)) .classified-bs { height: 106mm; }
   .classified-bs, .classified-bs-side, .classified-bs-side > div, .bs-account, .bs-account-heading, .bs-subtotals, .bs-subtotals > div { min-width: 0; max-width: 100%; box-sizing: border-box; }
   /* 番号の印は区画の左端からはみ出して置くので、切り取らない。 */
   .classified-bs-side { overflow: visible; }

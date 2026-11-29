@@ -130,13 +130,29 @@ describe("BalanceSheetPanel", () => {
     expect(screen.queryByRole("note", { name: "小さい区画・枠内に収まらない内訳の注記" })).toBeNull();
   });
 
+  it("画面と印刷で注記の要る区画が違えば、番号と矢印を媒体ごとに出し分ける", () => {
+    // 税金1,500万円（10%）は印刷では内訳2行が収まらず注記に回るが、画面では区画からはみ出していない（jsdom は高さ0）。
+    renderPanel("with-tax");
+    const notes = [...document.querySelectorAll(".funding-notes .bs-callout-note")];
+    expect(notes.map((note) => [note.querySelector("strong")?.textContent, note.className.match(/bs-only-\w+/)?.[0] ?? "both"])).toEqual([["税金", "bs-only-print"], ["承継関連費用", "both"]]);
+    // 承継関連費用は画面では①・1本目、印刷では税金に続く②・2本目。
+    expect([...notes[1].querySelectorAll(".bs-callout-note-head b")].map((mark) => [mark.textContent, mark.className])).toEqual([["①", "bs-only-screen"], ["②", "bs-only-print"]]);
+    const links = [...document.querySelectorAll<HTMLElement>(".bs-callout-link")];
+    expect(links.map((link) => [link.className, link.style.getPropertyValue("--bs-lane"), link.style.getPropertyValue("--bs-lanes")])).toEqual([
+      ["bs-callout-link funding-link bs-only-print", "0", "2"],
+      ["bs-callout-link funding-link bs-only-screen", "0", "1"],
+      ["bs-callout-link funding-link bs-only-print", "1", "2"],
+    ]);
+    expect(document.querySelector(".funding-notes .bs-callout-column-title")?.className).toBe("bs-callout-column-title");
+  });
+
   it("注記に触れると、対応する区画と番号の印を強調する", () => {
     renderPanel("with-tax");
-    // 注記は複数出るので（税金は内訳が枠に収まらない）、強調が番号どうし対応していることを見るために科目で選ぶ。
+    // 強調が番号どうし対応していることを見るために科目で選ぶ（承継関連費用は画面では①、印刷では②）。
     const note = [...document.querySelectorAll<HTMLElement>(".bs-callout-note")].find((row) => row.textContent?.includes("承継関連費用"))!;
     fireEvent.pointerEnter(note);
     expect(areaOf("承継関連費用").area.className).toContain("is-callout-active");
-    expect(document.querySelector(".bs-callout-marker.is-active")?.textContent).toBe("②");
+    expect([...document.querySelectorAll(".bs-callout-marker.is-active")].map((marker) => marker.textContent)).toEqual(["①", "②"]);
     expect(note.className).toContain("is-active");
     fireEvent.pointerLeave(note);
     expect(areaOf("承継関連費用").area.className).not.toContain("is-callout-active");

@@ -15,60 +15,78 @@ type BsItem = { label: string; value: number };
 /** 貸借対照表の区画1つ。`items` がある区画は小分類つき、無い区画は補足文（caption）つきで描く。 */
 export type BsAccount = { key: string; label: string; value: number; tone: string; items?: BsItem[]; caption?: string; captionClassName?: string };
 export type BsSide = "asset" | "funding";
-export type BsCallout = BalanceView["callouts"][number];
 
-/**
- * 区画エリア（科目を積む領域）の高さ(px)。一番狭いのは画面で、印刷ではない。
- * 画面は `.classified-bs` の `clamp(420px, calc(100dvh - 330px), 720px)` の下限 420px から
- * 見出し（32.6px）と合計欄（35px）を引いた実測 326px。ウィンドウの縦が 750px 以下なら幅に
- * よらずここへ張り付くので、普通のノートPCでは常にこの高さ。印刷は `height: 120mm`（約453px）
- * から見出しと合計欄（計約70px）を引いた実測 382.5〜384.5px で、画面より広い。
- * 印刷は注記が同じ側に2つ以上並ぶ回だけ 106mm へ縮めるが（A4横1枚に収めるため）、
- * 縮めた後も約330px（実測329.6〜331.6px）でこの値を下回らない。globals.css の印刷側を
- * 触るときはそこを崩さないこと ──
- * 下回ると印刷だけ注記の付かない切れた区画ができる。
- * 600px 以下の画面は資産と負債・純資産を縦1列に積むので、放っておくとエリアが中身の高さ
- * （実測 131〜241px）まで縮む。globals.css の 600px 以下で `.bs-account-area` を 326px に固定している。
- */
-const AREA_HEIGHT = 326;
 /** これ未満の面積比の区画は中身を出さない（micro-account）。 */
 export const MICRO_AREA_RATIO = 0.02;
-/** これ未満の面積比の区画は、文字が読めないので表の下へ注記する（compact-account）。 */
+/** これ未満の面積比の区画は、科目名も読めないので中身を畳み、必ず表の下へ注記する（compact-account）。 */
 export const SMALL_AREA_RATIO = 0.04;
 /** これ未満の面積比の区画は、字と余白を詰めて描く（dense-account）。 */
 export const DENSE_AREA_RATIO = 0.22;
 
 /**
- * 小分類つきの区画が内訳まで出し切るのに要る高さ(px)。globals.css の密度クラスごとの実測値。
- * 詰めない区画: 上下余白18 ＋ 見出し29 ＋ 内訳の枠12（上余白7・罫線1・上余白4）＋ 下罫線2 ＋ 1行19px。
- * dense-account: 上下余白6 ＋ 見出し12 ＋ 内訳の枠2 ＋ 1行10px。ただし4行以上は
- * `:has(.bs-subtotals > div:nth-child(4))` で更に詰まり、見出し10 ＋ 1行13px になる。
+ * 印刷の区画エリア（科目を積む領域）の高さ(px)。`.classified-bs` の 120mm から見出しと合計欄を引いた
+ * 実測 382.5〜384.5px。注記が同じ側に2つ以上並ぶ回は A4 横1枚に収めるため 106mm へ縮め、
+ * そのときは実測 329.6〜331.6px（globals.css の印刷側）。どちらも下限側に寄せて判定する。
  */
-function requiredHeight(ratio: number, itemCount: number) {
-  if (ratio >= DENSE_AREA_RATIO) return 61 + itemCount * 19;
-  return itemCount >= 4 ? 18 + itemCount * 13 : 20 + itemCount * 10;
-}
+export const PRINT_AREA_HEIGHT = 382;
+export const PRINT_AREA_HEIGHT_SHRUNK = 329;
 
 /**
- * 片側（資産 / 負債・純資産）の区画から、表の下へ注記する区画を選ぶ。
- * 面積の小さい区画は科目名と金額を、小分類が枠内に収まらない区画はそれに加えて内訳を注記する。
+ * 印刷で、小分類つきの区画の科目名・金額と内訳が全部読めるのに要る高さ(px)。globals.css の印刷側の実測値
+ * （下の余白は削れても字は切れないので含めない）。
+ * 詰めない区画: 上余白3 ＋ 見出し20 ＋ 内訳の枠4（上余白2・罫線1・上余白1）＋ 下罫線2 ＋ 1行15px。
+ * dense-account: 上余白2 ＋ 見出しと内訳の枠 16.5 ＋ 1行11.5px。4行以上は更に詰まる `:has(... nth-child(4))` で 15.5 ＋ 1行12px。
  */
-function sideCallouts(side: BsSide, accounts: ReadonlyArray<BsAccount>, areaTotal: number) {
+function printRequiredHeight(ratio: number, itemCount: number) {
+  if (ratio >= DENSE_AREA_RATIO) return 29 + itemCount * 15;
+  return itemCount >= 4 ? 17.5 + itemCount * 12 : 18.5 + itemCount * 11.5;
+}
+
+/** 表の下へ注記する区画。番号・通り道（lane）は画面と印刷で別々に振る（どちらかで注記が要らなければ null）。 */
+type BsCalloutTarget = { key: string; side: BsSide; label: string; value: number; tone: string; items: BsItem[]; anchor: number; ratio: number };
+export type BsCalloutPlace = { no: number; lane: number; lanes: number };
+export type BsCallout = Omit<BsCalloutTarget, "ratio"> & { screen: BsCalloutPlace | null; print: BsCalloutPlace | null };
+
+function calloutTargets(side: BsSide, accounts: ReadonlyArray<BsAccount>, areaTotal: number): BsCalloutTarget[] {
   let offset = 0;
-  return accounts.flatMap((account) => {
+  return accounts.map((account) => {
     const ratio = Math.abs(account.value) / Math.max(areaTotal, 1);
     // 番号の印を置く高さは区画の縦方向の中央。区画は上から金額比の高さで積んでいる。
     const anchor = (offset + ratio / 2) * 100;
     offset += ratio;
-    const items = account.items ?? [];
-    const small = ratio < SMALL_AREA_RATIO;
-    // 内訳が枠に収まらない区画は内訳ごと注記へ回す。一番狭い状態に合わせて判定するので、
-    // 縦に余裕のあるウィンドウでは切れていなくても注記が出る。画面と印刷で同じ番号を使うため、
-    // 描画後のDOMではなく面積比から決めている（余る注記は重複で済むが、欠けると情報が消える）。
-    const clipped = items.length > 0 && ratio * AREA_HEIGHT < requiredHeight(ratio, items.length);
-    if (!small && !clipped) return [];
-    return [{ key: account.key, side, label: account.label, value: account.value, tone: account.tone, items: clipped ? items : [], anchor }];
+    return { key: account.key, side, label: account.label, value: account.value, tone: account.tone, items: account.items ?? [], anchor, ratio };
   });
+}
+
+/** 注記の要る区画に、資産側からの通し番号と、同じ側での何本目か（矢印の通り道）を振る。 */
+function placeCallouts(targets: ReadonlyArray<BsCalloutTarget>, needsNote: (target: BsCalloutTarget) => boolean) {
+  const picked = targets.filter(needsNote);
+  return new Map(picked.map((target, index) => {
+    const sameSide = picked.filter((other) => other.side === target.side);
+    return [target.key, { no: index + 1, lane: sameSide.indexOf(target), lanes: sameSide.length }] as const;
+  }));
+}
+
+/**
+ * 表の下へ注記する区画を、画面と印刷で別々に決める。注記に回すのは B/S の中で字が読めないものだけ
+ * （ユーザー指定「表示範囲の関係で文字表示ができないものだけ・なるべく B/S 内に」）。
+ * - 面積比 4% 未満の区画は科目名も出せないので、どちらでも注記する
+ * - 小分類つきの区画は、内訳まで出し切れないときだけ注記する。画面は描いた区画が実際にはみ出しているか
+ *   （`screenClipped`。ウィンドウの高さで変わるので描画後に測る）、印刷は紙の上の高さ（固定）で計算する
+ */
+export function balanceCallouts(view: Pick<BalanceView, "assetAccounts" | "fundingAccounts" | "displayedAssetTotal" | "fundingAreaTotal">, screenClipped: ReadonlySet<string>): BsCallout[] {
+  const targets = [...calloutTargets("asset", view.assetAccounts, view.displayedAssetTotal), ...calloutTargets("funding", view.fundingAccounts, view.fundingAreaTotal)];
+  const small = (target: BsCalloutTarget) => target.ratio < SMALL_AREA_RATIO;
+  const screen = placeCallouts(targets, (target) => small(target) || screenClipped.has(target.key));
+  const printAt = (areaHeight: number) => placeCallouts(targets, (target) => small(target) || (target.items.length > 0 && target.ratio * areaHeight < printRequiredHeight(target.ratio, target.items.length)));
+  // 同じ側に2つ以上並ぶと印刷は区画を縮める（globals.css）ので、縮めた高さで判定し直す。縮めると注記は増えるだけなので1回で決まる。
+  let print = printAt(PRINT_AREA_HEIGHT);
+  if ([...print.values()].some((place) => place.lanes >= 2)) print = printAt(PRINT_AREA_HEIGHT_SHRUNK);
+  return targets.filter((target) => screen.has(target.key) || print.has(target.key)).map(({ ratio: _ratio, ...target }) => ({
+    ...target,
+    screen: screen.get(target.key) ?? null,
+    print: print.get(target.key) ?? null,
+  }));
 }
 
 /** 中分類（金融資産・不動産・事業用資産）ごとの資産集計。貸借対照表の区画はこの数値で高さを決める。 */
@@ -212,8 +230,5 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     { key: "successionCosts", label: "承継関連費用", value: displayedSuccessionCosts, tone: "forecast-account", caption: "承継時の諸費用", captionClassName: "bs-subcategories" },
     { key: "netWorth", label: "純資産", value: displayedNetWorth, tone: "net-assets", caption: taxIncluded ? "資産 − 負債 − 税金等" : "資産 − 負債" },
   ].filter(nonZeroAccount);
-  // 注記番号は資産側から通し番号にする（画面の引き出し線・スマホの番号付き一覧で共通）。
-  const callouts = [...sideCallouts("asset", assetAccounts, displayedAssetTotal), ...sideCallouts("funding", fundingAccounts, fundingAreaTotal)]
-    .map((callout, index) => ({ ...callout, no: index + 1 }));
-  return { taxIncluded, assetAccounts, fundingAccounts, callouts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
+  return { taxIncluded, assetAccounts, fundingAccounts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
 }
