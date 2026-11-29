@@ -5,6 +5,7 @@ import { createStrategyWorkbook, parseStrategyTable, strategyMarkdown } from '@/
 import { exportFileName } from '@/utils/exportFileName';
 import { useCompanyInfo, type CompanyInfo } from '@/shared/staff-directory/company';
 import { ResourceFormModal } from './ResourcesPage';
+import { StrategyDocument } from './StrategyDocument';
 
 const button = 'min-h-11 cursor-pointer rounded-lg border border-emerald-700 px-4 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-950';
 const input = 'w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
@@ -87,7 +88,7 @@ export function StrategyTablePage() {
       <p className="text-sm text-slate-500 dark:text-slate-400">入力はこの画面を離れると消えます。続けて編集するときは「表原稿を保存」で控えを取り、次回取り込んでください。</p>
     </div>
 
-    <section className="strategy-document rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+    <section className="no-print rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
       <h2 className="mb-4 text-xl font-bold">{title}</h2>
       <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>{rows.length}項目・各欄を直接編集できます</span>
@@ -102,6 +103,7 @@ export function StrategyTablePage() {
       </table></div>
       {note && <p className="mt-4 whitespace-pre-wrap text-sm">{note}</p>}
     </section>
+    <div className="hidden print:block"><StrategyDocument title={title} note={note} rows={rows} /></div>
     {registration && <div className="no-print"><ResourceFormModal resource={null} initialFile={registration.file} initialTitle={registration.title} companies={companies.filter((company): company is CompanyInfo & { id: number } => company.id !== null)} onClose={() => setRegistration(null)} onSaved={() => setMessage('参考資料に登録しました。「参考資料に戻る」から確認できます。')} /></div>}
   </main>;
 }

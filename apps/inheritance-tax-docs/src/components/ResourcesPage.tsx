@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText, FileSpreadsheet, FileIcon, Download, ExternalLink,
-  ArrowLeft, Home, Plus, Pencil, Trash2, GripVertical, X, Upload,
+  ArrowLeft, Home, Plus, Pencil, Trash2, GripVertical, X, Upload, Printer,
 } from 'lucide-react';
 import { useOverlayDismiss } from '@/hooks/useOverlayDismiss';
 import {
@@ -16,6 +16,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useCompanyInfo, type CompanyInfo } from '@/shared/staff-directory/company';
 import { CompanyField } from '@/components/ui/CompanyField';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
+import { ResourcePreview } from './ResourcePreview';
 
 // --- Types ---
 
@@ -82,7 +83,7 @@ function getIcon(resource: Resource) {
 // --- Sortable Card ---
 
 function SortableResourceCard({
-  resource, basePath, index, companies, readOnly, onEdit, onDelete,
+  resource, basePath, index, companies, readOnly, onEdit, onDelete, onPreview,
 }: {
   resource: Resource;
   basePath: string;
@@ -91,6 +92,7 @@ function SortableResourceCard({
   readOnly: boolean;
   onEdit: (r: Resource) => void;
   onDelete: (r: Resource) => void;
+  onPreview: (r: Resource) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: resource.id,
@@ -108,9 +110,10 @@ function SortableResourceCard({
     ? resource.url!
     : resource.filename ? `${basePath}files/${encodeURIComponent(resource.filename)}` : undefined;
   const isUnavailable = href === undefined;
+  const canPreview = !isExternal && !!resource.filename && /\.(pdf|png|jpe?g|xlsx?|docx?|pptx?|csv|txt)$/i.test(resource.filename);
 
   return (
-    <div ref={setNodeRef} style={style} className="group flex items-start gap-3 p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm hover:shadow-md transition-all">
+    <div ref={setNodeRef} style={style} className="group flex flex-wrap sm:flex-nowrap items-start gap-3 p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm hover:shadow-md transition-all">
       {!readOnly && (
         <button
           {...attributes}
@@ -127,9 +130,9 @@ function SortableResourceCard({
       <a
         href={href}
         aria-disabled={isUnavailable}
-        onClick={isUnavailable ? (event) => event.preventDefault() : undefined}
+        onClick={isUnavailable ? (event) => event.preventDefault() : canPreview ? (event) => { event.preventDefault(); onPreview(resource); } : undefined}
         {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : { download: resource.filename })}
-        className={`flex-1 flex items-start gap-3 min-w-0 ${isUnavailable ? 'cursor-not-allowed opacity-60' : ''}`}
+        className={`flex-1 flex items-start gap-3 min-w-[180px] ${isUnavailable ? 'cursor-not-allowed opacity-60' : ''}`}
       >
         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
           <Icon className="w-4 h-4" />
@@ -144,9 +147,14 @@ function SortableResourceCard({
           {!readOnly && <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">公開範囲: {resource.company_ids.length === 0 ? '全社共通' : resource.company_ids.map((id) => companies.find((company) => company.id === id)?.name ?? `会社ID ${id}`).join('、')}</p>}
         </div>
         <div className="flex-shrink-0 self-center text-slate-500 dark:text-slate-400">
-          {isExternal ? <ExternalLink className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+          {isExternal ? <ExternalLink className="w-4 h-4" /> : canPreview ? <Printer className="w-4 h-4" /> : <Download className="w-4 h-4" />}
         </div>
       </a>
+
+      {!isExternal && !isUnavailable && <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {canPreview && <button onClick={() => onPreview(resource)} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-800" aria-label={`${resource.title}を表示・印刷`}><Printer className="h-4 w-4" aria-hidden="true" />表示・印刷</button>}
+        <a href={href} download={resource.filename ?? ''} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" aria-label={`${resource.title}をダウンロード`} title="ダウンロード"><Download className="h-4 w-4" aria-hidden="true" /></a>
+      </div>}
 
       {/* キーボード操作でも表示されるよう focus-within を併用 */}
       {!readOnly && <div className="flex-shrink-0 flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
@@ -397,6 +405,7 @@ export const ResourcesPage = ({ embedded = false, readOnly = false }: { embedded
   const [loadError, setLoadError] = useState('');
   const [editTarget, setEditTarget] = useState<Resource | null | undefined>(undefined); // undefined=closed, null=create
   const [deleteTarget, setDeleteTarget] = useState<Resource | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<Resource | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -501,7 +510,7 @@ export const ResourcesPage = ({ embedded = false, readOnly = false }: { embedded
           ) : readOnly ? (
             <div className="grid gap-3">
               {resources.map((resource, i) => (
-                <SortableResourceCard key={resource.id} resource={resource} basePath={basePath} index={i + 1} companies={companies} readOnly onEdit={() => {}} onDelete={() => {}} />
+                <SortableResourceCard key={resource.id} resource={resource} basePath={basePath} index={i + 1} companies={companies} readOnly onEdit={() => {}} onDelete={() => {}} onPreview={setPreviewTarget} />
               ))}
             </div>
           ) : (
@@ -518,6 +527,7 @@ export const ResourcesPage = ({ embedded = false, readOnly = false }: { embedded
                       readOnly={false}
                       onEdit={(r) => setEditTarget(r)}
                       onDelete={(r) => setDeleteTarget(r)}
+                      onPreview={setPreviewTarget}
                     />
                   ))}
                 </div>
@@ -527,6 +537,7 @@ export const ResourcesPage = ({ embedded = false, readOnly = false }: { embedded
         </div>
       </div>
 
+      {previewTarget && <ResourcePreview resource={previewTarget} onClose={() => setPreviewTarget(null)} />}
       {editTarget !== undefined && (
         <ResourceFormModal
           resource={editTarget}

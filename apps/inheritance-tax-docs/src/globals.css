@@ -482,6 +482,22 @@ label:has(input[type="file"]:focus-visible) {
   }
 }
 
+.resource-pdf-page { margin: 0 auto 16px; background: white; box-shadow: 0 1px 6px #0002; }
+.resource-pdf-page canvas { display: block; width: 100%; height: auto; }
+
+/* 共通プレビューの印刷は元のPDFの用紙寸法を維持。操作画面は刷らない。 */
+@media print {
+  body:has(.resource-preview) { overflow: visible !important; }
+  body:has(.resource-preview) #root { display: none !important; }
+  .resource-preview { position: static !important; display: block !important; background: white !important; }
+  .resource-preview-scroll { overflow: visible !important; padding: 0 !important; }
+  .resource-pdf-pages { max-width: none !important; }
+  .resource-pdf-page { margin: 0 !important; box-shadow: none !important; break-after: page; break-inside: avoid; }
+  .resource-pdf-page:last-child { break-after: auto; }
+  @page resourceImage { size: A4 portrait; margin: 10mm; }
+  .resource-preview-image { page: resourceImage; max-width: 100%; max-height: 270mm; object-fit: contain; }
+}
+
 /* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */
 @media print {
   @page strategies {

@@ -10,6 +10,7 @@ import { createPoaMattersRouter } from './routes/poaMatters.js';
 import { createPoaPrincipalsRouter } from './routes/poaPrincipals.js';
 import { createPoaDeceasedRouter } from './routes/poaDeceased.js';
 import { createResourceFilesRouter } from './routes/resourceFiles.js';
+import { createResourcePreviewsRouter } from './routes/resourcePreviews.js';
 import { createAcquisitionGuideImagesRouter } from './routes/acquisitionGuideImages.js';
 import { MASTER_SEEDS } from './masterDefaults.js';
 import { runMasterMigrations } from './masterMigrations.js';
@@ -51,6 +52,7 @@ app.get(`${BASE_PATH}/api/health`, (_req, res) => {
 
 // API routes
 app.use(`${BASE_PATH}/api/resources`, createResourcesRouter(UPLOADS_DIR));
+app.use(`${BASE_PATH}/api/resources`, createResourcePreviewsRouter(UPLOADS_DIR));
 app.use(`${BASE_PATH}/api/document-masters`, createDocumentMastersRouter());
 app.use(`${BASE_PATH}/api/audit-logs`, createAuditLogsRouter());
 app.use(`${BASE_PATH}/api/poa-matters`, createPoaMattersRouter());
@@ -60,6 +62,10 @@ app.use(`${BASE_PATH}/api/acquisition-guide-images`, createAcquisitionGuideImage
 
 // Only active master records can expose their retained upload.
 app.use(`${BASE_PATH}/files`, createResourceFilesRouter(UPLOADS_DIR));
+// PDF.jsの日本語CMap・標準フォント・画像デコーダもローカルから配信する。
+for (const directory of ['cmaps', 'standard_fonts', 'wasm']) {
+  app.use(`${BASE_PATH}/pdfjs-assets/${directory}`, express.static(path.resolve('node_modules/pdfjs-dist', directory)));
+}
 
 // 画面の配信。本番はビルド済みの dist/、dev は Vite をミドルウェアとして組み込む。
 // 以前は「dist/ があれば配信」だけで、dev のイメージには dist/ が無いため

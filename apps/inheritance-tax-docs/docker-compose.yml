@@ -57,6 +57,10 @@ services:
     container_name: inheritance-tax-docs
     networks:
       - tax-apps-network
+      - document-preview
+    depends_on:
+      document-converter:
+        condition: service_healthy
     ports:
       - "127.0.0.1:3003:3003"
     volumes:
@@ -71,6 +75,7 @@ services:
       NODE_OPTIONS: "--max-old-space-size=384"
       DATABASE_PATH: "/app/data/resources.sqlite"
       DATA_DIR: "/app/data"
+      PREVIEW_CONVERTER_URL: "http://document-converter:3000"
     init: true
     restart: unless-stopped
     logging: *default-logging
@@ -84,6 +89,38 @@ services:
       resources:
         limits:
           memory: 512M
+        reservations:
+          memory: 128M
+
+  # Office文書の変換専用。ホストへのポート公開・外部ネットワークへの接続はしない。
+  document-converter:
+    image: gotenberg/gotenberg:8@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
+    container_name: inheritance-tax-docs-converter
+    command:
+      - gotenberg
+      - --api-timeout=60s
+      - --api-body-limit=51MB
+      - --api-disable-download-from=true
+      - --chromium-disable-routes=true
+      - --libreoffice-deny-list=.*
+      - --libreoffice-max-queue-size=4
+    networks:
+      - document-preview
+    restart: unless-stopped
+    init: true
+    logging: *default-logging
+    labels: *autoheal-labels
+    <<: *security-opts
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
         reservations:
           memory: 128M
 
@@ -117,6 +154,8 @@ services:
           memory: 128M
 
 networks:
+  document-preview:
+    internal: true
   tax-apps-network:
     external: true
 
