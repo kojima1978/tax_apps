@@ -2552,7 +2552,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-screen-help { display: none; }
 }
 /* 帳票の配色（画面・印刷で同じ）。濃紺寄りのグレーの文字・青みのグレーの罫線を基本にし、色は多く付けない（色が多いと数字が読みにくい）。
-   網掛けは見出しセル・区分の行の薄いグレー（データなしの列と資産・負債詳細の科目見出しは白地）、
+   網掛けは見出しセル・区分の行の薄いグレー（年度比較の各行の見出し・データなしの列と資産・負債詳細の科目見出しは白地）、
    区切りの見出しの帯（貸借対照表の部・合計、相続税の概算の見出し、年度比較の区分の行）だけアプリの色の薄いティール。強調は太字と罫線の太さで付ける。
    色を残すのは意味を持つ所だけ ── 貸借対照表の金融資産の青と税金の赤の色帯（注記の帯も同じ色）、
    注記の番号、相続税の概算の納付税額欄と税率の赤、前提欄の青。これらはここで上書きしない。
@@ -2646,6 +2646,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .trend-table .trend-total th, .trend-table .trend-total td { color: #222a35; background: #f2f5f8; }
 .trend-table .trend-net th, .trend-table .trend-net td { color: #222a35; background: #eceff4; }
 .trend-table .trend-child th, .trend-table .trend-child td { color: #3b495c; background: #fff; }
+/* 各行の見出し（金融資産・明細名など）は網掛けせず、数字のセルと同じ白地にする（ユーザー指定）。
+   区分の帯・合計・純資産の行は行ごとの地のまま。透明にして、行に触れたときの地は数字のセルと揃える */
+.trend-table tbody tr:not(.trend-section, .trend-total, .trend-net, .trend-child) th { background: transparent; }
 /* データなしの列に専用の網掛けを付けず、同じ行のほかのセルと同じ地にする（「データなし」の文字で分かる） */
 .period-selector.period-no-data, .position-trend-table thead th.period-no-data { background: #f2f5f8; }
 .trend-table tbody td.trend-no-data { background: transparent; }
