@@ -113,6 +113,16 @@ body {
 
 .expense-print-report { display: none; }
 
+.heir-editor { --primary: #1d4ed8; --input: #cbd5e1; --muted: #f1f5f9; --muted-foreground: #475569; }
+.heir-editor :where(input, select, button) { min-height: 44px; }
+.heir-editor button { box-shadow: none; }
+.jp-date-number { appearance: textfield; }
+.jp-date-number::-webkit-inner-spin-button, .jp-date-number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.heir-editor :where(input, select, textarea, button):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+@media (max-width: 639px) {
+  .heir-editor :where(input, select, textarea) { font-size: 16px; }
+}
+
 /* 操作説明書（/help）の印刷: ヘッダー・目次・印刷ボタンを落として A4 縦に通しで出す */
 @media print {
   @page { size: A4 portrait; margin: 14mm 12mm; }

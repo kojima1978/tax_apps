@@ -12,6 +12,8 @@ import { normalizePostalCodeDigits } from "@/lib/postal-code-format"
 import { HeirAddModal } from "./HeirAddModal"
 import { HeirCard } from "./HeirCard"
 import { HeirPersonEditModal } from "./HeirPersonEditModal"
+import { emptyHeirCaseInfo } from "./HeirCaseFields"
+import { useToast } from "@/components/ui/Toast"
 import {
     createCaseHeir,
     emptyHeirPersonForm,
@@ -34,12 +36,16 @@ interface HeirListEditorProps {
 }
 
 export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onChange, onPersonsChange }: HeirListEditorProps) {
+    const toast = useToast()
     const [showAddModal, setShowAddModal] = useState(false)
     const [showCreateForm, setShowCreateForm] = useState(false)
     const [editingIndex, setEditingIndex] = useState<number | null>(null)
     const [searchQuery, setSearchQuery] = useState("")
     const [newPerson, setNewPerson] = useState(emptyHeirPersonForm)
     const [editPerson, setEditPerson] = useState(emptyHeirPersonForm)
+    const [newCaseInfo, setNewCaseInfo] = useState(emptyHeirCaseInfo)
+    const [editCaseInfo, setEditCaseInfo] = useState(emptyHeirCaseInfo)
+    const [selectedPerson, setSelectedPerson] = useState<HeirPerson | null>(null)
     const [creating, setCreating] = useState(false)
     const [updating, setUpdating] = useState(false)
     const [searching, setSearching] = useState(false)
@@ -56,7 +62,8 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
     )
 
     const handleAddPerson = (person: HeirPerson) => {
-        onChange([...heirs, createCaseHeir(person, heirs.length)])
+        const next = [...heirs, { ...createCaseHeir(person, heirs.length), memo: newCaseInfo.memo }]
+        onChange(updateHeirRelationship(next, heirs.length, newCaseInfo.relationship))
         setShowAddModal(false)
         setSearchQuery("")
     }
@@ -64,6 +71,15 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
     const openEditModal = (index: number) => {
         setEditingIndex(index)
         setEditPerson(getHeirPersonFormState(heirs[index].person))
+        setEditCaseInfo({ relationship: heirs[index].relationship || "", memo: heirs[index].memo || "" })
+    }
+
+    const openAddModal = () => {
+        setShowAddModal(true)
+        setShowCreateForm(false)
+        setSearchQuery("")
+        setSelectedPerson(null)
+        setNewCaseInfo(emptyHeirCaseInfo)
     }
 
     const handleCreateAndAdd = async () => {
@@ -76,7 +92,7 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
             setNewPerson(emptyHeirPersonForm)
             setShowCreateForm(false)
         } catch {
-            // error handled by caller
+            toast.error("相続人の作成に失敗しました。入力内容を確認して再度お試しください。")
         } finally {
             setCreating(false)
         }
@@ -87,10 +103,15 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
         const heir = heirs[editingIndex]
         setUpdating(true)
         try {
-            const updated = await updateHeirPerson(heir.personId, getHeirPersonPayload(editPerson))
-            onPersonsChange(persons.map(p => p.id === updated.id ? updated : p))
-            onChange(heirs.map((h, i) => i === editingIndex ? { ...h, person: updated } : h))
+            const payload = getHeirPersonPayload(editPerson)
+            const personChanged = JSON.stringify(payload) !== JSON.stringify(getHeirPersonPayload(getHeirPersonFormState(heir.person)))
+            const updated = personChanged ? await updateHeirPerson(heir.personId, payload) : heir.person
+            if (personChanged) onPersonsChange(persons.map(p => p.id === updated.id ? updated : p))
+            const withPerson = heirs.map(h => h.personId === updated.id ? { ...h, person: updated } : h)
+            onChange(updateHeirRelationship(updateHeirMemo(withPerson, editingIndex, editCaseInfo.memo), editingIndex, editCaseInfo.relationship))
             setEditingIndex(null)
+        } catch {
+            toast.error("相続人の編集に失敗しました。入力内容は保持されています。再度お試しください。")
         } finally {
             setUpdating(false)
         }
@@ -137,14 +158,6 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
         onChange(heirs.filter((_, i) => i !== index))
     }
 
-    const handleMemoChange = (index: number, memo: string) => {
-        onChange(updateHeirMemo(heirs, index, memo))
-    }
-
-    const handleRelationshipChange = (index: number, relationship: string) => {
-        onChange(updateHeirRelationship(heirs, index, relationship))
-    }
-
     const handleResortByDateOfBirth = () => {
         onChange(sortHeirsByDateOfBirth(heirs))
     }
@@ -155,7 +168,7 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
 
     return (
         <div className="space-y-3">
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
                 {heirs.length > 1 && (
                     <Button type="button" variant="ghost" size="sm" onClick={handleResortByDateOfBirth} title="生年月日順に並びなおします">
                         <ArrowDownAZ className="h-3.5 w-3.5 mr-1" />生年月日順に並びなおす
@@ -166,7 +179,7 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
                         <Download className="h-3.5 w-3.5 mr-1" />CSV出力
                     </Button>
                 )}
-                <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddModal(true); setShowCreateForm(false); setSearchQuery("") }}>
+                <Button type="button" variant="outline" size="sm" onClick={openAddModal}>
                     <Plus className="h-3.5 w-3.5 mr-1" />相続人を追加
                 </Button>
             </div>
@@ -179,8 +192,6 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
                     dateOfDeath={dateOfDeath}
                     onEdit={openEditModal}
                     onRemove={handleRemove}
-                    onMemoChange={handleMemoChange}
-                    onRelationshipChange={handleRelationshipChange}
                 />
             ))}
 
@@ -189,13 +200,16 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
                     icon={UserPlus}
                     title="相続人が登録されていません"
                     description="「相続人を追加」ボタンで人物マスタから追加できます"
-                    action={{ label: "+ 追加", onClick: () => setShowAddModal(true) }}
+                    action={{ label: "+ 追加", onClick: openAddModal }}
                 />
             )}
 
             <HeirPersonEditModal
                 isOpen={editingIndex != null}
                 person={editPerson}
+                caseInfo={editCaseInfo}
+                deceasedName={deceasedName}
+                onCaseInfoChange={setEditCaseInfo}
                 isUpdating={updating}
                 isSearching={editSearching}
                 onClose={() => setEditingIndex(null)}
@@ -212,6 +226,11 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
                 searchQuery={searchQuery}
                 filteredPersons={filteredPersons}
                 newPerson={newPerson}
+                caseInfo={newCaseInfo}
+                deceasedName={deceasedName}
+                onCaseInfoChange={setNewCaseInfo}
+                selectedPerson={selectedPerson}
+                onSelectPerson={setSelectedPerson}
                 isCreating={creating}
                 isSearching={searching}
                 onClose={() => setShowAddModal(false)}

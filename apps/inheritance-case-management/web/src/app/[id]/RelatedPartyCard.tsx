@@ -22,23 +22,23 @@ export function RelatedPartyCard({ party, index, onEdit, onRemove, onMemoChange 
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-1">
                         <div className="min-w-0">
+                            {party.person.nameKana && (
+                                <div className="truncate text-xs text-muted-foreground">{party.person.nameKana}</div>
+                            )}
                             <div className="flex items-center gap-2">
                                 <span className="truncate text-sm font-medium">{party.person.name}</span>
                                 {party.person.profession && (
                                     <span className="inline-flex shrink-0 items-center rounded border border-border bg-muted/40 px-1.5 py-0 text-[11px] text-muted-foreground">{party.person.profession}</span>
                                 )}
                             </div>
-                            {party.person.nameKana && (
-                                <div className="truncate text-xs text-muted-foreground">{party.person.nameKana}</div>
-                            )}
                         </div>
-                        {party.person.phone && <span className="text-xs text-muted-foreground">{party.person.phone}</span>}
                     </div>
                     {(party.person.postalCode || address) && (
-                        <p className="text-xs text-muted-foreground truncate">
+                        <p className="overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">
                             {party.person.postalCode && `${formatPostalCodeForDisplay(party.person.postalCode)} `}{address}
                         </p>
                     )}
+                    {party.person.phone && <p className="mt-1 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground">{party.person.phone}</p>}
                     {party.person.memo && (
                         <p className="text-xs text-muted-foreground mt-0.5 truncate">{party.person.memo}</p>
                     )}

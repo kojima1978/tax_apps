@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react"
+import { useId, type Dispatch, type SetStateAction, type ReactNode } from "react"
 import { JpDateInput } from "@/components/ui/JpDateInput"
 import { Label } from "@/components/ui/Label"
 import { CasePersonForm } from "./CasePersonForm"
@@ -12,6 +12,7 @@ interface HeirPersonFormProps {
     onSearchPostalCode: () => void
     autoFocusName?: boolean
     memoLabel: string
+    caseFields?: ReactNode
 }
 
 export function HeirPersonForm({
@@ -22,7 +23,9 @@ export function HeirPersonForm({
     onSearchPostalCode,
     autoFocusName,
     memoLabel,
+    caseFields,
 }: HeirPersonFormProps) {
+    const birthDateId = useId()
     return (
         <CasePersonForm
             value={value}
@@ -32,10 +35,13 @@ export function HeirPersonForm({
             onSearchPostalCode={onSearchPostalCode}
             autoFocusName={autoFocusName}
             memoLabel={memoLabel}
+            grouped
+            betweenIdentityAndContact={caseFields}
             afterIdentityFields={(
                 <div className="space-y-1.5">
-                    <Label>生年月日</Label>
+                    <Label htmlFor={birthDateId}>生年月日</Label>
                     <JpDateInput
+                        id={birthDateId}
                         defaultEra="showa"
                         value={value.dateOfBirth}
                         onChange={(dateOfBirth) => onChange(person => ({ ...person, dateOfBirth }))}

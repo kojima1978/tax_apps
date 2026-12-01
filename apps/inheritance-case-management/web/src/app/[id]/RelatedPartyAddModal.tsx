@@ -104,10 +104,10 @@ export function RelatedPartyAddModal({
                                     >
                                         <div className="flex items-center gap-3">
                                             <div className="min-w-0">
-                                                <div className="truncate text-sm font-medium">{person.name}</div>
                                                 {person.nameKana && (
                                                     <div className="truncate text-xs text-muted-foreground">{person.nameKana}</div>
                                                 )}
+                                                <div className="truncate text-sm font-medium">{person.name}</div>
                                             </div>
                                             {person.phone && <span className="text-xs text-muted-foreground">{person.phone}</span>}
                                         </div>

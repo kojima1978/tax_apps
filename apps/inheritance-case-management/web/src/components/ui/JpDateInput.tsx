@@ -83,13 +83,13 @@ function WarekiDateFields({ value, onChange, id, className, disabled, defaultEra
                         setEraCode(v)
                         commitWareki(v, eraYear, month, day)
                     }}
-                    className="h-10 rounded-md border-2 border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-11 min-w-22 shrink-0 rounded-md border-2 border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                     {JAPANESE_ERAS.map(e => (
                         <option key={e.code} value={e.code}>{e.label}</option>
                     ))}
                 </select>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                 <Input
                     type="number"
                     min={1}
@@ -99,13 +99,13 @@ function WarekiDateFields({ value, onChange, id, className, disabled, defaultEra
                     disabled={disabled}
                     aria-invalid={error ? true : undefined}
                     onChange={(e) => { setEraYear(e.target.value); commitWareki(eraCode, e.target.value, month, day) }}
-                    className="w-16 text-center"
+                    className="jp-date-number w-16 shrink-0 px-2 text-center"
                     placeholder="年"
                     aria-label="和暦の年"
                 />
                 <span className="text-sm text-muted-foreground">年</span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                 <Input
                     type="number"
                     min={1}
@@ -114,13 +114,13 @@ function WarekiDateFields({ value, onChange, id, className, disabled, defaultEra
                     value={month}
                     disabled={disabled}
                     onChange={(e) => { setMonth(e.target.value); commitWareki(eraCode, eraYear, e.target.value, day) }}
-                    className="w-14 text-center"
+                    className="jp-date-number w-14 shrink-0 px-2 text-center"
                     placeholder="月"
                     aria-label="生年月日の月"
                 />
                 <span className="text-sm text-muted-foreground">月</span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                 <Input
                     type="number"
                     min={1}
@@ -129,7 +129,7 @@ function WarekiDateFields({ value, onChange, id, className, disabled, defaultEra
                     value={day}
                     disabled={disabled}
                     onChange={(e) => { setDay(e.target.value); commitWareki(eraCode, eraYear, month, e.target.value) }}
-                    className="w-14 text-center"
+                    className="jp-date-number w-14 shrink-0 px-2 text-center"
                     placeholder="日"
                     aria-label="生年月日の日"
                 />
