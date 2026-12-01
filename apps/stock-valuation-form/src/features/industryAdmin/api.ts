@@ -4,6 +4,18 @@ import type { IndustryLevel } from '@/data/industryDataset';
 
 const API_BASE = `${import.meta.env.BASE_URL}api`;
 
+export type { TransferMode, MasterField, TransferOptions, TransferPreview, TransferDiff, TransferResult } from '../../../server/industryTransferTypes';
+import type { TransferOptions, TransferPreview, TransferResult } from '../../../server/industryTransferTypes';
+
+export function previewIndustryTransfer(archive: unknown, options: TransferOptions) {
+  return send<{ preview: TransferPreview }>('POST', '/industry-transfer/preview', { archive, options });
+}
+export function applyIndustryTransfer(archive: unknown, options: TransferOptions, revision: string, confirmYear: string) {
+  return send<TransferResult>('POST', '/industry-transfer/apply', { archive, options, revision, confirmYear });
+}
+export function industryBackupUrl(id: string) { return `${API_BASE}/industry-transfer/backups/${encodeURIComponent(id)}`; }
+export function listIndustryBackups(year: number) { return load<{backups: string[]}>(`/industry-transfer/backups?year=${year}`); }
+
 interface ErrorBody {
   error?: string;
   detail?: { numbers?: number[] };
@@ -118,6 +130,7 @@ export interface YearArchive {
   eraYear: number;
   gregorianYear: number;
   categories: YearArchiveCategory[];
+  transferScope?: { kind: 'full' | 'partial'; months?: string[] };
 }
 
 export function fetchIndustryYearArchive(gregorianYear: number) {

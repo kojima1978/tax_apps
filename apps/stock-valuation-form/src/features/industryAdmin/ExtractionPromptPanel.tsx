@@ -45,8 +45,8 @@ export function ExtractionPromptPanel({ onOpenTransfer }: { onOpenTransfer: () =
         <li>「JSONで入出力」の「読み込み」でファイルを選び、プレビューを確認して登録します。</li>
       </ol>
       <p className="admin-note">
-        登録済みの年分では、JSONに含まれる月別株価だけを取り込み、同じ業種目・年月の値を上書きします。
-        B・C・Dと前年平均は更新されません。未登録の年分では基礎情報もまとめて登録します。
+        読み込みでは「未登録の月だけ追加」が標準です。訂正時は「指定月を上書き」、B・C・Dなどの訂正は
+        「基礎情報を更新」を選び、差分を確認して登録します。未登録の年分では基礎情報もまとめて登録します。
       </p>
       <div className="admin-prompt-actions">
         <button type="button" className="app-tool-btn admin-btn-primary" onClick={() => void copy()} disabled={copying || !!periodError}>

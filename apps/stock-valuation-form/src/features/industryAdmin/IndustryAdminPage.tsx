@@ -24,13 +24,13 @@ const PANELS: ReadonlyArray<{ id: PanelId; label: string; description: string }>
   {
     id: 'transfer',
     label: 'JSONで入出力',
-    description: '年分まるごとをJSONファイルに書き出し、別のPCや作り直した環境で読み込んで復元します。',
+    description: 'JSONの取込・書き出しを行います。登録前に、対象の年分と変更内容を確認できます。',
   },
 ];
 
 /**
  * 業種目データ管理画面。帳票とは別画面（`#industry-data`）で開く。
- * 削除は用意していない（誤操作の影響が大きいため、取り消しはバックアップからの復元で行う）。
+ * 年分だけを削除する操作は用意しない。JSONによる完全復元は差分確認と更新前バックアップを伴う。
  */
 export function IndustryAdminPage({ onClose, backLabel = '← 帳票に戻る' }: { onClose: () => void; backLabel?: string }) {
   const dataset = useIndustryDataset();
