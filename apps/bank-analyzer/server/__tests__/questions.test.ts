@@ -22,7 +22,7 @@ const tx = (over: Partial<DraftTx> = {}): DraftTx => ({
   isTransfer: false,
   ...over,
 });
-const ctx = { templates: DEFAULT_QUESTION_TEMPLATES, referenceDate: null as string | null, pairedIds: new Set<number>() };
+const ctx = { templates: DEFAULT_QUESTION_TEMPLATES, referenceDate: null as string | null, pairedIds: new Set<number>(), heirPairs: new Map<number, 'to_heir' | 'from_heir'>() };
 
 describe('口座の書き方', () => {
   it('口座番号は下4桁だけ。4桁以下はそのまま、空は空', () => {
@@ -78,6 +78,15 @@ describe('下書きの選び方', () => {
     expect(questionTemplateKey(tx({ amountOut: 1, category: '保険会社' }), ctx)).toBe('insurance');
     expect(questionTemplateKey(tx({ amountOut: 1, category: '贈与・教育費' }), ctx)).toBe('giftOut');
     expect(questionTemplateKey(tx({ amountIn: 1, category: '贈与・教育費' }), ctx)).toBe('deposit');
+  });
+
+  it('相続人の口座との移動は向きで文を選ぶ。贈与・教育費の分類や基準日より後より先', () => {
+    const heirPairs = new Map<number, 'to_heir' | 'from_heir'>([[1, 'to_heir'], [2, 'from_heir']]);
+    const c = { ...ctx, heirPairs, referenceDate: '2025-01-01', pairedIds: new Set([1, 2]) };
+    expect(questionTemplateKey(tx({ id: 1, amountOut: 1, category: '贈与・教育費' }), c)).toBe('toHeir');
+    expect(questionTemplateKey(tx({ id: 2, amountIn: 1 }), c)).toBe('fromHeir');
+    // 保険会社はそれより先
+    expect(questionTemplateKey(tx({ id: 1, amountOut: 1, category: '保険会社' }), c)).toBe('insurance');
   });
 
   it('文の中の {日付}・{金額}・{摘要} を取引の値に置き換える', () => {

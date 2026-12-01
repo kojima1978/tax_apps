@@ -25,12 +25,14 @@ import {
   isReplaceableField,
   setFlags,
   toggleFlag,
+  updateAccountHolder,
   updateMemo,
   updateTransaction,
   validateReplace,
 } from '../services/transactions.js';
 import { applyMemoDrafts, questionSheet } from '../services/questions.js';
 import { filterFromQuery } from '../filterQuery.js';
+import { HOLDER_ROLE_LABEL, validateHolder } from '../lib/holder.js';
 import { fail, ok, readBody, type CaseRouter } from './common.js';
 
 const TX_NOT_FOUND = '取引が見つかりません';
@@ -136,6 +138,22 @@ export function transactionRoutes(r: CaseRouter, db: PrismaClient) {
     return ok(c, {
       count: deleted.count,
       message: `口座: ${deleted.label} のデータ（${deleted.count}件）を削除しました。`,
+    });
+  });
+
+  // 口座の名義（被相続人／相続人と氏名）。相続人の口座は氏名が必須
+  r.put('/:caseId/accounts/:accountId/holder', async (c) => {
+    const accountId = parseId(c.req.param('accountId'));
+    if (accountId === null) return fail(c, '口座が見つかりません', 404);
+    const body = await readBody(c);
+    const v = validateHolder(body.holderRole, body.holder);
+    if (!v.ok) return fail(c, v.error);
+    const updated = await updateAccountHolder(db, c.get('caseId'), accountId, v.role, v.holder);
+    if (!updated) return fail(c, '口座が見つかりません', 404);
+    return ok(c, {
+      holderRole: v.role,
+      holder: v.holder,
+      message: `口座: ${updated.label} の名義を「${HOLDER_ROLE_LABEL[v.role]}${v.holder ? `　${v.holder}` : ''}」にしました。`,
     });
   });
 

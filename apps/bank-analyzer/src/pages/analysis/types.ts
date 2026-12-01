@@ -3,6 +3,7 @@
 // 集計の型（DB に依存しない lib/aggregate.ts）はそのまま使う
 
 import type { AccountSummary, AiGroup, AiSuggestion, TransferEndpoint, UnclassifiedGroup } from '../../../server/lib/aggregate';
+import type { HeirTransferSummary, TransferDirection } from '../../../server/lib/holder';
 import type { InheritanceReview } from '../../../server/lib/inheritanceReview';
 
 export const TABS = ['overview', 'all', 'unclassified', 'ai', 'transfers', 'cleanup', 'flagged'] as const;
@@ -103,8 +104,10 @@ export type TabData = {
     casePatterns: PatternItem[];
   };
   transfers: {
-    transferPairs: { source: TransferEndpoint; destination: TransferEndpoint; amountDiff: number }[];
+    transferPairs: { source: TransferEndpoint; destination: TransferEndpoint; amountDiff: number; direction: TransferDirection }[];
     transferSummary: { totalAmount: number; pairCount: number; unclassifiedCount: number };
+    // 相続人の口座が1つも無ければ null（向きの絞り込みも出さない）
+    heirTransfers: HeirTransferSummary | null;
   };
   cleanup: { duplicateTxs: (TxRow & { dupGroupIdx: 0 | 1 })[] };
   flagged: { flaggedTxs: TxRow[] };

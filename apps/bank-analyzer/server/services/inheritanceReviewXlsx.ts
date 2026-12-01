@@ -1,4 +1,4 @@
-// 相続税の検討（依頼22）を、カテゴリー別 Excel の末尾に3シートで足す。既存のシートには触らない。
+// 相続税の検討（依頼22）を、カテゴリー別 Excel の末尾に3シート（相続人の口座があれば4シート）で足す。既存のシートには触らない。
 // シートを作る口（名前の決まり・用紙の設定）は exports.ts から受け取る（循環 import を作らない）。
 
 import type ExcelJS from 'exceljs';
@@ -131,8 +131,34 @@ function outwardSheet(ws: ExcelJS.Worksheet, review: InheritanceReview) {
   );
 }
 
+function heirSheet(ws: ExcelJS.Worksheet, review: InheritanceReview) {
+  const h = review.heirs!;
+  const p = h.period;
+  head(ws, '相続人の口座への移動', [
+    ['相続開始日（基準日）', warekiFull(review.referenceDate)],
+    ['加算対象期間', p ? giftPeriodLabel(p) : '-'],
+    ['対象', '資金移動の組のうち、被相続人の口座と相続人の口座の間のもの。金額は被相続人の口座の側、暦年は相続人の口座の日付'],
+    ['相続人どうしの移動', `${h.betweenHeirs.count}件 ${h.betweenHeirs.total.toLocaleString('ja-JP')}円（集計に入れていません）`],
+  ]);
+  widths(ws, [20, 16, 8, 14, 8, 14, 14, 14, 14]);
+  const rows: (string | number | null)[][] = [];
+  for (const heir of h.heirs) {
+    for (const y of heir.years) rows.push([heir.holder, yearLabel(y.year), y.receivedCount, y.received, y.returnedCount, y.returned, y.net, y.inPeriod, y.afterStart]);
+    if (heir.years.length > 1) rows.push([`${heir.holder} 計`, null, heir.receivedCount, heir.received, heir.returnedCount, heir.returned, heir.net, heir.inPeriod, heir.afterStart]);
+  }
+  const t = h.total;
+  table(
+    ws,
+    ['相続人', '暦年', '受取件数', '受取', '戻し件数', '戻し', '差引', 'うち加算対象期間', 'うち相続開始後'],
+    rows,
+    [4, 6, 7, 8, 9],
+    ['全員の計', null, t.receivedCount, t.received, t.returnedCount, t.returned, t.net, t.inPeriod, t.afterStart],
+  );
+}
+
 export function addInheritanceReviewSheets(addSheet: AddSheet, review: InheritanceReview, largeThreshold: number) {
   giftSheet(addSheet('生前贈与の検討', TAB), review);
   withdrawalSheet(addSheet('相続開始直前の出金', TAB), review, largeThreshold);
   outwardSheet(addSheet('口座外への多額の移動', TAB), review);
+  if (review.heirs) heirSheet(addSheet('相続人の口座への移動', TAB), review);
 }

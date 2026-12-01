@@ -56,6 +56,7 @@ function loadScenario(name: string) {
     id: i + 1,
     accountNumber: a.account_number as string,
     holder: a.holder as string | null,
+    holderRole: 'decedent',
     bankName: a.bank_name as string | null,
     branchName: a.branch_name as string | null,
     accountType: a.account_type as string | null,

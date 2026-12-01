@@ -10,6 +10,7 @@ import ExcelJS from 'exceljs';
 import type { PrismaClient } from '@prisma/client';
 import { transferPairs, type TransactionFilter } from '../lib/aggregate.js';
 import { warekiFull } from '../lib/dates.js';
+import { transferDirection } from '../lib/holder.js';
 import { exportFileName } from '../lib/exportFileName.js';
 import {
   QUESTION_SHEET_COLUMNS,
@@ -32,8 +33,14 @@ import { getAppSettings, getQuestionTemplates } from './settings.js';
 // 案件の全取引から、下書きを決めるのに要るもの（資金移動の組・基準日・定型文）をそろえる
 export async function draftContext(db: PrismaClient, all: readonly ExportRow[], referenceDate: string | null): Promise<DraftContext> {
   const [settings, templates] = await Promise.all([getAppSettings(db), getQuestionTemplates(db)]);
-  const pairedIds = new Set(transferPairs(all, settings).flatMap((p) => [p.source.id, p.destination.id]));
-  return { templates, referenceDate, pairedIds };
+  const pairs = transferPairs(all, settings);
+  const pairedIds = new Set(pairs.flatMap((p) => [p.source.id, p.destination.id]));
+  const heirPairs = new Map<number, 'to_heir' | 'from_heir'>();
+  for (const p of pairs) {
+    const dir = transferDirection(p);
+    if (dir === 'to_heir' || dir === 'from_heir') for (const id of [p.source.id, p.destination.id]) heirPairs.set(id, dir);
+  }
+  return { templates, referenceDate, pairedIds, heirPairs };
 }
 
 // 「下書きを入れる」。渡された取引のうち、付箋付きでメモが空のものにだけ下書きを保存する。

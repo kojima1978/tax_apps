@@ -34,7 +34,8 @@ import { latestSummary } from './classificationHistory.js';
 import { draftQuestion, hasQuestion } from '../lib/questions.js';
 import { loadRows, type ExportRow } from './exports.js';
 import { draftContext } from './questions.js';
-import { buildInheritanceReview } from './inheritanceReview.js';
+import { buildHeirTransfers, buildInheritanceReview } from './inheritanceReview.js';
+import { holderRoleOf, transferDirection } from '../lib/holder.js';
 import { latestDeletionBackup } from './rangeDelete.js';
 import { getAppSettings, getCasePatterns, getClassifierSettings, getGlobalPatterns, patternList } from './settings.js';
 
@@ -127,6 +128,7 @@ async function overview(db: PrismaClient, caseId: bigint, txs: ExportRow[], refe
       id: toId(a.id),
       accountNumber: a.accountNumber,
       holder: a.holder,
+      holderRole: holderRoleOf(a.holderRole),
       bankName: a.bankName,
       branchName: a.branchName,
       accountType: a.accountType,
@@ -281,9 +283,12 @@ async function tabData(db: PrismaClient, caseId: bigint, q: DashboardQuery, txs:
       const pairs = transferPairs(ordered, settings, q.filter).map((p) => ({
         ...p,
         amountDiff: Math.abs(p.source.amount - p.destination.amount),
+        direction: transferDirection(p),
       }));
       return {
         transferPairs: pairs,
+        // 相続人の口座への移動（相続人の口座が無い案件は null。絞り込みによらず全件で数える）
+        heirTransfers: await buildHeirTransfers(db, txs, referenceDate),
         transferSummary: {
           totalAmount: pairs.reduce((n, p) => n + p.source.amount, 0),
           pairCount: pairs.length,

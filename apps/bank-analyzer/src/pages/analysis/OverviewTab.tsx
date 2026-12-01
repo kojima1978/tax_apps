@@ -15,6 +15,8 @@ import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api } from '../../lib/api';
 import { dateOrDash, num, warekiMonthShort, warekiShort } from '../../lib/format';
+import { HOLDER_ROLE_LABEL } from '../../../server/lib/holder';
+import { AccountHolderDialog } from './AccountHolderDialog';
 import { InheritanceReview } from './InheritanceReview';
 import { MonthlyChart } from './MonthlyChart';
 import type { DashboardSummary, OverviewData } from './types';
@@ -198,6 +200,8 @@ function AccountList({ caseId, accounts, onDeleted }: { caseId: number; accounts
   const { busy, run } = useAction();
   // 消す相手は口座の主キーで持つ（口座番号は案件の中でも重なりうる）
   const [target, setTarget] = useState<OverviewData['accountSummary'][number] | null>(null);
+  const [editing, setEditing] = useState<OverviewData['accountSummary'][number] | null>(null);
+  const heirCount = accounts.filter((a) => a.holderRole === 'heir').length;
 
   const remove = async () => {
     if (target === null) return;
@@ -213,6 +217,7 @@ function AccountList({ caseId, accounts, onDeleted }: { caseId: number; accounts
       <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
         登録口座一覧
         <span className="rounded bg-slate-500 px-2 py-0.5 text-xs font-normal text-white">{accounts.length}口座</span>
+        {heirCount > 0 && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-normal text-amber-800">うち相続人 {heirCount}口座</span>}
         <ChevronDown size={16} className="ml-auto transition-transform group-open:rotate-180" />
       </summary>
       <div className="relative mt-3 overflow-x-auto">
@@ -238,7 +243,21 @@ function AccountList({ caseId, accounts, onDeleted }: { caseId: number; accounts
                 <td>{a.branchName || '－'}</td>
                 <td className="font-semibold">{a.accountNumber}</td>
                 <td>{a.accountType || '－'}</td>
-                <td>{a.holder || '－'}</td>
+                <td>
+                  <span className="flex items-center gap-1.5">
+                    {a.holderRole === 'heir' && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">{HOLDER_ROLE_LABEL.heir}</span>}
+                    <span>{a.holder || '－'}</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm ml-auto"
+                      aria-label={`口座 ${accountLabel(a)} の名義を直す`}
+                      title="名義（被相続人／相続人）を直す"
+                      onClick={() => setEditing(a)}
+                    >
+                      <Pencil size={14} />
+                    </button>
+                  </span>
+                </td>
                 <td className="text-right tabular-nums">{num(a.count)}件</td>
                 <td>{dateOrDash(a.lastDate)}</td>
                 <td className="text-right">
@@ -257,6 +276,12 @@ function AccountList({ caseId, accounts, onDeleted }: { caseId: number; accounts
           </tbody>
         </table>
       </div>
+      {heirCount === 0 && (
+        <p className="mt-2 text-xs text-slate-500">
+          相続人の通帳も取り込んだときは、その口座の名義を「相続人」にすると、資金移動を相続人ごとに集計します（鉛筆のボタン）。
+        </p>
+      )}
+      <AccountHolderDialog caseId={caseId} account={editing} accounts={accounts} onClose={() => setEditing(null)} onSaved={onDeleted} />
       <ConfirmDialog open={target !== null} onClose={() => setTarget(null)} onConfirm={remove} title="口座データの削除" confirmLabel="削除" danger busy={busy !== null}>
         口座「{target ? accountLabel(target) : ''}」の取引を全て削除しますか？この操作は取り消せません。
       </ConfirmDialog>

@@ -14,6 +14,7 @@ import {
   type AccountIdentityFields,
 } from '../lib/accountIdentity.js';
 import { UNCATEGORIZED } from '../lib/categories.js';
+import type { HolderRole } from '../lib/holder.js';
 import { normalizeText } from '../lib/text.js';
 import { toDateString, toId } from '../json.js';
 import { optionalText, parseAmountValue, parseDateValue } from '../input.js';
@@ -86,6 +87,8 @@ async function mergeAccounts(tx: Tx, source: Account, target: Account): Promise<
     if (target[key] === null && source[key] !== null) fill[key] = source[key];
   }
   if (source.hasAccruedInterest && !target.hasAccruedInterest) fill.hasAccruedInterest = true;
+  // 名義も「空の欄を埋める」と同じ考え方: 合流先に氏名が無く、合流元が相続人の口座なら、区分ごと引き継ぐ
+  if (!target.holder && source.holder && source.holderRole === 'heir' && target.holderRole === 'decedent') fill.holderRole = 'heir';
   const asObject = (v: Prisma.JsonValue) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const targetYears = asObject(target.passbookYears);
   const mergedYears = { ...asObject(source.passbookYears), ...targetYears };
@@ -371,6 +374,20 @@ export async function deleteAccountTransactions(
     await tx.account.delete({ where: { id: account.id } });
     return { count, label: accountLabel(account) };
   });
+}
+
+// 口座の名義（区分と氏名）を書く。値は routes 側で validateHolder を通したもの
+export async function updateAccountHolder(
+  db: PrismaClient,
+  caseId: bigint,
+  accountId: bigint,
+  holderRole: HolderRole,
+  holder: string | null,
+): Promise<{ label: string } | null> {
+  const { count } = await db.account.updateMany({ where: { id: accountId, caseId }, data: { holderRole, holder } });
+  if (count === 0) return null;
+  const account = await db.account.findUniqueOrThrow({ where: { id: accountId } });
+  return { label: accountLabel(account) };
 }
 
 export async function deleteDuplicates(db: PrismaClient, caseId: bigint, ids: bigint[]): Promise<number> {

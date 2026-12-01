@@ -24,6 +24,7 @@ import {
   type MatchType,
 } from './classify.js';
 import { descriptionKey, matchesAllKeywords, splitKeywords } from './text.js';
+import { filterByDirection, type HolderRole, type TransferDirection } from './holder.js';
 
 export type AnalysisTx = {
   id: number;
@@ -42,12 +43,16 @@ export type AnalysisTx = {
   bankName: string | null;
   branchName: string | null;
   accountNumber: string | null;
+  // 口座の名義（相続人の口座との資金移動を分けるのに使う）。無ければ被相続人の口座として扱う
+  holderRole?: HolderRole;
+  holder?: string | null;
 };
 
 export type AnalysisAccount = {
   id: number;
   accountNumber: string;
   holder: string | null;
+  holderRole: HolderRole;
   bankName: string | null;
   branchName: string | null;
   accountType: string | null;
@@ -150,6 +155,7 @@ export type TransactionFilter = {
   // 資金移動の一覧だけに効く
   transferCategory?: readonly string[];
   transferCategoryMode?: 'include' | 'exclude';
+  transferDirection?: readonly TransferDirection[];
 };
 
 // 取込の結果の「人が見る所」の件数と同じ判定（lib/import/summary.ts と揃える）
@@ -256,6 +262,8 @@ export type TransferEndpoint = {
   amount: number;
   description: string | null;
   category: string;
+  holderRole: HolderRole;
+  holder: string | null;
 };
 
 export type TransferPair = { source: TransferEndpoint; destination: TransferEndpoint };
@@ -269,6 +277,8 @@ const endpoint = (t: AnalysisTx, amount: number): TransferEndpoint => ({
   amount,
   description: t.description,
   category: t.category,
+  holderRole: t.holderRole ?? 'decedent',
+  holder: t.holder ?? null,
 });
 
 // 出金ごとに相手の入金を並べる。保存してある印ではなく、表示のたびに案件の全取引で判定し直す
@@ -281,7 +291,7 @@ const endpoint = (t: AnalysisTx, amount: number): TransferEndpoint => ({
 export function transferPairs(
   txs: readonly AnalysisTx[],
   settings: Pick<AnalysisSettings, 'transferTolerance' | 'transferDaysWindow' | 'transferDateMode'>,
-  f: Pick<TransactionFilter, 'transferCategory' | 'transferCategoryMode' | 'keyword' | 'sort'> = {},
+  f: Pick<TransactionFilter, 'transferCategory' | 'transferCategoryMode' | 'transferDirection' | 'keyword' | 'sort'> = {},
 ): TransferPair[] {
   const dated = txs.filter((t) => t.date !== null).sort(byKeys((t) => t.date, (t) => t.id));
   const matches = new Map(
@@ -305,6 +315,8 @@ export function transferPairs(
       const dest = byId.get(matches.get(out.id)!)!;
       return { source: endpoint(out, out.amountOut), destination: endpoint(dest, dest.amountIn) };
     });
+
+  if (f.transferDirection?.length) pairs = filterByDirection(pairs, f.transferDirection);
 
   const cats = f.transferCategory ?? [];
   if (cats.length) {

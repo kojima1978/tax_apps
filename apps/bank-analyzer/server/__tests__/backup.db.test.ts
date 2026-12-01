@@ -120,6 +120,48 @@ describe('読み込み', () => {
     expect(second.json.name).toBe('ZZQ架空商会_復元2');
   });
 
+  it('口座の名義の区分（相続人と氏名）も書き出して読み戻す。区分の無い古いファイルは被相続人', async () => {
+    const { caseId } = await seedFull();
+    await db().account.updateMany({ where: { caseId, accountNumber: '9999999' }, data: { holderRole: 'heir', holder: '架空　花子' } });
+    const exported = (await exportJson(caseId)).json;
+    expect(exported.accounts.map((a: Json) => [a.account_number, a.holder_role])).toEqual([
+      ['9999999', 'heir'],
+      ['1234567', 'decedent'],
+    ]);
+
+    const res = await importJson(exported);
+    const restored = (await casesNamed(res.json.name))[0]!;
+    const accounts = await db().account.findMany({ where: { caseId: restored.id }, orderBy: { accountNumber: 'asc' } });
+    expect(accounts.map((a) => [a.accountNumber, a.holderRole, a.holder])).toEqual([
+      ['1234567', 'decedent', '架空 太郎'],
+      ['9999999', 'heir', '架空　花子'],
+    ]);
+
+    // 以前の書き出し（holder_role が無い）は被相続人として戻す
+    const old = { ...exported, case: { ...exported.case, name: 'ZZQ架空旧形式' }, accounts: exported.accounts.map(({ holder_role: _r, ...a }: Json) => a) };
+    old.accounts[0].holder = '架空　花子';
+    await importJson(old);
+    const oldCase = (await casesNamed('ZZQ架空旧形式'))[0]!;
+    expect(new Set((await db().account.findMany({ where: { caseId: oldCase.id } })).map((a) => a.holderRole))).toEqual(new Set(['decedent']));
+  });
+
+  it('名義の区分が読めない・相続人なのに氏名が無い口座は弾き、案件も作らない', async () => {
+    const { caseId } = await seedFull();
+    const exported = (await exportJson(caseId)).json;
+    const withAccount = (patch: Json, name: string) => ({
+      ...exported,
+      case: { ...exported.case, name },
+      accounts: exported.accounts.map((a: Json, i: number) => (i === 0 ? { ...a, ...patch } : a)),
+    });
+    const bad = await importJson(withAccount({ holder_role: 'xxx' }, 'ZZQ架空区分違い'));
+    expect(bad.status).toBe(400);
+    expect(bad.json.error).toContain('名義の区分が正しくありません');
+    const noName = await importJson(withAccount({ holder_role: 'heir', holder: '' }, 'ZZQ架空氏名なし'));
+    expect(noName.status).toBe(400);
+    expect(noName.json.error).toContain('相続人の口座に名義人の氏名がありません');
+    expect([...(await casesNamed('ZZQ架空区分違い')), ...(await casesNamed('ZZQ架空氏名なし'))]).toHaveLength(0);
+  });
+
   it('Django 版の 1.0（口座一覧・設定なし）も読む。名前が無ければ「インポート案件」', async () => {
     const res = await importJson({
       version: '1.0',

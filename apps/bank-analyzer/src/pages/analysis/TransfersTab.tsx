@@ -10,10 +10,13 @@
 // - 相手の入金が無い組の表示は消した。判定で組んだものだけを並べるので相手は必ずある（段階4）
 // - CSV は取込時の印（is_transfer）で選んでいて、画面に出ている組と食い違っていた。
 //   画面と同じ判定・絞り込み・並びで書き出す（services/exports.ts）
+//
+// 相続人の口座があるとき（口座の名義で「相続人」を選んだとき）は、向き（被相続人 → 相続人 など）の
+// 絞り込みと、相続人ごと×暦年の集計表（HeirTransfers.tsx）を出す。集計表は絞り込みに関係なく全件の数字
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, ArrowRight, CheckCheck, CircleHelp, Download, Filter, Search, Wallet, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, CheckCheck, CircleHelp, Download, Filter, Search, Users, Wallet, X } from 'lucide-react';
 import { ConfirmDialog } from '../../components/Dialog';
 import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
@@ -22,6 +25,8 @@ import { api, errorMessage } from '../../lib/api';
 import { num, warekiShort } from '../../lib/format';
 import type { TransferEndpoint } from '../../../server/lib/aggregate';
 import { TRANSFER_CATEGORY } from '../../../server/lib/categories';
+import { TRANSFER_DIRECTIONS, TRANSFER_DIRECTION_LABEL, type TransferDirection } from '../../../server/lib/holder';
+import { HeirTransferTable } from './HeirTransfers';
 import { CheckList } from './FilterPanel';
 import { CategoryCell, SaveState, SortHeader } from './tableParts';
 import type { DashboardSummary, TabData } from './types';
@@ -31,6 +36,8 @@ type Pair = TabData['transfers']['transferPairs'][number];
 
 const RELOAD_DELAY_MS = 800;
 const FILTER_KEYS = ['keyword', 'transfer_category', 'transfer_category_mode'] as const;
+// 向きはチップで切り替えるので、上の検索フォームの「適用」「クリア」では消さない
+const DIRECTION_KEY = 'transfer_direction';
 
 export function TransfersTab({ dash, reload }: Props) {
   const caseId = dash.case.id;
@@ -112,7 +119,10 @@ export function TransfersTab({ dash, reload }: Props) {
     reload();
   };
 
-  const filtered = FILTER_KEYS.some((k) => params.getAll(k).some((v) => v && !(k === 'transfer_category_mode' && v === 'include')));
+  const filtered =
+    FILTER_KEYS.some((k) => params.getAll(k).some((v) => v && !(k === 'transfer_category_mode' && v === 'include'))) ||
+    params.getAll(DIRECTION_KEY).some(Boolean);
+  const heirs = dash.heirTransfers;
 
   return (
     <div className="space-y-4">
@@ -134,7 +144,18 @@ export function TransfersTab({ dash, reload }: Props) {
         ))}
       </div>
 
+      {heirs && (
+        <section className="card p-4" aria-labelledby="heirTransfersHeading">
+          <h2 id="heirTransfersHeading" className="mb-2 flex items-center gap-1 font-bold">
+            <Users size={16} aria-hidden="true" />
+            相続人の口座への移動
+          </h2>
+          <HeirTransferTable summary={heirs} />
+        </section>
+      )}
+
       <TransferFilter categories={categories} params={params} setParams={setParams} />
+      {heirs && <DirectionChips params={params} setParams={setParams} />}
 
       <div className="card p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -233,8 +254,38 @@ export function TransfersTab({ dash, reload }: Props) {
 // CSV は画面と同じ絞り込み・並びで書き出す
 function csvParams(params: URLSearchParams): URLSearchParams {
   const q = new URLSearchParams();
-  for (const k of [...FILTER_KEYS, 'sort'] as const) for (const v of params.getAll(k)) if (v) q.append(k, v);
+  for (const k of [...FILTER_KEYS, DIRECTION_KEY, 'sort'] as const) for (const v of params.getAll(k)) if (v) q.append(k, v);
   return q;
+}
+
+// 向きの絞り込み（複数選べる。何も選ばなければ全部）。相続人の口座があるときだけ出す
+function DirectionChips({ params, setParams }: { params: URLSearchParams; setParams: ReturnType<typeof useSearchParams>[1] }) {
+  const selected = params.getAll(DIRECTION_KEY).filter((v): v is TransferDirection => (TRANSFER_DIRECTIONS as readonly string[]).includes(v));
+  const toggle = (d: TransferDirection) => {
+    const q = new URLSearchParams(params);
+    q.delete(DIRECTION_KEY);
+    const next = selected.includes(d) ? selected.filter((x) => x !== d) : [...selected, d];
+    for (const x of TRANSFER_DIRECTIONS) if (next.includes(x)) q.append(DIRECTION_KEY, x);
+    setParams(q);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="資金移動の向き">
+      <span className="text-xs text-slate-500">向き:</span>
+      {TRANSFER_DIRECTIONS.map((d) => {
+        const on = selected.includes(d);
+        return (
+          <button key={d} type="button" className={`btn btn-sm ${on ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={on} onClick={() => toggle(d)}>
+            {TRANSFER_DIRECTION_LABEL[d]}
+          </button>
+        );
+      })}
+      {selected.length > 0 && (
+        <button type="button" className="text-xs text-blue-700 underline" onClick={() => { const q = new URLSearchParams(params); q.delete(DIRECTION_KEY); setParams(q); }}>
+          向きの絞り込みを外す
+        </button>
+      )}
+    </div>
+  );
 }
 
 function EndpointCells({
@@ -258,6 +309,13 @@ function EndpointCells({
     <>
       <td className="whitespace-nowrap">{warekiShort(e.date)}</td>
       <td className="text-xs">
+        {e.holderRole === 'heir' && (
+          // 列が狭いので、印と氏名は別の行に置いてそれぞれ途中で折り返さない
+          <div className="mb-0.5">
+            <span className="inline-block rounded bg-amber-100 px-1.5 whitespace-nowrap text-amber-800">相続人</span>
+            <div className="font-medium whitespace-nowrap">{e.holder}</div>
+          </div>
+        )}
         <div>{[e.bankName, e.branchName].filter(Boolean).join(' ') || '-'}</div>
         <div className="text-slate-500">{e.accountNumber}</div>
       </td>

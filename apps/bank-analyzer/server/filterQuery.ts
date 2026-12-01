@@ -2,6 +2,7 @@
 // build_filter_state）。値の解釈（金額の読み取りなど）は lib/aggregate.ts の filterTransactions に任せる。
 
 import { TRANSACTION_MARKS, type TransactionFilter } from './lib/aggregate.js';
+import { TRANSFER_DIRECTIONS, type TransferDirection } from './lib/holder.js';
 
 // 取引の ID（正の整数）。読めなければ条件なし
 const idValue = (value: string | null): number | null => (value && /^\d{1,15}$/.test(value) ? Number(value) : null);
@@ -34,6 +35,8 @@ export function filterFromQuery(q: URLSearchParams, { includeTabFilters = false 
   if (includeTabFilters) {
     filter.transferCategory = list('transfer_category');
     filter.transferCategoryMode = pick(q.get('transfer_category_mode'), ['include', 'exclude'], 'include');
+    // 向き（被相続人 → 相続人 など）。読めない値は捨てる
+    filter.transferDirection = q.getAll('transfer_direction').filter((v): v is TransferDirection => (TRANSFER_DIRECTIONS as readonly string[]).includes(v));
   }
   return filter;
 }

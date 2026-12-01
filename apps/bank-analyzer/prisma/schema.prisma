@@ -57,7 +57,10 @@ model Account {
   bankName           String  @default("") @map("bank_name") @db.VarChar(255)
   branchName         String  @default("") @map("branch_name") @db.VarChar(255)
   accountType        String? @map("account_type") @db.VarChar(50)
+  /// 名義人の氏名（相続人の口座は必須。DB の CHECK で縛る）
   holder             String? @db.VarChar(255)
+  /// 名義の区分: 'decedent'（被相続人）/ 'heir'（相続人）。値は CHECK で縛る（server/lib/holder.ts）
+  holderRole         String  @default("decedent") @map("holder_role") @db.VarChar(20)
   passbookBalance    Int?    @map("passbook_balance")
   certificateBalance Int?    @map("certificate_balance")
   hasAccruedInterest Boolean @default(false) @map("has_accrued_interest")

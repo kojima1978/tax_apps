@@ -13,6 +13,7 @@
 import { GIFT_CATEGORY } from './categories.js';
 import { toIsoDate, warekiFull } from './dates.js';
 import { descriptionKey, matchesAllKeywords, normalizeText } from './text.js';
+import { heirTransferSummary, type HeirTransferSummary, type HolderRole } from './holder.js';
 
 // ---------------------------------------------------------------------------
 // 生前贈与加算の対象期間（相続税法19条・令和5年度改正。国税庁タックスアンサー No.4161）
@@ -112,6 +113,8 @@ export type ReviewTx = {
   amountIn: number;
   category: string;
   isFlagged: boolean;
+  // 口座の名義。相続人の口座の取引は 1〜3 の対象から外す（無ければ被相続人の口座）
+  holderRole?: HolderRole;
 };
 
 export type ReviewRow = {
@@ -375,18 +378,32 @@ export type InheritanceReview = {
   gift: GiftReview;
   withdrawal: WithdrawalReview;
   outward: OutwardReview;
+  // 4. 相続人の口座への移動（相続人の口座が無い案件は null）
+  heirs: HeirTransferSummary | null;
 };
 
+type HeirPair = Parameters<typeof heirTransferSummary>[0][number];
+
+// 相続人の口座の取引が1件でもあれば、相続人ごとの集計を作る
+export function heirReview(txs: readonly Pick<ReviewTx, 'holderRole'>[], pairs: readonly HeirPair[], referenceDate: string | null): HeirTransferSummary | null {
+  if (!txs.some((t) => t.holderRole === 'heir')) return null;
+  return heirTransferSummary(pairs, referenceDate, referenceDate ? giftAdditionPeriod(referenceDate) : null);
+}
+
+// 1〜3 は被相続人の財産の動きなので、被相続人の口座の取引だけで作る（相続人の口座の引出し・振込は
+// 被相続人の出金ではない）。pairedIds は全口座の組から作るので、相続人の口座への振込は 3 に出ない
 export function inheritanceReview(
   txs: readonly ReviewTx[],
   referenceDate: string,
-  opts: { preDeathMonths: number; largeThreshold: number; pairedIds: ReadonlySet<number> },
+  opts: { preDeathMonths: number; largeThreshold: number; pairedIds: ReadonlySet<number>; pairs?: readonly HeirPair[] },
 ): InheritanceReview {
+  const own = txs.filter((t) => (t.holderRole ?? 'decedent') === 'decedent');
   return {
     referenceDate,
-    gift: giftReview(txs, referenceDate),
-    withdrawal: withdrawalReview(txs, referenceDate, opts.preDeathMonths, opts.largeThreshold),
-    outward: outwardReview(txs, referenceDate, opts.largeThreshold, opts.pairedIds),
+    gift: giftReview(own, referenceDate),
+    withdrawal: withdrawalReview(own, referenceDate, opts.preDeathMonths, opts.largeThreshold),
+    outward: outwardReview(own, referenceDate, opts.largeThreshold, opts.pairedIds),
+    heirs: heirReview(txs, opts.pairs ?? [], referenceDate),
   };
 }
 

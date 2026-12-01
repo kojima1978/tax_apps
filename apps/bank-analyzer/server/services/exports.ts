@@ -35,6 +35,7 @@ import { toDateString, toId } from '../json.js';
 import { getAppSettings } from './settings.js';
 import { buildInheritanceReview } from './inheritanceReview.js';
 import { addInheritanceReviewSheets } from './inheritanceReviewXlsx.js';
+import { holderLabel, holderRoleOf, type HolderRole } from '../lib/holder.js';
 
 // ---------------------------------------------------------------------------
 // 読み出し
@@ -57,6 +58,8 @@ export type ExportRow = {
   isFlagged: boolean;
   isLarge: boolean;
   isTransfer: boolean;
+  holderRole: HolderRole;
+  holder: string | null;
 };
 
 // 案件の取引を日付 → id の順で（日付の無いものは最後）
@@ -83,6 +86,8 @@ export async function loadRows(db: PrismaClient, caseId: bigint): Promise<Export
     isFlagged: t.isFlagged,
     isLarge: t.isLarge,
     isTransfer: t.isTransfer,
+    holderRole: holderRoleOf(t.account?.holderRole),
+    holder: t.account?.holder ?? null,
   }));
 }
 
@@ -109,12 +114,17 @@ const COLUMNS = {
   balance: { label: '残高', value: (r) => r.balance, amount: true },
   category: { label: '分類', value: (r) => r.category },
   memo: { label: 'メモ', value: (r) => r.memo },
+  // 相続人の口座がある案件だけ（口座番号の後ろ）。無い案件の CSV は列を足す前と同じ形のまま
+  holder: { label: '名義', value: (r) => holderLabel(r.holderRole, r.holder) },
 } satisfies Record<string, Column>;
 
-function columns({ memo = false, balance = true } = {}): Column[] {
-  const { memo: memoColumn, balance: balanceColumn, ...rest } = COLUMNS;
+const hasHeirAccount = (rows: readonly ExportRow[]) => rows.some((r) => r.holderRole === 'heir');
+
+function columns({ memo = false, balance = true, holder = false } = {}): Column[] {
+  const { memo: memoColumn, balance: balanceColumn, holder: holderColumn, ...rest } = COLUMNS;
   const list: Column[] = Object.values(rest);
   if (balance) list.splice(list.indexOf(COLUMNS.amountIn) + 1, 0, balanceColumn);
+  if (holder) list.splice(list.indexOf(COLUMNS.accountNumber) + 1, 0, holderColumn);
   if (memo) list.push(memoColumn);
   return list;
 }
@@ -170,7 +180,7 @@ export async function exportCsv(db: PrismaClient, caseId: bigint, type: CsvType,
         : all.filter(spec.select);
   if (rows.length === 0) return { ok: false, error: NO_MATCH };
   const filename = exportFileName([await caseName(db, caseId), spec.suffix], 'csv');
-  return { ok: true, file: buildCsv(rows, columns({ memo: spec.memo }), filename) };
+  return { ok: true, file: buildCsv(rows, columns({ memo: spec.memo, holder: hasHeirAccount(all) }), filename) };
 }
 
 // 質問候補タブと同じ: 摘要のキーワード（すべて含む）と並び（お客様への確認事項の書面も同じ並び）
@@ -211,7 +221,7 @@ export async function exportFilteredCsv(db: PrismaClient, caseId: bigint, filter
   const rows = filterTransactions(await loadRows(db, caseId), filter);
   if (rows.length === 0) return { ok: false, error: NO_DATA };
   const filename = exportFileName([await caseName(db, caseId), filteredSubject(filter)], 'csv');
-  return { ok: true, file: buildCsv(rows, columns({ memo: true }), filename) };
+  return { ok: true, file: buildCsv(rows, columns({ memo: true, holder: hasHeirAccount(rows) }), filename) };
 }
 
 // ---------------------------------------------------------------------------
@@ -256,6 +266,7 @@ export async function exportSheetCsv(db: PrismaClient, caseId: bigint, filter: T
     { label: '日付', value: (r) => r.date },
     { label: '曜日', value: (r) => weekdayOf(r.date) },
     { label: '口座', value: (r) => [r.bankName, r.branchName, r.accountType, r.accountNumber].filter(Boolean).join(' ') || null },
+    ...(hasHeirAccount(all) ? [COLUMNS.holder] : []),
     COLUMNS.description,
     COLUMNS.amountOut,
     COLUMNS.amountIn,
@@ -347,14 +358,15 @@ export async function exportCategoryXlsx(db: PrismaClient, caseId: bigint): Prom
 
   const wb = new ExcelJS.Workbook();
   const used = new Set(['history']);
-  const cols = columns({ balance: false });
+  const holder = hasHeirAccount(rows);
+  const cols = columns({ balance: false, holder });
   for (const category of sortCategories(rows.map((r) => r.category))) {
     addTransactionSheet(wb, used, category, rows.filter((r) => r.category === category), cols);
   }
   const large = rows.filter((r) => r.amountOut >= threshold || r.amountIn >= threshold);
   if (large.length) addTransactionSheet(wb, used, largeAmountLabel(threshold), large, cols, 'DC3545');
   const flagged = rows.filter((r) => r.isFlagged);
-  if (flagged.length) addTransactionSheet(wb, used, '付箋付き', flagged, columns({ memo: true, balance: false }), 'FF8C00');
+  if (flagged.length) addTransactionSheet(wb, used, '付箋付き', flagged, columns({ memo: true, balance: false, holder }), 'FF8C00');
 
   // 基準日のある案件だけ、相続税の検討（概要タブと同じ集計）を末尾に足す
   const c = await db.case.findUniqueOrThrow({ where: { id: caseId }, select: { name: true, referenceDate: true } });

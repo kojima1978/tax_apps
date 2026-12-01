@@ -62,6 +62,8 @@ export const QUESTION_TEMPLATE_FIELDS = [
   { key: 'afterReferenceOut', label: '基準日以後の出金', help: '基準日（相続開始日）の当日とその後の出金' },
   { key: 'transferOut', label: '資金移動の出金（相手が見つからない）', help: '分類が「通帳間移動」か振替の印があるのに、取り込んだ口座の中に入金側が無い出金' },
   { key: 'transferIn', label: '資金移動の入金（相手が見つからない）', help: '同じく、出金側が無い入金' },
+  { key: 'toHeir', label: '被相続人の口座から相続人の口座への移動', help: '資金移動の組のうち、名義が相続人の口座へ入ったもの（出金・入金のどちら側でも）' },
+  { key: 'fromHeir', label: '相続人の口座から被相続人の口座への移動', help: '同じく、相続人の口座から被相続人の口座へ戻ったもの' },
   { key: 'giftOut', label: `「${GIFT_CATEGORY}」の出金`, help: `分類が「${GIFT_CATEGORY}」の出金` },
   { key: 'insurance', label: '「保険会社」の取引', help: '分類が「保険会社」の出金・入金' },
 ] as const;
@@ -75,6 +77,8 @@ export const DEFAULT_QUESTION_TEMPLATES: QuestionTemplates = {
   afterReferenceOut: '相続開始後のお引き出しです。使いみち（葬儀費用・医療費のお支払いなど）をお教えください。',
   transferOut: 'お預け替え・お振込みと思われます。移動先（金融機関・支店・口座の名義）をお教えください。',
   transferIn: 'ほかの口座からのお預け替えと思われます。移動元（金融機関・支店・口座の名義）をお教えください。',
+  toHeir: '相続人の方の口座へのお振込み・お預け替えです。目的（贈与・お貸付け・お預かりなど）と、その後の使いみちをお教えください。',
+  fromHeir: '相続人の方の口座からのご入金です。内容（お貸付けのご返済・お預かり金のお戻しなど）をお教えください。',
   giftOut: 'このお振込みの相手の方（ご関係）と、お振込みの理由をお教えください。',
   insurance: 'この保険のご契約の内容（契約者・被保険者・受取人）をお教えください。保険証券があればご用意ください。',
 };
@@ -113,13 +117,18 @@ export type DraftContext = {
   referenceDate: string | null;
   // 資金移動の組になった取引（画面の資金移動タブと同じ判定）
   pairedIds: ReadonlySet<number>;
+  // 被相続人の口座と相続人の口座の間の組（両側の取引 id → 向き）
+  heirPairs: ReadonlyMap<number, 'to_heir' | 'from_heir'>;
 };
 
 // どの定型文を使うか。上から順に当てる
-export function questionTemplateKey(t: DraftTx, ctx: Pick<DraftContext, 'referenceDate' | 'pairedIds'>): QuestionTemplateKey {
+export function questionTemplateKey(t: DraftTx, ctx: Pick<DraftContext, 'referenceDate' | 'pairedIds' | 'heirPairs'>): QuestionTemplateKey {
   // 出金と入金の両方が入った行は出金として扱う（通帳の訂正行など。まれ）
   const out = t.amountOut > 0 || t.amountIn === 0;
   if (t.category === INSURANCE_CATEGORY) return 'insurance';
+  // 相続人の口座との移動は、分類が「贈与・教育費」でもこちら（相手が分かっているので目的を尋ねる）
+  const heir = ctx.heirPairs.get(t.id);
+  if (heir) return heir === 'to_heir' ? 'toHeir' : 'fromHeir';
   if (out && t.category === GIFT_CATEGORY) return 'giftOut';
   if ((t.category === TRANSFER_CATEGORY || t.isTransfer) && !ctx.pairedIds.has(t.id)) return out ? 'transferOut' : 'transferIn';
   if (out && ctx.referenceDate && t.date && t.date >= ctx.referenceDate) return 'afterReferenceOut';

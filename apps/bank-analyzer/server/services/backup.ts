@@ -13,6 +13,7 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { UNCATEGORIZED } from '../lib/categories.js';
+import { holderRoleOf, isHolderRole } from '../lib/holder.js';
 import { normalizeText } from '../lib/text.js';
 import { isRecord, optionalText, parseAmountValue, parseDateValue, type Parsed } from '../input.js';
 import { toDateString, toId } from '../json.js';
@@ -75,6 +76,8 @@ export async function exportCaseJson(
         branch_name: a.branchName,
         account_type: a.accountType,
         holder: a.holder,
+        // 名義の区分（被相続人／相続人）。読む側は無ければ被相続人として受ける
+        holder_role: a.holderRole,
         passbook_balance: a.passbookBalance,
         certificate_balance: a.certificateBalance,
         has_accrued_interest: a.hasAccruedInterest,
@@ -233,7 +236,11 @@ function parseAccountInventory(v: Record<string, unknown>): Parsed<AccountInvent
   if (!certificate.ok) return certificate;
   const printOrder = parseAmountValue(v.print_order, '印刷順', null);
   if (!printOrder.ok) return printOrder;
-  const data: Prisma.AccountUpdateInput = { hasAccruedInterest: v.has_accrued_interest === true };
+  // 名義の区分。無い（以前の書き出し・Django 版）ときは被相続人。相続人なのに氏名が無いものは弾く（DB の CHECK と同じ条件）
+  if (v.holder_role !== undefined && v.holder_role !== null && !isHolderRole(v.holder_role)) return failed('名義の区分が正しくありません');
+  const holderRole = holderRoleOf(v.holder_role);
+  if (holderRole === 'heir' && !key.value.holder?.trim()) return failed('相続人の口座に名義人の氏名がありません');
+  const data: Prisma.AccountUpdateInput = { hasAccruedInterest: v.has_accrued_interest === true, holderRole };
   if (passbook.value !== null) data.passbookBalance = passbook.value;
   if (certificate.value !== null) data.certificateBalance = certificate.value;
   if (isRecord(v.passbook_years) && Object.keys(v.passbook_years).length > 0) {

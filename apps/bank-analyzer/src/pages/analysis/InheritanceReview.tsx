@@ -1,5 +1,7 @@
-// 概要タブの「相続税の検討」（依頼22）。基準日（相続開始日）から、申告の検討に使う3つの表を出す。
-// 数字はサーバーの lib/inheritanceReview.ts が作る（カテゴリー別 Excel の3シートと同じ数字）。
+// 概要タブの「相続税の検討」（依頼22）。基準日（相続開始日）から、申告の検討に使う表を出す。
+// 数字はサーバーの lib/inheritanceReview.ts が作る（カテゴリー別 Excel の末尾のシートと同じ数字）。
+// 生前贈与・直前の出金・口座外への移動は被相続人の口座の取引だけで数える。相続人の口座があるときは
+// 4つ目に「相続人の口座への移動」（HeirTransfers.tsx。資金移動フロータブと同じ表）を足す。
 // どれも検討の材料で、加算・贈与の判定はしない。行のリンクは取引一覧の絞り込み、
 // 「質問候補に入れる」はその表の取引にまとめて付箋を付ける。
 
@@ -16,6 +18,7 @@ import {
 } from '../../../server/lib/inheritanceReview';
 import { warekiFull } from '../../../server/lib/dates';
 import { DownloadButton } from '../../components/DownloadButton';
+import { HeirTransferTable } from './HeirTransfers';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api } from '../../lib/api';
@@ -55,7 +58,7 @@ export function InheritanceReview({ caseId, review, onFlagged }: Props) {
           <p className="text-xs text-amber-700">{REVIEW_DISCLAIMER}</p>
         </div>
         {review && (
-          <DownloadButton path={`/cases/${caseId}/export/xlsx/categories`} className="btn btn-secondary btn-sm print:hidden" title="カテゴリー別 Excel の末尾に、この3つの表がシートで入ります">
+          <DownloadButton path={`/cases/${caseId}/export/xlsx/categories`} className="btn btn-secondary btn-sm print:hidden" title="カテゴリー別 Excel の末尾に、これらの表がシートで入ります">
             Excel出力（カテゴリー別に同梱）
           </DownloadButton>
         )}
@@ -65,10 +68,11 @@ export function InheritanceReview({ caseId, review, onFlagged }: Props) {
           <GiftSection caseId={caseId} review={review} onFlagged={onFlagged} />
           <WithdrawalSection caseId={caseId} review={review} onFlagged={onFlagged} />
           <OutwardSection caseId={caseId} review={review} onFlagged={onFlagged} />
+          {review.heirs && <HeirSection caseId={caseId} heirs={review.heirs} onFlagged={onFlagged} />}
         </div>
       ) : (
         <p className="rounded border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-sm text-slate-600">
-          基準日（相続開始日）を入れると出ます。生前贈与の検討・相続開始直前の出金・口座外への多額の移動の3つです。
+          基準日（相続開始日）を入れると出ます。生前贈与の検討・相続開始直前の出金・口座外への多額の移動と、相続人の口座があれば相続人の口座への移動です。
         </p>
       )}
     </section>
@@ -343,7 +347,10 @@ function OutwardSection({ caseId, review, onFlagged }: { caseId: number; review:
       <SubHeading title="口座外への多額の移動">
         <FlagButton caseId={caseId} ids={o.ids} onFlagged={onFlagged} />
       </SubHeading>
-      <p className="mb-2 text-xs text-slate-500">{num(o.threshold)}円以上の振込・振替・送金のうち、資金移動の相手が案件の口座に見つからなかったもの（全期間・新しい順）です。</p>
+      <p className="mb-2 text-xs text-slate-500">
+        {num(o.threshold)}円以上の振込・振替・送金のうち、資金移動の相手が案件の口座に見つからなかったもの（全期間・新しい順）です。
+        {review.heirs && '相続人の口座へ移ったものは、下の「相続人の口座への移動」に出ます。'}
+      </p>
       {o.rows.length === 0 ? (
         <Empty>該当する出金はありません。</Empty>
       ) : (
@@ -389,6 +396,29 @@ function OutwardSection({ caseId, review, onFlagged }: { caseId: number; review:
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 4. 相続人の口座への移動（相続人の口座があるときだけ）
+// ---------------------------------------------------------------------------
+function HeirSection({ caseId, heirs, onFlagged }: { caseId: number; heirs: NonNullable<Review['heirs']>; onFlagged: () => void }) {
+  const ids = heirs.heirs.flatMap((h) => h.receivedIds);
+  return (
+    <div>
+      <SubHeading title="相続人の口座への移動">
+        <FlagButton caseId={caseId} ids={ids} onFlagged={onFlagged} />
+      </SubHeading>
+      <p className="mb-2 text-xs text-slate-500">
+        被相続人の口座から相続人の口座へ移ったお金を、相続人ごと×暦年でまとめています（全期間）。名義預金・生前贈与の検討の材料です。
+        1件ずつは
+        <Link to={{ search: 'tab=transfers&transfer_direction=to_heir' }} className="mx-1 text-blue-700 underline">
+          資金移動フロー
+        </Link>
+        で見られます。
+      </p>
+      <HeirTransferTable summary={heirs} />
     </div>
   );
 }
