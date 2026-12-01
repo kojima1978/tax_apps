@@ -18,6 +18,7 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
     useEffect(() => { setPortalTarget(document.body) }, [])
 
     const handlePrint = () => {
+        if (expenses.length === 0) return
         const originalTitle = document.title
         document.title = `${deceasedName ? `${deceasedName}_` : ""}立替金明細`
         document.body.classList.add("printing-expenses")
@@ -32,7 +33,7 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
     }
 
     return <>
-        <Button type="button" variant="outline" size="sm" className="h-10 px-2.5 text-xs lg:h-9" disabled={!portalTarget} onClick={handlePrint}>
+        <Button type="button" variant="outline" size="sm" className="h-10 px-2.5 text-xs lg:h-9" disabled={!portalTarget || expenses.length === 0} onClick={handlePrint}>
             <Printer className="mr-1 h-3.5 w-3.5" />明細を印刷
         </Button>
         {portalTarget && createPortal(

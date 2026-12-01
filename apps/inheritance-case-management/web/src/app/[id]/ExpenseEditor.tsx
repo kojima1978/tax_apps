@@ -81,7 +81,7 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
 }
 
 const OTHER_VALUE = "__other__"
-const EXPENSE_ROW_LAYOUT = "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[24px_128px_minmax(160px,1.2fr)_176px_minmax(140px,1fr)_76px]"
+const EXPENSE_ROW_LAYOUT = "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[136px_128px_minmax(160px,1.2fr)_176px_minmax(140px,1fr)]"
 
 function isPresetValue(value: string): boolean {
     return (EXPENSE_DESCRIPTION_PRESETS as readonly string[]).includes(value)
@@ -149,12 +149,16 @@ function DescriptionField({
 function SortableExpenseRow({
     expense,
     index,
+    printSelected,
+    onPrintSelectionChange,
     onFieldChange,
     onDuplicate,
     onDelete,
 }: {
     expense: Expense & { _id: string }
     index: number
+    printSelected: boolean
+    onPrintSelectionChange: (index: number, selected: boolean) => void
     onFieldChange: <K extends keyof Expense>(index: number, field: K, value: Expense[K]) => void
     onDuplicate: (index: number) => void
     onDelete: (index: number) => void
@@ -169,15 +173,49 @@ function SortableExpenseRow({
             style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
             className={`${EXPENSE_ROW_LAYOUT} items-start rounded-md border p-2`}
         >
-            <button
-                type="button"
-                aria-label="ドラッグして順序変更"
-                className="flex h-11 w-10 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing sm:col-span-2 lg:col-span-1 lg:w-6"
-                {...attributes}
-                {...listeners}
-            >
-                <GripVertical className="h-4 w-4" />
-            </button>
+            <div className="flex items-center sm:col-span-2 lg:col-span-1">
+                <label title="チェックした行を印刷" className="flex h-11 cursor-pointer items-center gap-2 pr-2 text-xs lg:w-8 lg:pr-0">
+                    <input
+                        type="checkbox"
+                        aria-label={`${index + 1}行目を印刷`}
+                        checked={printSelected}
+                        onChange={event => onPrintSelectionChange(index, event.target.checked)}
+                        className="h-4 w-4 accent-blue-700"
+                    />
+                    <span className="lg:hidden">印刷する</span>
+                </label>
+                <button
+                    type="button"
+                    aria-label="ドラッグして順序変更"
+                    className="flex h-11 w-8 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+                    {...attributes}
+                    {...listeners}
+                >
+                    <GripVertical className="h-4 w-4" />
+                </button>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`${index + 1}行目の立替金を複製`}
+                    title="この行を末尾に複製"
+                    className="h-11 w-10 p-0 text-muted-foreground hover:text-foreground lg:w-8"
+                    onClick={() => onDuplicate(index)}
+                >
+                    <Copy className="h-4 w-4" />
+                </Button>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label="この立替金を削除"
+                    title="削除"
+                    className="h-11 w-10 p-0 text-muted-foreground hover:text-foreground lg:w-8"
+                    onClick={() => onDelete(index)}
+                >
+                    <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+            </div>
             <div className="min-w-0">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">日付</span>
                 <Input
@@ -213,30 +251,6 @@ function SortableExpenseRow({
                     onChange={(e) => onFieldChange(index, "memo", e.target.value)}
                 />
             </div>
-            <div className="flex gap-1 sm:col-span-2 lg:col-span-1">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`${index + 1}行目の立替金を複製`}
-                    title="この行を末尾に複製"
-                    className="h-11 w-10 p-0 text-muted-foreground hover:text-foreground lg:w-9"
-                    onClick={() => onDuplicate(index)}
-                >
-                    <Copy className="h-4 w-4" />
-                </Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="この立替金を削除"
-                    title="削除"
-                    className="h-11 w-10 p-0 text-muted-foreground hover:text-foreground lg:w-9"
-                    onClick={() => onDelete(index)}
-                >
-                    <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-            </div>
         </div>
     )
 }
@@ -252,6 +266,8 @@ interface ExpenseEditorProps {
 export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges, onChange }: ExpenseEditorProps) {
     const toast = useToast()
     const [isExporting, setIsExporting] = useState(false)
+    // 選択は画面内の印刷設定。追加した明細は初期状態で印刷対象にする。
+    const [excludedPrintRows, setExcludedPrintRows] = useState<Set<number>>(() => new Set())
     const editorRef = useRef<HTMLDivElement>(null)
     const pendingFocusIndex = useRef<number | null>(null)
 
@@ -286,6 +302,9 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
 
     const handleDelete = (index: number) => {
         if (!confirm("この立替金を削除してもよろしいですか？")) return
+        setExcludedPrintRows(previous => new Set(
+            [...previous].filter(row => row !== index).map(row => row > index ? row - 1 : row),
+        ))
         onChange(expenses.filter((_, i) => i !== index))
     }
 
@@ -300,10 +319,22 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
         if (!over || active.id === over.id) return
         const oldIndex = itemIds.indexOf(active.id as string)
         const newIndex = itemIds.indexOf(over.id as string)
+        const selection = arrayMove(expenses.map((_, index) => !excludedPrintRows.has(index)), oldIndex, newIndex)
+        setExcludedPrintRows(new Set(selection.flatMap((selected, index) => selected ? [] : [index])))
         onChange(arrayMove(expenses, oldIndex, newIndex))
     }
 
     const total = expenses.reduce((sum, e) => sum + (e.amount || 0), 0)
+    const printExpenses = expenses.filter((_, index) => !excludedPrintRows.has(index))
+
+    const handlePrintSelectionChange = (index: number, selected: boolean) => {
+        setExcludedPrintRows(previous => {
+            const next = new Set(previous)
+            if (selected) next.delete(index)
+            else next.add(index)
+            return next
+        })
+    }
 
     return (
         <div ref={editorRef} className="space-y-2">
@@ -316,7 +347,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
 
             {expenses.length > 0 && (
                 <div className={`${EXPENSE_ROW_LAYOUT} hidden px-2 text-xs text-muted-foreground lg:grid`}>
-                    <span className="w-6" /><span>日付</span><span>内容</span><span className="text-right">金額</span><span>備考（購入場所など）</span><span className="w-[76px]">操作</span>
+                    <span>操作</span><span>日付</span><span>内容</span><span className="text-right">金額</span><span>備考（購入場所など）</span>
                 </div>
             )}
 
@@ -327,6 +358,8 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                             key={expense._id}
                             expense={expense}
                             index={index}
+                            printSelected={!excludedPrintRows.has(index)}
+                            onPrintSelectionChange={handlePrintSelectionChange}
                             onFieldChange={handleFieldChange}
                             onDuplicate={handleDuplicate}
                             onDelete={handleDelete}
@@ -358,7 +391,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                     )}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                        <ExpensePrintButton expenses={expenses} deceasedName={deceasedName} heirs={heirs} />
+                        <ExpensePrintButton expenses={printExpenses} deceasedName={deceasedName} heirs={heirs} />
                         <Button type="button" variant="ghost" size="sm" className="h-10 px-2 text-xs lg:h-9" disabled={isExporting} onClick={async () => {
                             setIsExporting(true)
                             try { await exportExpensesExcel(expenses, total, deceasedName, heirs) }
