@@ -25,7 +25,7 @@ import { acquisitionGuideIdForDocument, type AcquisitionGuideId } from '@/consta
 
 // ─── 番号バッジ共通スタイル ───
 
-const docNumberClass = 'flex-shrink-0 mr-2 mt-0.5 text-sm font-semibold text-slate-500 dark:text-slate-400 min-w-[2rem] text-right';
+const docNumberClass = 'shrink-0 mr-2 mt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400 min-w-5 text-right';
 const subItemNumberClass = 'flex-shrink-0 mr-2 text-xs font-medium text-slate-500 dark:text-slate-400 min-w-[2.5rem] text-right';
 
 // モバイルでは44x44pxのタップ領域を確保し、PCでは既存の密度を維持する
@@ -119,19 +119,19 @@ export const SortableDocumentItem = memo(({
     >
       {/* メインカード */}
       <div
-        className={`flex flex-wrap items-center sm:items-start p-3 rounded-lg border transition-all ${
+        className={`flex flex-wrap items-start px-1 py-2 sm:px-2 rounded-lg transition-colors ${
           doc.excluded
-            ? 'bg-slate-50/30 dark:bg-slate-800/20 border-slate-200 dark:border-slate-700 opacity-50'
+            ? 'bg-slate-50 dark:bg-slate-900/40'
             : doc.checked
-            ? 'bg-slate-50/50 dark:bg-slate-800/30 border-slate-200 dark:border-slate-700'
-            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 hover:shadow-sm'
+            ? 'bg-slate-50/80 dark:bg-slate-900/30'
+            : 'hover:bg-slate-50 dark:hover:bg-slate-700/35'
         } ${isDragging ? 'shadow-lg ring-2 ring-emerald-400' : ''}`}
       >
         {/* ドラッグハンドル */}
         <button
           {...attributes}
           {...listeners}
-          className={`flex-shrink-0 p-2 mr-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing touch-none rounded hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${touchTargetClass}`}
+          className={`flex-shrink-0 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing touch-none rounded hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${touchTargetClass}`}
           title="ドラッグして並び替え"
           aria-label={`${doc.name}を並び替え`}
           aria-roledescription="ドラッグ可能な書類"
@@ -142,7 +142,7 @@ export const SortableDocumentItem = memo(({
         {/* チェックボックス */}
         <button
           onClick={() => docHandlers.toggleCheck(categoryId, doc.id)}
-          className={`flex-shrink-0 mr-2 transition-colors sm:mt-0.5 ${touchTargetClass}`}
+          className={`flex-shrink-0 cursor-pointer transition-colors sm:mr-1 sm:mt-0.5 ${touchTargetClass}`}
           role="checkbox"
           aria-checked={doc.checked}
           aria-label={`${doc.name}を${doc.checked ? '未提出に戻す' : '提出済みにする'}`}
@@ -154,7 +154,7 @@ export const SortableDocumentItem = memo(({
         <span className={docNumberClass}>{docNumber}.</span>
 
         {/* 書類内容 — basis を確保し、狭幅ではアクション群を次行へ折り返させる */}
-        <div className="flex-1 basis-48 min-w-0">
+        <div className="flex-1 basis-0 min-w-0 pt-1 [overflow-wrap:anywhere]">
           {/* 書類名 */}
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`font-medium ${
@@ -225,7 +225,7 @@ export const SortableDocumentItem = memo(({
         </div>
 
         {/* 状態の切り替え＋直接操作 — 狭幅では2行目へ回して右寄せ */}
-        <div className="flex items-center gap-1 w-full justify-end mt-1 border-t border-slate-100 dark:border-slate-700/50 pt-1 sm:w-auto sm:mt-0 sm:ml-2 sm:border-t-0 sm:pt-0 flex-shrink-0">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-x-0.5 sm:ml-2 sm:w-auto">
           {DOC_TOGGLES.map((toggle) => {
             const active = doc[toggle.flag];
             return (
@@ -263,7 +263,7 @@ export const SortableDocumentItem = memo(({
           <button
             type="button"
             onClick={() => docHandlers.remove(categoryId, doc.id)}
-            className={`rounded p-1 text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${touchTargetClass}`}
+            className={`rounded p-1 text-slate-500 dark:text-slate-400 transition-colors hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950 dark:hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${touchTargetClass}`}
             title="書類を削除"
             aria-label={`${doc.name}を削除`}
           >

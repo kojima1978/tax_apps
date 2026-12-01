@@ -22,10 +22,10 @@ export const AddCategoryForm = ({
     return (
       <button
         onClick={() => setIsAdding(true)}
-        className="w-full flex items-center justify-center px-6 py-4 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-xl border-2 border-dashed border-emerald-300 dark:border-emerald-700 transition-all font-medium hover:border-emerald-400 dark:hover:border-emerald-600 hover:shadow-sm"
+        className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-emerald-300 hover:text-emerald-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-emerald-300"
         aria-label="新しいカテゴリを追加"
       >
-        <Plus className="w-5 h-5 mr-2" aria-hidden="true" />
+        <Plus className="w-4 h-4 mr-1.5" aria-hidden="true" />
         新しいカテゴリを追加
       </button>
     );

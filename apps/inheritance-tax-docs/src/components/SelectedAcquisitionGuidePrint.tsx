@@ -68,6 +68,23 @@ const GuideCautions = ({ cautions }: { cautions: string[] }) => (
   </div>
 );
 
+const renderGuideRequest = (guide: AcquisitionGuideDefinition, deceasedName: string) => {
+  const request = formatAcquisitionGuideRequest(guide, deceasedName);
+  if (guide.id !== 'bank-balance' && guide.id !== 'securities-balance') return request;
+
+  const emphasizedText = '亡くなった日';
+  const start = request.indexOf(`${emphasizedText}の残高証明書`);
+  if (start === -1) return request;
+
+  return (
+    <>
+      {request.slice(0, start)}
+      <span className="text-red-700 underline underline-offset-2">{emphasizedText}</span>
+      {request.slice(start + emphasizedText.length)}
+    </>
+  );
+};
+
 export const SelectedAcquisitionGuidePrint = ({
   selectedIds,
   currentDate,
@@ -108,7 +125,7 @@ export const SelectedAcquisitionGuidePrint = ({
                   必要な枚数: {guide.requiredCopiesLabel ?? `${guide.requiredCopies}枚`}
                 </p>
                 <p className="mt-3 border-y border-slate-400 py-3 text-base font-bold leading-relaxed text-slate-950">
-                  {formatAcquisitionGuideRequest(guide, deceasedName)}
+                  {renderGuideRequest(guide, deceasedName)}
                 </p>
                 {guide.requestOptions ? (
                   <dl className="mt-3 grid grid-cols-3 gap-2" aria-label="申込書で選ぶ内容">

@@ -1,0 +1,69 @@
+import type { EditableCategory } from '@/constants';
+
+type Props = {
+  categories: EditableCategory[];
+  selectedId: string;
+  onSelect: (id: string) => void;
+  id: string;
+};
+
+/** タグ型のタブ。矢印キー・Home・Endでもカテゴリを切り替えられる。 */
+export const CategoryTabs = ({ categories, selectedId, onSelect, id }: Props) => {
+  const tabs = [
+    ...categories.map((category) => ({
+      id: category.id,
+      name: category.name,
+      disabled: category.isDisabled,
+      remaining: category.documents.filter((doc) => !doc.excluded && !doc.checked).length,
+    })),
+    { id: 'all', name: 'すべて', disabled: false, remaining: null },
+  ];
+
+  return (
+    <section className="mb-4 border-b border-slate-200 pb-3 dark:border-slate-700" aria-label="カテゴリの選択">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">カテゴリ</h2>
+        <span>未提出件数</span>
+      </div>
+      <div role="tablist" aria-label="書類カテゴリ" className="-mx-1 flex gap-x-1.5 gap-y-1 overflow-x-auto p-1 sm:flex-wrap sm:overflow-visible">
+        {tabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${tab.id}`}
+            aria-selected={selectedId === tab.id}
+            aria-controls={`${id}-panel`}
+            tabIndex={selectedId === tab.id ? 0 : -1}
+            onClick={() => onSelect(tab.id)}
+            onKeyDown={(event) => {
+              let next: number;
+              if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+              else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+              else if (event.key === 'Home') next = 0;
+              else if (event.key === 'End') next = tabs.length - 1;
+              else return;
+              event.preventDefault();
+              onSelect(tabs[next].id);
+              const target = document.getElementById(`${id}-tab-${tabs[next].id}`);
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }}
+            className={`relative flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3 py-2 text-sm font-medium transition-colors sm:min-h-9 sm:py-1 ${selectedId === tab.id
+              ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
+              : 'border-transparent text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+          >
+            <span>{tab.name}{tab.disabled ? '（無効）' : ''}</span>
+            {tab.remaining !== null && !tab.disabled ? (
+              <span className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${selectedId === tab.id ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100' : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>
+                <span className="sr-only">未提出 </span>{tab.remaining}<span className="sr-only">件</span>
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 sm:hidden">左右にスクロールしてカテゴリを選べます</p>
+      {selectedId === 'all' ? <p className="mt-3 text-xs text-slate-600 dark:text-slate-300">カテゴリは見出し左のハンドルで並べ替えられます。</p> : null}
+    </section>
+  );
+};

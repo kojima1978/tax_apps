@@ -82,6 +82,7 @@ type SortableCategoryCardProps = {
   handlers: CategoryHandlers;
   toggleAll: (categoryId: string, checked: boolean) => void;
   children: React.ReactNode;
+  focused?: boolean;
 };
 
 export const SortableCategoryCard = memo(({
@@ -91,6 +92,7 @@ export const SortableCategoryCard = memo(({
   handlers,
   toggleAll,
   children,
+  focused = false,
 }: SortableCategoryCardProps) => {
   const { setNodeRef, style, isDragging, dragHandleProps } = useSortableCategory(category.id);
 
@@ -105,7 +107,7 @@ export const SortableCategoryCard = memo(({
   // 内部テキストのコントラストが一律に落ちて WCAG 1.4.3 を満たせなくなるため使わない
   const headerBg = category.isDisabled
     ? 'bg-slate-100 dark:bg-slate-800/50'
-    : 'bg-emerald-50/50 dark:bg-emerald-950/20 hover:bg-emerald-50 dark:hover:bg-emerald-950/30';
+    : 'bg-white dark:bg-slate-800';
 
   const progressBg = allChecked
     ? 'bg-emerald-500'
@@ -115,16 +117,16 @@ export const SortableCategoryCard = memo(({
     <div
       ref={setNodeRef}
       style={style}
-      className={`bg-white dark:bg-slate-800 rounded-xl shadow-lg dark:shadow-slate-900/50 overflow-hidden transition-all hover:shadow-xl ${isDragging ? 'opacity-50 ring-2 ring-emerald-400' : ''}`}
+      className={`bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden ${isDragging ? 'opacity-50 ring-2 ring-emerald-400' : ''}`}
       role="region"
       aria-label={`カテゴリ: ${category.name}`}
     >
       {/* カテゴリヘッダー */}
       <div
-        className={`flex flex-wrap items-center p-4 transition-colors ${headerBg}`}
+        className={`flex flex-wrap items-center px-4 py-3 transition-colors ${headerBg}`}
       >
         {/* ドラッグハンドル */}
-        <button
+        {!focused && <button
           {...dragHandleProps.attributes}
           {...dragHandleProps.listeners}
           className={`flex-shrink-0 p-2 mr-1 flex items-center text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing touch-none rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${touchTargetClass}`}
@@ -134,23 +136,23 @@ export const SortableCategoryCard = memo(({
           onClick={(e) => e.stopPropagation()}
         >
           <GripVertical className="w-5 h-5" />
-        </button>
+        </button>}
 
         <div
-          className="flex items-center gap-3 flex-1 basis-40 min-w-0 cursor-pointer"
-          onClick={() => handlers.toggleExpand(category.id)}
+          className={`flex items-center gap-3 flex-1 basis-40 min-w-0 ${focused ? '' : 'cursor-pointer'}`}
+          onClick={() => { if (!focused) handlers.toggleExpand(category.id); }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
+            if (!focused && (e.key === 'Enter' || e.key === ' ')) {
               e.preventDefault();
               handlers.toggleExpand(category.id);
             }
           }}
-          role="button"
-          tabIndex={0}
-          aria-expanded={category.isExpanded}
-          aria-label={`${category.name}を${category.isExpanded ? '折りたたむ' : '展開する'}`}
+          role={focused ? undefined : 'button'}
+          tabIndex={focused ? undefined : 0}
+          aria-expanded={focused ? undefined : category.isExpanded}
+          aria-label={focused ? undefined : `${category.name}を${category.isExpanded ? '折りたたむ' : '展開する'}`}
         >
-          {category.isExpanded ? (
+          {focused ? null : category.isExpanded ? (
             <ChevronDown className="w-5 h-5 text-slate-500 dark:text-slate-400 transition-transform" aria-hidden="true" />
           ) : (
             <ChevronRight className="w-5 h-5 text-slate-500 dark:text-slate-400 transition-transform" aria-hidden="true" />
@@ -252,7 +254,7 @@ export const SortableCategoryCard = memo(({
 
       {/* 進捗バー */}
       {totalCount > 0 && (
-        <div className="h-1 bg-slate-100 dark:bg-slate-700/50">
+        <div className="h-0.5 bg-slate-100 dark:bg-slate-700/50">
           <div
             className={`h-full transition-all ${progressBg}`}
             style={{ width: `${(checkedCount / totalCount) * 100}%` }}
@@ -261,7 +263,7 @@ export const SortableCategoryCard = memo(({
       )}
 
       {/* カテゴリコンテンツ */}
-      {category.isExpanded && children}
+      {(focused || category.isExpanded) && children}
     </div>
   );
 });

@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/useToast';
 import { SortableDocumentItem, DragOverlayItem } from '@/components/ui/SortableDocumentItem';
 import { SortableCategoryCard, CategoryDragOverlay } from '@/components/ui/SortableCategoryCard';
 import { EditToolbar } from '@/components/ui/EditToolbar';
+import { CategoryTabs } from '@/components/ui/CategoryTabs';
 import { AddCategoryForm } from '@/components/ui/AddCategoryForm';
 import { PrintSection } from '@/components/ui/PrintSection';
 import { ToastContainer } from '@/components/ui/Toast';
@@ -108,6 +109,14 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
 
   const dnd = useDragAndDrop(documentList, setDocumentList);
   const dndId = useId();
+  const categoryTabsId = useId();
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const activeCategoryId = selectedCategoryId === 'all' || documentList.some((category) => category.id === selectedCategoryId)
+    ? selectedCategoryId!
+    : documentList[0]?.id ?? 'all';
+  const visibleCategories = activeCategoryId === 'all'
+    ? documentList
+    : documentList.filter((category) => category.id === activeCategoryId);
   const { images: acquisitionGuideImages, reload: reloadAcquisitionGuideImages } = useAcquisitionGuideImages();
   const [showAcquisitionGuideSelector, setShowAcquisitionGuideSelector] = useState(initialAcquisitionGuideSelectorOpen);
   const [selectedAcquisitionGuideIds, setSelectedAcquisitionGuideIds] = useState<AcquisitionGuideId[]>([]);
@@ -265,7 +274,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
       {/* ヘッダーツールバー */}
       <EditToolbar
         docListType={docListType}
-        onDocListTypeChange={handleDocListTypeChange}
+        onDocListTypeChange={(type) => { setSelectedCategoryId(null); handleDocListTypeChange(type); }}
         targetYear={targetYear}
         onTargetYearChange={handleTargetYearChange}
         clientName={clientName}
@@ -274,7 +283,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         onDeceasedNameChange={setDeceasedName}
         personInCharge={personInCharge}
         onPersonInChargeChange={setPersonInCharge}
-        onExpandAll={editing.handleExpandAll}
+        onExpandAll={(expand) => { setSelectedCategoryId('all'); editing.handleExpandAll(expand); }}
         onShowResetDialog={() => editing.setShowResetDialog(true)}
         onJsonExport={handleJsonExportWithToast}
         onFileSelect={editing.handleFileSelect}
@@ -296,6 +305,9 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
       <div className="max-w-7xl mx-auto p-4 md:px-8 md:py-6">
         {/* カテゴリリスト（画面表示のみ、印刷非表示） */}
         <div className="no-print">
+          {documentList.length > 0 ? (
+            <CategoryTabs categories={documentList} selectedId={activeCategoryId} onSelect={setSelectedCategoryId} id={categoryTabsId} />
+          ) : null}
           {/* 空状態 */}
           {documentList.length === 0 ? (
             <EmptyState />
@@ -311,23 +323,24 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
                 items={documentList.map((c) => `category-${c.id}`)}
                 strategy={verticalListSortingStrategy}
               >
-                <div className="space-y-4">
-                  {documentList.map((category, catIdx) => (
+                <div id={`${categoryTabsId}-panel`} role="tabpanel" aria-labelledby={`${categoryTabsId}-tab-${activeCategoryId}`} tabIndex={0} className="space-y-4">
+                  {visibleCategories.map((category) => (
                     <SortableCategoryCard
                       key={category.id}
                       category={category}
-                      categoryNumber={catIdx + 1}
+                      categoryNumber={documentList.indexOf(category) + 1}
+                      focused={activeCategoryId !== 'all'}
                       editState={editing.categoryEditState}
                       handlers={editing.categoryHandlers}
                       toggleAll={editing.docHandlers.toggleAll}
                     >
-                      <div className="p-4">
+                      <div className="px-2 sm:px-3">
                         {/* 書類リスト */}
                         <SortableContext
                           items={category.documents.map((d) => d.id)}
                           strategy={verticalListSortingStrategy}
                         >
-                          <ul className="space-y-2">
+                          <ul className="divide-y divide-slate-100 dark:divide-slate-700/80">
                             {category.documents.map((doc, docIdx) => (
                               <SortableDocumentItem
                                 key={doc.id}
@@ -346,7 +359,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
                         {/* 書類追加ボタン */}
                         <button
                           onClick={() => editing.setAddingToCategoryId(category.id)}
-                          className="mt-3 flex items-center px-4 py-2 text-sm text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg border border-dashed border-emerald-300 dark:border-emerald-700 transition-all w-full justify-center hover:border-emerald-400 dark:hover:border-emerald-600"
+                          className="my-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
                           aria-label={`${category.name}に書類を追加`}
                         >
                           <Plus className="w-4 h-4 mr-1" aria-hidden="true" />
