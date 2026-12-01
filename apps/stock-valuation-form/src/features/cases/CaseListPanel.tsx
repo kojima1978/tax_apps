@@ -6,7 +6,6 @@
 // どの案件を同じ会社とみなすかは caseGroups が決める。ここは渡された塊を並べるだけ。
 
 import { useOperator } from '@/shared/staff-directory/operator';
-import { ArchivedToggle } from './ArchivedToggle';
 import { AssigneeButton } from './AssigneeButton';
 import type { CaseSummary } from './api';
 import { assigneeLabel } from './caseAssignee';
@@ -128,7 +127,6 @@ export function CaseListPanel({ store, group, onOpened, onAddYear }: CaseListPan
             この会社に年分を追加
           </button>
         )}
-        <ArchivedToggle store={store} />
       </div>
       <ul className="case-list">{group.items.map(renderRow)}</ul>
     </section>

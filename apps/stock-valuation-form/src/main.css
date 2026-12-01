@@ -1071,6 +1071,53 @@
   accent-color: #1d4ed8;
 }
 
+.case-view-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.case-view-switch button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #475569; font: inherit; font-size: 13px; cursor: pointer; }
+.case-view-switch button[aria-pressed="true"] { border-color: #059669; background: #ecfdf5; color: #065f46; font-weight: 700; }
+.case-view-switch button span { min-width: 28px; padding: 2px 7px; border-radius: 12px; background: #f1f5f9; color: #334155; font-size: 12px; }
+.case-view-switch button[aria-pressed="true"] span { background: #d1fae5; color: #065f46; }
+.case-view-switch button:disabled { opacity: .6; cursor: wait; }
+.case-view-description { margin: 0; color: #475569; font-size: 13px; line-height: 1.8; }
+.case-company-delete { min-height: 40px; padding: 8px; color: #b91c1c; text-decoration: none; }
+.case-company-delete:hover { border-radius: 4px; background: #fef2f2; }
+.case-action-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid #a7f3d0; border-radius: 5px; background: #ecfdf5; color: #065f46; font-size: 13px; line-height: 1.7; }
+.case-trash-content { display: grid; gap: 14px; }
+.case-trash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+.case-trash-info { display: flex; flex: 1 1 250px; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.case-trash-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; color: #1e293b; }
+.case-trash-badge { padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f1f5f9; color: #475569; font-size: 11px; }
+.case-trash-period { color: #334155; font-size: 13px; font-weight: 600; }
+.case-trash-date { color: #475569; font-size: 12px; }
+.case-restore-button { min-height: 44px; padding: 8px 18px; border-color: #059669; color: #065f46; background: #ecfdf5; }
+.case-delete-dialog { width: min(540px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 24px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 10px; font-family: inherit; color: #1e293b; }
+.case-delete-dialog::backdrop { background: rgb(15 23 42 / .45); }
+.case-delete-dialog form { display: grid; gap: 16px; }
+.case-delete-dialog h2 { margin: 0; font-size: 18px; }
+.case-delete-company { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.case-delete-select { display: flex; gap: 16px; }
+.case-delete-select button { min-height: 36px; }
+.case-delete-items { margin: 0; padding: 0; list-style: none; max-height: 42vh; overflow: auto; border: 1px solid #e2e8f0; border-radius: 6px; }
+.case-delete-items li + li { border-top: 1px solid #e2e8f0; }
+.case-delete-items label { display: flex; align-items: center; gap: 12px; padding: 14px; cursor: pointer; font-size: 13px; }
+.case-delete-items input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: #047857; }
+.case-delete-items label span { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.case-delete-items small { color: #475569; line-height: 1.6; }
+.case-delete-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.case-delete-footer > span { margin-right: auto; color: #475569; font-size: 13px; }
+.case-delete-footer .app-tool-btn { min-height: 44px; }
+.case-delete-button { border-color: #dc2626; color: #b91c1c; background: #fff; }
+.case-delete-button:hover:not(:disabled) { background: #fef2f2; }
+:is(.case-delete-dialog, .case-view-switch, .case-trash-row) :is(button, input):focus-visible { outline: 3px solid #059669; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .cases-root .app-header { flex-wrap: wrap; height: auto; min-height: 40px; padding-block: 8px; gap: 8px 12px; }
+  .cases-root .app-header-right { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .cases-root .app-home-link { white-space: nowrap; }
+  .case-trash-row { padding: 12px; }
+  .case-trash-row .case-row-actions { width: 100%; justify-content: space-between; }
+  .case-delete-dialog { padding: 18px; }
+  .case-delete-footer > span { flex-basis: 100%; }
+}
+
 .case-empty {
   margin: 0;
   padding: 16px 10px;

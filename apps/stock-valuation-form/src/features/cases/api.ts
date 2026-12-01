@@ -124,6 +124,10 @@ export async function archiveCase(id: number): Promise<CaseSummary> {
   return (await request<{ case: CaseSummary }>('DELETE', `/cases/${id}`)).case;
 }
 
+export function archiveCases(cases: { id: number; expectedUpdatedAt: string }[]) {
+  return request<{ archived: number; ids: number[]; archivedAt: string }>('POST', '/cases/archive', { cases });
+}
+
 /** 完全に削除する。取り消せないので、呼ぶ前に必ず確認を取ること。 */
 export async function purgeCase(id: number): Promise<void> {
   await request<{ purged: boolean }>('DELETE', `/cases/${id}?purge=1`);

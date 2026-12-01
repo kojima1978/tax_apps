@@ -9,7 +9,7 @@ import type { CaseStore } from './useCases';
 /** 取り直しが済んだか。済むまでは空の一覧を見せない（「ありません」が一瞬出るため）。 */
 export function useCaseListReload(store: CaseStore): boolean {
   const { reload } = store;
-  const [loaded, setLoaded] = useState(store.cases.length > 0);
+  const [loaded, setLoaded] = useState(store.allCases.length > 0);
 
   useEffect(() => {
     void (async () => {

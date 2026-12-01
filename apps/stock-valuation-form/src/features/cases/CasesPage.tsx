@@ -35,7 +35,7 @@ export function CasesPage({ store, hasInput, onEnterForm, onOpenCompany, onOpenA
   const importRef = useRef<HTMLInputElement>(null);
   const [newCaseOpen, setNewCaseOpen] = useState(false);
   // 作るときに選べる会社。同じ会社を2度打たせないための一覧なので、ゴミ箱は除く（newCase.ts）。
-  const companies = useMemo(() => companiesForNewCase(store.cases), [store.cases]);
+  const companies = useMemo(() => companiesForNewCase(store.allCases), [store.allCases]);
 
   /** 作れたときだけ帳票へ移る（確認を取り消したときは null が返る）。 */
   const enterIfCreated = async (action: () => Promise<unknown>) => {
@@ -84,12 +84,12 @@ export function CasesPage({ store, hasInput, onEnterForm, onOpenCompany, onOpenA
       <div className="cases-shell">
         {/* 説明は1行だけ。保存の細かい話はヘッダの保存表示が出すので、ここで繰り返さない。 */}
         <p className="check-note cases-lead">
-          評価する会社を選ぶと年分の一覧へ、そこから帳票に入ります（入力は数秒ごとに自動で保存されます）。
+          {store.includeArchived ? 'ゴミ箱では、削除した年分の確認と復元ができます。' : '会社を選ぶと年分の一覧を開きます。不要な年分は、会社の行の「削除」からゴミ箱へ移動できます。'}
         </p>
 
         {store.error !== null && <p className="case-error">{store.error}</p>}
 
-        {(linked || hasInput) && (
+        {!store.includeArchived && (linked || hasInput) && (
           <section className="cases-panel cases-resume">
             <div className="cases-resume-main">
               <span className="cases-resume-name">{resumeName}</span>
@@ -112,7 +112,7 @@ export function CasesPage({ store, hasInput, onEnterForm, onOpenCompany, onOpenA
           </section>
         )}
 
-        <section className="cases-panel">
+        {!store.includeArchived && <section className="cases-panel">
           <div className="case-actions">
             <button
               type="button"
@@ -144,7 +144,7 @@ export function CasesPage({ store, hasInput, onEnterForm, onOpenCompany, onOpenA
               </button>
             )}
           </div>
-        </section>
+        </section>}
 
         {loaded ? (
           <CompanyListPanel store={store} onOpenCompany={onOpenCompany} onEnterForm={onEnterForm} />

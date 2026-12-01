@@ -59,19 +59,15 @@ function readStoredCaseId(): number | null {
 }
 
 export function useCases({ formData, getField, replaceAll, confirmDiscard }: UseCasesOptions) {
-  const [cases, setCases] = useState<api.CaseSummary[]>([]);
+  const [allCases, setCases] = useState<api.CaseSummary[]>([]);
   const [currentId, setCurrentId] = useState<number | null>(readStoredCaseId);
   const [status, setStatus] = useState<CaseSaveStatus>('idle');
-  // ゴミ箱も一覧に出すか。会社一覧と年度一覧の両方から切り替えるので画面ではなくここで持つ
-  // （画面ごとに持つと、会社を選んで入った先で切替が元に戻る）。
+  // 通常一覧とゴミ箱は混ぜず、同じ全件スナップショットから表示を切り替える。
   const [includeArchived, setIncludeArchivedState] = useState(false);
-  const includeArchivedRef = useRef(false);
+  const listRequestRef = useRef(0);
+  const cases = useMemo(() => allCases.filter(item => includeArchived ? item.archivedAt !== null : item.archivedAt === null), [allCases, includeArchived]);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // 起動時の判定で最新の入力を見るための控え（判定のたびに effect を回さない）。
-  const formDataRef = useRef(formData);
-  formDataRef.current = formData;
 
   // サーバへ最後に送った内容。同じ間は送らない（案件を開いた直後に送り返さないため）。
   const syncedRef = useRef<string | null>(null);
@@ -113,19 +109,18 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
 
   const reload = useCallback(
     () => run(async () => {
-      const list = await api.fetchCases(includeArchivedRef.current);
-      setCases(list);
+      const request = ++listRequestRef.current;
+      const list = await api.fetchCases(true);
+      if (request === listRequestRef.current) setCases(list);
       return list;
     }),
     [run],
   );
 
-  /** ゴミ箱の表示を切り替えて取り直す。reload の識別子は変えない（起動時の effect を回さない）。 */
+  /** 既に読んだ全件から表示を切り替える。件数と一覧が同じスナップショットになる。 */
   const setIncludeArchived = useCallback((next: boolean) => {
-    includeArchivedRef.current = next;
     setIncludeArchivedState(next);
-    void reload();
-  }, [reload]);
+  }, []);
 
   // 起動時。控えていた案件が消えていたら（別の画面で削除した等）選択を外す。
   useEffect(() => {
@@ -134,19 +129,20 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
       if (list === null) return;
 
       const storedId = readStoredCaseId();
-      const keptId = storedId !== null && list.some((item) => item.id === storedId) ? storedId : null;
+      const keptId = storedId !== null && list.some((item) => item.id === storedId && item.archivedAt === null) ? storedId : null;
       // 控えていた案件が消えていれば選択を外す。入力は残っているので自動作成が引き取る。
       if (keptId !== storedId) {
         setCurrentId(keptId);
         setVersion(null);
+        if (list.some(item => item.id === storedId && item.archivedAt !== null)) replaceAll(initialFormData);
       }
     })();
-  }, [reload, setVersion]);
+  }, [reload, setVersion, replaceAll]);
 
   /** 待機中の書き戻しを送り切る。案件の切替・複製の前に呼ぶ。 */
   const flush = useCallback(async () => {
     const pending = pendingRef.current;
-    if (pending === null) return;
+    if (pending === null) return true;
     pendingRef.current = null;
     window.clearTimeout(timerRef.current);
 
@@ -159,6 +155,7 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
       setStatus('saved');
       setError(null);
       setCases((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
+      return true;
     } catch (cause) {
       // ぶつかったら送るのをやめる。3秒ごとに同じ失敗を繰り返しても事態は変わらず、
       // 「読み直す」まで押し続けるだけになる。入力はこの端末に残り続ける。
@@ -166,10 +163,12 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
         conflictRef.current = true;
         setStatus('conflict');
         setError('別の端末で更新されました。この画面の入力はまだ送れていません（ヘッダの「読み直す」）');
-        return;
+        return false;
       }
       setStatus('error');
       setError(cause instanceof Error ? cause.message : String(cause));
+      if (pendingRef.current === null) pendingRef.current = pending;
+      return false;
     }
   }, [setVersion]);
 
@@ -214,6 +213,7 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
       if (currentId === null && !confirmDiscard()) return null;
       await flush();
       const detail = await api.fetchCase(id);
+      if (detail.archivedAt !== null) throw new Error('この案件はゴミ箱にあります。復元してから開いてください');
       replaceAll(detail.data);
       // 読み込んだ内容は正規化で整うことがあるので、整った側を書き戻させる。
       link(detail, null);
@@ -378,24 +378,38 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
     [flush, reload, run],
   );
 
-  const archive = useCallback(
-    (id: number) => run(async () => {
-      if (id === currentId) {
+  const archiveMany = useCallback(
+    (items: readonly api.CaseSummary[]) => run(async () => {
+      const includesCurrent = items.some(item => item.id === currentId);
+      if (includesCurrent && conflictRef.current) throw new Error('この案件には未保存の変更があります。保存の競合を解消してから削除してください');
+      if (includesCurrent && !(await flush())) return null;
+      const response = await api.archiveCases(items.map(item => ({
+        id: item.id,
+        expectedUpdatedAt: item.id === currentId ? versionRef.current ?? item.updatedAt : item.updatedAt,
+      })));
+      setCases(prev => prev.map(item => response.ids.includes(item.id) ? { ...item, archivedAt: response.archivedAt } : item));
+      if (includesCurrent) {
         pendingRef.current = null;
         window.clearTimeout(timerRef.current);
         setCurrentId(null);
         setVersion(null);
         conflictRef.current = false;
         setStatus('idle');
-        // 画面の入力はそのまま残るので、同じ内容で案件を作り直さないよう控えておく
-        // （入力を続ければ内容が変わり、そこからは改めて案件になる）。
-        unlinkedSnapshotRef.current = JSON.stringify(formDataRef.current);
+        // 削除した入力を端末に残すと、再読み込み後に自動作成されてしまう。
+        replaceAll(initialFormData);
+        syncedRef.current = JSON.stringify(initialFormData);
+        unlinkedSnapshotRef.current = JSON.stringify(initialFormData);
       }
-      await api.archiveCase(id);
       await reload();
+      return response;
     }),
-    [currentId, reload, run, setVersion],
+    [currentId, flush, reload, replaceAll, run, setVersion],
   );
+
+  const archive = useCallback((id: number) => {
+    const item = allCases.find(candidate => candidate.id === id);
+    return item ? archiveMany([item]) : run(async () => { throw new Error('案件が見つかりません。一覧を更新してください'); });
+  }, [allCases, archiveMany, run]);
 
   const restore = useCallback(
     (id: number) => run(async () => {
@@ -422,12 +436,13 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
   );
 
   const currentCase = useMemo(
-    () => cases.find((item) => item.id === currentId) ?? null,
-    [cases, currentId],
+    () => allCases.find((item) => item.id === currentId && item.archivedAt === null) ?? null,
+    [allCases, currentId],
   );
 
   return {
     cases,
+    allCases,
     currentId,
     currentCase,
     status,
@@ -444,6 +459,7 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
     createNextYear,
     duplicate,
     archive,
+    archiveMany,
     restore,
     purge,
     setAssignee,

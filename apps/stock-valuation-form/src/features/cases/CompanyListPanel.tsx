@@ -5,9 +5,12 @@
 //
 // まとめ方（同じ会社かどうかの判定）は caseGroups が決める。ここは並べるだけ。
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useOperator, type Operator } from '@/shared/staff-directory/operator';
 import { ArchivedToggle } from './ArchivedToggle';
+import { CaseDeleteDialog } from './CaseDeleteDialog';
+import { TrashCaseList } from './TrashCaseList';
+import { casesInView } from './caseTrash';
 import type { CaseSummary } from './api';
 import { type AssigneeFilter, assigneeFilterPeople, parseAssigneeFilter, staffFilter } from '@/shared/staff-directory/assignee';
 import { assigneeLabel, filterGroupsByAssignee } from './caseAssignee';
@@ -61,8 +64,9 @@ function companyMeta(group: CaseGroup<CaseSummary>, people: readonly Operator[])
 
 export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyListPanelProps) {
   const [query, setQuery] = useState('');
-  const { busy, open } = useOpenCase(store, onEnterForm);
-  const { reload } = store;
+  const { busy, act, open } = useOpenCase(store, onEnterForm);
+  const [deleting, setDeleting] = useState<CaseGroup<CaseSummary> | null>(null);
+  const [notice, setNotice] = useState('');
   const { selected: me, operators, status: directory } = useOperator();
   const [assigneeFilter, setAssigneeFilterState] = useState<AssigneeFilter>(readAssigneeFilter);
   const setAssigneeFilter = (next: AssigneeFilter) => {
@@ -76,20 +80,20 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
     }
   };
   // 「担当者別」に出すのは実際にどこかの年分の担当になっている人だけ（選んで0件になる人を並べない）
-  const filterPeople = assigneeFilterPeople(store.cases.map((c) => c.assignee), operators);
+  const filterPeople = assigneeFilterPeople(store.allCases.map((c) => c.assignee), operators);
   // 台帳が引けない間は絞らない。「自分の担当」が誰か決まらず、黙って0件に見えてしまう。
   // 担当の年分が無くなった人を選んだままのときも「すべて」へ戻す
   const staleStaff = assigneeFilter.startsWith('staff:') && !filterPeople.some((p) => staffFilter(p.staffId) === assigneeFilter);
   const activeFilter: AssigneeFilter = directory === 'ok' && !staleStaff ? assigneeFilter : 'all';
 
-  // 開いた時点で取り直す（別のタブで増減していることがある）。ゴミ箱の切替で取り直すのは
-  // ストア側（setIncludeArchived）。
-  useEffect(() => { void reload(); }, [reload]);
-
-  const visible = filterCasesByCompany(store.cases, query);
+  const viewCases = casesInView(store.allCases, store.includeArchived);
+  const visible = filterCasesByCompany(viewCases, query);
   // 担当者は会社の塊に対して絞る（年分を先に落とすと、残った年分だけで塊が組まれて
   // 「N年分」や一番新しい課税時期が実際と食い違う）。
-  const groups = filterGroupsByAssignee(groupCasesByCompany(visible), activeFilter, me?.id ?? null);
+  // 通常一覧の会社キーのまとめ方はゴミ箱の切替で変えない。
+  const allGroups = groupCasesByCompany(store.allCases);
+  const selectedIds = new Set(visible.map(item => item.id));
+  const groups = filterGroupsByAssignee(allGroups.map(group => ({ ...group, items: group.items.filter(item => selectedIds.has(item.id)) })).filter(group => group.items.length > 0), activeFilter, me?.id ?? null);
 
   const renderGroup = (group: CaseGroup<CaseSummary>) => {
     const items = group.items;
@@ -97,16 +101,16 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
     // （ゴミ箱の案件を開く口はここには作らない。復元してから開く）。
     const shortcut = items.length === 1 && items[0]!.archivedAt === null ? items[0]! : null;
     const editing = items.some((item) => item.id === store.currentId);
-    const allArchived = items.every((item) => item.archivedAt !== null);
 
     return (
       <li
         key={group.key}
-        className={`case-row${editing ? ' is-current' : ''}${allArchived ? ' is-archived' : ''}`}
+        className={`case-row${editing ? ' is-current' : ''}`}
       >
         <button
           type="button"
           className="case-row-main case-row-open"
+          disabled={busy}
           onClick={() => onOpenCompany(group.key)}
           title="この会社の年分（課税時期ごとの案件）を一覧します"
         >
@@ -130,6 +134,9 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
           ) : (
             <span className="case-group-count">{items.length}年分</span>
           )}
+          <button type="button" className="case-row-quiet is-danger case-company-delete" disabled={busy}
+            aria-label={`${group.companyName || '会社名未入力'}の案件を削除`}
+            onClick={() => {setNotice('');setDeleting(group);}}>削除</button>
         </div>
       </li>
     );
@@ -137,9 +144,10 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
 
   return (
     <section className="cases-panel">
+      <ArchivedToggle store={store} disabled={busy} />
       <div className="case-actions">
-        <h2 className="check-title">会社の一覧</h2>
-        {store.cases.length >= FILTER_MIN_COMPANIES && (
+        <h2 className="check-title">{store.includeArchived ? 'ゴミ箱' : '会社の一覧'}</h2>
+        {(store.allCases.length >= FILTER_MIN_COMPANIES || store.includeArchived) && (
           <label className="cases-filter">
             会社名で絞り込み
             <input
@@ -174,8 +182,9 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
             </select>
           </label>
         )}
-        <ArchivedToggle store={store} />
       </div>
+
+      {notice && <div className="case-action-notice" role="status">{notice}{!store.includeArchived && <button type="button" className="case-row-quiet" onClick={() => store.setIncludeArchived(true)}>ゴミ箱を見る</button>}</div>}
 
       {activeFilter === 'mine' && me === null && (
         <p className="case-filter-hint">
@@ -183,9 +192,11 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
         </p>
       )}
 
-      {store.cases.length === 0 ? (
+      {store.includeArchived ? (
+        <TrashCaseList items={groups.flatMap(group => group.items)} store={store} emptyMessage={viewCases.length > 0 ? '絞り込み条件に一致する案件はありません。会社名や担当の条件を変更してください。' : 'ゴミ箱に案件はありません。'} />
+      ) : viewCases.length === 0 ? (
         <p className="case-empty">
-          案件はまだありません。「新しい案件を作る」か、帳票に入力を始めた時点で自動で作られます。
+          会社一覧に案件はありません。「新しい案件を作る」から作成できます。削除した案件は「ゴミ箱」から復元できます。
         </p>
       ) : visible.length === 0 ? (
         <p className="case-empty">
@@ -204,6 +215,13 @@ export function CompanyListPanel({ store, onOpenCompany, onEnterForm }: CompanyL
       ) : (
         <ul className="case-list">{groups.map(renderGroup)}</ul>
       )}
+      {deleting && <CaseDeleteDialog companyName={deleting.companyName} items={deleting.items} busy={busy} error={store.error}
+        onCancel={() => {if (!busy) setDeleting(null);}}
+        onSubmit={items => {void (async () => {
+          const response = await act(() => store.archiveMany(items));
+          if (response === null) return;
+          setDeleting(null);setNotice(`${response.archived}件をゴミ箱へ移動しました。`);
+        })();}} />}
     </section>
   );
 }

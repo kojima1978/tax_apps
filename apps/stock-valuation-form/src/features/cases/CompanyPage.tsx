@@ -9,6 +9,8 @@
 import { useMemo, useState } from 'react';
 import { ArchivedToggle } from './ArchivedToggle';
 import { CaseListPanel } from './CaseListPanel';
+import { TrashCaseList } from './TrashCaseList';
+import { casesInView } from './caseTrash';
 import { NewCaseDialog } from './NewCaseDialog';
 import { OperatorPicker } from '@/shared/staff-directory/OperatorPicker';
 import { findGroupByKey, groupCasesByCompany } from './caseGroups';
@@ -33,8 +35,9 @@ export function CompanyPage({ store, groupKey, onBack, onEnterForm, onOpenHelp }
   const loaded = useCaseListReload(store);
   const [addOpen, setAddOpen] = useState(false);
 
-  const group = findGroupByKey(groupCasesByCompany(store.cases), groupKey);
-  const companies = useMemo(() => companiesForNewCase(store.cases), [store.cases]);
+  const fullGroup = findGroupByKey(groupCasesByCompany(store.allCases), groupKey);
+  const group = fullGroup ? { ...fullGroup, items: casesInView(fullGroup.items, store.includeArchived) } : null;
+  const companies = useMemo(() => companiesForNewCase(store.allCases), [store.allCases]);
   // ゴミ箱だけの会社・会社名が空の会社は写す元にならないので、そのときはボタンを出さない。
   const addable = companies.find((item) => item.key === group?.key) ?? null;
 
@@ -60,7 +63,10 @@ export function CompanyPage({ store, groupKey, onBack, onEnterForm, onOpenHelp }
 
         {store.error !== null && <p className="case-error">{store.error}</p>}
 
-        {group !== null ? (
+        {fullGroup && <ArchivedToggle store={store} items={fullGroup.items} company disabled={busy} />}
+        {group !== null && store.includeArchived ? (
+          <section className="cases-panel"><h2 className="check-title">ゴミ箱（{group.items.length}件）</h2><TrashCaseList store={store} items={group.items} /></section>
+        ) : group !== null && group.items.length > 0 ? (
           <CaseListPanel
             store={store}
             group={group}
@@ -72,11 +78,11 @@ export function CompanyPage({ store, groupKey, onBack, onEnterForm, onOpenHelp }
             {/* ゴミ箱へ入れた会社もこのURLのままなので、切替をここにも出す（出さないと戻り道が無い）。 */}
             <div className="case-actions">
               <h2 className="check-title">この会社の年分は見つかりませんでした</h2>
-              <ArchivedToggle store={store} />
+              {!fullGroup && <ArchivedToggle store={store} />}
             </div>
             <p className="case-empty">
               会社名を書き直した・ゴミ箱に入れた・別の端末で削除した、のいずれかです。
-              「ゴミ箱も表示」で出てこなければ、会社の一覧から探してください。
+              「ゴミ箱」で復元できます。見つからない場合は会社の一覧から探してください。
             </p>
           </section>
         ) : (
