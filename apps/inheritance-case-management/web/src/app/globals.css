@@ -111,9 +111,24 @@ body {
   outline-offset: 2px;
 }
 
+.expense-print-report { display: none; }
+
 /* 操作説明書（/help）の印刷: ヘッダー・目次・印刷ボタンを落として A4 縦に通しで出す */
 @media print {
   @page { size: A4 portrait; margin: 14mm 12mm; }
+  body.printing-expenses > :not(.expense-print-report) { display: none !important; }
+  body.printing-expenses { background: white; color: black; }
+  body.printing-expenses .expense-print-report { display: block; font-size: 10pt; line-height: 1.6; }
+  .expense-print-report h1 { margin: 0 0 8mm; text-align: center; font-size: 18pt; font-weight: bold; }
+  .expense-print-parties { margin-bottom: 6mm; }
+  .expense-print-parties p { break-inside: avoid; overflow-wrap: anywhere; }
+  .expense-print-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .expense-print-report thead { display: table-header-group; }
+  .expense-print-report tr { break-inside: avoid; }
+  .expense-print-report th, .expense-print-report td { padding: 2mm; border-bottom: 1px solid #aaa; text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .expense-print-report th { font-weight: bold; }
+  .expense-print-report .expense-print-amount { text-align: right; font-variant-numeric: tabular-nums; }
+  .expense-print-report .expense-print-total > * { border-top: 3px double black; border-bottom: 0; font-weight: bold; }
   /* 画面の下地（main）は印刷では無地・高さの下限なしに戻す */
   main { min-height: 0; background: none; }
   body:has(.help-doc) header, body:has(.help-doc) aside.no-print { display: none; }

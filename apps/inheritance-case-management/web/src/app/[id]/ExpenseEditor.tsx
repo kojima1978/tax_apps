@@ -16,6 +16,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from "@dnd-kit/utilities"
 import { useSensors, useSensor, PointerSensor, KeyboardSensor } from "@dnd-kit/core"
 import { useToast } from "@/components/ui/Toast"
+import { ExpensePrintButton } from "./ExpensePrintButton"
 
 async function exportExpensesExcel(expenses: Expense[], total: number, deceasedName: string, heirs: CaseHeir[]) {
     const XLSX = await import("xlsx-js-style")
@@ -352,10 +353,12 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                 <>
                     {hasUnsavedChanges && (
                         <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
-                            未保存の変更があります。Excelには現在の入力内容を出力します。案件に反映するには、画面下で保存してください。
+                            未保存の変更があります。印刷・Excelには現在の入力内容を出力します。案件に反映するには、画面下で保存してください。
                         </p>
                     )}
-                    <div className="flex items-center justify-between border-t pt-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                        <ExpensePrintButton expenses={expenses} deceasedName={deceasedName} heirs={heirs} />
                         <Button type="button" variant="ghost" size="sm" className="h-10 px-2 text-xs lg:h-9" disabled={isExporting} onClick={async () => {
                             setIsExporting(true)
                             try { await exportExpensesExcel(expenses, total, deceasedName, heirs) }
@@ -365,6 +368,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                             <Download className="mr-1 h-3.5 w-3.5" />
                             {isExporting ? "出力中…" : "Excel出力"}
                         </Button>
+                        </div>
                         <div className="flex items-baseline gap-2">
                             <span className="text-[11px] font-medium text-muted-foreground">合計</span>
                             <span className="text-sm font-bold">{formatCurrency(total)}</span>
