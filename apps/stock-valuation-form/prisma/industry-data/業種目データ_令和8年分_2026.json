@@ -65,6 +65,18 @@
           "month": 6,
           "price": 727,
           "twoYearAveragePrice": 601
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 737,
+          "twoYearAveragePrice": 611
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 724,
+          "twoYearAveragePrice": 622
         }
       ]
     },
@@ -128,6 +140,18 @@
           "month": 6,
           "price": 607,
           "twoYearAveragePrice": 558
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 622,
+          "twoYearAveragePrice": 564
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 618,
+          "twoYearAveragePrice": 570
         }
       ]
     },
@@ -191,6 +215,18 @@
           "month": 6,
           "price": 811,
           "twoYearAveragePrice": 767
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 828,
+          "twoYearAveragePrice": 774
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 819,
+          "twoYearAveragePrice": 781
         }
       ]
     },
@@ -254,6 +290,18 @@
           "month": 6,
           "price": 554,
           "twoYearAveragePrice": 503
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 568,
+          "twoYearAveragePrice": 509
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 565,
+          "twoYearAveragePrice": 515
         }
       ]
     },
@@ -317,6 +365,18 @@
           "month": 6,
           "price": 659,
           "twoYearAveragePrice": 595
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 661,
+          "twoYearAveragePrice": 601
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 662,
+          "twoYearAveragePrice": 608
         }
       ]
     },
@@ -380,6 +440,18 @@
           "month": 6,
           "price": 1044,
           "twoYearAveragePrice": 720
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1046,
+          "twoYearAveragePrice": 742
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1009,
+          "twoYearAveragePrice": 765
         }
       ]
     },
@@ -443,6 +515,18 @@
           "month": 6,
           "price": 1073,
           "twoYearAveragePrice": 699
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1065,
+          "twoYearAveragePrice": 724
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1025,
+          "twoYearAveragePrice": 748
         }
       ]
     },
@@ -506,6 +590,18 @@
           "month": 6,
           "price": 1027,
           "twoYearAveragePrice": 732
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1035,
+          "twoYearAveragePrice": 753
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1000,
+          "twoYearAveragePrice": 774
         }
       ]
     },
@@ -569,6 +665,18 @@
           "month": 6,
           "price": 665,
           "twoYearAveragePrice": 506
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 654,
+          "twoYearAveragePrice": 513
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 654,
+          "twoYearAveragePrice": 522
         }
       ]
     },
@@ -632,6 +740,18 @@
           "month": 6,
           "price": 801,
           "twoYearAveragePrice": 739
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 830,
+          "twoYearAveragePrice": 744
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 844,
+          "twoYearAveragePrice": 751
         }
       ]
     },
@@ -695,6 +815,18 @@
           "month": 6,
           "price": 574,
           "twoYearAveragePrice": 536
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 575,
+          "twoYearAveragePrice": 538
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 574,
+          "twoYearAveragePrice": 541
         }
       ]
     },
@@ -758,6 +890,18 @@
           "month": 6,
           "price": 1743,
           "twoYearAveragePrice": 1639
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1794,
+          "twoYearAveragePrice": 1650
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1841,
+          "twoYearAveragePrice": 1664
         }
       ]
     },
@@ -821,6 +965,18 @@
           "month": 6,
           "price": 634,
           "twoYearAveragePrice": 576
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 667,
+          "twoYearAveragePrice": 581
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 676,
+          "twoYearAveragePrice": 586
         }
       ]
     },
@@ -884,6 +1040,18 @@
           "month": 6,
           "price": 546,
           "twoYearAveragePrice": 510
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 553,
+          "twoYearAveragePrice": 513
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 563,
+          "twoYearAveragePrice": 517
         }
       ]
     },
@@ -947,6 +1115,18 @@
           "month": 6,
           "price": 374,
           "twoYearAveragePrice": 319
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 383,
+          "twoYearAveragePrice": 323
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 397,
+          "twoYearAveragePrice": 329
         }
       ]
     },
@@ -1010,6 +1190,18 @@
           "month": 6,
           "price": 286,
           "twoYearAveragePrice": 241
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 289,
+          "twoYearAveragePrice": 243
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 299,
+          "twoYearAveragePrice": 246
         }
       ]
     },
@@ -1073,6 +1265,18 @@
           "month": 6,
           "price": 477,
           "twoYearAveragePrice": 455
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 513,
+          "twoYearAveragePrice": 459
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 538,
+          "twoYearAveragePrice": 465
         }
       ]
     },
@@ -1136,6 +1340,18 @@
           "month": 6,
           "price": 579,
           "twoYearAveragePrice": 476
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 573,
+          "twoYearAveragePrice": 481
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 577,
+          "twoYearAveragePrice": 487
         }
       ]
     },
@@ -1199,6 +1415,18 @@
           "month": 6,
           "price": 669,
           "twoYearAveragePrice": 439
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 645,
+          "twoYearAveragePrice": 448
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 620,
+          "twoYearAveragePrice": 459
         }
       ]
     },
@@ -1262,6 +1490,18 @@
           "month": 6,
           "price": 352,
           "twoYearAveragePrice": 308
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 363,
+          "twoYearAveragePrice": 312
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 386,
+          "twoYearAveragePrice": 318
         }
       ]
     },
@@ -1325,6 +1565,18 @@
           "month": 6,
           "price": 712,
           "twoYearAveragePrice": 690
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 715,
+          "twoYearAveragePrice": 693
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 701,
+          "twoYearAveragePrice": 695
         }
       ]
     },
@@ -1388,6 +1640,18 @@
           "month": 6,
           "price": 566,
           "twoYearAveragePrice": 445
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 556,
+          "twoYearAveragePrice": 450
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 568,
+          "twoYearAveragePrice": 456
         }
       ]
     },
@@ -1451,6 +1715,18 @@
           "month": 6,
           "price": 301,
           "twoYearAveragePrice": 252
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 306,
+          "twoYearAveragePrice": 254
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 325,
+          "twoYearAveragePrice": 258
         }
       ]
     },
@@ -1514,6 +1790,18 @@
           "month": 6,
           "price": 854,
           "twoYearAveragePrice": 713
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 881,
+          "twoYearAveragePrice": 721
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 930,
+          "twoYearAveragePrice": 735
         }
       ]
     },
@@ -1577,6 +1865,18 @@
           "month": 6,
           "price": 530,
           "twoYearAveragePrice": 404
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 507,
+          "twoYearAveragePrice": 409
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 489,
+          "twoYearAveragePrice": 414
         }
       ]
     },
@@ -1640,6 +1940,18 @@
           "month": 6,
           "price": 210,
           "twoYearAveragePrice": 201
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 213,
+          "twoYearAveragePrice": 203
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 219,
+          "twoYearAveragePrice": 205
         }
       ]
     },
@@ -1703,6 +2015,18 @@
           "month": 6,
           "price": 664,
           "twoYearAveragePrice": 490
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 631,
+          "twoYearAveragePrice": 496
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 603,
+          "twoYearAveragePrice": 502
         }
       ]
     },
@@ -1766,6 +2090,18 @@
           "month": 6,
           "price": 404,
           "twoYearAveragePrice": 323
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 419,
+          "twoYearAveragePrice": 327
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 422,
+          "twoYearAveragePrice": 333
         }
       ]
     },
@@ -1829,6 +2165,18 @@
           "month": 6,
           "price": 805,
           "twoYearAveragePrice": 480
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 737,
+          "twoYearAveragePrice": 498
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 824,
+          "twoYearAveragePrice": 520
         }
       ]
     },
@@ -1892,6 +2240,18 @@
           "month": 6,
           "price": 673,
           "twoYearAveragePrice": 466
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 625,
+          "twoYearAveragePrice": 474
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 589,
+          "twoYearAveragePrice": 482
         }
       ]
     },
@@ -1955,6 +2315,18 @@
           "month": 6,
           "price": 320,
           "twoYearAveragePrice": 307
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 335,
+          "twoYearAveragePrice": 309
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 343,
+          "twoYearAveragePrice": 312
         }
       ]
     },
@@ -2018,6 +2390,18 @@
           "month": 6,
           "price": 801,
           "twoYearAveragePrice": 523
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 729,
+          "twoYearAveragePrice": 534
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 678,
+          "twoYearAveragePrice": 543
         }
       ]
     },
@@ -2081,6 +2465,18 @@
           "month": 6,
           "price": 786,
           "twoYearAveragePrice": 602
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 809,
+          "twoYearAveragePrice": 614
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 805,
+          "twoYearAveragePrice": 627
         }
       ]
     },
@@ -2144,6 +2540,18 @@
           "month": 6,
           "price": 692,
           "twoYearAveragePrice": 463
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 686,
+          "twoYearAveragePrice": 471
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 647,
+          "twoYearAveragePrice": 480
         }
       ]
     },
@@ -2207,6 +2615,18 @@
           "month": 6,
           "price": 420,
           "twoYearAveragePrice": 332
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 422,
+          "twoYearAveragePrice": 336
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 408,
+          "twoYearAveragePrice": 341
         }
       ]
     },
@@ -2270,6 +2690,18 @@
           "month": 6,
           "price": 772,
           "twoYearAveragePrice": 501
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 764,
+          "twoYearAveragePrice": 510
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 717,
+          "twoYearAveragePrice": 521
         }
       ]
     },
@@ -2333,6 +2765,18 @@
           "month": 6,
           "price": 821,
           "twoYearAveragePrice": 717
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 833,
+          "twoYearAveragePrice": 722
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 848,
+          "twoYearAveragePrice": 730
         }
       ]
     },
@@ -2396,6 +2840,18 @@
           "month": 6,
           "price": 1376,
           "twoYearAveragePrice": 753
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1221,
+          "twoYearAveragePrice": 772
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1172,
+          "twoYearAveragePrice": 792
         }
       ]
     },
@@ -2459,6 +2915,18 @@
           "month": 6,
           "price": 1386,
           "twoYearAveragePrice": 773
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1177,
+          "twoYearAveragePrice": 790
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1127,
+          "twoYearAveragePrice": 808
         }
       ]
     },
@@ -2522,6 +2990,18 @@
           "month": 6,
           "price": 676,
           "twoYearAveragePrice": 312
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 574,
+          "twoYearAveragePrice": 325
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 568,
+          "twoYearAveragePrice": 340
         }
       ]
     },
@@ -2585,6 +3065,18 @@
           "month": 6,
           "price": 1576,
           "twoYearAveragePrice": 871
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1435,
+          "twoYearAveragePrice": 892
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1374,
+          "twoYearAveragePrice": 915
         }
       ]
     },
@@ -2648,6 +3140,18 @@
           "month": 6,
           "price": 559,
           "twoYearAveragePrice": 417
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 557,
+          "twoYearAveragePrice": 424
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 545,
+          "twoYearAveragePrice": 432
         }
       ]
     },
@@ -2711,6 +3215,18 @@
           "month": 6,
           "price": 475,
           "twoYearAveragePrice": 343
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 472,
+          "twoYearAveragePrice": 352
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 496,
+          "twoYearAveragePrice": 362
         }
       ]
     },
@@ -2774,6 +3290,18 @@
           "month": 6,
           "price": 825,
           "twoYearAveragePrice": 611
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 817,
+          "twoYearAveragePrice": 618
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 785,
+          "twoYearAveragePrice": 628
         }
       ]
     },
@@ -2837,6 +3365,18 @@
           "month": 6,
           "price": 407,
           "twoYearAveragePrice": 313
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 408,
+          "twoYearAveragePrice": 317
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 394,
+          "twoYearAveragePrice": 323
         }
       ]
     },
@@ -2900,6 +3440,18 @@
           "month": 6,
           "price": 514,
           "twoYearAveragePrice": 407
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 529,
+          "twoYearAveragePrice": 414
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 551,
+          "twoYearAveragePrice": 423
         }
       ]
     },
@@ -2963,6 +3515,18 @@
           "month": 6,
           "price": 450,
           "twoYearAveragePrice": 370
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 438,
+          "twoYearAveragePrice": 375
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 449,
+          "twoYearAveragePrice": 380
         }
       ]
     },
@@ -3026,6 +3590,18 @@
           "month": 6,
           "price": 443,
           "twoYearAveragePrice": 361
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 424,
+          "twoYearAveragePrice": 365
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 432,
+          "twoYearAveragePrice": 371
         }
       ]
     },
@@ -3089,6 +3665,18 @@
           "month": 6,
           "price": 487,
           "twoYearAveragePrice": 418
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 508,
+          "twoYearAveragePrice": 422
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 533,
+          "twoYearAveragePrice": 429
         }
       ]
     },
@@ -3152,6 +3740,18 @@
           "month": 6,
           "price": 690,
           "twoYearAveragePrice": 546
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 691,
+          "twoYearAveragePrice": 554
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 711,
+          "twoYearAveragePrice": 564
         }
       ]
     },
@@ -3215,6 +3815,18 @@
           "month": 6,
           "price": 510,
           "twoYearAveragePrice": 498
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 521,
+          "twoYearAveragePrice": 500
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 522,
+          "twoYearAveragePrice": 503
         }
       ]
     },
@@ -3278,6 +3890,18 @@
           "month": 6,
           "price": 746,
           "twoYearAveragePrice": 770
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 789,
+          "twoYearAveragePrice": 773
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 829,
+          "twoYearAveragePrice": 780
         }
       ]
     },
@@ -3341,6 +3965,18 @@
           "month": 6,
           "price": 837,
           "twoYearAveragePrice": 846
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 879,
+          "twoYearAveragePrice": 849
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 923,
+          "twoYearAveragePrice": 858
         }
       ]
     },
@@ -3404,6 +4040,18 @@
           "month": 6,
           "price": 802,
           "twoYearAveragePrice": 825
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 845,
+          "twoYearAveragePrice": 828
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 892,
+          "twoYearAveragePrice": 836
         }
       ]
     },
@@ -3467,6 +4115,18 @@
           "month": 6,
           "price": 1102,
           "twoYearAveragePrice": 1051
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1145,
+          "twoYearAveragePrice": 1058
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1187,
+          "twoYearAveragePrice": 1069
         }
       ]
     },
@@ -3530,6 +4190,18 @@
           "month": 6,
           "price": 597,
           "twoYearAveragePrice": 649
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 648,
+          "twoYearAveragePrice": 650
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 693,
+          "twoYearAveragePrice": 654
         }
       ]
     },
@@ -3593,6 +4265,18 @@
           "month": 6,
           "price": 775,
           "twoYearAveragePrice": 862
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 828,
+          "twoYearAveragePrice": 866
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 829,
+          "twoYearAveragePrice": 868
         }
       ]
     },
@@ -3656,6 +4340,18 @@
           "month": 6,
           "price": 698,
           "twoYearAveragePrice": 667
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 703,
+          "twoYearAveragePrice": 671
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 704,
+          "twoYearAveragePrice": 676
         }
       ]
     },
@@ -3719,6 +4415,18 @@
           "month": 6,
           "price": 522,
           "twoYearAveragePrice": 453
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 540,
+          "twoYearAveragePrice": 459
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 557,
+          "twoYearAveragePrice": 466
         }
       ]
     },
@@ -3782,6 +4490,18 @@
           "month": 6,
           "price": 575,
           "twoYearAveragePrice": 489
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 596,
+          "twoYearAveragePrice": 496
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 605,
+          "twoYearAveragePrice": 505
         }
       ]
     },
@@ -3845,6 +4565,18 @@
           "month": 6,
           "price": 587,
           "twoYearAveragePrice": 526
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 598,
+          "twoYearAveragePrice": 530
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 688,
+          "twoYearAveragePrice": 540
         }
       ]
     },
@@ -3908,6 +4640,18 @@
           "month": 6,
           "price": 431,
           "twoYearAveragePrice": 363
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 444,
+          "twoYearAveragePrice": 369
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 446,
+          "twoYearAveragePrice": 375
         }
       ]
     },
@@ -3971,6 +4715,18 @@
           "month": 6,
           "price": 509,
           "twoYearAveragePrice": 449
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 531,
+          "twoYearAveragePrice": 454
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 534,
+          "twoYearAveragePrice": 460
         }
       ]
     },
@@ -4034,6 +4790,18 @@
           "month": 6,
           "price": 584,
           "twoYearAveragePrice": 523
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 598,
+          "twoYearAveragePrice": 526
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 636,
+          "twoYearAveragePrice": 532
         }
       ]
     },
@@ -4097,6 +4865,18 @@
           "month": 6,
           "price": 1088,
           "twoYearAveragePrice": 791
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1098,
+          "twoYearAveragePrice": 808
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1179,
+          "twoYearAveragePrice": 832
         }
       ]
     },
@@ -4160,6 +4940,18 @@
           "month": 6,
           "price": 392,
           "twoYearAveragePrice": 281
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 420,
+          "twoYearAveragePrice": 288
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 412,
+          "twoYearAveragePrice": 296
         }
       ]
     },
@@ -4223,6 +5015,18 @@
           "month": 6,
           "price": 439,
           "twoYearAveragePrice": 480
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 456,
+          "twoYearAveragePrice": 481
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 463,
+          "twoYearAveragePrice": 482
         }
       ]
     },
@@ -4286,6 +5090,18 @@
           "month": 6,
           "price": 246,
           "twoYearAveragePrice": 239
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 255,
+          "twoYearAveragePrice": 241
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 256,
+          "twoYearAveragePrice": 244
         }
       ]
     },
@@ -4349,6 +5165,18 @@
           "month": 6,
           "price": 399,
           "twoYearAveragePrice": 373
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 417,
+          "twoYearAveragePrice": 376
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 418,
+          "twoYearAveragePrice": 380
         }
       ]
     },
@@ -4412,6 +5240,18 @@
           "month": 6,
           "price": 489,
           "twoYearAveragePrice": 439
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 503,
+          "twoYearAveragePrice": 440
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 553,
+          "twoYearAveragePrice": 446
         }
       ]
     },
@@ -4475,6 +5315,18 @@
           "month": 6,
           "price": 551,
           "twoYearAveragePrice": 520
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 580,
+          "twoYearAveragePrice": 523
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 660,
+          "twoYearAveragePrice": 531
         }
       ]
     },
@@ -4538,6 +5390,18 @@
           "month": 6,
           "price": 472,
           "twoYearAveragePrice": 417
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 483,
+          "twoYearAveragePrice": 418
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 524,
+          "twoYearAveragePrice": 423
         }
       ]
     },
@@ -4601,6 +5465,18 @@
           "month": 6,
           "price": 729,
           "twoYearAveragePrice": 629
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 736,
+          "twoYearAveragePrice": 632
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 799,
+          "twoYearAveragePrice": 641
         }
       ]
     },
@@ -4664,6 +5540,18 @@
           "month": 6,
           "price": 677,
           "twoYearAveragePrice": 597
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 707,
+          "twoYearAveragePrice": 602
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 726,
+          "twoYearAveragePrice": 609
         }
       ]
     },
@@ -4727,6 +5615,18 @@
           "month": 6,
           "price": 840,
           "twoYearAveragePrice": 685
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 816,
+          "twoYearAveragePrice": 686
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 952,
+          "twoYearAveragePrice": 698
         }
       ]
     },
@@ -4790,6 +5690,18 @@
           "month": 6,
           "price": 621,
           "twoYearAveragePrice": 584
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 642,
+          "twoYearAveragePrice": 588
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 650,
+          "twoYearAveragePrice": 594
         }
       ]
     },
@@ -4853,6 +5765,18 @@
           "month": 6,
           "price": 468,
           "twoYearAveragePrice": 453
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 489,
+          "twoYearAveragePrice": 455
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 501,
+          "twoYearAveragePrice": 459
         }
       ]
     },
@@ -4916,6 +5840,18 @@
           "month": 6,
           "price": 697,
           "twoYearAveragePrice": 670
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 704,
+          "twoYearAveragePrice": 673
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 716,
+          "twoYearAveragePrice": 678
         }
       ]
     },
@@ -4979,6 +5915,18 @@
           "month": 6,
           "price": 687,
           "twoYearAveragePrice": 722
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 713,
+          "twoYearAveragePrice": 721
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 717,
+          "twoYearAveragePrice": 721
         }
       ]
     },
@@ -5042,6 +5990,18 @@
           "month": 6,
           "price": 1312,
           "twoYearAveragePrice": 1320
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1261,
+          "twoYearAveragePrice": 1324
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1285,
+          "twoYearAveragePrice": 1330
         }
       ]
     },
@@ -5105,6 +6065,18 @@
           "month": 6,
           "price": 397,
           "twoYearAveragePrice": 429
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 413,
+          "twoYearAveragePrice": 427
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 419,
+          "twoYearAveragePrice": 426
         }
       ]
     },
@@ -5168,6 +6140,18 @@
           "month": 6,
           "price": 591,
           "twoYearAveragePrice": 499
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 580,
+          "twoYearAveragePrice": 505
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 583,
+          "twoYearAveragePrice": 512
         }
       ]
     },
@@ -5231,6 +6215,18 @@
           "month": 6,
           "price": 763,
           "twoYearAveragePrice": 666
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 801,
+          "twoYearAveragePrice": 676
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 827,
+          "twoYearAveragePrice": 687
         }
       ]
     },
@@ -5294,6 +6290,18 @@
           "month": 6,
           "price": 329,
           "twoYearAveragePrice": 362
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 359,
+          "twoYearAveragePrice": 359
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 382,
+          "twoYearAveragePrice": 360
         }
       ]
     },
@@ -5357,6 +6365,18 @@
           "month": 6,
           "price": 897,
           "twoYearAveragePrice": 764
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 939,
+          "twoYearAveragePrice": 777
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 967,
+          "twoYearAveragePrice": 791
         }
       ]
     },
@@ -5420,6 +6440,18 @@
           "month": 6,
           "price": 411,
           "twoYearAveragePrice": 382
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 401,
+          "twoYearAveragePrice": 384
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 408,
+          "twoYearAveragePrice": 387
         }
       ]
     },
@@ -5483,6 +6515,18 @@
           "month": 6,
           "price": 515,
           "twoYearAveragePrice": 435
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 565,
+          "twoYearAveragePrice": 441
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 584,
+          "twoYearAveragePrice": 450
         }
       ]
     },
@@ -5546,6 +6590,18 @@
           "month": 6,
           "price": 346,
           "twoYearAveragePrice": 223
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 380,
+          "twoYearAveragePrice": 231
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 404,
+          "twoYearAveragePrice": 242
         }
       ]
     },
@@ -5609,6 +6665,18 @@
           "month": 6,
           "price": 592,
           "twoYearAveragePrice": 576
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 674,
+          "twoYearAveragePrice": 579
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 698,
+          "twoYearAveragePrice": 586
         }
       ]
     },
@@ -5672,6 +6740,18 @@
           "month": 6,
           "price": 819,
           "twoYearAveragePrice": 771
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 874,
+          "twoYearAveragePrice": 774
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 881,
+          "twoYearAveragePrice": 780
         }
       ]
     },
@@ -5735,6 +6815,18 @@
           "month": 6,
           "price": 572,
           "twoYearAveragePrice": 548
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 601,
+          "twoYearAveragePrice": 552
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 608,
+          "twoYearAveragePrice": 558
         }
       ]
     },
@@ -5798,6 +6890,18 @@
           "month": 6,
           "price": 557,
           "twoYearAveragePrice": 546
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 593,
+          "twoYearAveragePrice": 550
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 600,
+          "twoYearAveragePrice": 558
         }
       ]
     },
@@ -5861,6 +6965,18 @@
           "month": 6,
           "price": 598,
           "twoYearAveragePrice": 558
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 608,
+          "twoYearAveragePrice": 562
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 612,
+          "twoYearAveragePrice": 567
         }
       ]
     },
@@ -5924,6 +7040,18 @@
           "month": 6,
           "price": 580,
           "twoYearAveragePrice": 558
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 617,
+          "twoYearAveragePrice": 560
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 633,
+          "twoYearAveragePrice": 565
         }
       ]
     },
@@ -5987,6 +7115,18 @@
           "month": 6,
           "price": 552,
           "twoYearAveragePrice": 535
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 559,
+          "twoYearAveragePrice": 536
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 575,
+          "twoYearAveragePrice": 540
         }
       ]
     },
@@ -6050,6 +7190,18 @@
           "month": 6,
           "price": 653,
           "twoYearAveragePrice": 779
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 657,
+          "twoYearAveragePrice": 767
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 693,
+          "twoYearAveragePrice": 763
         }
       ]
     },
@@ -6113,6 +7265,18 @@
           "month": 6,
           "price": 379,
           "twoYearAveragePrice": 371
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 405,
+          "twoYearAveragePrice": 373
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 415,
+          "twoYearAveragePrice": 377
         }
       ]
     },
@@ -6176,6 +7340,18 @@
           "month": 6,
           "price": 672,
           "twoYearAveragePrice": 525
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 664,
+          "twoYearAveragePrice": 534
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 674,
+          "twoYearAveragePrice": 546
         }
       ]
     },
@@ -6239,6 +7415,18 @@
           "month": 6,
           "price": 590,
           "twoYearAveragePrice": 414
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 564,
+          "twoYearAveragePrice": 424
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 603,
+          "twoYearAveragePrice": 436
         }
       ]
     },
@@ -6302,6 +7490,18 @@
           "month": 6,
           "price": 740,
           "twoYearAveragePrice": 618
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 748,
+          "twoYearAveragePrice": 626
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 733,
+          "twoYearAveragePrice": 637
         }
       ]
     },
@@ -6365,6 +7565,18 @@
           "month": 6,
           "price": 733,
           "twoYearAveragePrice": 690
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 780,
+          "twoYearAveragePrice": 697
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 821,
+          "twoYearAveragePrice": 706
         }
       ]
     },
@@ -6428,6 +7640,18 @@
           "month": 6,
           "price": 787,
           "twoYearAveragePrice": 733
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 841,
+          "twoYearAveragePrice": 740
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 887,
+          "twoYearAveragePrice": 750
         }
       ]
     },
@@ -6491,6 +7715,18 @@
           "month": 6,
           "price": 345,
           "twoYearAveragePrice": 330
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 357,
+          "twoYearAveragePrice": 331
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 371,
+          "twoYearAveragePrice": 334
         }
       ]
     },
@@ -6554,6 +7790,18 @@
           "month": 6,
           "price": 823,
           "twoYearAveragePrice": 808
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 894,
+          "twoYearAveragePrice": 814
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 944,
+          "twoYearAveragePrice": 825
         }
       ]
     },
@@ -6617,6 +7865,18 @@
           "month": 6,
           "price": 928,
           "twoYearAveragePrice": 821
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 982,
+          "twoYearAveragePrice": 831
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1037,
+          "twoYearAveragePrice": 845
         }
       ]
     },
@@ -6680,6 +7940,18 @@
           "month": 6,
           "price": 456,
           "twoYearAveragePrice": 473
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 471,
+          "twoYearAveragePrice": 473
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 481,
+          "twoYearAveragePrice": 476
         }
       ]
     },
@@ -6743,6 +8015,18 @@
           "month": 6,
           "price": 878,
           "twoYearAveragePrice": 899
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 935,
+          "twoYearAveragePrice": 899
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 975,
+          "twoYearAveragePrice": 904
         }
       ]
     },
@@ -6806,6 +8090,18 @@
           "month": 6,
           "price": 563,
           "twoYearAveragePrice": 579
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 586,
+          "twoYearAveragePrice": 582
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 620,
+          "twoYearAveragePrice": 588
         }
       ]
     },
@@ -6868,6 +8164,18 @@
           "year": 2026,
           "month": 6,
           "price": 1316,
+          "twoYearAveragePrice": 1345
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1421,
+          "twoYearAveragePrice": 1341
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1470,
           "twoYearAveragePrice": 1345
         }
       ]
@@ -6932,6 +8240,18 @@
           "month": 6,
           "price": 690,
           "twoYearAveragePrice": 741
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 738,
+          "twoYearAveragePrice": 741
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 753,
+          "twoYearAveragePrice": 742
         }
       ]
     },
@@ -6995,6 +8315,18 @@
           "month": 6,
           "price": 408,
           "twoYearAveragePrice": 414
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 425,
+          "twoYearAveragePrice": 412
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 440,
+          "twoYearAveragePrice": 413
         }
       ]
     },
@@ -7058,6 +8390,18 @@
           "month": 6,
           "price": 828,
           "twoYearAveragePrice": 806
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 866,
+          "twoYearAveragePrice": 809
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 889,
+          "twoYearAveragePrice": 816
         }
       ]
     },
@@ -7121,6 +8465,18 @@
           "month": 6,
           "price": 1039,
           "twoYearAveragePrice": 1024
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 1091,
+          "twoYearAveragePrice": 1025
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 1143,
+          "twoYearAveragePrice": 1034
         }
       ]
     },
@@ -7184,6 +8540,18 @@
           "month": 6,
           "price": 680,
           "twoYearAveragePrice": 653
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 706,
+          "twoYearAveragePrice": 657
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 710,
+          "twoYearAveragePrice": 662
         }
       ]
     },
@@ -7247,6 +8615,18 @@
           "month": 6,
           "price": 659,
           "twoYearAveragePrice": 584
+        },
+        {
+          "year": 2026,
+          "month": 7,
+          "price": 673,
+          "twoYearAveragePrice": 589
+        },
+        {
+          "year": 2026,
+          "month": 8,
+          "price": 689,
+          "twoYearAveragePrice": 596
         }
       ]
     }

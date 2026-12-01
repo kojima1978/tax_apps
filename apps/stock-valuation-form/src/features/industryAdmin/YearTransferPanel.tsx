@@ -2,6 +2,8 @@ import { useState, type DragEvent } from 'react';
 import type { IndustryYear } from '@/data/industryDataset';
 import { AdminAlert } from './AdminAlert';
 import { createIndustryYear, fetchIndustryYearArchive, importMonthlyPrices } from './api';
+import { MonthRangeFields } from './MonthRangeFields';
+import { ALL_MONTHS, inMonthRange, monthRangeError, type MonthRange } from './monthRange';
 import {
   archiveFileName,
   downloadJson,
@@ -111,6 +113,11 @@ function ImportSection({ years, onImported }: Props) {
   const [progress, setProgress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [period, setPeriod] = useState<MonthRange>(ALL_MONTHS);
+  const periodError = monthRangeError(period);
+  const selectedMonths = archive?.months.filter(month => inMonthRange(month, period)) ?? [];
+  const selectedCount = selectedMonths.reduce((sum, group) => sum + group.rows.length, 0);
+  const invalidSelection = !!periodError || (period.mode === 'range' && selectedMonths.length === 0);
 
   const existing = archive
     ? years.find((year) => year.era === archive.era && year.eraYear === archive.eraYear)
@@ -120,6 +127,7 @@ function ImportSection({ years, onImported }: Props) {
     setMessage(null);
     setProgress(null);
     setArchive(null);
+    setPeriod(ALL_MONTHS);
     setFileName(file?.name ?? null);
     if (!file) return;
 
@@ -156,14 +164,17 @@ function ImportSection({ years, onImported }: Props) {
 
   /** 未登録の年分。業種目マスタも月別株価も1トランザクションで入る。 */
   const createWholeYear = async () => {
-    if (!archive) return;
+    if (!archive || invalidSelection) return;
     setBusy(true);
     setMessage(null);
     try {
       const response = await createIndustryYear({
         era: archive.era,
         eraYear: archive.eraYear,
-        categories: archive.categories,
+        categories: archive.categories.map(category => ({
+          ...category,
+          monthlyPrices: category.monthlyPrices.filter(price => inMonthRange(price, period)),
+        })),
       });
       await onImported();
       setMessage({
@@ -185,15 +196,15 @@ function ImportSection({ years, onImported }: Props) {
    * 同じ (業種目, 年, 月) は上書きされるが、業種目マスタとB・C・Dには触らない。
    */
   const importMonthsOnly = async () => {
-    if (!archive || !existing) return;
+    if (!archive || !existing || invalidSelection || selectedMonths.length === 0) return;
     setBusy(true);
     setMessage(null);
 
     let created = 0;
     let updated = 0;
     try {
-      for (const [index, group] of archive.months.entries()) {
-        setProgress(`${index + 1} / ${archive.months.length} ヶ月目（${group.year}年${group.month}月分）`);
+      for (const [index, group] of selectedMonths.entries()) {
+        setProgress(`${index + 1} / ${selectedMonths.length} ヶ月目（${group.year}年${group.month}月分）`);
         const response = await importMonthlyPrices(existing.gregorianYear, {
           year: group.year,
           month: group.month,
@@ -258,8 +269,8 @@ function ImportSection({ years, onImported }: Props) {
           <div className="admin-summary">
             <span><strong>{archive.label}</strong></span>
             <span className="admin-badge">業種目 {archive.categories.length} 件</span>
-            <span className="admin-badge">月別株価 {archive.monthlyPriceCount} 件</span>
-            <span className="admin-badge">{archive.months.length} か月分</span>
+            <span className="admin-badge">取込対象の月別株価 {selectedCount} 件 / ファイル内 {archive.monthlyPriceCount} 件</span>
+            <span className="admin-badge">取込対象 {selectedMonths.length} か月分</span>
             {archive.exportedAt && (
               <span className="admin-note">
                 書き出し日時 {new Date(archive.exportedAt).toLocaleString('ja-JP')}
@@ -267,9 +278,15 @@ function ImportSection({ years, onImported }: Props) {
             )}
           </div>
 
-          {archive.months.length > 0 && (
+          <MonthRangeFields label="取り込む月の範囲" value={period} onChange={setPeriod} disabled={busy} />
+          <p className="admin-note">指定した開始月から終了月までの値だけを登録します。範囲外の登録済みデータは更新・削除しません。未登録の年分では基礎情報も登録します。</p>
+          {!periodError && selectedMonths.length === 0 && period.mode === 'range' && (
+            <p className="admin-note" role="alert">指定期間の月別株価がファイルにありません。期間を変更してください。</p>
+          )}
+
+          {selectedMonths.length > 0 && (
             <div className="admin-note">
-              {archive.months.map((group) => `${group.year}年${group.month}月分(${group.rows.length})`).join(' / ')}
+              {selectedMonths.map((group) => `${group.year}年${group.month}月分(${group.rows.length})`).join(' / ')}
             </div>
           )}
 
@@ -304,16 +321,16 @@ function ImportSection({ years, onImported }: Props) {
               type="button"
               className="app-tool-btn admin-btn-primary"
               onClick={importMonthsOnly}
-              disabled={busy || archive.months.length === 0}
+              disabled={busy || invalidSelection || selectedMonths.length === 0}
             >
-              {busy ? '取込中…' : `月別株価だけ取り込む（${archive.months.length} か月）`}
+              {busy ? '取込中…' : `月別株価だけ取り込む（${selectedMonths.length} か月）`}
             </button>
           ) : (
             <button
               type="button"
               className="app-tool-btn admin-btn-primary"
               onClick={createWholeYear}
-              disabled={busy}
+              disabled={busy || invalidSelection}
             >
               {busy ? '復元中…' : `${archive.label}として復元`}
             </button>

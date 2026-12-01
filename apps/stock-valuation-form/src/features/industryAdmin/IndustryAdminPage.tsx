@@ -4,8 +4,9 @@ import { AdminAlert } from './AdminAlert';
 import { NewYearPanel } from './NewYearPanel';
 import { YearListPanel } from './YearListPanel';
 import { YearTransferPanel } from './YearTransferPanel';
+import { ExtractionPromptPanel } from './ExtractionPromptPanel';
 
-type PanelId = 'list' | 'newYear' | 'transfer';
+type PanelId = 'list' | 'newYear' | 'prompt' | 'transfer';
 
 const PANELS: ReadonlyArray<{ id: PanelId; label: string; description: string }> = [
   {
@@ -15,6 +16,11 @@ const PANELS: ReadonlyArray<{ id: PanelId; label: string; description: string }>
       + '月をクリックすればその月の株価を直接入力・貼り付けで登録でき、基礎情報からはB・C・Dを訂正できます。',
   },
   { id: 'newYear', label: '年分を新規追加', description: '新しい年分の業種目マスタとB・C・Dを貼り付けて登録します。' },
+  {
+    id: 'prompt',
+    label: 'AIでJSON抽出',
+    description: '年度途中の資料から登録用JSONを作るための、AIに渡すプロンプトをコピーできます。',
+  },
   {
     id: 'transfer',
     label: 'JSONで入出力',
@@ -88,6 +94,7 @@ export function IndustryAdminPage({ onClose, backLabel = '← 帳票に戻る' }
           <NewYearPanel years={years} onCreated={reload} onOpenYear={openCreatedYear} />
         )}
         {panel === 'transfer' && <YearTransferPanel years={years} onImported={reload} />}
+        {panel === 'prompt' && <ExtractionPromptPanel onOpenTransfer={() => selectPanel('transfer')} />}
       </div>
     </div>
   );
