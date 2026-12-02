@@ -9,6 +9,8 @@
 import { useMemo, useState } from 'react';
 import { ArchivedToggle } from './ArchivedToggle';
 import { CaseListPanel } from './CaseListPanel';
+import { CaseComparisonPage } from './CaseComparisonPage';
+import { comparisonYear } from './caseComparison';
 import { TrashCaseList } from './TrashCaseList';
 import { casesInView } from './caseTrash';
 import { NewCaseDialog } from './NewCaseDialog';
@@ -34,12 +36,17 @@ export function CompanyPage({ store, groupKey, onBack, onEnterForm, onOpenHelp }
   // 読み込む前は案件が0件なので、そのまま描くと「見つかりません」が一瞬出る。
   const loaded = useCaseListReload(store);
   const [addOpen, setAddOpen] = useState(false);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
 
   const fullGroup = findGroupByKey(groupCasesByCompany(store.allCases), groupKey);
   const group = fullGroup ? { ...fullGroup, items: casesInView(fullGroup.items, store.includeArchived) } : null;
   const companies = useMemo(() => companiesForNewCase(store.allCases), [store.allCases]);
   // ゴミ箱だけの会社・会社名が空の会社は写す元にならないので、そのときはボタンを出さない。
   const addable = companies.find((item) => item.key === group?.key) ?? null;
+
+  if (comparisonOpen && group && !store.includeArchived) {
+    return <CaseComparisonPage companyName={group.companyName} items={group.items} onBack={() => setComparisonOpen(false)} />;
+  }
 
   return (
     <div className="app-root cases-root" style={{ fontFamily: '"Noto Sans JP", sans-serif' }}>
@@ -72,6 +79,7 @@ export function CompanyPage({ store, groupKey, onBack, onEnterForm, onOpenHelp }
             group={group}
             onOpened={onEnterForm}
             onAddYear={addable === null ? undefined : () => setAddOpen(true)}
+            onCompare={group.items.some(item => comparisonYear(item) !== null) ? () => setComparisonOpen(true) : undefined}
           />
         ) : loaded ? (
           <section className="cases-panel">

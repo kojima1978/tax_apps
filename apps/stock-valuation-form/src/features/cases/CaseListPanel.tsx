@@ -22,9 +22,10 @@ interface CaseListPanelProps {
   onOpened: () => void;
   /** この会社に年分を足す（渡さなければボタンを出さない）。 */
   onAddYear?: () => void;
+  onCompare?: () => void;
 }
 
-export function CaseListPanel({ store, group, onOpened, onAddYear }: CaseListPanelProps) {
+export function CaseListPanel({ store, group, onOpened, onAddYear, onCompare }: CaseListPanelProps) {
   const { busy, act, open } = useOpenCase(store, onOpened);
   const { operators, status: directory } = useOperator();
   // 課税時期が重なっている行（複製した直後がこれ）は、作成日時まで出さないと見分けられない。
@@ -116,6 +117,9 @@ export function CaseListPanel({ store, group, onOpened, onAddYear }: CaseListPan
     <section className="cases-panel">
       <div className="case-actions">
         <h2 className="check-title">年分の一覧（{group.items.length}件）</h2>
+        {onCompare && (
+          <button type="button" className="app-tool-btn" disabled={busy} onClick={onCompare}>評価結果を比較</button>
+        )}
         {onAddYear !== undefined && (
           <button
             type="button"

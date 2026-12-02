@@ -66,6 +66,25 @@
 }
 
 
+.print-page-number-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  color: #334155;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.print-page-number-option input {
+  accent-color: #047857;
+}
+
+.print-page-number-option--dialog {
+  margin-right: auto;
+}
+
 /* 印刷専用要素（画面では非表示） */
 .print-only {
   display: none !important;
@@ -1259,6 +1278,113 @@
   margin: 0;
   font-size: 15px;
   font-weight: 700;
+}
+
+.case-comparison-sheet h1 {
+  margin: 0 0 4px;
+  color: #1e293b;
+  font-size: 20px;
+}
+
+.case-comparison-company {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.case-comparison-basis {
+  font-weight: 700;
+}
+
+.case-comparison-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.case-comparison-table {
+  width: 100%;
+  min-width: 600px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-comparison-table :is(th, td) {
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  overflow-wrap: anywhere;
+}
+
+.case-comparison-table thead th {
+  background: #f1f5f9;
+  text-align: center;
+}
+
+.case-comparison-table thead :is(span, small) {
+  display: block;
+  margin-top: 4px;
+  color: #475569;
+}
+
+.case-comparison-table select {
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 3px;
+  font-weight: normal;
+}
+
+.case-comparison-table tbody th {
+  text-align: left;
+}
+
+.case-comparison-table td {
+  text-align: right;
+  vertical-align: top;
+}
+
+.case-comparison-primary td {
+  font-weight: 700;
+}
+
+@media screen {
+  .case-comparison-table thead .case-comparison-current {
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+}
+
+.case-comparison .cases-filter select {
+  max-width: 100%;
+}
+
+@media print {
+  .case-comparison .cases-shell {
+    width: auto;
+    max-width: none;
+    padding: 0;
+  }
+
+  .case-comparison-sheet {
+    page: summary;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .case-comparison-scroll {
+    overflow: visible;
+  }
+
+  .case-comparison-table {
+    min-width: 0;
+    font-size: 10pt;
+  }
+
+  .case-comparison-table tr {
+    break-inside: avoid;
+  }
 }
 
 .valuation-purpose-heading {

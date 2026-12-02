@@ -112,6 +112,7 @@ export default function App() {
   // お客様サマリーは様式ではないので、全表印刷では既定で外し、選びたいときだけ足す
   const [printSummary, setPrintSummary] = useState(false);
   const [printWorksheet, setPrintWorksheet] = useState(false);
+  const [printPageNumbers, setPrintPageNumbers] = useState(false);
   // 自動転記欄から入力元へ飛ぶ前にいた場所（「戻る」用）
   const [jumpOrigin, setJumpOrigin] = useState<{ tab: TableId; fieldName: string | null } | null>(null);
 
@@ -398,6 +399,26 @@ export default function App() {
   return (
     <IntakeMarksContext.Provider value={intakeMarks}>
     <PrintRenderContext.Provider value={printTarget !== null}>
+    {printPageNumbers && <style media="print">{`
+      /* 用紙の白地を使い、余白0のページで白背景が番号に重なるのを防ぐ。 */
+      html, body:has(.app-main), .app-root, .app-shell, .app-main, .gov-page {
+        background: transparent !important;
+      }
+      @page {
+        @top-center {
+          content: counter(page) " / " counter(pages);
+          /* 帳票の原点（余白0）は維持し、上端の空きだけに番号を置く。 */
+          height: 4mm;
+          margin: 5mm 0 -9mm;
+          vertical-align: middle;
+          font: 9pt sans-serif;
+          color: #334155;
+        }
+      }
+      @page summary {
+        @top-center { height: auto; margin: 0; }
+      }
+    `}</style>}
     <div className="app-root" style={{ fontFamily: '"Noto Sans JP", sans-serif' }}>
       <header className="no-print app-header">
         <button
@@ -467,6 +488,10 @@ export default function App() {
               {tool.label}
             </button>
           ))}
+          <label className="print-page-number-option">
+            <input type="checkbox" checked={printPageNumbers} onChange={(event) => setPrintPageNumbers(event.target.checked)} />
+            ページ番号を付ける
+          </label>
           {!summaryOpen && jumpOrigin && (
             <button
               type="button"
@@ -622,6 +647,10 @@ export default function App() {
               ))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <label className="print-page-number-option print-page-number-option--dialog">
+                <input type="checkbox" checked={printPageNumbers} onChange={(event) => setPrintPageNumbers(event.target.checked)} />
+                ページ番号を付ける
+              </label>
               <button type="button" onClick={() => setPrintDialogOpen(false)} className="app-tool-btn">キャンセル</button>
               <button type="button" onClick={confirmPrintSelected} disabled={!hasPrintSelection} className="app-tool-btn" style={{ fontWeight: 700 }}>印刷</button>
             </div>
