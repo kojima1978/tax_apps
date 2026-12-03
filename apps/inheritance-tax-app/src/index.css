@@ -1679,6 +1679,11 @@ tbody tr:last-child > .cash-gift-amount-cell {
     break-before: page;
   }
 
+  /* 早見表ページで印刷しないと選んだ表 */
+  .print-excluded {
+    display: none !important;
+  }
+
   @page {
     size: A3 landscape;
     margin: 1cm;

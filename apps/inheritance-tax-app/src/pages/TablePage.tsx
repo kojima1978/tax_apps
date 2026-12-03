@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import PrinterIcon from 'lucide-react/icons/printer';
 import { PageLayout } from '../components/PageLayout';
 import { HeirSettings } from '../components/HeirSettings';
 import { RangeSettings } from '../components/RangeSettings';
@@ -14,6 +15,13 @@ import { TABLE_CONFIG, createDefaultComposition, RANK_LABELS } from '../constant
 import { TABLE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateInheritanceTax, calculateBracketAnalysis, getHeirInfo } from '../utils';
 import { buildTableConditionLabel } from '../utils/tableConditionLabel';
+import {
+  TABLE_PRINT_SECTIONS,
+  ALL_TABLE_PRINT_SECTION_IDS,
+  tablePrintSectionClasses,
+  type TablePrintSectionId,
+} from '../utils/tablePrintSections';
+import { CARD } from '../components/tableStyles';
 
 interface TableResults {
   tableData: TaxCalculationResult[];
@@ -26,6 +34,18 @@ export const TablePage: React.FC = () => {
   const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
   const [maxValue, setMaxValue] = useState<number>(TABLE_CONFIG.DEFAULT_MAX_VALUE);
   const [results, setResults] = useState<TableResults | null>(null);
+  const [printSelection, setPrintSelection] = useState<ReadonlySet<TablePrintSectionId>>(
+    () => new Set(ALL_TABLE_PRINT_SECTION_IDS),
+  );
+
+  const togglePrintSection = useCallback((id: TablePrintSectionId) => {
+    setPrintSelection(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
   const handleCalculate = useCallback(() => {
     const tableData: TaxCalculationResult[] = [];
@@ -49,6 +69,17 @@ export const TablePage: React.FC = () => {
   const conditionLabel = buildTableConditionLabel(resultComposition);
   const resultRef = useScrollToResult(hasData);
 
+  // 計算前は速算表しか無いので、選択に関係なく速算表を刷る
+  const printableIds = useMemo<TablePrintSectionId[]>(
+    () => (hasData ? [...ALL_TABLE_PRINT_SECTION_IDS] : ['taxBracket']),
+    [hasData],
+  );
+  const effectiveSelection = useMemo<ReadonlySet<TablePrintSectionId>>(
+    () => (printableIds.length > 1 ? printSelection : new Set(printableIds)),
+    [printableIds, printSelection],
+  );
+  const printClasses = tablePrintSectionClasses(printableIds, effectiveSelection);
+
   return (
     <PageLayout
       leftSection={
@@ -66,15 +97,43 @@ export const TablePage: React.FC = () => {
         <>
           {hasData && results && (
             <div className="result-fade-in">
-              <PrintHeader title="相続税早見表" />
-              <TaxTable data={results.tableData} hasSpouse={resultComposition.hasSpouse} secondaryData={results.secondaryTableData} conditionLabel={conditionLabel} />
-              <div className="mt-6 print-page-break">
+              <fieldset className={`${CARD} no-print mb-6`}>
+                <legend className="sr-only">印刷する表</legend>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <span className="flex items-center gap-1.5 text-sm font-bold text-gray-700" aria-hidden="true">
+                    <PrinterIcon className="w-4 h-4 text-green-700" />
+                    印刷する表
+                  </span>
+                  {TABLE_PRINT_SECTIONS.map(({ id, label }) => {
+                    const checked = printSelection.has(id);
+                    // 最後の1つは外せない（何も刷れなくなる）
+                    const isLastChecked = checked && printSelection.size === 1;
+                    return (
+                      <label key={id} className={`flex items-center gap-1.5 text-sm ${isLastChecked ? 'cursor-not-allowed text-gray-500' : 'cursor-pointer text-gray-800'}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={isLastChecked}
+                          onChange={() => togglePrintSection(id)}
+                          className="w-4 h-4 accent-green-600"
+                        />
+                        {label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              <div className={printClasses.taxTable}>
+                <PrintHeader title="相続税早見表" />
+                <TaxTable data={results.tableData} hasSpouse={resultComposition.hasSpouse} secondaryData={results.secondaryTableData} conditionLabel={conditionLabel} />
+              </div>
+              <div className={`mt-6 ${printClasses.bracketRate}`.trim()}>
                 <PrintHeader title="加重平均適用税率表" />
                 <BracketRateTable data={results.bracketData} hasSpouse={resultComposition.hasSpouse} heirLabel={heirLabel} conditionLabel={conditionLabel} />
               </div>
             </div>
           )}
-          <div className="mt-6 print-page-break">
+          <div className={`mt-6 ${printClasses.taxBracket}`.trim()}>
             <PrintHeader title="相続税の速算表" />
             <TaxBracketTable />
           </div>
