@@ -37,6 +37,9 @@ const VISUAL_ICONS: Record<AcquisitionGuideVisual, LucideIcon> = {
   'family-tree': Landmark,
 };
 
+/** 情報が多く、余白を詰めて注意書きを右列へ回さないと A4 横1枚に収まらない案内 */
+const DENSE_GUIDE_IDS = new Set<AcquisitionGuideId>(['bank-balance', 'bank-transaction-history']);
+
 const GuideSample = ({ guide, imageUrl }: { guide: AcquisitionGuideDefinition; imageUrl?: string }) => {
   const Icon = VISUAL_ICONS[guide.visual];
   const placeholder = (
@@ -100,7 +103,7 @@ export const SelectedAcquisitionGuidePrint = ({
   return (
     <main className="hidden print:block guide-selection-print">
       {guides.map((guide) => (
-        <section key={guide.id} className="guide-selection-page" data-guide-id={guide.id}>
+        <section key={guide.id} className="guide-selection-page" data-guide-id={guide.id} data-dense={DENSE_GUIDE_IDS.has(guide.id) || undefined}>
           <header className="guide-selection-header">
             <div>
               <p className="text-xs font-bold tracking-[0.16em] text-slate-950">相続税申告用・資料取得のご案内</p>
@@ -170,7 +173,7 @@ export const SelectedAcquisitionGuidePrint = ({
                 </ol>
               </div>
 
-              {guide.id !== 'bank-balance' ? <GuideCautions cautions={guide.cautions} /> : null}
+              {!DENSE_GUIDE_IDS.has(guide.id) ? <GuideCautions cautions={guide.cautions} /> : null}
 
             </div>
 
@@ -184,7 +187,7 @@ export const SelectedAcquisitionGuidePrint = ({
                 <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-slate-900" aria-hidden="true" />
                 <div><p className="font-bold">マイナンバーカードでの取得</p><ul className="mt-1 space-y-1">{guide.myNumberCard.map((item) => <li key={item}>・{item}</li>)}</ul></div>
               </div>
-              {guide.id === 'bank-balance' ? <GuideCautions cautions={guide.cautions} /> : null}
+              {DENSE_GUIDE_IDS.has(guide.id) ? <GuideCautions cautions={guide.cautions} /> : null}
             </aside>
           </div>
 

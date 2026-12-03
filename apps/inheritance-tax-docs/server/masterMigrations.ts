@@ -3,6 +3,7 @@ import { BANK_ACCOUNT_OPENING_MATTER, BANK_INCIDENTAL_MATTER, BANK_PROCEDURES_MA
 import { auditSnapshot } from './routes/poaMatters.js';
 import type { MasterCategory } from './masterDefaults.js';
 import {
+  CATEGORIES,
   ETAX_USER_ID_DOCUMENT,
   POWER_OF_ATTORNEY_DOCUMENT,
   isEtaxUserIdDocument,
@@ -99,6 +100,33 @@ export const withEtaxUserId = (categories: MasterCategory[]): MasterCategory[] |
   return categories.map((category) => category === target ? { ...category, documents } : category);
 };
 
+const TSUCHO_DOCUMENT_ID = 'cash_tsucho';
+const TSUCHO_SEVEN_YEARS = {
+  name: '過去7年分の通帳又は入出金履歴',
+  howToGet: 'お手元にあるものをご用意ください。7年分なくても構いません。',
+};
+const TSUCHO_DOCUMENT = CATEGORIES.flatMap((category) => category.documents).find((doc) => doc.id === TSUCHO_DOCUMENT_ID)!;
+
+/**
+ * 通帳の書類を「過去7年分」から「過去10年分」へ直し、取得案内に取引履歴の取り寄せ方を足す。
+ * 書き換えるのは元の文面のままの欄だけ（マスタ管理で利用者が直した名前・案内は触らない）。変えなければ null
+ */
+export const withTsuchoTenYears = (categories: MasterCategory[]): MasterCategory[] | null => {
+  let changed = false;
+  const next = categories.map((category) => ({
+    ...category,
+    documents: category.documents.map((doc) => {
+      if (doc.id !== TSUCHO_DOCUMENT_ID) return doc;
+      const name = doc.name === TSUCHO_SEVEN_YEARS.name ? TSUCHO_DOCUMENT.name : doc.name;
+      const howToGet = doc.howToGet === TSUCHO_SEVEN_YEARS.howToGet ? TSUCHO_DOCUMENT.howToGet : doc.howToGet;
+      if (name === doc.name && howToGet === doc.howToGet) return doc;
+      changed = true;
+      return { ...doc, name, howToGet };
+    }),
+  }));
+  return changed ? next : null;
+};
+
 export function runMasterMigrations(): void {
   migrateInheritanceTaxMaster('add-power-of-attorney-document', 'システム（委任状を書類リストへ追加）', withPowerOfAttorney);
   migrateInheritanceTaxMaster(
@@ -107,6 +135,7 @@ export function runMasterMigrations(): void {
     withoutDeceasedResidentRecord,
   );
   migrateInheritanceTaxMaster('add-etax-user-id-document', 'システム（利用者識別番号を書類リストへ追加）', withEtaxUserId);
+  migrateInheritanceTaxMaster('tsucho-ten-years', 'システム（通帳を過去10年分へ・取引履歴の取得方法を追加）', withTsuchoTenYears);
   linkDeceasedFromPrincipals();
   migratePoaMatterMaster(
     'update-poa-bank-procedures-default',

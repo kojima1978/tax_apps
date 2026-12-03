@@ -92,7 +92,7 @@ export const PrintSection = ({
   const usesSimpleCaution = docListType === 'simplified' || docListType === 'unlisted-stock';
 
   return (
-    <div className="hidden print:block bg-white p-0">
+    <div className="doc-list-print hidden print:block bg-white p-0">
       {/* ─── ヘッダー ─── */}
       <div className={`border-b-2 border-slate-800 pb-6 mb-8 flex justify-between items-start ${l.headerBorder}`}>
         <div>

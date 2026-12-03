@@ -432,52 +432,52 @@ label:has(input[type="file"]:focus-visible) {
     page-break-inside: avoid;
   }
 
-  /* 銀行案内は情報量が多いため、文字を小さくせず余白を整えてA4横1枚に収める */
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-header {
+  /* 銀行の残高証明書・取引履歴の案内は情報量が多いため、文字を小さくせず余白を整えてA4横1枚に収める */
+  .guide-selection-page[data-dense] .guide-selection-header {
     margin-bottom: 1mm;
     padding-bottom: 1mm;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-counter-box {
+  .guide-selection-page[data-dense] .guide-selection-counter-box {
     padding: 1.8mm 2mm;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-counter-box > .mt-2,
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-counter-box > .mt-3 {
+  .guide-selection-page[data-dense] .guide-selection-counter-box > .mt-2,
+  .guide-selection-page[data-dense] .guide-selection-counter-box > .mt-3 {
     margin-top: 1mm !important;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-counter-box > .mt-2 {
+  .guide-selection-page[data-dense] .guide-selection-counter-box > .mt-2 {
     padding-top: 1.2mm !important;
     padding-bottom: 1.2mm !important;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-counter-box dl > div {
+  .guide-selection-page[data-dense] .guide-selection-counter-box dl > div {
     padding-top: 1.2mm !important;
     padding-bottom: 1.2mm !important;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-info-box {
+  .guide-selection-page[data-dense] .guide-selection-info-box {
     padding-top: 1.2mm;
     padding-bottom: 1.2mm;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-info-box h2 {
+  .guide-selection-page[data-dense] .guide-selection-info-box h2 {
     margin-bottom: 0.8mm;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-sample-placeholder,
-  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-sample-image {
+  .guide-selection-page[data-dense] .guide-selection-sample-placeholder,
+  .guide-selection-page[data-dense] .guide-selection-sample-image {
     height: 54mm;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] aside .guide-selection-caution-box {
+  .guide-selection-page[data-dense] aside .guide-selection-caution-box {
     padding: 1.2mm 1.5mm !important;
     font-size: 9px !important;
     line-height: 1.35 !important;
   }
 
-  .guide-selection-page[data-guide-id="bank-balance"] aside .guide-selection-caution-box li + li {
+  .guide-selection-page[data-dense] aside .guide-selection-caution-box li + li {
     margin-top: 0.5mm !important;
   }
 }
@@ -496,6 +496,21 @@ label:has(input[type="file"]:focus-visible) {
   .resource-pdf-page:last-child { break-after: auto; }
   @page resourceImage { size: A4 portrait; margin: 10mm; }
   .resource-preview-image { page: resourceImage; max-width: 100%; max-height: 270mm; object-fit: contain; }
+}
+
+/* 必要書類リストの印刷 — 下余白の中央に「ページ / 総ページ」。番号は書類リストにだけ付ける
+   （名前付きページに閉じて、取得案内・委任状など1枚ものの印刷には出さない） */
+@media print {
+  @page doclist {
+    size: A4 landscape;
+    margin: 12mm 15mm;
+    @bottom-center {
+      content: counter(page) " / " counter(pages);
+      font-size: 9pt;
+      color: #334155;
+    }
+  }
+  .doc-list-print { page: doclist; }
 }
 
 /* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */

@@ -302,7 +302,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
       </div>
 
       {/* ツールバー（max-w-7xl）と左右を揃える */}
-      <div className="max-w-7xl mx-auto p-4 md:px-8 md:py-6">
+      <div className="max-w-7xl mx-auto p-4 md:px-8 md:py-6 print:hidden">
         {/* カテゴリリスト（画面表示のみ、印刷非表示） */}
         <div className="no-print">
           {documentList.length > 0 ? (

@@ -220,9 +220,9 @@ export const CATEGORIES: CategoryData[] = [
     documents: [
       {
         id: 'cash_tsucho',
-        name: '過去7年分の通帳又は入出金履歴',
+        name: '過去10年分の通帳又は入出金履歴',
         description: '預金移動調査を行う場合に必要。通帳がない場合は入出金履歴。',
-        howToGet: 'お手元にあるものをご用意ください。7年分なくても構いません。',
+        howToGet: 'お手元にあるものをご用意ください。10年分なくても構いません。通帳がない期間は、お取引金融機関から取引履歴（入出金明細）を取り寄せます（取得案内があります）。',
         canDelegate: true,
       },
       {

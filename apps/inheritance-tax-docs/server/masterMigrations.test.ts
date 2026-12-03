@@ -209,6 +209,65 @@ describe('亡くなった方の住民票の除票を書類マスタから外す�
   });
 });
 
+describe('通帳を過去10年分へ直すマイグレーション', () => {
+  const OLD_NAME = '過去7年分の通帳又は入出金履歴';
+  const OLD_HOW_TO_GET = 'お手元にあるものをご用意ください。7年分なくても構いません。';
+  const tsucho = (categories: MasterCategory[]) =>
+    categories.flatMap((category) => category.documents).find((doc) => doc.id === 'cash_tsucho');
+  const withSevenYears = (categories: MasterCategory[], overrides: { name?: string; howToGet?: string } = {}): MasterCategory[] =>
+    categories.map((category) => ({
+      ...category,
+      documents: category.documents.map((doc) => doc.id === 'cash_tsucho'
+        ? { ...doc, name: OLD_NAME, howToGet: OLD_HOW_TO_GET, ...overrides }
+        : doc),
+    }));
+  const seedSevenYears = (overrides?: { name?: string; howToGet?: string }) =>
+    db.seedDocumentMastersIfEmpty(seeds.map((seed) => seed.code === 'inheritance-tax'
+      ? { ...seed, categories: withSevenYears(seed.categories, overrides) }
+      : seed));
+
+  it('シードは過去10年分で、取得案内に取引履歴の取り寄せ方がある', () => {
+    const doc = tsucho(seeds.find((seed) => seed.code === 'inheritance-tax')!.categories)!;
+    expect(doc.name).toBe('過去10年分の通帳又は入出金履歴');
+    expect(doc.howToGet).toContain('10年分なくても構いません');
+    expect(doc.howToGet).toContain('取引履歴');
+  });
+
+  it('既存の DB では名前と取得案内を直し、下書きと公開版の両方に入れて版と履歴を残す', () => {
+    seedSevenYears();
+    migrations.runMasterMigrations();
+
+    const master = readMaster('inheritance-tax');
+    const expected = tsucho(seeds.find((seed) => seed.code === 'inheritance-tax')!.categories);
+    expect(master.version).toBe(2);
+    expect(tsucho(master.published)).toEqual(expected);
+    expect(tsucho(master.draft)).toEqual(expected);
+    expect(db.getDb().prepare("SELECT actor FROM audit_logs WHERE target_id = 'inheritance-tax'").get())
+      .toMatchObject({ actor: expect.stringContaining('10年') });
+  });
+
+  it('利用者が直した名前・案内は触らず、元の文面のままの欄だけ直す', () => {
+    seedSevenYears({ name: '過去5年分の通帳' });
+    migrations.runMasterMigrations();
+    const doc = tsucho(readMaster('inheritance-tax').published)!;
+    expect(doc.name).toBe('過去5年分の通帳');
+    expect(doc.howToGet).toContain('取引履歴');
+
+    expect(migrations.withTsuchoTenYears(withSevenYears(seeds.find((seed) => seed.code === 'inheritance-tax')!.categories, { name: 'A', howToGet: 'B' }))).toBeNull();
+  });
+
+  it('新しい DB は何もしない。一度流したあとに7年へ戻されても、起動し直して書き換えない', () => {
+    db.seedDocumentMastersIfEmpty(seeds);
+    migrations.runMasterMigrations();
+    expect(readMaster('inheritance-tax').version).toBe(1);
+
+    const reverted = JSON.stringify(withSevenYears(readMaster('inheritance-tax').published));
+    db.getDb().prepare("UPDATE document_masters SET draft_json = ?, published_json = ? WHERE code = 'inheritance-tax'").run(reverted, reverted);
+    migrations.runMasterMigrations();
+    expect(tsucho(readMaster('inheritance-tax').published)?.name).toBe(OLD_NAME);
+  });
+});
+
 describe('委任者の被相続人欄を被相続人DBへ写すマイグレーション', () => {
   /** 被相続人DBを作る前の形（deceased_name 列がある版）を再現する */
   const withLegacyColumn = () => {

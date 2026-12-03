@@ -7,10 +7,10 @@ import {
 } from './acquisitionGuides';
 
 describe('相続税申告用の資料取得案内', () => {
-  it('選択対象を10種類だけ定義する', () => {
-    expect(ACQUISITION_GUIDES).toHaveLength(10);
+  it('選択対象を11種類だけ定義する', () => {
+    expect(ACQUISITION_GUIDES).toHaveLength(11);
     expect(ACQUISITION_GUIDES.map((guide) => guide.id)).toEqual(ACQUISITION_GUIDE_IDS);
-    expect(new Set(ACQUISITION_GUIDES.map((guide) => guide.id)).size).toBe(10);
+    expect(new Set(ACQUISITION_GUIDES.map((guide) => guide.id)).size).toBe(11);
     expect(ACQUISITION_GUIDES[2].id).toBe('family-register-broad-issuance');
   });
 
@@ -32,6 +32,7 @@ describe('相続税申告用の資料取得案内', () => {
 
   it('必要書類の行を銀行・証券会社それぞれの案内へ結び付ける', () => {
     expect(acquisitionGuideIdForDocument('cash_zandaka')).toBe('bank-balance');
+    expect(acquisitionGuideIdForDocument('cash_tsucho')).toBe('bank-transaction-history');
     expect(acquisitionGuideIdForDocument('sec_zandaka')).toBe('securities-balance');
     expect(acquisitionGuideIdForDocument('deceased_fuhyo')).toBe('family-register-address-history');
     expect(acquisitionGuideIdForDocument('heir_koseki')).toBe('heir-family-register');
@@ -54,5 +55,12 @@ describe('相続税申告用の資料取得案内', () => {
       { label: 'マイナンバー', value: '省略（記載しない）' },
       { label: '本籍地・筆頭者・続柄', value: '記載あり' },
     ]);
+  });
+
+  it('預金の取引履歴は亡くなった日までの10年分を口座ごとに頼む', () => {
+    const guide = ACQUISITION_GUIDES.find((item) => item.id === 'bank-transaction-history');
+    expect(formatAcquisitionGuideRequest(guide!, '山田 太郎')).toContain('山田 太郎 様 名義のすべての口座');
+    expect(guide?.requestText).toContain('過去10年分の取引履歴');
+    expect(guide?.requestOptions?.find((option) => option.label === '期間')?.value).toBe('亡くなった日までの10年分');
   });
 });
