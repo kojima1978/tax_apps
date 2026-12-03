@@ -329,3 +329,38 @@ describe('委任者の被相続人欄を被相続人DBへ写すマイグレー�
     expect(db.getDb().prepare("SELECT 1 FROM app_migrations WHERE name = 'poa-deceased-from-principals'").get()).toBeUndefined();
   });
 });
+
+describe('証券会社の取引明細を過去10年間へ直すマイグレーション', () => {
+  const OLD_NAME = '過去7年間の取引明細';
+  const securities = (categories: MasterCategory[]) =>
+    categories.flatMap((category) => category.documents).find((doc) => doc.id === 'sec_torihiki');
+  const withSevenYears = (categories: MasterCategory[], name = OLD_NAME): MasterCategory[] =>
+    categories.map((category) => ({
+      ...category,
+      documents: category.documents.map((doc) => doc.id === 'sec_torihiki' ? { ...doc, name } : doc),
+    }));
+  const inheritanceSeed = () => seeds.find((seed) => seed.code === 'inheritance-tax')!.categories;
+
+  it('シードは過去10年間で、通帳と期間がそろっている', () => {
+    expect(securities(inheritanceSeed())?.name).toBe('過去10年間の取引明細');
+  });
+
+  it('既存の DB では名前を直し、説明・取得案内はそのまま。下書きと公開版の両方に入れて版と履歴を残す', () => {
+    db.seedDocumentMastersIfEmpty(seeds.map((seed) => seed.code === 'inheritance-tax'
+      ? { ...seed, categories: withSevenYears(seed.categories) }
+      : seed));
+    migrations.runMasterMigrations();
+
+    const master = readMaster('inheritance-tax');
+    expect(master.version).toBe(2);
+    expect(securities(master.published)).toEqual(securities(inheritanceSeed()));
+    expect(securities(master.draft)).toEqual(securities(inheritanceSeed()));
+    expect(db.getDb().prepare("SELECT actor FROM audit_logs WHERE target_id = 'inheritance-tax'").get())
+      .toMatchObject({ actor: expect.stringContaining('取引明細') });
+  });
+
+  it('利用者が直した名前は触らない', () => {
+    expect(migrations.withSecuritiesTenYears(withSevenYears(inheritanceSeed(), '過去5年間の取引明細'))).toBeNull();
+    expect(migrations.withSecuritiesTenYears(inheritanceSeed())).toBeNull();
+  });
+});

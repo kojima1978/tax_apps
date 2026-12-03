@@ -296,7 +296,7 @@ export const CATEGORIES: CategoryData[] = [
       },
       {
         id: 'sec_torihiki',
-        name: '過去7年間の取引明細',
+        name: '過去10年間の取引明細',
         description: '「顧客口座元帳」等と呼ばれる書類。',
         howToGet: 'ご契約の証券会社へお問い合わせください。',
         canDelegate: true,

@@ -100,32 +100,40 @@ export const withEtaxUserId = (categories: MasterCategory[]): MasterCategory[] |
   return categories.map((category) => category === target ? { ...category, documents } : category);
 };
 
-const TSUCHO_DOCUMENT_ID = 'cash_tsucho';
-const TSUCHO_SEVEN_YEARS = {
-  name: '過去7年分の通帳又は入出金履歴',
-  howToGet: 'お手元にあるものをご用意ください。7年分なくても構いません。',
-};
-const TSUCHO_DOCUMENT = CATEGORIES.flatMap((category) => category.documents).find((doc) => doc.id === TSUCHO_DOCUMENT_ID)!;
+type LegacyDocumentText = { name: string; howToGet?: string };
+const SEED_DOCUMENTS = CATEGORIES.flatMap((category) => category.documents);
 
 /**
- * 通帳の書類を「過去7年分」から「過去10年分」へ直し、取得案内に取引履歴の取り寄せ方を足す。
- * 書き換えるのは元の文面のままの欄だけ（マスタ管理で利用者が直した名前・案内は触らない）。変えなければ null
+ * 書類の名前・取得案内を、古い既定の文面から今のシードの文面へ直す変換を作る。
+ * 書き換えるのは古い既定の文面のままの欄だけ（マスタ管理で利用者が直した名前・案内は触らない）。変えなければ null
  */
-export const withTsuchoTenYears = (categories: MasterCategory[]): MasterCategory[] | null => {
-  let changed = false;
-  const next = categories.map((category) => ({
-    ...category,
-    documents: category.documents.map((doc) => {
-      if (doc.id !== TSUCHO_DOCUMENT_ID) return doc;
-      const name = doc.name === TSUCHO_SEVEN_YEARS.name ? TSUCHO_DOCUMENT.name : doc.name;
-      const howToGet = doc.howToGet === TSUCHO_SEVEN_YEARS.howToGet ? TSUCHO_DOCUMENT.howToGet : doc.howToGet;
-      if (name === doc.name && howToGet === doc.howToGet) return doc;
-      changed = true;
-      return { ...doc, name, howToGet };
-    }),
-  }));
-  return changed ? next : null;
+const replaceLegacyDocumentText = (documentId: string, legacy: LegacyDocumentText) => {
+  const seed = SEED_DOCUMENTS.find((doc) => doc.id === documentId)!;
+  return (categories: MasterCategory[]): MasterCategory[] | null => {
+    let changed = false;
+    const next = categories.map((category) => ({
+      ...category,
+      documents: category.documents.map((doc) => {
+        if (doc.id !== documentId) return doc;
+        const name = doc.name === legacy.name ? seed.name : doc.name;
+        const howToGet = legacy.howToGet !== undefined && doc.howToGet === legacy.howToGet ? seed.howToGet : doc.howToGet;
+        if (name === doc.name && howToGet === doc.howToGet) return doc;
+        changed = true;
+        return { ...doc, name, howToGet };
+      }),
+    }));
+    return changed ? next : null;
+  };
 };
+
+/** 通帳の書類を「過去7年分」から「過去10年分」へ直し、取得案内に取引履歴の取り寄せ方を足す */
+export const withTsuchoTenYears = replaceLegacyDocumentText('cash_tsucho', {
+  name: '過去7年分の通帳又は入出金履歴',
+  howToGet: 'お手元にあるものをご用意ください。7年分なくても構いません。',
+});
+
+/** 証券会社の取引明細を「過去7年間」から「過去10年間」へ直す（通帳と期間をそろえる） */
+export const withSecuritiesTenYears = replaceLegacyDocumentText('sec_torihiki', { name: '過去7年間の取引明細' });
 
 export function runMasterMigrations(): void {
   migrateInheritanceTaxMaster('add-power-of-attorney-document', 'システム（委任状を書類リストへ追加）', withPowerOfAttorney);
@@ -136,6 +144,7 @@ export function runMasterMigrations(): void {
   );
   migrateInheritanceTaxMaster('add-etax-user-id-document', 'システム（利用者識別番号を書類リストへ追加）', withEtaxUserId);
   migrateInheritanceTaxMaster('tsucho-ten-years', 'システム（通帳を過去10年分へ・取引履歴の取得方法を追加）', withTsuchoTenYears);
+  migrateInheritanceTaxMaster('securities-ten-years', 'システム（証券会社の取引明細を過去10年間へ）', withSecuritiesTenYears);
   linkDeceasedFromPrincipals();
   migratePoaMatterMaster(
     'update-poa-bank-procedures-default',
