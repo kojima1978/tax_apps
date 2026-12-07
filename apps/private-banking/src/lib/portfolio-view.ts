@@ -188,7 +188,7 @@ export const smallLotTypeOptions = [
 // 生命保険の科目に混ぜると deemedInheritanceCategories の置き換え（B/Sの死亡保険金への差し替え・
 // 非課税枠・未入力警告）が丸ごと効いてしまい、死亡保険金が空欄なので0円に消える。
 export const assetCategoryGroups = [
-  { label: "金融資産", categories: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"] },
+  { label: "金融資産・保険資産", categories: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"] },
   { label: "不動産", categories: ["HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE"] },
   { label: "事業用資産", categories: ["PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE"] },
   { label: "その他資産", categories: ["COLLECTIBLES"] },
@@ -206,7 +206,7 @@ export const unitRateCategories: readonly string[] = ["COLLECTIBLES", "BUSINESS_
 export const unitRateBaseLabel = (category: string) => category === "BUSINESS_ASSETS" ? "簿価" : "単価";
 /** 中分類の科目を引く。同じ並びを別の場所に書き写すと、科目を足したときにそちらだけ漏れる。 */
 const categoriesOfGroup = (label: AssetGroupLabel): readonly string[] => assetCategoryGroups.find((group) => group.label === label)!.categories;
-export const financialCategories: readonly string[] = categoriesOfGroup("金融資産");
+export const financialCategories: readonly string[] = categoriesOfGroup("金融資産・保険資産");
 export const businessCategories: readonly string[] = categoriesOfGroup("事業用資産");
 const assetGroupByCategory = new Map<string, AssetGroupLabel>(assetCategoryGroups.flatMap((group) => group.categories.map((category) => [category, group.label] as const)));
 /** 科目からその中分類を引く。資産以外（借入金・その他負債・個人保証）は null。 */
@@ -438,7 +438,7 @@ export function valuationDetailLine(position: Position): string {
   return breakdown ? `${breakdown}（${area}）` : area;
 }
 
-const middleClassificationOrder = ["金融資産", "不動産", "事業用資産", "その他資産", "借入金", "その他負債", "個人保証"];
+const middleClassificationOrder = ["金融資産・保険資産", "不動産", "事業用資産", "その他資産", "借入金", "その他負債", "個人保証"];
 export const middleClassificationRank = new Map(middleClassificationOrder.map((classification, index) => [classification, index]));
 /** 中分類が同じ明細を並べるときの科目順。科目の選択肢と同じ並びを使う（預金・現金が先頭）。 */
 export const categoryRank = new Map([...assetCategories, ...liabilityCategories, "GUARANTEE"].map((category, index) => [category, index]));
@@ -517,7 +517,7 @@ export type TrendRow = { label: string; key: keyof TrendValues; tone?: "section"
 
 export const trendRows: TrendRow[] = [
   { label: "資産の部", key: "assets", tone: "section" },
-  { label: "金融資産", key: "financial", group: "financial" },
+  { label: "金融資産・保険資産", key: "financial", group: "financial" },
   { label: "不動産", key: "realEstate", group: "realEstate" },
   { label: "事業用資産", key: "business", group: "business" },
   { label: "その他資産", key: "otherAssets" },

@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { DETAIL_PAGES, defaultColumns, detailColumns, detailNavigation, detailPageFor, detailPageGroup, parseColumnPreferences } from "@/lib/position-detail-pages";
 import { type Position } from "@/lib/portfolio-view";
 
+it.each(["deposit", "securities"])("%s の画面・印刷の列設定から名称を削除し、旧設定でも復活しない", (key) => {
+  const columns = detailColumns(DETAIL_PAGES.find((page) => page.key === key)!);
+  expect(columns.some((column) => column.key === "name")).toBe(false);
+  const parsed = parseColumnPreferences(JSON.stringify({ version: 4, order: ["name", "value"], visible: ["name", "value"], widths: { name: 150 } }), columns);
+  expect(parsed.order).not.toContain("name");
+  expect(parsed.visible).not.toContain("name");
+  expect(parsed.widths).not.toHaveProperty("name");
+});
+
 describe("科目の切り替え（区分と科目の件数）", () => {
   const position = (category: string, extra: Partial<Position> = {}) => ({ side: "ASSET", category, assetDetails: {}, ...extra }) as Position;
   it("区分ごとに科目の件数と合計を出し、0件の科目も残す", () => {

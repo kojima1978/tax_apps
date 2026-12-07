@@ -13,7 +13,7 @@ import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients
 import { personSelectOptions } from "@/lib/family";
 import { contractAmountText, currencyOptions, fxRateFor, positionCurrencies, type FxRates } from "@/lib/fx-rates";
 import { decimalToFraction, yen } from "@/lib/format";
-import { assetDetailTypeOptions } from "@/lib/position-display";
+import { assetDetailLabel, assetDetailTypeOptions } from "@/lib/position-display";
 import {
   type AssetDetails,
   type AssetGroupLabel,
@@ -293,7 +293,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   const [fallbackOwnershipNumerator, fallbackOwnershipDenominator] = decimalToFraction(position?.ownershipShare ?? null);
   const [section, setSection] = useState<PositionSection>(position ? positionSection(position) : defaultSection);
   // 科目は中分類で絞り込んでから選ぶ。科目が11件のフラットな一覧だと目的の科目を探しづらいため。
-  const [group, setGroup] = useState<AssetGroupLabel>(assetGroupOf(initialCategory) ?? "金融資産");
+  const [group, setGroup] = useState<AssetGroupLabel>(assetGroupOf(initialCategory) ?? "金融資産・保険資産");
   const [category, setCategory] = useState(initialCategory);
   const [currency, setCurrency] = useState(foreignCurrencyCategories.includes(position?.category ?? "") ? position?.currency ?? "JPY" : "JPY");
   // 自社株も直接入力を選べるので、保存済みの評価方法をそのまま開く。新規追加時の既定は changeCategory 側で決める。
@@ -327,7 +327,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   // レート未登録の通貨では通貨欄ごと消えて（＝直す手段が画面に無い状態で）登録ボタンが止まっていた。
   function changeSection(nextSection: PositionSection) {
     setSection(nextSection);
-    setGroup("金融資産");
+    setGroup("金融資産・保険資産");
     changeCategory(defaultCategoryOf(nextSection));
   }
 
@@ -372,7 +372,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   // 生命保険契約に関する権利も同じ保険契約なので、名称の代わりに保険会社を使い証券番号の欄を出す。
   const isInsurance = category === "INSURANCE" || category === "INSURANCE_RIGHTS";
   const typeField = section === "ASSET" ? categoryTypeFields[category] ?? null : null;
-  const nameLabel = category === "SECURITIES" ? "銘柄名" : category === "PRIVATE_SHARES" ? "会社名" : category === "LOAN_RECEIVABLE" ? "貸付金名" : category === "COLLECTIBLES" ? "資産名" : category === "RETIREMENT_ALLOWANCE" ? "制度名・契約名" : "名称";
+  const nameLabel = category === "PRIVATE_SHARES" ? "会社名" : category === "LOAN_RECEIVABLE" ? "貸付金名" : category === "COLLECTIBLES" ? "資産名" : category === "RETIREMENT_ALLOWANCE" ? "制度名・契約名" : "名称";
   // 「所在地・金融機関等」欄の見出し。生命保険（証券番号）と不動産（所在地）はここではなく専用の欄で出す。
   // 自社株・事業用資産・貸付金にも欄を用意して、どの科目でも場所を入力できるようにする（明細一覧の同名の列に出る）。
   // その他資産だけは列に「資産種類」を出すので欄を持たない。
@@ -449,10 +449,12 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
         </div>
         <fieldset className="position-identity-fieldset full"><legend>{identityLegend}</legend><div className="position-identity-grid">
         {!isInsurance && !isRealEstateCategory && typeField && institutionLabel ? <label>{institutionLabel}<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : null}
-        {typeField ? <label key={category}>{typeField.label}<select name={typeField.name} defaultValue={typeField.read(assetDetails) ?? typeField.fallback}>{Object.entries(typeField.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{typeField.hint ? <small className="asset-detail-hint">{typeField.hint}</small> : null}</label> : null}
-        {isInsurance
+        {typeField ? <label key={category}>{typeField.label}{category === "DEPOSIT" ? <input name={typeField.name} maxLength={100} defaultValue={assetDetailLabel("accountType", assetDetails.accountType ?? "")} /> : <select name={typeField.name} defaultValue={typeField.read(assetDetails) ?? typeField.fallback}>{Object.entries(typeField.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}{typeField.hint ? <small className="asset-detail-hint">{typeField.hint}</small> : null}</label> : null}
+        {["DEPOSIT", "SECURITIES"].includes(category)
+          ? <input type="hidden" name="name" value={position?.name ?? categoryLabels[category]} />
+          : isInsurance
           ? <input type="hidden" name="name" value={institution} />
-          : <label className={(typeField && !currencyInIdentity) || isPrivateShares || isRealEstateCategory ? "position-field-wide" : undefined}>{nameLabel}<input name="name" required placeholder={category === "SECURITIES" ? "例：○○株式会社" : category === "PRIVATE_SHARES" ? "例：山田産業株式会社" : ""} defaultValue={position?.name ?? ""} /></label>}
+          : <label className={(typeField && !currencyInIdentity) || isPrivateShares || isRealEstateCategory ? "position-field-wide" : undefined}>{nameLabel}<input name="name" required placeholder={category === "PRIVATE_SHARES" ? "例：山田産業株式会社" : ""} defaultValue={position?.name ?? ""} /></label>}
         {isInsurance ? <label>保険会社<input name="institution" required value={institution} onChange={(event) => setInstitution(event.target.value)} placeholder="例：日本生命" /><small className="asset-detail-hint">明細の「科目・名称」にはこの保険会社名を表示します。</small></label> : null}
         {isRealEstateCategory ? <><PropertyLocationFields details={assetDetails} propertyType={propertyType} /><input type="hidden" name="institution" value="" /></> : null}
         {isInsurance ? <label>証券番号<input name="assetDetail.policyNumber" defaultValue={assetDetails.policyNumber ?? ""} placeholder="例：1234567890" /><small className="asset-detail-hint">明細の「所在地・金融機関等」に表示します。</small></label> : null}

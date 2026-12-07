@@ -8,6 +8,17 @@ import { assetCategories, liabilityCategories, type PositionSection } from "@/li
 
 afterEach(cleanup);
 
+it.each(["DEPOSIT", "SECURITIES"])("%sは名称入力を求めず、現金・預金の預金種類は自由に入力できる", (category) => {
+  const { container } = render(<PositionModal position={null} defaultCategory={category} people={[]} legalHeirNames={new Set()} fxRates={{}} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
+  expect(screen.queryByLabelText("名称")).toBeNull();
+  expect(screen.queryByLabelText("銘柄名")).toBeNull();
+  if (category === "DEPOSIT") {
+    const input = screen.getByRole("textbox", { name: "預金種類" });
+    fireEvent.change(input, { target: { value: "スーパー定期（自由入力）" } });
+    expect(new FormData(container.querySelector("form")!).get("assetDetail.accountType")).toBe("スーパー定期（自由入力）");
+  }
+});
+
 it("受取人を選択した時点で親族IDをフォームに保持する", () => {
   const { container } = render(<PositionModal position={null} defaultCategory="INSURANCE" people={["親族"]} familyMembers={[{ id: 11, name: "親族", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" }]} legalHeirNames={new Set(["親族"])} fxRates={{}} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
   fireEvent.change(screen.getByRole("combobox", { name: "受取人" }), { target: { value: "member:11" } });
@@ -169,7 +180,7 @@ describe("PositionModal（明細を追加）", () => {
     const submitted: Array<Record<string, FormDataEntryValue>> = [];
     const { container } = render(<PositionModal position={null} defaultCategory="SECURITIES" people={[]} legalHeirNames={new Set()} fxRates={{ USD: 150 }} onClose={vi.fn()} onSubmit={(event) => { event.preventDefault(); submitted.push(Object.fromEntries(new FormData(event.currentTarget))); }} saving={false} />);
     expect(container.querySelector(".position-identity-grid")?.contains(screen.getByLabelText("通貨"))).toBe(true);
-    expect(screen.getByLabelText("銘柄名").closest("label")?.classList.contains("position-field-wide")).toBe(false);
+    expect(screen.queryByLabelText("銘柄名")).toBeNull();
     typeIn("単価（円）", "2500");
     typeIn("株数・口数", "100");
     expect(container.querySelectorAll(".valuation-result").length).toBe(1);
@@ -211,11 +222,11 @@ describe("PositionModal（明細を追加）", () => {
   it("外貨対応明細から為替設定を開いても入力内容を保持する", () => {
     const onOpenFxSettings = vi.fn();
     render(<PositionModal position={null} people={[]} legalHeirNames={new Set()} fxRates={{}} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} onOpenFxSettings={onOpenFxSettings} />);
-    typeIn("名称", "入力中の外貨預金");
+    typeIn("預金種類", "入力中の外貨預金");
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "USD" } });
     fireEvent.click(screen.getByRole("button", { name: "為替レート設定へ" }));
     expect(onOpenFxSettings).toHaveBeenCalledOnce();
-    expect((screen.getByLabelText("名称") as HTMLInputElement).value).toBe("入力中の外貨預金");
+    expect((screen.getByLabelText("預金種類") as HTMLInputElement).value).toBe("入力中の外貨預金");
   });
   it("直接入力の金額を操作行に表示し、単位つきの見出しで入力できる", () => {
     const { form, submitted, summary } = renderModal();
@@ -383,7 +394,7 @@ describe("PositionModal（モーダルの作法）", () => {
   ] as const)("入力があるときは %s で閉じず、破棄してよいか確かめる", (_name, close) => {
     const onClose = vi.fn();
     const { container } = renderModal(onClose);
-    typeIn("名称", "普通預金");
+    typeIn("預金種類", "普通預金");
     close(container);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe("変更を保存せずに閉じますか？");
@@ -395,10 +406,10 @@ describe("PositionModal（モーダルの作法）", () => {
   it("「編集に戻る」で入力は残り、「変更を破棄して閉じる」で閉じる", () => {
     const onClose = vi.fn();
     const { container } = renderModal(onClose);
-    typeIn("名称", "普通預金");
+    typeIn("預金種類", "普通預金");
     fireEvent.keyDown(container.querySelector(".modal-layer")!, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "編集に戻る" }));
-    expect((screen.getByLabelText("名称") as HTMLInputElement).value).toBe("普通預金");
+    expect((screen.getByLabelText("預金種類") as HTMLInputElement).value).toBe("普通預金");
     expect(screen.getByRole("button", { name: "登録する" })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
 
@@ -410,8 +421,8 @@ describe("PositionModal（モーダルの作法）", () => {
   it("入れた文字を消して元に戻せば、確認なしで閉じる", () => {
     const onClose = vi.fn();
     const { container } = renderModal(onClose);
-    typeIn("名称", "普通預金");
-    typeIn("名称", "");
+    typeIn("預金種類", "普通預金");
+    typeIn("預金種類", "");
     fireEvent.keyDown(container.querySelector(".modal-layer")!, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

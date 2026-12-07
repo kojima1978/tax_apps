@@ -76,7 +76,7 @@ describe("BalanceSheetPanel", () => {
 
   it("区画の高さが金額比と一致し、両側の合計が100%になる", () => {
     renderPanel("with-tax");
-    expect(areaOf("金融資産").height).toBe("60%");
+    expect(areaOf("金融資産・保険資産").height).toBe("60%");
     expect(areaOf("不動産").height).toBe("40%");
     const fundingLabels = ["税金", "借入金", "承継関連費用", "純資産"];
     const fundingTotal = fundingLabels.reduce((total, label) => total + Number.parseFloat(areaOf(label).height), 0);

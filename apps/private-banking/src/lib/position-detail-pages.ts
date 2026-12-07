@@ -72,7 +72,7 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
     : page.category === "COLLECTIBLES" ? ["資産種類", "単価", "調整率"] : ["所在地・金融機関等"];
   const amountLabel = page.category === "INSURANCE" || page.category === "INSURANCE_RIGHTS" ? "解約返戻金（円）" : page.category === "RETIREMENT_ALLOWANCE" ? "解約手当金（円）" : page.section === "CONTINGENT" ? "保証金額（円）" : page.section === "LIABILITY" ? "残高（円）" : "評価額（円）";
   return [
-    { key: "name", label: "名称", width: 130, alignment: "text", required: true },
+    ...(["DEPOSIT", "SECURITIES"].includes(page.category) ? [] : [{ key: "name", label: "名称", width: 130, alignment: "text" as const, required: true }]),
     ...specific.map((label) => ({ key: label, label: label === "所在地・金融機関等" ? page.propertyType ? "所在地" : "金融機関・相手先等" : detailColumnLabels[label] ?? label, width: specificColumnWidth[label] ?? 120, alignment: detailAlignment(label), defaultVisible: !["口座番号（末尾）", "満期日", "調整率", "小規模宅地等の区分", "発行済株式数", "評価方式"].includes(label) })),
     { key: "value", label: amountLabel, width: 110, alignment: "number", required: true },
     { key: "method", label: "評価方法", width: 140, alignment: "text" },
@@ -114,6 +114,6 @@ export function parseColumnPreferences(raw: string | null, columns: DetailColumn
     if (value.version < 4 && value.widths?.value === 130 && defaults.widths.value === 110) widths.value = 110;
     if (value.version < 4 && value.widths?.["固定資産税評価額"] === 130 && defaults.widths["固定資産税評価額"] === 140) widths["固定資産税評価額"] = 140;
     if (value.version < 4 && value.widths?.["持分"] === 90 && defaults.widths["持分"] === 100) widths["持分"] = 100;
-    return { version: 4, order: ["name", ...order.filter((key) => key !== "name")], visible, widths };
+    return { version: 4, order: valid.has("name") ? ["name", ...order.filter((key) => key !== "name")] : order, visible, widths };
   } catch { return defaults; }
 }

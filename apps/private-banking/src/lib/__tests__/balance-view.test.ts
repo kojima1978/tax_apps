@@ -207,7 +207,7 @@ describe("buildBalanceView", () => {
     expect(result.map((callout) => [callout.screen?.no, callout.print?.no])).toEqual([[1, 1], [2, 2]]);
     expect(result[0].items.map((item) => item.label)).toEqual(["相続税", "その他税金"]);
     // 金融資産（60%）と借入金（20%・字を詰めた1行）は枠内に収まるので、表の中に出したまま。
-    expect(result.some((callout) => callout.label === "金融資産" || callout.label === "借入金")).toBe(false);
+    expect(result.some((callout) => callout.label === "金融資産・保険資産" || callout.label === "借入金")).toBe(false);
   });
 
   it("印刷で内訳が収まるかは密度クラスと同じ寸法で決め、注記が2つ並ぶ回は縮めた高さで判定する", () => {

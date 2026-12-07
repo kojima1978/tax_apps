@@ -28,6 +28,16 @@ const people = ["本人", "配偶者", "長男", "兄"];
 const heirs: ReadonlySet<string> = new Set(["配偶者", "長男"]);
 
 describe("一括入力の複数受取人", () => {
+  it("現金・預金は名称を入力せず、自由入力した預金種類と残高で保存できる", async () => {
+    const onSubmit = renderModal();
+    selectEntryType("DEPOSIT");
+    expect(screen.queryByLabelText("1行目 名称")).toBeNull();
+    typeIn(1, "預金種類", "特別な定期預金");
+    typeIn(1, "残高（円）", "1200000");
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(savedPayloads(onSubmit)[0].data).toMatchObject({ category: "DEPOSIT", name: "預金・現金", originalAmount: 1200000, assetDetails: { accountType: "特別な定期預金" } });
+  });
   it.each(["USD", "EUR"])("%s建て保険の元金額・通貨・レートを保持して保存する", async (currency) => {
     const onSubmit = renderModal([], people, heirs, { USD: 150, EUR: 165 });
     selectEntryType("INSURANCE");
@@ -297,7 +307,7 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
   it("有価証券の単価0円は今までどおり止める", async () => {
     const onSubmit = renderModal();
     selectEntryType("SECURITIES");
-    typeIn(1, "銘柄名", "上場株式");
+    typeIn(1, "証券会社", "上場株式");
     typeIn(1, "株数・口数", "100");
     typeIn(1, "単価（円）", "0");
     save();
@@ -488,7 +498,7 @@ describe("BulkPositionModal（表に列の無い項目）", () => {
     })]);
     selectEntryType("SECURITIES");
     typeIn(1, "直接入力額（円）", "6,000,000");
-    typeIn(2, "銘柄名", "△△株式");
+    typeIn(2, "証券会社", "△△株式");
     fireEvent.change(cell(2, "方式"), { target: { value: "MANUAL" } });
     typeIn(2, "直接入力額（円）", "1000000");
     save();
@@ -556,7 +566,7 @@ describe("BulkPositionModal（保存の対象）", () => {
   it("直した行だけを送る", async () => {
     const onSubmit = renderModal([securities(), position({ ...securities(), id: 12, name: "△△株式" })]);
     selectEntryType("SECURITIES");
-    typeIn(2, "銘柄名", "△△株式（訂正）");
+    typeIn(2, "証券会社", "△△株式（訂正）");
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(savedPayloads(onSubmit).map((payload) => payload.id)).toEqual([12]);
@@ -581,7 +591,7 @@ describe("BulkPositionModal（保存の対象）", () => {
     typeIn(1, "メモ", "あとで金額を確認");
     save();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("入力エラー"));
-    expect(screen.getByText("名称・残高を入力してください。")).toBeTruthy();
+    expect(screen.getByText("残高を入力してください。")).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });

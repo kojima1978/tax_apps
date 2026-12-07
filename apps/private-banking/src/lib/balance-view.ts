@@ -218,7 +218,7 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
   const nonZeroAccount = (account: BsAccount) => account.value !== 0;
   // 区画は上から積む順に並べる。借入金とその他負債は区画を分ける（0円の区画は出さない）。
   const assetAccounts: BsAccount[] = [
-    { key: "financial", label: "金融資産", value: displayedAssets.financial, tone: "financial-account", items: subtotals.financial },
+    { key: "financial", label: "金融資産・保険資産", value: displayedAssets.financial, tone: "financial-account", items: subtotals.financial },
     { key: "realEstate", label: "不動産", value: displayedAssets.realEstate, tone: "real-estate-account", items: subtotals.realEstate },
     { key: "business", label: "事業用資産", value: displayedAssets.business, tone: "business-account", items: subtotals.business },
     { key: "otherAssets", label: "その他資産", value: displayedAssets.otherAssets, tone: "other-account" },
