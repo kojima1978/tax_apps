@@ -30,6 +30,12 @@ const create = (creationMode: "COPY" | "BLANK") => POST(new Request("http://loca
 }));
 
 describe("年度の作成", () => {
+  it("年度コピーで死亡保険金の受取人IDと取り分を保持する", async () => {
+    const details = { deathBenefit: 10000000, benefitAllocations: [{ familyMemberId: 3, numerator: 1, denominator: 1 }] };
+    db.snapshot.findUnique.mockImplementation(async ({ where }) => where.id === 1 ? { id: 1, householdId: 2, fiscalYear: 2025, estimatedInheritanceTax: 0, otherTaxes: 0, successionCosts: 0, fxRates: null, positions: [{ ...sourcePosition, category: "INSURANCE", assetDetails: details }], household: { id: 2, name: "検証", clientCode: "TEST" } } : null);
+    expect((await create("COPY")).status).toBe(201);
+    expect(db.snapshot.create.mock.calls[0][0].data.positions.create[0].assetDetails).toEqual(details);
+  });
   it("前年度コピーは明細の系統キーを写し、ID と日時は作り直す", async () => {
     expect((await create("COPY")).status).toBe(201);
     const [copied] = db.snapshot.create.mock.calls[0][0].data.positions.create;

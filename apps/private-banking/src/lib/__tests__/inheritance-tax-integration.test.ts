@@ -10,8 +10,8 @@ const portfolio = {
     heirCount: 2,
   },
   familyMembers: [
-    { name: "山田 花子", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" },
-    { name: "山田 一郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
+    { id: 101, name: "山田 花子", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" },
+    { id: 102, name: "山田 一郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
     { id: 4, name: "山田 次郎", relationship: "SIBLING", acquisitionReason: "INHERITANCE", specialTaxAddition: true },
   ],
   snapshots: [{
@@ -256,10 +256,10 @@ describe("createInheritanceTaxRequest", () => {
       ...portfolio,
       planning: { ...portfolio.planning, heirCount: 3 },
       familyMembers: [
-        { name: "山田 花子", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" },
-        { name: "山田 一郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
-        { name: "山田 二郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
-        { name: "山田 三郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
+        { id: 103, name: "山田 花子", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" },
+        { id: 104, name: "山田 一郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
+        { id: 105, name: "山田 二郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
+        { id: 106, name: "山田 三郎", relationship: "CHILD", acquisitionReason: "INHERITANCE" },
       ],
       snapshots: [{
         ...portfolio.snapshots[0],

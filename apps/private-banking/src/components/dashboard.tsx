@@ -122,7 +122,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   // 非課税枠の判定に使う法定相続人の氏名。受取人を選ぶだけで判定できるよう、入力欄では持たせない。
   const legalHeirNameSet = useMemo(() => legalHeirNames(portfolio?.familyMembers ?? []), [portfolio]);
   // 資産・負債一覧、資産・負債詳細とその印刷で同じ負担額を使う。
-  const positionTaxBurden = useMemo(() => workingSnapshot ? buildPositionTaxBurden(workingSnapshot, legalHeirNameSet) : () => null, [workingSnapshot, legalHeirNameSet]);
+  const positionTaxBurden = useMemo(() => workingSnapshot ? buildPositionTaxBurden(workingSnapshot, legalHeirNameSet, portfolio?.familyMembers) : () => null, [workingSnapshot, legalHeirNameSet, portfolio?.familyMembers]);
   // 前の年度と金額が同じ明細（「前年のまま」の印）。資産・負債一覧、資産・負債詳細、まとめて入力で同じものを使う。
   const carriedOver = useMemo(() => portfolio && workingSnapshot ? carriedOverPositions(portfolio.snapshots, workingSnapshot) : null, [portfolio, workingSnapshot]);
   // 保険の被保険者・受取人の選択肢。本人と親族関係タブの登録者を氏名で並べる。
@@ -212,11 +212,11 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
       if (!fieldName.startsWith("assetDetail.")) continue;
       const detailName = fieldName.slice("assetDetail.".length);
       const value = String(rawValue).trim();
-      const allocationField = /^benefitAllocation\.(\d+)\.(recipient|numerator|denominator)$/.exec(detailName);
+      const allocationField = /^benefitAllocation\.(\d+)\.(recipient|familyMemberId|numerator|denominator)$/.exec(detailName);
       if (allocationField) {
         const index = Number(allocationField[1]);
         const row = allocationRows.get(index) ?? {};
-        row[allocationField[2]] = allocationField[2] === "recipient" ? value : Number(value);
+        if (allocationField[2] === "recipient" || value !== "") row[allocationField[2]] = allocationField[2] === "recipient" ? value : Number(value);
         allocationRows.set(index, row);
       }
       else if (value !== "") {
@@ -514,8 +514,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
       {/* 顧客削除のエラーは削除ダイアログの中に出すので、ここでは重ねて出さない。 */}
       <ToastRegion toast={toast} error={clientDeleteOpen ? undefined : error} onDismissToast={dismissToast} onDismissError={() => setError("")} />
       {menuOpen ? <button className="backdrop" aria-label="メニューを閉じる" onClick={() => setMenuOpen(false)} /> : null}
-      {modalOpen ? <div hidden={fxSettingsModalOpen}><PositionModal currencyCodes={portfolio.currencies} position={editingPosition} defaultSection={newPositionSection} defaultCategory={newPositionCategory} defaultPropertyType={newPositionPropertyType} people={familyPeopleNames} legalHeirNames={legalHeirNameSet} fxRates={workingSnapshot?.fxRates ?? {}} onClose={closePositionModal} onSubmit={savePosition} saving={saving} onOpenFxSettings={() => setFxSettingsModalOpen(true)} /></div> : null}
-      {bulkModalOpen && workingSnapshot ? <div hidden={fxSettingsModalOpen}><BulkPositionModal currencyCodes={portfolio.currencies} onOpenFxSettings={() => setFxSettingsModalOpen(true)} snapshot={workingSnapshot} carriedOver={carriedOver} people={familyPeopleNames} legalHeirNames={legalHeirNameSet} onClose={() => setBulkModalOpen(false)} onSubmit={saveBulkPositions} saving={saving} /></div> : null}
+      {modalOpen ? <div hidden={fxSettingsModalOpen}><PositionModal currencyCodes={portfolio.currencies} position={editingPosition} defaultSection={newPositionSection} defaultCategory={newPositionCategory} defaultPropertyType={newPositionPropertyType} people={familyPeopleNames} familyMembers={portfolio.familyMembers} legalHeirNames={legalHeirNameSet} fxRates={workingSnapshot?.fxRates ?? {}} onClose={closePositionModal} onSubmit={savePosition} saving={saving} onOpenFxSettings={() => setFxSettingsModalOpen(true)} /></div> : null}
+      {bulkModalOpen && workingSnapshot ? <div hidden={fxSettingsModalOpen}><BulkPositionModal currencyCodes={portfolio.currencies} onOpenFxSettings={() => setFxSettingsModalOpen(true)} snapshot={workingSnapshot} carriedOver={carriedOver} people={familyPeopleNames} familyMembers={portfolio.familyMembers} legalHeirNames={legalHeirNameSet} onClose={() => setBulkModalOpen(false)} onSubmit={saveBulkPositions} saving={saving} /></div> : null}
       {deletingSnapshot ? <DeleteSnapshotModal snapshot={deletingSnapshot} snapshotCount={portfolio.snapshots.length} onClose={() => setDeletingSnapshot(null)} onSubmit={deleteSnapshot} saving={saving} /> : null}
       {forecastModalOpen && workingSnapshot ? <ForecastModal snapshot={workingSnapshot} onClose={() => setForecastModalOpen(false)} onSubmit={saveForecast} saving={saving} /> : null}
       {yearCreationSourceId !== null ? <YearCreationModal snapshots={portfolio.snapshots} initialSourceId={yearCreationSourceId} onClose={() => setYearCreationSourceId(null)} onSubmit={saveSnapshot} onEditExisting={(snapshotId) => { setYearCreationSourceId(null); editSnapshot(snapshotId); }} saving={saving} /> : null}

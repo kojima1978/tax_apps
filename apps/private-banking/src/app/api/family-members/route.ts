@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { parseDateOnlyUtc } from "@/lib/snapshot-date";
 import { writeActivityLog } from "@/lib/activity-log";
 import { normalizePersonNameSpacing } from "@/shared/person-name/personName";
+import { benefitRows, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
+import type { AssetDetails } from "@/lib/portfolio-view";
 
 const optionalFractionPart = z.union([z.number(), z.string()]).transform((value) => {
   if (value === "") return null;
@@ -71,7 +73,17 @@ export async function PUT(request: Request) {
   }
 
   const composition = familyComposition(parsed.data.members);
-  await prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
+    // 改名前の氏名で旧データをIDへ結び付ける。全年度が対象。名前の置換はしない。
+    const membersBefore = await tx.familyMember.findMany({ where: { householdId: household.id }, select: { id: true, name: true } });
+    const benefits = await tx.position.findMany({ where: { snapshot: { householdId: household.id }, category: { in: ["INSURANCE", "RETIREMENT_ALLOWANCE"] } }, select: { id: true, category: true, assetDetails: true } });
+    const bound = benefits.map((position) => ({ ...position, details: migrateLegacyBenefitDetails((position.assetDetails ?? {}) as AssetDetails, position.category, membersBefore) }));
+    if (bound.some((position) => benefitRows(position.details, position.category).some((row) => row.familyMemberId !== undefined && removedIds.includes(row.familyMemberId)))) return false;
+    for (const position of bound) {
+      if (JSON.stringify(storedBenefitDetails(position.details)) !== JSON.stringify(position.assetDetails ?? {})) {
+        await tx.position.update({ where: { id: position.id }, data: { assetDetails: storedBenefitDetails(position.details) } });
+      }
+    }
     const retainedIds: number[] = [];
     for (const [index, member] of parsed.data.members.entries()) {
       const data = {
@@ -101,7 +113,10 @@ export async function PUT(request: Request) {
     await tx.familyMember.deleteMany({ where: { householdId: household.id, id: { notIn: retainedIds } } });
     await tx.household.update({ where: { id: household.id }, data: composition });
     await writeActivityLog(tx, { householdId: household.id, householdName: household.name, clientCode: household.clientCode, action: "UPDATE", entityType: "FAMILY", entityId: household.id, summary: `親族情報を${parsed.data.members.length}名で更新` });
+    return true;
   });
+
+  if (!saved) return NextResponse.json({ error: "削除する親族が死亡保険金・死亡退職金の受取人に登録されています。先に各年度の受取人を変更してください。" }, { status: 409 });
 
   return NextResponse.json({ ok: true, composition });
 }

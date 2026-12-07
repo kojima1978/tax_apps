@@ -4,6 +4,7 @@ import { parseFxRates, positionCurrencies } from "@/lib/fx-rates";
 import { parseInheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import type { AssetDetails, Position, ValuationFormula } from "@/lib/portfolio-view";
 import { prisma } from "@/lib/prisma";
+import { migrateLegacyBenefitDetails, resolveBenefitDetails } from "@/lib/benefit-recipients";
 
 const toNumber = (value: Prisma.Decimal) => Number(value.toString());
 const toOptionalNumber = (value: Prisma.Decimal | null) => value === null ? null : toNumber(value);
@@ -121,7 +122,10 @@ export async function getPortfolio(householdId?: number) {
       inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,
       fxRates: parseFxRates(snapshot.fxRates),
       updatedAt: snapshot.updatedAt.toISOString(),
-      positions: snapshot.positions.map(toPositionView),
+      positions: snapshot.positions.map((position) => {
+        const view = toPositionView(position);
+        return { ...view, assetDetails: view.assetDetails ? resolveBenefitDetails(migrateLegacyBenefitDetails(view.assetDetails, view.category, familyMembers), view.category, familyMembers) : null };
+      }),
     })),
   };
 }

@@ -1,3 +1,5 @@
+import { storedBenefitDetails } from "@/lib/benefit-recipients";
+import { bindBenefitRecipients } from "@/lib/save-benefit-recipients";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -86,6 +88,9 @@ export async function POST(request: Request) {
   const snapshot = await findSnapshot(parsed.data.snapshotId);
   if (!snapshot) return NextResponse.json({ error: "対象年度のB/Sがありません。" }, { status: 404 });
 
+  const recipientError = await bindBenefitRecipients(parsed.data.positions, snapshot.household.id);
+  if (recipientError) return NextResponse.json({ error: recipientError }, { status: 400 });
+
   const resolvedRates = fxRatesForRows(parseFxRates(snapshot.fxRates), parsed.data.positions.map((data) => data.currency));
   if ("error" in resolvedRates) return NextResponse.json({ error: resolvedRates.error }, { status: 400 });
 
@@ -106,6 +111,7 @@ export async function POST(request: Request) {
       const created = await tx.position.create({
         data: {
           ...positionData,
+          assetDetails: storedBenefitDetails(positionData.assetDetails),
           ownershipShare: calculatedOwnershipShare(data),
           valuationMethod: normalizedValuationMethod(data),
           liquidity: liquidityForCategory(data.category),
@@ -144,6 +150,9 @@ export async function PUT(request: Request) {
   const snapshot = await findSnapshot(parsed.data.snapshotId);
   if (!snapshot) return NextResponse.json({ error: "対象年度のB/Sがありません。" }, { status: 404 });
 
+  const recipientError = await bindBenefitRecipients(parsed.data.positions.map((position) => position.data), snapshot.household.id);
+  if (recipientError) return NextResponse.json({ error: recipientError }, { status: 400 });
+
   const resolvedRates = fxRatesForRows(parseFxRates(snapshot.fxRates), parsed.data.positions.map((position) => position.data.currency));
   if ("error" in resolvedRates) return NextResponse.json({ error: resolvedRates.error }, { status: 400 });
 
@@ -168,6 +177,7 @@ export async function PUT(request: Request) {
         where: { id: position.id },
         data: {
           ...positionData,
+          assetDetails: storedBenefitDetails(positionData.assetDetails),
           ownershipShare: calculatedOwnershipShare(data),
           valuationMethod: normalizedValuationMethod(data),
           liquidity: liquidityForCategory(data.category),
@@ -199,6 +209,9 @@ export async function PATCH(request: Request) {
 
   const snapshot = await findSnapshot(parsed.data.snapshotId);
   if (!snapshot) return NextResponse.json({ error: "対象年度のB/Sがありません。" }, { status: 404 });
+
+  const recipientError = await bindBenefitRecipients(parsed.data.positions.map((position) => position.data), snapshot.household.id);
+  if (recipientError) return NextResponse.json({ error: recipientError }, { status: 400 });
 
   const resolvedRates = fxRatesForRows(parseFxRates(snapshot.fxRates), parsed.data.positions.map((position) => position.data.currency));
   if ("error" in resolvedRates) return NextResponse.json({ error: resolvedRates.error }, { status: 400 });
@@ -233,6 +246,7 @@ export async function PATCH(request: Request) {
       const valueJpy = Math.round(originalAmount * fxRate);
       const normalizedData = {
         ...positionData,
+          assetDetails: storedBenefitDetails(positionData.assetDetails),
         ownershipShare: calculatedOwnershipShare(data),
         valuationMethod: normalizedValuationMethod(data),
         liquidity: liquidityForCategory(data.category),

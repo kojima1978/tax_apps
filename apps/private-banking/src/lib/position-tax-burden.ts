@@ -1,3 +1,4 @@
+import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients";
 import {
   type DeemedCategory,
   type Position,
@@ -25,7 +26,7 @@ const JPY_PER_MAN_YEN = 10_000;
  * 受け取る契約にだけ適用されるので、その給付金で按分する。法定相続人数が分かるのは連携計算値が
  * ある場合だけなので、手動の想定相続税だけのときは解約返戻金ベースのままとする。
  */
-export function buildPositionTaxBurden(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>) {
+export function buildPositionTaxBurden(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>, familyMembers: BenefitMember[] = []) {
   const assets = snapshot.positions.filter((p) => p.side === "ASSET");
   const liabilities = snapshot.positions.filter((p) => p.side === "LIABILITY" && p.includedInNetWorth);
   const calculation = snapshot.inheritanceTaxCalculation;
@@ -34,7 +35,7 @@ export function buildPositionTaxBurden(snapshot: Snapshot, legalHeirNames: Reado
   const heirBenefitJpy = (position: Position) => {
     const allocations = deemedAllocations(position);
     const benefits = splitBenefit(benefitJpy(position), allocations, JPY_PER_MAN_YEN);
-    return allocations.reduce((sum, allocation, index) => legalHeirNames.has(allocation.recipient.trim()) ? sum + benefits[index] : sum, 0);
+    return allocations.reduce((sum, allocation, index) => isBenefitLegalHeir(allocation, familyMembers, legalHeirNames) ? sum + benefits[index] : sum, 0);
   };
   // 非課税枠は生命保険と死亡退職金で別枠なので、按分率も区分ごとに求める。
   const nonTaxableAmounts: Record<DeemedCategory, number> = {

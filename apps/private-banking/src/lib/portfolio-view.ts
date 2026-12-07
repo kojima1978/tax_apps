@@ -46,7 +46,7 @@ export type AssetDetails = {
   principalDebtor?: string; guaranteeExpiryDate?: string;
 };
 /** 死亡保険金・死亡退職金を複数の受取人へ分数で割り振るときの1行。 */
-export type BenefitAllocation = { recipient: string; numerator: number; denominator: number };
+export type BenefitAllocation = { recipient: string; familyMemberId?: number; numerator: number; denominator: number };
 export type Snapshot = {
   id: number; label: string; asOfDate: string; fiscalYear: number; isCurrent: boolean;
   estimatedInheritanceTax: number; inheritanceTaxCalculation: InheritanceTaxCalculation | null;

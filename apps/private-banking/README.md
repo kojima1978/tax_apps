@@ -6,6 +6,10 @@
 構成は Next.js 16（App Router）+ React 19 + TypeScript / Prisma 6 / PostgreSQL 16。
 検証は Zod、グラフは recharts。
 
+死亡保険金・死亡退職金の受取人は、指定時に親族の既存IDと取り分を保存する。
+氏名は親族情報から取得するため、親族の名前変更は画面・印刷・全年度に反映される。
+旧形式の氏名だけの設定は一意に一致した場合のみIDへ移行し、一致しない場合は受取人を再指定する。
+
 ## 画面
 
 すべて `/private-banking` の下（詳しくは `docs/SPEC.md` §3）。

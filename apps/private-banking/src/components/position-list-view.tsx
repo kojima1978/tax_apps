@@ -1,5 +1,6 @@
 "use client";
 
+import { benefitMember } from "@/lib/benefit-recipients";
 import { normalizePropertyPlan, propertyPlanLabel } from "@/lib/property-plan";
 
 import Link from "next/link";
@@ -164,7 +165,7 @@ function allocationSummaries(position: Position, familyMembers: FamilyMember[]) 
     const allocations = deemedAllocations(position);
     const amounts = splitBenefit(deemedBenefitJpy(position), allocations);
     allocations.forEach((allocation, index) => {
-      const member = familyMembers.find((candidate) => candidate.name === allocation.recipient.trim());
+      const member = benefitMember(allocation, familyMembers);
       if (!member) return;
       const current = result.get(member.id)?.amountJpy ?? 0;
       const amountJpy = current + (amounts[index] ?? 0);

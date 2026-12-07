@@ -1,4 +1,5 @@
-import { legalHeirMemberRoster, legalHeirRoster } from "@/lib/family";
+import { benefitMember, migrateLegacyBenefitDetails } from "@/lib/benefit-recipients";
+import { legalHeirMemberRoster } from "@/lib/family";
 import { businessCategories, deemedAllocations, deemedBenefit, financialCategories, realEstateCategories, splitBenefit, type Portfolio } from "@/lib/portfolio-view";
 
 const JPY_PER_MAN_YEN = 10_000;
@@ -18,30 +19,21 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
   const current = portfolio.snapshots.find((snapshot) => snapshot.isCurrent);
   if (!current) throw new Error("CURRENT_SNAPSHOT_NOT_FOUND");
   // 非課税枠は法定相続人が受け取る分にだけ適用され、みなし相続財産は遺産分割の対象外で
-  // 受取人へ直接帰属する。どちらも受取人名を親族関係の登録と突き合わせて判定する。
-  const roster = legalHeirRoster(portfolio.familyMembers ?? []);
+  // 受取人へ直接帰属する。どちらも受取人の親族IDで判定する（旧氏名は一意に一致する場合だけ解決）。
   const memberRoster = legalHeirMemberRoster(portfolio.familyMembers ?? []);
   const legalMemberOrder = [...(memberRoster.spouse ? [memberRoster.spouse] : []), ...memberRoster.heirs];
   const legalIds = new Set(legalMemberOrder.flatMap((member) => member.id ? [member.id] : []));
   const otherRecipients = (portfolio.familyMembers ?? []).filter((member) => member.id && !legalIds.has(member.id));
   const recipientOrder = [...legalMemberOrder, ...otherRecipients];
   const recipientIndexById = new Map(recipientOrder.flatMap((member, index) => member.id ? [[member.id, index] as const] : []));
-  const spouseNames = new Set(roster.spouseNames);
-  // 同姓同名は先に登録された相続人として扱う（後勝ちにすると並びの意味が変わる）。
-  const heirIndexByName = new Map<string, number>();
-  roster.heirNames.forEach((name, index) => {
-    if (!heirIndexByName.has(name)) heirIndexByName.set(name, index);
-  });
-  const resolveRecipient = (recipient: string | undefined): DeemedRecipient => {
-    const name = (recipient ?? "").trim();
-    if (spouseNames.has(name)) return { kind: "spouse" };
-    const index = heirIndexByName.get(name);
-    if (index !== undefined) return { kind: "heir", index };
-    const matches = otherRecipients.filter((member) => member.name.trim() === name);
-    const member = matches.length === 1 ? matches[0] : undefined;
-    return member && name
-      ? { kind: "namedOther", id: String(member.id), label: name, specialTaxAddition: member.specialTaxAddition }
-      : { kind: "other" };
+  const resolveRecipient = (allocation: { recipient: string; familyMemberId?: number }): DeemedRecipient => {
+    const member = benefitMember(allocation, portfolio.familyMembers ?? []);
+    if (!member) return { kind: "other" };
+    if (member === memberRoster.spouse) return { kind: "spouse" };
+    const index = memberRoster.heirs.findIndex((heir) => heir === member);
+    if (index >= 0) return { kind: "heir", index };
+    const other = otherRecipients.find((item) => item.id === member.id);
+    return other ? { kind: "namedOther", id: String(other.id), label: other.name, specialTaxAddition: other.specialTaxAddition } : { kind: "other" };
   };
   // 受取人が親族関係タブに無い（未選択・登録前の自由入力）と非課税枠が黙って0になるので、件数を数えて警告に使う。
   let unregisteredRecipientCount = 0;
@@ -82,11 +74,11 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
         if (isInsurance) insuranceSurrenderValueJpy += position.valueJpy;
         else retirementSurrenderValueJpy += position.valueJpy;
         const totalBenefitJpy = Math.round((deemedBenefit(position) * position.fxRate) / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN;
-        const allocations = deemedAllocations(position);
+        const allocations = deemedAllocations({ ...position, assetDetails: migrateLegacyBenefitDetails(position.assetDetails ?? {}, position.category, portfolio.familyMembers ?? []) });
         const benefitsJpy = splitBenefit(totalBenefitJpy, allocations, JPY_PER_MAN_YEN);
         allocations.forEach((allocation, index) => {
           const deathBenefitJpy = benefitsJpy[index];
-          const contract = { deathBenefitJpy, recipient: resolveRecipient(allocation.recipient) };
+          const contract = { deathBenefitJpy, recipient: resolveRecipient(allocation) };
           if (deathBenefitJpy > 0 && contract.recipient.kind === "other") unregisteredRecipientCount += 1;
           if (isInsurance) insuranceContracts.push(contract);
           else retirementContracts.push(contract);

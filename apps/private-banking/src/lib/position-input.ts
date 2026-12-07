@@ -27,14 +27,15 @@ const optionalDetailNumber = z.preprocess(
 );
 /** 死亡保険金・死亡退職金を複数の受取人へ分数で割り振る1行。受取人名が空の行は入力途中とみなして捨てる。 */
 const benefitAllocationSchema = z.object({
-  recipient: z.string().trim().min(1).max(100),
+  recipient: z.string().trim().max(100).default(""),
+  familyMemberId: z.preprocess((value) => value === "" || value === undefined ? undefined : value, z.coerce.number().int().positive().optional()),
   numerator: z.coerce.number().int().positive(),
   denominator: z.coerce.number().int().positive(),
 });
 const optionalBenefitAllocations = z.preprocess(
   (value) => {
     if (!Array.isArray(value)) return undefined;
-    const rows = value.filter((row) => typeof row === "object" && row !== null && String((row as { recipient?: unknown }).recipient ?? "").trim() !== "");
+    const rows = value.filter((row) => typeof row === "object" && row !== null && (String((row as { recipient?: unknown }).recipient ?? "").trim() !== "" || (row as { familyMemberId?: unknown }).familyMemberId !== undefined));
     return rows.length > 0 ? rows : undefined;
   },
   z.array(benefitAllocationSchema).max(10).optional(),

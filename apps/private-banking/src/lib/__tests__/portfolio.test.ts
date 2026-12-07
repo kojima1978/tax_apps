@@ -13,6 +13,16 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
 const { getPortfolio } = await import("@/lib/portfolio");
 
+it("印刷と画面に渡す受取人名はDBに保存したIDから取得し、改名が全年度へ反映される", async () => {
+  prismaMock.household.findUnique.mockResolvedValue(household);
+  prismaMock.familyMember.findMany.mockResolvedValue([{ id: 11, name: "改名後", relationship: "SPOUSE", acquisitionReason: "INHERITANCE", birthDate: null }]);
+  prismaMock.appCurrency.findMany.mockResolvedValue([]);
+  const insurance = { ...snapshot.positions[0], category: "INSURANCE", assetDetails: { benefitAllocations: [{ familyMemberId: 11, numerator: 1, denominator: 1 }] } };
+  prismaMock.snapshot.findMany.mockResolvedValue([{ ...snapshot, positions: [insurance] }, { ...snapshot, id: 19, fiscalYear: 2024, isCurrent: false, positions: [insurance] }]);
+  const result = await getPortfolio(7);
+  expect(result.snapshots.map((item) => item.positions[0].assetDetails?.beneficiary)).toEqual(["改名後", "改名後"]);
+});
+
 /** Decimal は toString() しか使わないので、テストでは同じ振る舞いの値で代用する。 */
 const decimal = (value: number) => ({ toString: () => String(value) }) as unknown as Prisma.Decimal;
 

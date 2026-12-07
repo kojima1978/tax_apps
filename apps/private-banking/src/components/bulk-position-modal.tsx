@@ -1,5 +1,6 @@
 "use client";
-
+import { BenefitRecipientSelect } from "@/components/benefit-recipient-select";
+import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients";
 import { AlertTriangle, CircleCheck, Copy, LoaderCircle, Plus, Table2, Trash2, X } from "lucide-react";
 import { ClipboardEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, useMemo, useState } from "react";
 import { BulkBenefitRecipients, benefitDraftError, benefitDrafts, benefitValues, type BulkBenefitDraft } from "@/components/bulk-benefit-recipients";
@@ -32,7 +33,7 @@ import { propertyLocationKeys } from "@/lib/property-location";
 
 type BulkEntryType = "DEPOSIT" | "SECURITIES" | "PRIVATE_SHARES" | "LAND" | "BUILDING" | "INSURANCE" | "INSURANCE_RIGHTS" | "RETIREMENT_ALLOWANCE" | "LOAN_RECEIVABLE";
 type BulkField = "currency" | "category" | "valuationFormula" | "name" | "institution" | "accountType" | "policyNumber" | "insuredPerson" | "benefit" | "recipient" | "municipalityName" | "townName" | "aza" | "lotNumber" | "houseNumber" | "propertyAddress" | "landCategory" | "buildingType" | "floorArea" | "quantity" | "unitPrice" | "landArea" | "roadsideValue" | "fixedAssetTaxValue" | "multiplier" | "adjustmentRate" | "ownershipNumerator" | "ownershipDenominator" | "originalAmount" | "repaymentDueDate" | "interestRate" | "collateral" | "note";
-type BulkRow = Record<BulkField, string> & { id: number; positionId: number | null; error: string; errorFields: BulkField[]; benefitAllocations: BulkBenefitDraft[] };
+type BulkRow = Record<BulkField, string> & { id: number; positionId: number | null; recipientFamilyMemberId?: number; error: string; errorFields: BulkField[]; benefitAllocations: BulkBenefitDraft[] };
 /**
  * conditional は「どの方式のときに使う欄か」。見出しの札と、使わない方式で無効にした欄の説明にそのまま出す。
  * legalHeirMark は受取人欄に出す印。非課税枠は法定相続人が受け取る分にしか効かないので、選んだその場で当否を見せる。
@@ -52,7 +53,7 @@ const bulkNumberOrNull = (value: string) => value ? Number(value.replace(/,/g, "
 /** 保存時に組み立てる assetDetails。空欄の数値欄は null で送るので、AssetDetails より緩い。 */
 type BulkAssetDetails = { [K in keyof AssetDetails]: AssetDetails[K] | null };
 /** 表の受取人欄（1列）を、個別モーダルと同じ受取人ごとの分数へ直す。取り分は常に 1/1。 */
-const soleAllocation = (recipient: string): BenefitAllocation[] => [{ recipient: recipient.trim(), numerator: 1, denominator: 1 }];
+const soleAllocation = (recipient: string, familyMemberId?: number): BenefitAllocation[] => [{ recipient: recipient.trim(), ...(familyMemberId ? { familyMemberId } : {}), numerator: 1, denominator: 1 }];
 
 /**
  * 算式を持たず金額を直接入れるだけの科目（生命保険・退職金・貸付金）。
@@ -79,7 +80,7 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
       { key: "recipient", label: "受取人", kind: "person", legalHeirMark: true, width: "150px" },
       { key: "note", label: "メモ", width: "150px" },
     ],
-    details: (row) => ({ policyNumber: row.policyNumber.trim(), insuredPerson: row.insuredPerson.trim(), beneficiary: row.recipient.trim(), deathBenefit: bulkNumberOrNull(row.benefit), benefitAllocations: row.benefitAllocations.length > 1 ? benefitValues(row.benefitAllocations) : soleAllocation(row.recipient) }),
+    details: (row) => ({ policyNumber: row.policyNumber.trim(), insuredPerson: row.insuredPerson.trim(), beneficiary: row.recipient.trim(), deathBenefit: bulkNumberOrNull(row.benefit), benefitAllocations: row.benefitAllocations.length > 1 ? benefitValues(row.benefitAllocations) : soleAllocation(row.recipient, row.recipientFamilyMemberId) }),
   },
   // 生命保険契約に関する権利は保険事故が起きていないので、死亡保険金と受取人の列を持たない。
   INSURANCE_RIGHTS: {
@@ -105,7 +106,7 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
       { key: "recipient", label: "受取人", kind: "person", legalHeirMark: true, width: "150px" },
       { key: "note", label: "メモ", width: "150px" },
     ],
-    details: (row) => ({ retirementRecipient: row.recipient.trim(), retirementAllowance: bulkNumberOrNull(row.benefit), benefitAllocations: soleAllocation(row.recipient) }),
+    details: (row) => ({ retirementRecipient: row.recipient.trim(), retirementAllowance: bulkNumberOrNull(row.benefit), benefitAllocations: soleAllocation(row.recipient, row.recipientFamilyMemberId) }),
   },
   LOAN_RECEIVABLE: {
     nameFrom: "name",
@@ -221,6 +222,7 @@ function bulkRowFromPosition(position: Position): BulkRow {
     insuredPerson: details.insuredPerson ?? "",
     benefit: bulkNumber(details.deathBenefit ?? details.retirementAllowance),
     recipient: details.benefitAllocations?.[0]?.recipient ?? details.beneficiary ?? details.retirementRecipient ?? "",
+    recipientFamilyMemberId: details.benefitAllocations?.[0]?.familyMemberId,
     benefitAllocations: position.category === "INSURANCE" ? benefitDrafts(details.benefitAllocations ?? []) : [],
     // 所在を構造で保存していない古い明細は、原文から分けた案を入れておく（触らなければ保存されない）
     ...bulkLocationFields(details),
@@ -276,12 +278,13 @@ const bulkRowIsFilledNew = (row: BulkRow) => row.positionId === null && (row.cur
 /** 行の内容だけを比べるための文字列。id と検証結果は保存内容と関係しないので落とす。 */
 const bulkRowContent = (row: BulkRow) => JSON.stringify({ ...row, id: 0, error: "", errorFields: [] });
 
-export function BulkPositionModal({ snapshot, carriedOver, people, legalHeirNames, onClose, onSubmit, saving, currencyCodes = positionCurrencies, onOpenFxSettings }: {
+export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers = [], legalHeirNames, onClose, onSubmit, saving, currencyCodes = positionCurrencies, onOpenFxSettings }: {
   snapshot: Snapshot;
   /** 前の年度と金額が同じ明細。触っていない行の状態を「前年のまま」と出す。 */
   carriedOver?: CarriedOverPositions | null;
   /** 被保険者・受取人の選択肢。本人と親族関係タブの登録者。 */
   people: string[];
+  familyMembers?: BenefitMember[];
   /** 受取人が非課税枠の対象かを判定するための法定相続人の氏名。 */
   legalHeirNames: ReadonlySet<string>;
   onClose: () => void;
@@ -428,11 +431,11 @@ export function BulkPositionModal({ snapshot, carriedOver, people, legalHeirName
   function updateRow(rowId: number, key: BulkField, rawValue: string, numeric = false) {
     const fractionDigits = ["quantity", "landArea"].includes(key) ? 6 : key === "interestRate" ? 4 : 2;
     const value = numeric ? formatCommaNumberInput(rawValue, fractionDigits) : rawValue;
-    setRows((currentRows) => currentRows.map((row) => row.id === rowId ? { ...row, [key]: value, ...(key === "recipient" ? { benefitAllocations: [] } : {}), error: "", errorFields: row.errorFields.filter((field) => field !== key) } : row));
+    setRows((currentRows) => currentRows.map((row) => row.id === rowId ? { ...row, [key]: value, ...(key === "recipient" ? { benefitAllocations: [], recipientFamilyMemberId: undefined } : {}), error: "", errorFields: row.errorFields.filter((field) => field !== key) } : row));
   }
 
   function updateRecipients(rowId: number, drafts: BulkBenefitDraft[]) {
-    setRows((current) => current.map((row) => row.id === rowId ? { ...row, benefitAllocations: drafts, recipient: drafts[0]?.recipient ?? "", error: "", errorFields: row.errorFields.filter((field) => field !== "recipient") } : row));
+    setRows((current) => current.map((row) => row.id === rowId ? { ...row, benefitAllocations: drafts, recipient: drafts[0]?.recipient ?? "", recipientFamilyMemberId: drafts[0]?.familyMemberId, error: "", errorFields: row.errorFields.filter((field) => field !== "recipient") } : row));
   }
 
   function fieldIsDisabled(row: BulkRow, key: BulkField) {
@@ -557,7 +560,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, legalHeirName
           if (column.key === "recipient" && original.benefitAllocations.length > 1) return;
           const fractionDigits = ["quantity", "landArea"].includes(column.key) ? 6 : column.key === "interestRate" ? 4 : 2;
           next[column.key] = column.numeric ? formatCommaNumberInput(cell, fractionDigits) : normalizedPastedValue(column.key, cell);
-          if (column.key === "recipient") next.benefitAllocations = [];
+          if (column.key === "recipient") { next.benefitAllocations = []; next.recipientFamilyMemberId = undefined; }
         });
         nextRows[startRowIndex + rowOffset] = next;
       });
@@ -739,7 +742,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, legalHeirName
               const personName = column.kind === "person" ? row[column.key].trim() : "";
               /* 受取人が法定相続人かどうか。非課税枠はその分にしか効かないので、行が並ぶ表の中でも印1つで当否が分かるようにする。
                  親族関係タブが空のうちは判定しようがないため何も出さない。 */
-              const heirMark = column.legalHeirMark && people.length > 0 && personName !== "" ? (legalHeirNames.has(personName) ? "legal-heir-ok" : "warning") : "";
+              const heirMark = column.legalHeirMark && people.length > 0 && personName !== "" ? (isBenefitLegalHeir({ recipient: personName, familyMemberId: row.recipientFamilyMemberId }, familyMembers, legalHeirNames) ? "legal-heir-ok" : "warning") : "";
               const heirNote = heirMark === "legal-heir-ok" ? "法定相続人のため非課税枠の対象です" : heirMark === "warning" ? "法定相続人ではないため非課税枠の対象外です" : "";
               const commonProps = {
                 value: row[column.key],
@@ -749,7 +752,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, legalHeirName
                 "aria-invalid": row.errorFields.includes(column.key),
               };
               return <td key={column.key} className={disabled ? "is-disabled" : ""} title={disabled && column.conditional ? `方式が「${column.conditional}」の行で入力します` : undefined}>
-                {column.key === "currency" ? <select {...commonProps} onChange={(event) => updateRow(row.id, "currency", event.target.value)}>{currencyOptions(currencyCodes, row.currency).map((code) => <option key={code} value={code}>{code}</option>)}</select> : entryType === "INSURANCE" && column.key === "recipient" && row.benefitAllocations.length > 1 ? <span className="bulk-recipient-summary">{row.recipient || "未選択"}ほか{row.benefitAllocations.length - 1}名{benefitDraftError(row.benefitAllocations) ? <small>配分を確認してください</small> : null}</span> : column.kind === "person" ? <span className="bulk-person-cell"><select {...commonProps} title={people.length === 0 ? "親族関係タブに登録すると選択肢に表示されます" : heirNote || undefined} aria-describedby={heirNote ? `bulk-heir-${row.id}-${column.key}` : undefined} onChange={(event) => updateRow(row.id, column.key, event.target.value)}><option value="">未選択</option>{personSelectOptions(people, row[column.key]).map((name) => <option key={name} value={name}>{name}</option>)}</select>{column.legalHeirMark ? <b aria-hidden="true" className={`bulk-person-mark ${heirMark}`}>{heirMark === "legal-heir-ok" ? <CircleCheck /> : heirMark === "warning" ? <AlertTriangle /> : null}</b> : null}{heirNote ? <span id={`bulk-heir-${row.id}-${column.key}`} className="sr-only">{heirNote}</span> : null}</span>
+                {column.key === "currency" ? <select {...commonProps} onChange={(event) => updateRow(row.id, "currency", event.target.value)}>{currencyOptions(currencyCodes, row.currency).map((code) => <option key={code} value={code}>{code}</option>)}</select> : entryType === "INSURANCE" && column.key === "recipient" && row.benefitAllocations.length > 1 ? <span className="bulk-recipient-summary">{row.recipient || "未選択"}ほか{row.benefitAllocations.length - 1}名{benefitDraftError(row.benefitAllocations) ? <small>配分を確認してください</small> : null}</span> : column.key === "recipient" ? <span className="bulk-person-cell"><BenefitRecipientSelect aria-label={commonProps["aria-label"]} data-row-id={row.id} data-column-key="recipient" aria-invalid={commonProps["aria-invalid"]} selection={{ recipient: row.recipient, familyMemberId: row.recipientFamilyMemberId }} members={familyMembers} people={people} onSelect={(selected) => updateRecipients(row.id, benefitDrafts([{ ...selected, numerator: 1, denominator: 1 }]))} /><b aria-hidden="true" className={`bulk-person-mark ${heirMark}`}>{heirMark === "legal-heir-ok" ? <CircleCheck /> : heirMark === "warning" ? <AlertTriangle /> : null}</b>{heirNote ? <span id={`bulk-heir-${row.id}-recipient`} className="sr-only">{heirNote}</span> : null}</span> : column.kind === "person" ? <span className="bulk-person-cell"><select {...commonProps} title={people.length === 0 ? "親族関係タブに登録すると選択肢に表示されます" : heirNote || undefined} aria-describedby={heirNote ? `bulk-heir-${row.id}-${column.key}` : undefined} onChange={(event) => updateRow(row.id, column.key, event.target.value)}><option value="">未選択</option>{personSelectOptions(people, row[column.key]).map((name) => <option key={name} value={name}>{name}</option>)}</select>{column.legalHeirMark ? <b aria-hidden="true" className={`bulk-person-mark ${heirMark}`}>{heirMark === "legal-heir-ok" ? <CircleCheck /> : heirMark === "warning" ? <AlertTriangle /> : null}</b> : null}{heirNote ? <span id={`bulk-heir-${row.id}-${column.key}`} className="sr-only">{heirNote}</span> : null}</span>
                   : column.kind === "accountType" ? <select {...commonProps} onChange={(event) => updateRow(row.id, column.key, event.target.value)}>{accountTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                   : column.kind === "category" ? <select {...commonProps} onChange={(event) => updateRow(row.id, column.key, event.target.value)}>{realEstateCategories.map((key) => <option key={key} value={key}>{categoryLabels[key]}</option>)}</select>
                   : column.kind === "formula" ? <select {...commonProps} onChange={(event) => updateRow(row.id, column.key, event.target.value)}>{bulkFormulaOptions(entryType).map((formula) => <option key={formula} value={formula}>{bulkFormulaLabels[formula]}</option>)}</select>
@@ -768,7 +771,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, legalHeirName
                   ? <span className="bulk-existing-badge carryover-badge" title={`${carriedOver.previous.fiscalYear}年度と同じ金額です`}>前年のまま</span>
                   : <span className="bulk-existing-badge">登録済</span>}
             </div></td>
-          </tr>{entryType === "INSURANCE" && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className="bulk-benefit-detail-row" id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient))} benefit={row.benefit} people={people} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>)}</tbody>
+          </tr>{entryType === "INSURANCE" && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className="bulk-benefit-detail-row" id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>)}</tbody>
         </table>
       </div>
       <button type="button" className="button secondary bulk-add-row" onClick={() => addRow()}><Plus />新しい行を追加</button>

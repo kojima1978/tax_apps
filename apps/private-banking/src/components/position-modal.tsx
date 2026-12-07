@@ -8,6 +8,8 @@ import { BuildingTypeField, CommaNumberInput, LandCategoryField, OwnershipFracti
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { useModalDialog } from "@/components/use-modal-dialog";
 import { PropertyLocationFields } from "@/components/property-location-fields";
+import { BenefitRecipientSelect } from "@/components/benefit-recipient-select";
+import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients";
 import { personSelectOptions } from "@/lib/family";
 import { contractAmountText, currencyOptions, fxRateFor, positionCurrencies, type FxRates } from "@/lib/fx-rates";
 import { decimalToFraction, yen } from "@/lib/format";
@@ -129,7 +131,7 @@ function LiabilitySpecificFields({ category, details }: { category: string; deta
   return null;
 }
 
-type AllocationRow = { key: number; recipient: string; numerator: string; denominator: string };
+type AllocationRow = { key: number; recipient: string; familyMemberId?: number; numerator: string; denominator: string };
 /** 全行が同じ取り分か（＝分数を手で触っていない状態か）。均等割りに直してよいかの判断に使う。 */
 const evenlySplit = (rows: AllocationRow[]) => rows.every((row) => row.numerator === rows[0].numerator && row.denominator === rows[0].denominator);
 const evenRows = (rows: AllocationRow[]) => rows.map((row) => ({ ...row, numerator: "1", denominator: String(rows.length) }));
@@ -138,15 +140,15 @@ const evenRows = (rows: AllocationRow[]) => rows.map((row) => ({ ...row, numerat
  * 死亡保険金・死亡退職金の給付金額と、その受取人。受取人が複数のときは分数で割り振る。
  * 受取人1人のときは分数欄を出さず 1/1 として扱い、従来どおりの入力のままにする。
  */
-function BenefitRecipientsField({ benefitLabel, benefitName, benefitDefault, recipientName, allocationDefaults, people, legalHeirNames, exemptionNote, onValidChange, currency = "JPY", fxRate = 1 }: {
+function BenefitRecipientsField({ benefitLabel, benefitName, benefitDefault, recipientName, allocationDefaults, people, familyMembers, legalHeirNames, exemptionNote, onValidChange, currency = "JPY", fxRate = 1 }: {
   benefitLabel: string; benefitName: string; benefitDefault: string; recipientName: string;
-  allocationDefaults: BenefitAllocation[]; people: string[]; legalHeirNames: ReadonlySet<string>; exemptionNote: string;
+  allocationDefaults: BenefitAllocation[]; people: string[]; familyMembers: BenefitMember[]; legalHeirNames: ReadonlySet<string>; exemptionNote: string;
   onValidChange: (valid: boolean) => void;
   currency?: string; fxRate?: number | null;
 }) {
   const [benefit, setBenefit] = useState(benefitDefault);
   const [rows, setRows] = useState<AllocationRow[]>(() => allocationDefaults.map((allocation, index) => ({
-    key: index, recipient: allocation.recipient, numerator: String(allocation.numerator), denominator: String(allocation.denominator),
+    key: index, recipient: allocation.recipient, familyMemberId: allocation.familyMemberId, numerator: String(allocation.numerator), denominator: String(allocation.denominator),
   })));
   const multiple = rows.length > 1;
   const total = fractionTotal(rows.map((row) => ({ numerator: Number(row.numerator) || 0, denominator: Number(row.denominator) || 0 })));
@@ -175,12 +177,11 @@ function BenefitRecipientsField({ benefitLabel, benefitName, benefitDefault, rec
     <div className="benefit-recipient-rows" role="group" aria-label={`${benefitLabel}の受取人`}>
       <div className="benefit-recipient-heading"><span>受取人{multiple ? "と取り分" : ""}</span><button type="button" className="button secondary" onClick={addRow}><Plus />受取人を追加</button></div>
       {rows.map((row, index) => {
-        const isLegalHeir = legalHeirNames.has(row.recipient.trim());
+        const isLegalHeir = isBenefitLegalHeir(row, familyMembers, legalHeirNames);
         return <div key={row.key} className="benefit-recipient-row">
-          <select aria-label={multiple ? `受取人${index + 1}` : "受取人"} name={`assetDetail.benefitAllocation.${index}.recipient`} value={row.recipient} onChange={(event) => updateRow(row.key, { recipient: event.target.value })}>
-            <option value="">未選択</option>
-            {personSelectOptions(people, row.recipient).map((person) => <option key={person} value={person}>{person}</option>)}
-          </select>
+          <BenefitRecipientSelect aria-label={multiple ? `受取人${index + 1}` : "受取人"} selection={row} members={familyMembers} people={people} onSelect={(selected) => updateRow(row.key, selected)} />
+          <input type="hidden" name={`assetDetail.benefitAllocation.${index}.recipient`} value={row.recipient} />
+          <input type="hidden" name={`assetDetail.benefitAllocation.${index}.familyMemberId`} value={row.familyMemberId ?? ""} />
           {multiple ? <>
             <span className="benefit-recipient-fraction">
               <input aria-label={`受取人${index + 1}の分子`} name={`assetDetail.benefitAllocation.${index}.numerator`} inputMode="numeric" value={row.numerator} onChange={(event) => updateRow(row.key, { numerator: event.target.value.replace(/[^0-9]/g, "") })} />
@@ -214,6 +215,7 @@ function AssetSpecificFields({
   currency, fxRate,
   details,
   people,
+  familyMembers,
   legalHeirNames,
   propertyType,
   formula,
@@ -232,6 +234,7 @@ function AssetSpecificFields({
   currency: string; fxRate: number | null;
   details: AssetDetails;
   people: string[];
+  familyMembers: BenefitMember[];
   legalHeirNames: ReadonlySet<string>;
   propertyType: string;
   formula: ValuationFormula;
@@ -264,7 +267,7 @@ function AssetSpecificFields({
   </div><FieldNote summary="土地と建物の登録について">土地と建物は別明細で登録します。面積・固定資産税評価額・持分は、選択した評価方法へ自動反映されます。建物の床面積は記録用で、評価額の計算には使いません。</FieldNote></fieldset>;
 
   if (category === "INSURANCE") return <fieldset key={category} className="asset-detail-fieldset full"><legend>死亡保険金・受取人</legend><div className="asset-detail-grid">
-    <BenefitRecipientsField benefitLabel="死亡保険金" benefitName="assetDetail.deathBenefit" benefitDefault={String(details.deathBenefit ?? "")} recipientName="assetDetail.beneficiary" allocationDefaults={allocationDefaults(details, "beneficiary")} people={people} legalHeirNames={legalHeirNames} exemptionNote="非課税枠（500万円 × 法定相続人数）の対象です。" onValidChange={onBenefitAllocationValidChange} currency={currency} fxRate={fxRate} />
+    <BenefitRecipientsField benefitLabel="死亡保険金" benefitName="assetDetail.deathBenefit" benefitDefault={String(details.deathBenefit ?? "")} recipientName="assetDetail.beneficiary" allocationDefaults={allocationDefaults(details, "beneficiary")} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} exemptionNote="非課税枠（500万円 × 法定相続人数）の対象です。" onValidChange={onBenefitAllocationValidChange} currency={currency} fxRate={fxRate} />
   </div></fieldset>;
 
   // 生命保険契約に関する権利は保険事故が起きていないので、死亡保険金も受取人も存在しない。
@@ -272,7 +275,7 @@ function AssetSpecificFields({
   if (category === "INSURANCE_RIGHTS") return <div className="full"><FieldNote summary="生命保険契約に関する権利の扱い">被相続人が保険料を負担し、被保険者が被相続人以外（配偶者・子など）の契約です。相続開始時点で保険事故が起きていないため死亡保険金は支払われず、解約返戻金相当額が<strong>本来の相続財産</strong>として課税価格に入ります。生命保険金の非課税枠（500万円 × 法定相続人数）の対象ではありません。評価額には解約返戻金相当額を入力します。</FieldNote></div>;
 
   if (category === "RETIREMENT_ALLOWANCE") return <fieldset key={category} className="asset-detail-fieldset full"><legend>死亡退職金・受取人</legend><div className="asset-detail-grid">
-    <BenefitRecipientsField benefitLabel="死亡退職金" benefitName="assetDetail.retirementAllowance" benefitDefault={String(details.retirementAllowance ?? "")} recipientName="assetDetail.retirementRecipient" allocationDefaults={allocationDefaults(details, "retirementRecipient")} people={people} legalHeirNames={legalHeirNames} exemptionNote="非課税枠（500万円 × 法定相続人数・生命保険金とは別枠）の対象です。" onValidChange={onBenefitAllocationValidChange} />
+    <BenefitRecipientsField benefitLabel="死亡退職金" benefitName="assetDetail.retirementAllowance" benefitDefault={String(details.retirementAllowance ?? "")} recipientName="assetDetail.retirementRecipient" allocationDefaults={allocationDefaults(details, "retirementRecipient")} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} exemptionNote="非課税枠（500万円 × 法定相続人数・生命保険金とは別枠）の対象です。" onValidChange={onBenefitAllocationValidChange} />
   </div><FieldNote summary="解約手当金と死亡退職金の扱い">評価額には、生存中に解約した場合の解約返戻金（解約手当金）を入力します。死亡退職金は相続税の概算にだけ反映し、資産合計には含めません。</FieldNote></fieldset>;
 
   if (category === "LOAN_RECEIVABLE") return <LoanTermsFields details={details} legend="貸付条件" />;
@@ -283,7 +286,7 @@ function AssetSpecificFields({
 /** 区分ごとの既定科目。区分を切り替えたときと、表ごとの「追加」から開いたときの初期値を揃える。 */
 const defaultCategoryOf = (section: PositionSection) => section === "ASSET" ? "DEPOSIT" : section === "LIABILITY" ? "LOAN_OTHER" : "GUARANTEE";
 
-export function PositionModal({ position, defaultSection = "ASSET", defaultCategory, defaultPropertyType = "LAND", people, legalHeirNames, fxRates, onClose, onSubmit, saving, onOpenFxSettings, currencyCodes = positionCurrencies }: { position: Position | null; defaultSection?: PositionSection; defaultCategory?: string; defaultPropertyType?: "LAND" | "BUILDING"; people: string[]; legalHeirNames: ReadonlySet<string>; fxRates: FxRates; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; onOpenFxSettings?: () => void; currencyCodes?: string[] }) {
+export function PositionModal({ position, defaultSection = "ASSET", defaultCategory, defaultPropertyType = "LAND", people, familyMembers = [], legalHeirNames, fxRates, onClose, onSubmit, saving, onOpenFxSettings, currencyCodes = positionCurrencies }: { position: Position | null; defaultSection?: PositionSection; defaultCategory?: string; defaultPropertyType?: "LAND" | "BUILDING"; people: string[]; familyMembers?: BenefitMember[]; legalHeirNames: ReadonlySet<string>; fxRates: FxRates; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; onOpenFxSettings?: () => void; currencyCodes?: string[] }) {
   const currencyFieldId = useId();
   const initialCategory = position?.category ?? defaultCategory ?? defaultCategoryOf(defaultSection);
   const assetDetails = position?.assetDetails ?? {};
@@ -422,7 +425,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   const calculatedResult = <div className="valuation-result"><span>算式による評価額（{amountUnit}）</span><output aria-label={`算式による評価額（${amountUnit}）`}>{formatAmount(calculatedAmount)}</output>{currency === "JPY" || fxRate === null ? null : <small>評価額（円） {yen.format(calculatedJpy)}</small>}</div>;
   const specificBeforeValuation = section === "ASSET" && category !== "LOAN_RECEIVABLE";
   const specificFields = section === "ASSET" ? <AssetSpecificFields
-    category={category} currency={currency} fxRate={fxRate} details={assetDetails} people={people} legalHeirNames={legalHeirNames}
+    category={category} currency={currency} fxRate={fxRate} details={assetDetails} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames}
     propertyType={propertyType} formula={formula} onPropertyTypeChange={changePropertyType}
     landArea={landArea} onLandAreaChange={setLandArea}
     fixedAssetTaxValue={fixedAssetTaxValue} onFixedAssetTaxValueChange={setFixedAssetTaxValue}

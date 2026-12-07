@@ -8,6 +8,12 @@ import { assetCategories, liabilityCategories, type PositionSection } from "@/li
 
 afterEach(cleanup);
 
+it("受取人を選択した時点で親族IDをフォームに保持する", () => {
+  const { container } = render(<PositionModal position={null} defaultCategory="INSURANCE" people={["親族"]} familyMembers={[{ id: 11, name: "親族", relationship: "SPOUSE", acquisitionReason: "INHERITANCE" }]} legalHeirNames={new Set(["親族"])} fxRates={{}} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "受取人" }), { target: { value: "member:11" } });
+  expect(new FormData(container.querySelector("form")!).get("assetDetail.benefitAllocation.0.familyMemberId")).toBe("11");
+});
+
 function renderModal(onClose: () => void = () => {}) {
   const submitted: Array<Record<string, FormDataEntryValue>> = [];
   const onSubmit = vi.fn((event: FormEvent<HTMLFormElement>) => {

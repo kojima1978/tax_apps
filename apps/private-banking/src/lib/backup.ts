@@ -1,3 +1,5 @@
+import { exportBenefitReferences, importBenefitReferences, invalidBenefitMember, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
+import type { AssetDetails } from "@/lib/portfolio-view";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { ActivityLog, FamilyMember, Household, Position, PositionAllocation, Snapshot } from "@prisma/client";
@@ -228,6 +230,7 @@ export async function exportHousehold(householdId: number) {
       ...omit(serializeSnapshot(snapshot), ["id", "householdId", "createdAt", "updatedAt"]),
       positions: snapshot.positions.map(({ allocations, ...position }) => ({
         ...omit(serializePosition(position), ["id", "snapshotId", "createdAt", "updatedAt"]),
+        assetDetails: position.assetDetails === null ? null : exportBenefitReferences(storedBenefitDetails(migrateLegacyBenefitDetails(position.assetDetails as AssetDetails, position.category, household.familyMembers)), familyMemberIndex),
         allocations: allocations.map((allocation) => ({
           familyMemberIndex: familyMemberIndex.get(allocation.familyMemberId),
           role: allocation.role,
@@ -648,6 +651,10 @@ export async function restoreAll(backup: FullBackup): Promise<BackupCounts> {
   if (orphanPosition) throw new BackupError(`明細（ID ${orphanPosition.id}）の年度データが見つかりません。バックアップが壊れている可能性があります。`);
   const orphanFamilyMember = familyMembers.find((member) => !householdIds.has(member.householdId));
   if (orphanFamilyMember) throw new BackupError(`家族（ID ${orphanFamilyMember.id}）の顧客が見つかりません。バックアップが壊れている可能性があります。`);
+  for (const position of positions) {
+    const householdId = snapshots.find((snapshot) => snapshot.id === position.snapshotId)?.householdId;
+    if (invalidBenefitMember((position.assetDetails ?? {}) as AssetDetails, position.category, familyMembers.filter((member) => member.householdId === householdId))) throw new BackupError("受取人に別の顧客または存在しない親族が含まれています。");
+  }
   const positionIds = new Set(positions.map((position) => position.id));
   const familyMemberIds = new Set(familyMembers.map((member) => member.id));
   const orphanAllocation = positionAllocations.find((allocation) => !positionIds.has(allocation.positionId) || !familyMemberIds.has(allocation.familyMemberId));
@@ -764,6 +771,8 @@ export async function importHousehold(backup: HouseholdBackup) {
     }
   }
 
+  for (const snapshot of backup.snapshots) for (const position of snapshot.positions) importBenefitReferences(position.assetDetails, backup.familyMembers.map((_, index) => index + 1));
+
   const currentFiscalYear = currentFiscalYearOf(backup.snapshots);
   const lineageKeys = importedLineageKeys(backup.snapshots);
 
@@ -783,7 +792,7 @@ export async function importHousehold(backup: HouseholdBackup) {
       const createdSnapshot = await tx.snapshot.create({ data: { householdId: household.id, ...snapshotData(snapshot, backup.household), isCurrent: snapshot.fiscalYear === currentFiscalYear }, select: { id: true } });
       for (const [positionIndex, position] of snapshot.positions.entries()) {
         const { allocations, ...positionFields } = position;
-        const createdPosition = await tx.position.create({ data: { snapshotId: createdSnapshot.id, ...positionData(positionFields), lineageKey: lineageKeys[snapshotIndex][positionIndex] }, select: { id: true } });
+        const createdPosition = await tx.position.create({ data: { snapshotId: createdSnapshot.id, ...positionData({ ...positionFields, assetDetails: importBenefitReferences(positionFields.assetDetails, memberIds) as Record<string, unknown> | null }), lineageKey: lineageKeys[snapshotIndex][positionIndex] }, select: { id: true } });
         if (allocations.length > 0) await tx.positionAllocation.createMany({ data: allocations.map((allocation) => ({
           positionId: createdPosition.id,
           familyMemberId: memberIds[allocation.familyMemberIndex]!,

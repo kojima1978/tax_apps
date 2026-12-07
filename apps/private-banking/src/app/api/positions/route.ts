@@ -1,3 +1,5 @@
+import { storedBenefitDetails } from "@/lib/benefit-recipients";
+import { bindBenefitRecipients } from "@/lib/save-benefit-recipients";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { fxRateFor, missingFxRateMessage, parseFxRates } from "@/lib/fx-rates";
@@ -21,6 +23,8 @@ export async function POST(request: Request) {
   if (!household) return NextResponse.json({ error: "顧客が見つかりません。" }, { status: 404 });
 
   const data = parsed.data;
+  const recipientError = await bindBenefitRecipients([data], household.id);
+  if (recipientError) return NextResponse.json({ error: recipientError }, { status: 400 });
   const { allocations, ...positionData } = data;
   const familyMemberCount = allocations.length === 0 ? 0 : await prisma.familyMember.count({
     where: { householdId: household.id, id: { in: allocations.map((allocation) => allocation.familyMemberId) } },
@@ -46,6 +50,7 @@ export async function POST(request: Request) {
     const created = await tx.position.create({
       data: {
         ...positionData,
+          assetDetails: storedBenefitDetails(positionData.assetDetails),
         ownershipShare: calculatedOwnershipShare(data),
         valuationMethod: normalizedValuationMethod(data),
         liquidity: liquidityForCategory(data.category),
