@@ -68,6 +68,7 @@ describe("PositionModal（明細を追加）", () => {
   it("物件の用途は全幅、所在は県・市区町村・大字・小字丁目・番地の順で入力する", () => {
     const { container, form, submitted } = renderModal();
     fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "不動産" } });
+    expect(screen.getByRole("heading", { name: "居宅（土地）を追加" })).toBeTruthy();
     const grid = container.querySelector(".position-identity-grid")!;
     expect(screen.getByLabelText("用途").closest("label")!.classList.contains("position-field-wide")).toBe(true);
     expect(screen.queryByLabelText("家屋番号")).toBeNull();

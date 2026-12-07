@@ -73,7 +73,7 @@ export const sectionLabels = {
   family: "親族関係",
   tax: "相続税の概算",
   balance: "貸借対照表",
-  "position-list": "資産・負債一覧",
+  "position-list": "財産目録・分割案",
   positions: "資産・負債詳細",
   "property-plan": "不動産の今後の方針",
   history: "年度比較",

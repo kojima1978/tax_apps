@@ -667,6 +667,31 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-existing-badge, .bulk-new-badge { min-width: 47px; padding: 3px 5px; border-radius: 999px; font-size: var(--font-note); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; }
 .bulk-existing-badge { color: #30736c; background: #edf9f8; }
 .bulk-new-badge { color: #1d4ed8; background: #eff6ff; }
+/* 不動産は1件2行。各入力に見出しを添え、全項目を画面内へ収める。 */
+.bulk-property-table { width: 100%; min-width: 0; table-layout: fixed; }
+.bulk-property-number-col { width: 32px; }
+.bulk-property-value-col { width: 124px; }
+.bulk-property-table .bulk-row-number { position: static; width: auto; min-width: 0; }
+.bulk-property-table .bulk-calculated-value, .bulk-property-table .bulk-row-actions { position: static; width: auto; min-width: 0; box-shadow: none; white-space: normal; }
+.bulk-property-table tbody td { min-width: 0; padding: 7px 5px; vertical-align: bottom; }
+.bulk-property-table tbody input, .bulk-property-table tbody select { min-width: 0; height: 38px; padding-inline: 5px; font-size: var(--font-body); }
+.bulk-property-table tbody select { padding-right: 18px; }
+.bulk-property-table .bulk-row-actions-content { flex-wrap: wrap; justify-content: center; gap: 3px; }
+.bulk-property-table .bulk-row-actions { vertical-align: middle; }
+.bulk-property-field-label { display: block; margin-bottom: 5px; color: var(--slate-600); font-size: var(--font-note); font-weight: 600; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+.bulk-property-field-label em { margin-left: 3px; color: #b42318; font-size: var(--font-note); font-style: normal; }
+.bulk-property-top-row:not(:first-child) > th, .bulk-property-top-row:not(:first-child) > td { border-top: 2px solid #94a3b8; }
+.bulk-property-bottom-row > td { background: #f8fafc; }
+@media (max-width: 900px) {
+  .bulk-property-table, .bulk-property-table tbody { display: block; width: 100%; }
+  .bulk-property-table colgroup { display: none; }
+  .bulk-property-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bulk-property-table .bulk-row-number, .bulk-property-table .bulk-calculated-value, .bulk-property-table .bulk-row-actions { grid-column: 1 / -1; }
+  .bulk-property-table .bulk-row-number { padding: 5px 10px; text-align: left; }
+  .bulk-property-table tbody input, .bulk-property-table tbody select { height: 44px; font-size: 14px; }
+  .bulk-property-table .bulk-calculated-value { padding: 8px 12px; }
+  .bulk-property-table .bulk-row-actions { border-bottom: 2px solid #94a3b8; }
+}
 .bulk-add-row { margin-top: 12px; }
 .bulk-modal-body > footer { position: sticky; bottom: 0; z-index: 6; min-height: 72px; margin: 16px -10px 0; padding: 12px 10px; border-top: 1px solid var(--line); background: #fff; box-shadow: 0 -10px 18px -18px #172b3a66; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bulk-modal-body > footer > span { color: var(--slate-600); font-size: var(--font-body); font-weight: 700; }
@@ -1923,6 +1948,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-money-lines > div { display: flex; align-items: baseline; justify-content: flex-end; gap: 7px; min-width: 0; }
 .position-summary-money-lines span { overflow: hidden; color: var(--slate-600); font-size: var(--font-note); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .position-summary-money-lines strong { color: var(--navy-950); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.position-summary-benefit-amount { display: inline-grid; gap: 2px; text-align: right; }
+.position-summary-benefit-amount small { color: var(--slate-600); font-size: .9em; white-space: nowrap; }
 .position-summary-value-amount strong { color: var(--navy-950); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .position-summary-tax-amount strong { color: var(--navy-950); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .position-summary-person-amount { color: var(--navy-950); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2026,6 +2053,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-section-badge { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; box-sizing: border-box; padding: 3px 7px; border-radius: 4px; font-size: var(--font-note); font-weight: 700; color: #16655d; background: #dcfcf9; }
 .position-section-badge.section-LIABILITY { color: #9a3412; background: #ffedd5; }
 .position-section-badge.section-CONTINGENT { color: #475569; background: #e2e8f0; }
+.position-classification-line { display: block; white-space: nowrap; }
 .position-list-note { color: var(--slate-600); font-size: var(--font-note); line-height: 1.7; }
 .position-detail-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
 .position-detail-tabs button { min-height: 44px; padding: 8px 12px; color: var(--slate-700); background: #fff; border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: var(--font-body); cursor: pointer; }
@@ -2679,3 +2707,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .properties-table .properties-plan-mark.is-selected, .property-plan-report-table .plan-choice-cell.is-selected { color: var(--rpt-band-ink); background: var(--rpt-band); }
 .property-plan-badge, .property-plan-badge.plan-keep, .property-plan-badge.plan-sell,
 .property-plan-badge.plan-dispose, .property-plan-badge.plan-review { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
+
+.position-detail-subtotal th, .position-detail-subtotal td { border-top: 2px solid var(--line); background: var(--rpt-fill, #eef0f4); font-weight: 700; }
+.position-detail-subtotal th { text-align: center; white-space: nowrap; }
+
+@media print {
+  .position-detail-subtotal { display: table-row-group; break-inside: avoid; }
+}

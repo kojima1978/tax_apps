@@ -684,3 +684,18 @@ describe("BulkPositionModal（モーダルの作法）", () => {
     expect(screen.queryByText("変更を保存せずに閉じますか？")).toBeNull();
   });
 });
+
+it("不動産は1件2行で、EnterとShift+Enterが上下の行をまたいで移動する", () => {
+  renderModal();
+  selectEntryType("LAND");
+  const table = document.querySelector(".bulk-property-table")!;
+  expect(table.querySelectorAll(".bulk-property-top-row").length).toBe(table.querySelectorAll(".bulk-property-bottom-row").length);
+  expect(cell(1, "地目").closest("tr")?.classList.contains("bulk-property-bottom-row")).toBe(true);
+  expect(cell(1, "面積（㎡）").closest("tr")?.classList.contains("bulk-property-bottom-row")).toBe(true);
+  expect(cell(1, "方式").closest("tr")?.classList.contains("bulk-property-bottom-row")).toBe(true);
+  cell(1, "番地").focus();
+  fireEvent.keyDown(cell(1, "番地"), { key: "Enter" });
+  expect(document.activeElement).toBe(cell(1, "地目"));
+  fireEvent.keyDown(cell(1, "地目"), { key: "Enter", shiftKey: true });
+  expect(document.activeElement).toBe(cell(1, "番地"));
+});

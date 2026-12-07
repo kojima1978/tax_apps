@@ -2,7 +2,7 @@ import { categoryRank, middleClassification, middleClassificationRank, positionS
 
 const sectionRank = { ASSET: 0, LIABILITY: 1, CONTINGENT: 2 };
 
-/** 資産・負債一覧の標準順。別帳票の参照番号にも同じ並びを使う。 */
+/** 財産目録・分割案の標準順。別帳票の参照番号にも同じ並びを使う。 */
 export function comparePositionClassification(a: Position, b: Position) {
   return sectionRank[positionSection(a)] - sectionRank[positionSection(b)]
     || (middleClassificationRank.get(middleClassification(a)) ?? 99) - (middleClassificationRank.get(middleClassification(b)) ?? 99)

@@ -87,7 +87,7 @@ export async function PATCH(request: Request) {
       action: "UPDATE",
       entityType: "POSITION",
       entityId: snapshotId,
-      summary: `財産の割り振りを${requested.length}件更新`,
+      summary: `財産目録・分割案を${requested.length}件更新`,
       details: { snapshotId, positionIds: requested.map((position) => position.positionId) },
     });
   });

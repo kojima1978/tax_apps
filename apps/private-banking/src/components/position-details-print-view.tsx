@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { DetailSubtotalRow } from "@/components/position-detail-subtotal";
 import { positionDetailTableValue } from "@/lib/position-display";
-import { DETAIL_PAGES, defaultColumns, detailColumns, matchesDetailPage, parseColumnPreferences, type DetailPage } from "@/lib/position-detail-pages";
+import { DETAIL_PAGES, defaultColumns, detailColumns, detailPageGroup, matchesDetailPage, parseColumnPreferences, type DetailPage } from "@/lib/position-detail-pages";
 import { triangleYenNumber, yenNumber } from "@/lib/format";
 import { fiscalYearLabel, type Position, type Snapshot, valuationDetailLine } from "@/lib/portfolio-view";
 
@@ -44,12 +45,13 @@ function PrintCategoryTable({ page, rows, taxBurden }: { page: DetailPage; rows:
     ? (fixedWidths[key] / fixedTotal) * (100 - numberWidth)
     : fixedWidths[key] ?? (preferences.widths[key] / flexibleWidth) * (100 - fixedTotal - numberWidth);
   return <section className="position-detail-print-section">
-    <header><h3>{page.label}</h3><span>{rows.length}件</span></header>
+    <header><h3>{detailPageGroup(page)} ／ {page.label}</h3><span>{rows.length}件</span></header>
     <table className="position-detail-print-table" data-category={page.category} data-property-type={page.propertyType}>
       <caption className="sr-only">{page.label}の明細</caption>
       <colgroup><col data-column="number" style={{ width: `${numberWidth}%` }} />{visible.map((column) => <col key={column.key} data-column={column.key} style={{ width: `${printWidth(column.key)}%` }} />)}</colgroup>
       <thead><tr><th data-column="number" scope="col" className="number">No.</th>{visible.map((column) => <th key={column.key} data-column={column.key} scope="col" className={column.alignment ?? "text"}>{column.label}</th>)}</tr></thead>
       <tbody>{rows.map((position, index) => <tr key={position.id}><td data-column="number" className="number" aria-label={`詳細番号 ${index + 1}`}>{index + 1}</td>{visible.map((column) => <td key={column.key} data-column={column.key} className={column.alignment ?? "text"}>{cellText(position, column.key, taxBurden)}</td>)}</tr>)}</tbody>
+      <DetailSubtotalRow rows={rows} columns={visible} taxBurden={taxBurden} />
     </table>
   </section>;
 }

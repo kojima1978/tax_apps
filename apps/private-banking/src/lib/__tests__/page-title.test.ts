@@ -5,7 +5,7 @@ import { APP_TITLE, appTitleMetadata, customerPageTitle } from "../page-title";
 describe("customerPageTitle", () => {
   it("顧客コード＋画面名にし、顧客名は入れない", () => {
     expect(customerPageTitle("0012", "balance")).toBe("0012 貸借対照表");
-    expect(customerPageTitle("0012", "position-list")).toBe("0012 資産・負債一覧");
+    expect(customerPageTitle("0012", "position-list")).toBe("0012 財産目録・分割案");
   });
 
   it("顧客コードが無い・空白だけ・読めないときは画面名だけ", () => {

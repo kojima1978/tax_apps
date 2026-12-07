@@ -435,7 +435,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   /> : <LiabilitySpecificFields category={category} details={assetDetails} />;
 
   return <div className="modal-layer" role="presentation" onKeyDown={onKeyDown}><div ref={dialogRef} tabIndex={-1} className={`modal position-modal${isInsurance ? " insurance-position-modal" : ""}${isSecurities ? " securities-position-modal" : ""}${isStockCategory ? " stock-position-modal" : ""}${isRealEstateCategory && propertyType === "BUILDING" ? " building-position-modal" : ""}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <header><div><h2 id="modal-title">{isEditing ? "明細を修正" : "明細を追加"}</h2><p className="position-modal-caption">{categoryLabels[category]}{isRealEstateCategory ? ` ／ ${propertyType === "LAND" ? "土地" : "建物"}` : ""}</p></div><button type="button" className="icon-button" aria-label="閉じる" onClick={requestClose} disabled={saving}><X /></button></header>
+    <header><div><h2 id="modal-title">{categoryLabels[category]}{isRealEstateCategory ? `（${propertyType === "LAND" ? "土地" : "建物"}）` : ""}を{isEditing ? "修正" : "追加"}</h2><p className="position-modal-caption">{section === "ASSET" ? `資産の部 ／ ${group}` : section === "LIABILITY" ? "負債の部 ／ 債務・葬儀費用等" : "偶発債務の部"}</p></div><button type="button" className="icon-button" aria-label="閉じる" onClick={requestClose} disabled={saving}><X /></button></header>
     <form onSubmit={onSubmit}>
       <div className="position-modal-body">
       <input type="hidden" name="side" value={section === "ASSET" ? "ASSET" : "LIABILITY"} />
@@ -466,7 +466,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
         </div></fieldset>
         {isInsurance ? <small className="full asset-detail-hint">保険金・返戻金は選択した通貨で入力します。通貨を切り替えても入力値自体は自動変換されません。</small> : null}
         {specificBeforeValuation ? specificFields : null}
-        {/* 財産の割り振りは一覧の表で行う。明細編集では既存値をそのまま保持する。 */}
+        {/* 財産目録・分割案は一覧の表で行う。明細編集では既存値をそのまま保持する。 */}
         <input type="hidden" name="allocationsJson" value={JSON.stringify((position?.allocations ?? []).map(({ familyMemberId, numerator, denominator }) => ({ familyMemberId, numerator, denominator })))} />
         <fieldset className="valuation-formula-fieldset full"><legend>{valuationLegend}</legend>{!hasFormulaChoice ? <input type="hidden" name="valuationFormula" value="MANUAL" /> : isPrivateShares ? <><input type="hidden" name="valuationFormula" value={formula} /><label className="valuation-formula-check"><input type="checkbox" checked={formula === "STOCK"} onChange={(event) => setFormula(event.target.checked ? "STOCK" : "MANUAL")} /><span><strong>単価・株数から自動計算する</strong><small>外すと評価額を直接入力できます。</small></span></label></> : (isRealEstateCategory ? propertyMethodRow : formulaSelector)}{formulaExpression && !isRealEstateCategory ? <p className="valuation-formula-expression">{formulaExpression}</p> : null}
           {isCalculated && !currencyInIdentity ? <div className="valuation-currency-row">{currencyField}</div> : null}

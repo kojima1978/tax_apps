@@ -385,7 +385,7 @@ function ClientQualityModal({ client, onClose }: { client: ClientSummary; onClos
 const CLIENT_MENU_LINKS = [
   { section: "profile", label: "本人情報", icon: CircleUserRound },
   { section: "balance", label: "貸借対照表", icon: LayoutDashboard },
-  { section: "position-list", label: "資産・負債一覧", icon: WalletCards },
+  { section: "position-list", label: "財産目録・分割案", icon: WalletCards },
   { section: "positions", label: "資産・負債詳細", icon: WalletCards },
 ] as const;
 

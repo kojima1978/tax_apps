@@ -401,8 +401,11 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
       { key: "ownershipDenominator", label: "持分母", numeric: true, required: true, width: "60px" },
       { key: "originalAmount", label: "直接入力額（円）", numeric: true, conditional: "直接入力", width: "124px" },
     );
-    return basic;
+    const order: BulkField[] = ["category", "name", "prefectureName", "municipalityName", "townName", "aza", "lotNumber", "houseNumber", "landCategory", "buildingType", "landArea", "floorArea", "ownershipNumerator", "ownershipDenominator", "valuationFormula", "roadsideValue", "fixedAssetTaxValue", "multiplier", "adjustmentRate", "originalAmount"];
+    return basic.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   }, [entryType, isBuilding, isDeposit, isLand, isStock, simpleConfig]);
+
+  const propertyIdentityCount = isLand ? 7 : 8;
 
   function changeEntryType(nextType: BulkEntryType) {
     setEntryType(nextType);
@@ -732,11 +735,12 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
       {isRealEstate && inferredLocationCounts[entryType] > 0 ? <p className="bulk-location-note"><AlertTriangle />所在地を原文から自動で分けた案の行が{inferredLocationCounts[entryType]}件あります。市区町村〜地番は原文と見比べてから保存してください（その行を直さなければ保存されません）。</p> : null}
       {isRealEstate ? <MunicipalityDatalist id={bulkMunicipalityListId} /> : null}
       <div className="bulk-table-scroll" id="bulk-entry-panel" role="tabpanel" aria-labelledby={`bulk-entry-tab-${entryType}`}>
-        <table className="bulk-entry-table">
-          <thead><tr><th className="bulk-row-number">行</th>{columns.map((column) => <th key={column.key} style={{ width: column.width }}><span>{entryType === "INSURANCE" ? column.label.replace("（円）", "（契約通貨）") : column.label}</span>{column.required ? <em>必須</em> : column.conditional ? <em className="conditional" title={`方式が「${column.conditional}」の行で入力します`}>{column.conditional}</em> : null}</th>)}<th className="bulk-calculated-value">評価額（円）</th><th className="bulk-row-actions">操作・状態</th></tr></thead>
-          <tbody onPaste={handlePaste} onKeyDown={handleTableKeyDown}>{rows.map((row, rowIndex) => <Fragment key={row.id}><tr className={row.error ? "has-error" : ""}>
-            <th scope="row" className="bulk-row-number">{rowIndex + 1}{row.error ? <span className="sr-only">入力エラー</span> : null}</th>
-            {columns.map((column) => {
+        <table className={`bulk-entry-table${isRealEstate ? " bulk-property-table" : ""}`}>
+          {isRealEstate ? <colgroup><col className="bulk-property-number-col" />{Array.from({ length: 9 }, (_, index) => <col key={index} />)}<col className="bulk-property-value-col" /></colgroup> : null}
+          {isRealEstate ? <thead className="sr-only"><tr><th>行</th><th colSpan={9}>物件の基本情報・評価条件</th><th>評価額・操作</th></tr></thead> : (<thead><tr><th className="bulk-row-number">行</th>{columns.map((column) => <th key={column.key} style={{ width: column.width }}><span>{entryType === "INSURANCE" ? column.label.replace("（円）", "（契約通貨）") : column.label}</span>{column.required ? <em>必須</em> : column.conditional ? <em className="conditional" title={`方式が「${column.conditional}」の行で入力します`}>{column.conditional}</em> : null}</th>)}<th className="bulk-calculated-value">評価額（円）</th><th className="bulk-row-actions">操作・状態</th></tr></thead>)}
+
+          <tbody onPaste={handlePaste} onKeyDown={handleTableKeyDown}>{rows.map((row, rowIndex) => {
+          const renderCell = (column: BulkColumn) => {
               const disabled = fieldIsDisabled(row, column.key);
               const personName = column.kind === "person" ? row[column.key].trim() : "";
               /* 受取人が法定相続人かどうか。非課税枠はその分にしか効かないので、行が並ぶ表の中でも印1つで当否が分かるようにする。
@@ -750,7 +754,8 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
                 "aria-label": `${rowIndex + 1}行目 ${entryType === "INSURANCE" && row.currency !== "JPY" ? column.label.replace("（円）", `（${row.currency}）`) : column.label}`,
                 "aria-invalid": row.errorFields.includes(column.key),
               };
-              return <td key={column.key} className={disabled ? "is-disabled" : ""} title={disabled && column.conditional ? `方式が「${column.conditional}」の行で入力します` : undefined}>
+              return <td key={column.key} colSpan={isRealEstate && ((isLand && column.key === "name") || (isBuilding && column.key === "originalAmount")) ? 2 : undefined} className={disabled ? "is-disabled" : ""} title={disabled && column.conditional ? `方式が「${column.conditional}」の行で入力します` : undefined}>
+                {isRealEstate ? <span className="bulk-property-field-label" aria-hidden="true">{column.label}{column.required ? <em>必須</em> : null}</span> : null}
                 {column.key === "currency" ? <select {...commonProps} onChange={(event) => updateRow(row.id, "currency", event.target.value)}>{currencyOptions(currencyCodes, row.currency).map((code) => <option key={code} value={code}>{code}</option>)}</select> : entryType === "INSURANCE" && column.key === "recipient" && row.benefitAllocations.length > 1 ? <span className="bulk-recipient-summary">{row.recipient || "未選択"}ほか{row.benefitAllocations.length - 1}名{benefitDraftError(row.benefitAllocations) ? <small>配分を確認してください</small> : null}</span> : column.key === "recipient" ? <span className="bulk-person-cell"><BenefitRecipientSelect aria-label={commonProps["aria-label"]} data-row-id={row.id} data-column-key="recipient" aria-invalid={commonProps["aria-invalid"]} selection={{ recipient: row.recipient, familyMemberId: row.recipientFamilyMemberId }} members={familyMembers} people={people} onSelect={(selected) => updateRecipients(row.id, benefitDrafts([{ ...selected, numerator: 1, denominator: 1 }]))} /><b aria-hidden="true" className={`bulk-person-mark ${heirMark}`}>{heirMark === "legal-heir-ok" ? <CircleCheck /> : heirMark === "warning" ? <AlertTriangle /> : null}</b>{heirNote ? <span id={`bulk-heir-${row.id}-recipient`} className="sr-only">{heirNote}</span> : null}</span> : column.kind === "person" ? <span className="bulk-person-cell"><select {...commonProps} title={people.length === 0 ? "親族関係タブに登録すると選択肢に表示されます" : heirNote || undefined} aria-describedby={heirNote ? `bulk-heir-${row.id}-${column.key}` : undefined} onChange={(event) => updateRow(row.id, column.key, event.target.value)}><option value="">未選択</option>{personSelectOptions(people, row[column.key]).map((name) => <option key={name} value={name}>{name}</option>)}</select>{column.legalHeirMark ? <b aria-hidden="true" className={`bulk-person-mark ${heirMark}`}>{heirMark === "legal-heir-ok" ? <CircleCheck /> : heirMark === "warning" ? <AlertTriangle /> : null}</b> : null}{heirNote ? <span id={`bulk-heir-${row.id}-${column.key}`} className="sr-only">{heirNote}</span> : null}</span>
                   : column.kind === "prefecture" ? <select {...commonProps} onChange={(event) => updateRow(row.id, column.key, event.target.value)}><option value="">選択してください</option>{prefectureNames.map((name) => <option key={name} value={name}>{name}</option>)}</select> : column.kind === "category" ? <select {...commonProps} onChange={(event) => updateRow(row.id, column.key, event.target.value)}>{realEstateCategories.map((key) => <option key={key} value={key}>{categoryLabels[key]}</option>)}</select>
                   : column.kind === "formula" ? <select {...commonProps} onChange={(event) => updateRow(row.id, column.key, event.target.value)}>{bulkFormulaOptions(entryType).map((formula) => <option key={formula} value={formula}>{bulkFormulaLabels[formula]}</option>)}</select>
@@ -759,17 +764,22 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
                     : <input {...commonProps} type={column.kind === "date" ? "date" : "text"} inputMode={column.numeric ? "decimal" : undefined} disabled={disabled} placeholder={disabled ? "—" : undefined} list={column.key === "municipalityName" ? bulkMunicipalityListId : undefined} title={column.key === "municipalityName" ? municipalityCodeTitle(`${row.prefectureName}${row.municipalityName}`) : undefined} onChange={(event) => updateRow(row.id, column.key, event.target.value, column.numeric)} />}
                 {entryType === "INSURANCE" && column.key === "recipient" ? <button type="button" className="bulk-recipient-toggle" aria-expanded={expandedRecipientRow === `${entryType}-${row.id}`} aria-controls={`bulk-recipients-${row.id}`} aria-label={`${rowIndex + 1}行目の受取人設定`} onClick={() => setExpandedRecipientRow(expandedRecipientRow === `${entryType}-${row.id}` ? null : `${entryType}-${row.id}`)}>{row.benefitAllocations.length > 1 ? "配分を編集" : "複数人に設定"}</button> : null}
               </td>;
-            })}
-            <td className="bulk-calculated-value"><strong>{entryType === "INSURANCE" && fxRateFor(snapshot.fxRates, row.currency) === null ? "レート未登録" : yen.format(Math.round(calculatedRowValue(row) * (entryType === "INSURANCE" ? fxRateFor(snapshot.fxRates, row.currency) ?? 1 : 1)))}</strong>{entryType === "INSURANCE" && row.currency !== "JPY" ? <small>円換算後</small> : null}{row.error ? <small>{row.error}</small> : null}</td>
-            <td className="bulk-row-actions"><div className="bulk-row-actions-content">
+          };
+
+          const calculated = <td className="bulk-calculated-value">{isRealEstate ? <span className="bulk-property-field-label">評価額（円）</span> : null}<strong>{entryType === "INSURANCE" && fxRateFor(snapshot.fxRates, row.currency) === null ? "レート未登録" : yen.format(Math.round(calculatedRowValue(row) * (entryType === "INSURANCE" ? fxRateFor(snapshot.fxRates, row.currency) ?? 1 : 1)))}</strong>{entryType === "INSURANCE" && row.currency !== "JPY" ? <small>円換算後</small> : null}{row.error ? <small>{row.error}</small> : null}</td>;
+          const actions = <td className="bulk-row-actions" ><div className="bulk-row-actions-content">
               <button type="button" className="icon-button" aria-label={`${rowIndex + 1}行目を複製`} title="行を複製" onClick={() => addRow(row.id, row)}><Copy /></button>
               {row.positionId === null ? <button type="button" className="icon-button danger" aria-label={`${rowIndex + 1}行目を削除`} title="新規行を削除" onClick={() => removeRow(row.id)}><Trash2 /></button> : null}
               {row.positionId === null ? <span className="bulk-new-badge">未登録</span>
                 : carriedOver?.previous && carriedOver.ids.has(row.positionId) && !savedRowsByType[entryType].includes(row)
                   ? <span className="bulk-existing-badge carryover-badge" title={`${carriedOver.previous.fiscalYear}年度と同じ金額です`}>前年のまま</span>
                   : <span className="bulk-existing-badge">登録済</span>}
-            </div></td>
-          </tr>{entryType === "INSURANCE" && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className="bulk-benefit-detail-row" id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>)}</tbody>
+            </div></td>;
+          return <Fragment key={row.id}><tr className={`${isRealEstate ? "bulk-property-top-row" : ""}${row.error ? " has-error" : ""}`}>
+            <th scope={isRealEstate ? "rowgroup" : "row"} rowSpan={isRealEstate ? 2 : undefined} className="bulk-row-number">{rowIndex + 1}{row.error ? <span className="sr-only">入力エラー</span> : null}</th>
+            {(isRealEstate ? columns.slice(0, propertyIdentityCount) : columns).map(renderCell)}
+            {calculated}{actions}
+          </tr>{isRealEstate ? <tr className={`bulk-property-bottom-row${row.error ? " has-error" : ""}`}>{columns.slice(propertyIdentityCount).map(renderCell)}</tr> : null}{entryType === "INSURANCE" && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className="bulk-benefit-detail-row" id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>; })}</tbody>
         </table>
       </div>
       <button type="button" className="button secondary bulk-add-row" onClick={() => addRow()}><Plus />新しい行を追加</button>

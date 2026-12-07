@@ -121,9 +121,9 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   const successionAssets = useMemo(() => successionAssetTotals(workingSnapshot?.positions ?? []), [workingSnapshot]);
   // 非課税枠の判定に使う法定相続人の氏名。受取人を選ぶだけで判定できるよう、入力欄では持たせない。
   const legalHeirNameSet = useMemo(() => legalHeirNames(portfolio?.familyMembers ?? []), [portfolio]);
-  // 資産・負債一覧、資産・負債詳細とその印刷で同じ負担額を使う。
+  // 財産目録・分割案、資産・負債詳細とその印刷で同じ負担額を使う。
   const positionTaxBurden = useMemo(() => workingSnapshot ? buildPositionTaxBurden(workingSnapshot, legalHeirNameSet, portfolio?.familyMembers) : () => null, [workingSnapshot, legalHeirNameSet, portfolio?.familyMembers]);
-  // 前の年度と金額が同じ明細（「前年のまま」の印）。資産・負債一覧、資産・負債詳細、まとめて入力で同じものを使う。
+  // 前の年度と金額が同じ明細（「前年のまま」の印）。財産目録・分割案、資産・負債詳細、まとめて入力で同じものを使う。
   const carriedOver = useMemo(() => portfolio && workingSnapshot ? carriedOverPositions(portfolio.snapshots, workingSnapshot) : null, [portfolio, workingSnapshot]);
   // 保険の被保険者・受取人の選択肢。本人と親族関係タブの登録者を氏名で並べる。
   const familyPeopleNames = useMemo(
@@ -260,10 +260,10 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
 
   async function savePositionAllocations(positions: Array<{ positionId: number; amounts: Array<{ familyMemberId: number; amountJpy: number }> }>) {
     if (!workingSnapshot || positions.length === 0) return false;
-    const { ok } = await mutate("/positions/allocations", "PATCH", { snapshotId: workingSnapshot.id, positions }, "財産の割り振りを保存できませんでした。入力内容を確認してください。");
+    const { ok } = await mutate("/positions/allocations", "PATCH", { snapshotId: workingSnapshot.id, positions }, "財産目録・分割案を保存できませんでした。入力内容を確認してください。");
     if (!ok) return false;
     await load();
-    showToast("財産の割り振りを保存しました");
+    showToast("財産目録・分割案を保存しました");
     return true;
   }
 
@@ -500,7 +500,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             </div>
           ) : null}
 
-          {(section === "position-list" || printIncludes("position-list")) && workingSnapshot ? <div id="print-section-position-list" className={`report-document ${section !== "position-list" ? "print-only-document" : ""} ${printIncludes("position-list") ? "" : "print-excluded-document"}`}><PositionListView snapshot={workingSnapshot} detailHref={sectionHref("positions")} taxBurden={positionTaxBurden} carriedOver={carriedOver} familyMembers={portfolio.familyMembers} onAdd={openNewPosition} onBulkManage={() => setBulkModalOpen(true)} onSaveAllocations={savePositionAllocations} saving={saving} /></div> : null}
+          {(section === "position-list" || printIncludes("position-list")) && workingSnapshot ? <div id="print-section-position-list" className={`report-document ${section !== "position-list" ? "print-only-document" : ""} ${printIncludes("position-list") ? "" : "print-excluded-document"}`}><PositionListView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} familyMembers={portfolio.familyMembers} onSaveAllocations={savePositionAllocations} saving={saving} /></div> : null}
           {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen"><PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={() => setBulkModalOpen(true)} onEdit={openEditPosition} onDelete={deletePosition} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} /></div> : null}
           {printIncludes("details") && workingSnapshot ? <div id="print-section-details" className="report-document print-only-document"><PositionDetailsPrintView snapshot={workingSnapshot} taxBurden={positionTaxBurden} /></div> : null}
           {(section === "property-plan" || printIncludes("property-plan")) && workingSnapshot ? <div id="print-section-property-plan" className={`report-document ${section !== "property-plan" ? "print-only-document" : ""} ${printIncludes("property-plan") ? "" : "print-excluded-document"}`}><PropertyPlanReport key={workingSnapshot.id} snapshot={workingSnapshot} onEdit={openEditPosition} onChangePlan={section === "property-plan" ? savePropertyPlan : undefined} /></div> : null}

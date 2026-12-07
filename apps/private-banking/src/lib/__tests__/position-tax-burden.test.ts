@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Position, type Snapshot } from "@/lib/portfolio-view";
-import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
+import { buildPositionTaxBurden, buildPositionTaxableValue } from "@/lib/position-tax-burden";
 
 // 名称・受取人はすべて架空のもの
 
@@ -46,5 +46,20 @@ describe("明細ごとの相続税負担額", () => {
     expect(tax(loan)).toBe(-2_000_000);
     expect(tax(guarantee)).toBeNull();
     expect(buildPositionTaxBurden(snapshot([deposit], null, 0), new Set())(deposit)).toBeNull();
+  });
+});
+
+describe("一覧に表示する給付金の課税対象額", () => {
+  it("複数契約・法定相続人と相続人以外の受取額で非課税枠を按分する", () => {
+    const a = position(1, "INSURANCE", 1_000_000, { assetDetails: { deathBenefit: 30_000_000, beneficiary: "相続人" } });
+    const b = position(2, "INSURANCE", 2_000_000, { assetDetails: { deathBenefit: 20_000_000, benefitAllocations: [{ recipient: "相続人", numerator: 1, denominator: 2 }, { recipient: "その他", numerator: 1, denominator: 2 }] } });
+    const taxable = buildPositionTaxableValue(snapshot([a,b], calculation({ insuranceNonTaxableAmountJpy: 10_000_000 })), new Set(["相続人"]));
+    expect(taxable(a)).toBe(22_500_000);
+    expect(taxable(b)).toBe(17_500_000);
+  });
+  it("課税対象0円と、未計算を区別する", () => {
+    const a = position(1, "INSURANCE", 999_000, { assetDetails: { deathBenefit: 5_000_000, beneficiary: "相続人" } });
+    expect(buildPositionTaxableValue(snapshot([a], calculation({ insuranceNonTaxableAmountJpy: 5_000_000 })), new Set(["相続人"]))(a)).toBe(0);
+    expect(buildPositionTaxableValue(snapshot([a], null), new Set(["相続人"]))(a)).toBeNull();
   });
 });

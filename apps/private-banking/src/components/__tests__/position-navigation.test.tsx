@@ -44,26 +44,27 @@ const familyMembers = [
 beforeEach(() => { navigation.query = ""; navigation.path = "/customers/1/position-list"; navigation.replace.mockReset(); navigation.push.mockReset(); localStorage.clear(); });
 afterEach(cleanup);
 
-describe("資産・負債一覧と詳細の連携", () => {
-  it("受取人でも検索でき、絞り込みと年度を引き継いで正しい詳細へ移動する", () => {
+describe("財産目録・分割案と詳細の連携", () => {
+  it("受取人でも検索でき、財産目録・分割案画面では明細の登録・修正へ進まない", () => {
     navigation.query = "snapshot=7&q=子&listSection=ASSET";
-    render(<PositionListView snapshot={snapshot} detailHref="/customers/1/positions?snapshot=7&q=子&listSection=ASSET" taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={snapshot} taxBurden={() => null} saving={false} />);
     expect(document.querySelectorAll(".position-summary-group")).toHaveLength(1);
-    const href = new URL(screen.getByRole("link", { name: "あおば生命の詳細" }).getAttribute("href")!, "http://localhost");
-    expect(href.pathname).toBe("/customers/1/positions/insurance");
-    expect(Object.fromEntries(href.searchParams)).toMatchObject({ snapshot: "7", q: "子", listSection: "ASSET", position: "2" });
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("button", { name: "まとめて入力" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "明細を追加" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "詳細" })).toBeNull();
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     const moneyCell = within(list).getByRole("cell", { name: `死亡保険金 ${yen.format(50_000_000)}` });
-    expect(moneyCell.textContent).toBe(yen.format(50_000_000));
+    expect(moneyCell.textContent).toBe(`${yen.format(50_000_000)}（未計算）`);
     expect(within(list).getByText("解約返戻金")).toBeTruthy();
     expect(within(list).getByText(yen.format(5_000_000))).toBeTruthy();
   });
 
   it("一覧で相続人ごとの評価額を均等割りし保存できる", async () => {
     const save = vi.fn().mockResolvedValue(true);
-    render(<PositionListView snapshot={{ ...snapshot, positions: [snapshot.positions[0]] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} onSaveAllocations={save} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [snapshot.positions[0]] }} taxBurden={() => null} familyMembers={familyMembers} onSaveAllocations={save} saving={false} />);
     fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
-    const allocationTable = screen.getByRole("table", { name: "財産の割り振り入力" });
+    const allocationTable = screen.getByRole("table", { name: "財産目録・分割案入力" });
     expect(within(allocationTable).getAllByRole("columnheader").slice(0, 5).map((header) => header.textContent)).toEqual([
       "No.",
       "中分類",
@@ -84,12 +85,10 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(save).toHaveBeenCalledWith([{ positionId: 1, amounts: [{ familyMemberId: 10, amountJpy: 25_000_000 }, { familyMemberId: 11, amountJpy: 25_000_000 }] }]);
   });
 
-  it("財産情報の列は詳細へ進み、相続人・未割当の列は対象行の割り振り編集を開く", async () => {
-    render(<PositionListView snapshot={{ ...snapshot, positions: [snapshot.positions[0], insurance] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
-    const detailLinks = within(list).getAllByRole("link", { name: "普通預金の詳細を開く" });
-    expect(detailLinks.length).toBeGreaterThanOrEqual(4);
-    expect(detailLinks.every((link) => link.getAttribute("href")?.includes("/positions/deposit"))).toBe(true);
+  it("財産情報は読み取り専用で、相続人・未割当の列から割り振り編集を開く", async () => {
+    render(<PositionListView snapshot={{ ...snapshot, positions: [snapshot.positions[0], insurance] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
+    expect(within(list).queryByRole("link")).toBeNull();
 
     fireEvent.click(within(list).getByRole("button", { name: "普通預金の長女の取得・負担額を編集" }));
     const input = screen.getByRole("textbox", { name: "普通預金の長女取得額" });
@@ -97,15 +96,15 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(screen.getByRole("button", { name: "編集を終了" })).toBeTruthy();
   });
 
-  it("生命保険・退職金の相続人列は割り振り編集ではなく受取人情報を開く", () => {
-    render(<PositionListView snapshot={{ ...snapshot, positions: [insurance] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+  it("生命保険・退職金の受取人情報は読み取り専用で表示する", () => {
+    render(<PositionListView snapshot={{ ...snapshot, positions: [insurance] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).queryByRole("button", { name: /あおば生命の長女の取得・負担額を編集/ })).toBeNull();
-    expect(within(list).getAllByRole("link", { name: "あおば生命の受取人情報を開く" }).length).toBeGreaterThan(0);
+    expect(within(list).queryByRole("link")).toBeNull();
   });
 
   it("入力済みの割り振りを維持して残額すべてを指定相続人へ割り振る", () => {
-    render(<PositionListView snapshot={{ ...snapshot, positions: [position(1, { valueJpy: 100, originalAmount: 100 })] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => 10} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [position(1, { valueJpy: 100, originalAmount: 100 })] }} taxBurden={() => 10} familyMembers={familyMembers} saving={false} />);
     fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
     const daughter = screen.getByRole("textbox", { name: "普通預金の長女取得額" }) as HTMLInputElement;
     const son = screen.getByRole("textbox", { name: "普通預金の長男取得額" }) as HTMLInputElement;
@@ -131,8 +130,8 @@ describe("資産・負債一覧と詳細の連携", () => {
       { id: 1, familyMemberId: 10, familyMemberName: "長女", role: "ACQUIRER", numerator: 3, denominator: 5 },
       { id: 2, familyMemberId: 11, familyMemberName: "長男", role: "ACQUIRER", numerator: 2, denominator: 5 },
     ] });
-    render(<PositionListView snapshot={{ ...snapshot, positions: [allocated] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => 12} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [allocated] }} taxBurden={() => 12} familyMembers={familyMembers} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).getAllByRole("columnheader").slice(0, 5).map((header) => header.textContent)).toEqual([
       "No.",
       "中分類",
@@ -148,7 +147,7 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(within(list).getByRole("columnheader", { name: /長男/ })).toBeTruthy();
     const group = list.querySelector(".position-summary-group") as HTMLElement;
     expect(group.querySelectorAll("tr")).toHaveLength(2);
-    expect([...list.querySelectorAll(".position-summary-action-column")].filter((cell) => !cell.closest(".position-summary-section-heading"))).toHaveLength(4);
+    expect([...list.querySelectorAll(".position-summary-action-column")].filter((cell) => !cell.closest(".position-summary-section-heading"))).toHaveLength(0);
     const secondaryLastCell = group.querySelector(".position-summary-secondary-row > :last-child") as HTMLElement;
     expect(secondaryLastCell.classList.contains("position-summary-unallocated")).toBe(true);
     expect(secondaryLastCell.classList.contains("position-summary-action-column")).toBe(false);
@@ -182,8 +181,8 @@ describe("資産・負債一覧と詳細の連携", () => {
     const insuranceRights = position(6, { category: "INSURANCE_RIGHTS", name: "契約者権利", valueJpy: 2_000_000, assetDetails: { insuranceType: "終身", policyNumber: "R-1", insuredPerson: "配偶者" } });
     const land = position(7, { category: "HOME_REAL_ESTATE", name: "自宅土地", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, assetDetails: { propertyType: "LAND", propertyAddress: "東京都", landCategory: "RESIDENTIAL", smallLotType: "RESIDENTIAL", propertyPlan: "KEEP", propertyPlanNote: "一覧に出さない長い方針メモ", propertyPlanTiming: "相続後" } });
     const privateShares = position(8, { category: "PRIVATE_SHARES", name: "自社株", valuationQuantity: 300, assetDetails: { shareClass: "普通株式", totalIssuedShares: 1_000, valuationApproach: "類似業種比準方式" } });
-    render(<PositionListView snapshot={{ ...snapshot, positions: [insurance, termDeposit, foreignDeposit, insuranceRights, land, privateShares] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [insurance, termDeposit, foreignDeposit, insuranceRights, land, privateShares] }} taxBurden={() => null} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).getByText("解約返戻金")).toBeTruthy();
     expect(within(list).getByText("満期日")).toBeTruthy();
     expect(within(list).getByText("2027-03-31")).toBeTruthy();
@@ -193,7 +192,7 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(within(list).getByText("配偶者")).toBeTruthy();
     expect(within(list).getByText("小規模宅地等・持分")).toBeTruthy();
     expect(within(list).getByText("特定居住用宅地／1/2")).toBeTruthy();
-    expect(within(list).getByText("保有・承継")).toBeTruthy();
+    expect(within(list).queryByText("保有・承継")).toBeNull();
     expect(within(list).queryByText("一覧に出さない長い方針メモ")).toBeNull();
     expect(within(list).getByText("保有比率")).toBeTruthy();
     expect(within(list).getByText("30%")).toBeTruthy();
@@ -207,8 +206,8 @@ describe("資産・負債一覧と詳細の連携", () => {
     const payable = position(11, { side: "LIABILITY", category: "ACCOUNTS_PAYABLE", name: "未払金", assetDetails: { paymentDueDate: "2027-01-31" } });
     const deposit = position(12, { side: "LIABILITY", category: "DEPOSITS_RECEIVED", name: "敷金預り金", assetDetails: { relatedProperty: "本社ビル", returnTerms: "退去時返還" } });
     const guaranteed = position(13, { side: "LIABILITY", category: "GUARANTEE", name: "債務保証", includedInNetWorth: false, assetDetails: { principalDebtor: "株式会社A", guaranteeExpiryDate: "2031-03-31" } });
-    render(<PositionListView snapshot={{ ...snapshot, positions: [loan, lease, payable, deposit, guaranteed] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [loan, lease, payable, deposit, guaranteed] }} taxBurden={() => null} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).getByText("返済期限・利率")).toBeTruthy();
     expect(within(list).getByText("2030-03-31／年1.5%")).toBeTruthy();
     expect(within(list).getByText("契約終了日")).toBeTruthy();
@@ -225,10 +224,10 @@ describe("資産・負債一覧と詳細の連携", () => {
   it("金額順は生命保険の解約返戻金ではなく死亡保険金で並べる", () => {
     navigation.query = "listSort=value-desc";
     const deposit = position(7, { name: "大口預金", valueJpy: 40_000_000, originalAmount: 40_000_000 });
-    render(<PositionListView snapshot={{ ...snapshot, positions: [deposit, insurance] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [deposit, insurance] }} taxBurden={() => null} saving={false} />);
     const names = [...document.querySelectorAll(".position-summary-name strong")].map((node) => node.textContent);
     expect(names).toEqual(["あおば生命", "大口預金"]);
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).getAllByRole("cell", { name: /一覧番号/ }).map((cell) => cell.textContent)).toEqual(["1", "2"]);
   });
 
@@ -249,9 +248,9 @@ describe("資産・負債一覧と詳細の連携", () => {
         { id: "rank1-2", type: "child", finalTaxJpy: 5 },
       ],
     } as Snapshot["inheritanceTaxCalculation"];
-    render(<PositionListView snapshot={{ ...snapshot, positions: [asset, liability], inheritanceTaxCalculation: calculation }} detailHref="/customers/1/positions?snapshot=7" taxBurden={(p) => p.id === 1 ? 20 : -8} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [asset, liability], inheritanceTaxCalculation: calculation }} taxBurden={(p) => p.id === 1 ? 20 : -8} familyMembers={familyMembers} saving={false} />);
 
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     const totals = list.querySelector(".position-summary-totals") as HTMLElement;
     const acquisitionRow = within(totals).getByRole("row", { name: /取得・負担合計/ });
     expect(acquisitionRow.textContent).toContain(yen.format(80));
@@ -261,7 +260,7 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(taxRow.textContent).toContain("相続税額（縦計）");
     expect(taxRow.textContent).toContain("表示明細の割り振り別合計");
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      triangleYen(12), triangleYen(8), triangleYen(4), triangleYen(0), "",
+      triangleYen(12), triangleYen(8), triangleYen(4), triangleYen(0),
     ]);
   });
 
@@ -274,9 +273,9 @@ describe("資産・負債一覧と詳細の連携", () => {
         { id: "rank1-2", type: "child", finalTaxJpy: 5 },
       ],
     } as Snapshot["inheritanceTaxCalculation"];
-    render(<PositionListView snapshot={{ ...snapshot, inheritanceTaxCalculation: calculation }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, inheritanceTaxCalculation: calculation }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
 
-    const list = screen.getByRole("table", { name: "資産・負債一覧" });
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
     const totals = list.querySelector(".position-summary-totals") as HTMLElement;
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(taxRow.textContent).toContain("相続税額（縦計）");
@@ -293,28 +292,28 @@ describe("資産・負債一覧と詳細の連携", () => {
     const debt = position(4, { side: "LIABILITY", category: "LOAN", valueJpy: 20, allocations: [
       { id: 2, familyMemberId: 10, familyMemberName: "長女", role: "DEBT_BEARER", numerator: 1, denominator: 2 },
     ] });
-    render(<PositionListView snapshot={{ ...snapshot, positions: [asset, debt] }} detailHref="/customers/1/positions" taxBurden={(p) => p.id === 1 ? 101 : -11} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [asset, debt] }} taxBurden={(p) => p.id === 1 ? 101 : -11} familyMembers={familyMembers} saving={false} />);
     const totals = document.querySelector(".position-summary-totals") as HTMLElement;
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      triangleYen(90), triangleYen(27), triangleYen(0), triangleYen(63), "",
+      triangleYen(90), triangleYen(27), triangleYen(0), triangleYen(63),
     ]);
   });
 
   it("絞り込み中は表示明細だけを縦計し、未計算は0円と区別する", () => {
     navigation.query = "listCategory=DEPOSIT";
-    render(<PositionListView snapshot={{ ...snapshot, positions: [position(1, {}), position(4, {}), insurance] }} detailHref="/customers/1/positions" taxBurden={(p) => p.id === 4 ? null : p.id === 1 ? 10 : 100} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [position(1, {}), position(4, {}), insurance] }} taxBurden={(p) => p.id === 4 ? null : p.id === 1 ? 10 : 100} familyMembers={familyMembers} saving={false} />);
     const totals = document.querySelector(".position-summary-totals") as HTMLElement;
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(taxRow.textContent).toContain("未計算の明細を除く");
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      triangleYen(10), triangleYen(0), triangleYen(0), triangleYen(10), "",
+      triangleYen(10), triangleYen(0), triangleYen(0), triangleYen(10),
     ]);
   });
 
   it("全明細を法定相続分で一括割り振りし、確認後に未保存状態へ反映する", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    render(<PositionListView snapshot={{ ...snapshot, positions: [position(1, { valueJpy: 101, originalAmount: 101 })] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
+    render(<PositionListView snapshot={{ ...snapshot, positions: [position(1, { valueJpy: 101, originalAmount: 101 })] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
     fireEvent.click(screen.getByRole("button", { name: "全明細を法定相続分で割り振る" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("全1件"));
@@ -329,7 +328,8 @@ describe("資産・負債一覧と詳細の連携", () => {
     const add = vi.fn();
     render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={add} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} spotlightId={2} />);
     const table = screen.getByRole("table", { name: "生命保険の明細" });
-    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(table.querySelector("tfoot th")?.textContent).toBe("小計");
     expect(within(table).getAllByRole("columnheader")[0].textContent).toBe("No.");
     expect(within(table).getByRole("cell", { name: "詳細番号 1" }).textContent).toBe("1");
     expect(within(table).queryByRole("columnheader", { name: "取得者" })).toBeNull();
@@ -338,8 +338,8 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(table.querySelector('[data-column="死亡保険金"]')?.textContent).not.toContain("￥");
     expect(table.querySelector('[data-column="value"]')?.textContent).toContain("5,000,000");
     expect(table.querySelector('[data-column="value"]')?.textContent).not.toContain("￥");
-    expect(screen.getByRole("link", { name: "一覧へ戻る" }).getAttribute("href")).toBe("/customers/1/position-list?snapshot=7&q=%E5%AD%90");
-    fireEvent.click(screen.getByRole("button", { name: "明細を追加" }));
+    expect(screen.getByRole("link", { name: "財産目録・分割案へ" }).getAttribute("href")).toBe("/customers/1/position-list?snapshot=7&q=%E5%AD%90");
+    fireEvent.click(screen.getByRole("button", { name: "生命保険を追加" }));
     expect(add).toHaveBeenCalledWith("ASSET", "INSURANCE", undefined);
   });
 
@@ -408,12 +408,36 @@ describe("資産・負債一覧と詳細の連携", () => {
 it("一覧は区分ごとにまとめ、中分類を表示し、金額順でも区分を混ぜない", () => {
   navigation.query = "listSort=value-desc";
   const debt = position(20, { side: "LIABILITY", category: "FUNERAL_EXPENSES", name: "葬儀費用", valueJpy: 999_000_000 });
-  render(<PositionListView snapshot={{ ...snapshot, positions: [guarantee, debt, position(1, {})] }} detailHref="/customers/1/positions?snapshot=7" taxBurden={() => null} familyMembers={familyMembers} onAdd={vi.fn()} onBulkManage={vi.fn()} saving={false} />);
-  const table = screen.getByRole("table", { name: "資産・負債一覧" });
+  render(<PositionListView snapshot={{ ...snapshot, positions: [guarantee, debt, position(1, {})] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+  const table = screen.getByRole("table", { name: "財産目録・分割案" });
   expect([...table.querySelectorAll(".position-summary-section-heading")].map((row) => row.textContent)).toEqual(["資産の部", "負債の部", "偶発債務（B/S外）"]);
-  expect([...table.querySelectorAll(".position-summary-primary-row .position-summary-sticky-section")].map((row) => row.textContent)).toEqual(["金融資産・保険資産", "債務・葬儀費用等", "個人保証"]);
+  expect([...table.querySelectorAll(".position-summary-primary-row .position-summary-sticky-section")].map((row) => row.textContent)).toEqual(["金融資産保険資産", "債務・葬儀費用等", "個人保証"]);
   expect([...table.querySelectorAll("[aria-label^='一覧番号']")].map((cell) => cell.textContent)).toEqual(["1", "2", "3"]);
   fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
-  const editor = screen.getByRole("table", { name: "財産の割り振り入力" });
+  const editor = screen.getByRole("table", { name: "財産目録・分割案入力" });
   expect([...editor.querySelectorAll(".position-summary-section-heading")].map((row) => row.textContent)).toEqual(["資産の部", "負債の部", "偶発債務（B/S外）"]);
+});
+
+it("生命保険は受取金と非課税控除後の課税対象を括弧付きで表示する", () => {
+  const insured = { ...insurance, assetDetails: { deathBenefit: 50_000_000, benefitAllocations: [{ familyMemberId: 10, recipient: "長女", numerator: 1, denominator: 1 }] } };
+  const calculation = { insuranceNonTaxableAmountJpy: 10_000_000, retirementNonTaxableAmountJpy: 0, totalTaxBeforeDeductionsJpy: 1_000_000 } as NonNullable<Snapshot["inheritanceTaxCalculation"]>;
+  render(<PositionListView snapshot={{ ...snapshot, positions: [insured], inheritanceTaxCalculation: calculation }} taxBurden={() => 1_000_000} familyMembers={familyMembers} saving={false} />);
+  const list = screen.getByRole("table", { name: "財産目録・分割案" });
+  const amount = list.querySelector(".position-summary-benefit-amount")!;
+  expect(amount.querySelector("strong")?.textContent).toBe(yen.format(50_000_000));
+  expect(amount.querySelector("small")?.textContent).toBe(`（${yen.format(40_000_000)}）`);
+  expect(list.querySelector(".position-summary-tax-amount")?.textContent).toBe(yen.format(1_000_000));
+});
+
+it("科目ごとの小計と所属する中分類を画面・印刷に表示する", () => {
+  navigation.path = "/customers/1/positions/deposit";
+  const data = { ...snapshot, positions: [position(1, { valueJpy: 100 }), position(2, { valueJpy: 200 }), insurance] };
+  const { unmount } = render(<PositionDetailsView snapshot={data} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+  const table = screen.getByRole("table", { name: "預金・現金の明細" });
+  expect(table.querySelector("tfoot [data-column=value]")?.textContent).toBe("300");
+  expect(screen.getByText(/中分類：金融資産・保険資産/)).toBeTruthy();
+  unmount();
+  const { container } = render(<PositionDetailsPrintView snapshot={data} taxBurden={() => null} />);
+  expect(container.querySelector('table[data-category=DEPOSIT] tfoot [data-column=value]')?.textContent).toBe("300");
+  expect(container.querySelector(".position-detail-print-section h3")?.textContent).toContain("金融資産・保険資産");
 });
