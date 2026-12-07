@@ -8,6 +8,16 @@ import { assetCategories, liabilityCategories, type PositionSection } from "@/li
 
 afterEach(cleanup);
 
+it("退職金の入力は勤務先が先・必須、制度名・契約名が後・任意", () => {
+  const { container } = render(<PositionModal position={null} defaultCategory="RETIREMENT_ALLOWANCE" people={[]} legalHeirNames={new Set()} fxRates={{}} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
+  const employer = screen.getByRole("textbox", { name: "勤務先" }) as HTMLInputElement;
+  const name = screen.getByRole("textbox", { name: "制度名・契約名" }) as HTMLInputElement;
+  expect(employer.required).toBe(true);
+  expect(name.required).toBe(false);
+  const inputs = [...container.querySelectorAll('.position-identity-grid input')];
+  expect(inputs.indexOf(employer)).toBeLessThan(inputs.indexOf(name));
+});
+
 it.each(["DEPOSIT", "SECURITIES"])("%sは名称入力を求めず、現金・預金の預金種類は自由に入力できる", (category) => {
   const { container } = render(<PositionModal position={null} defaultCategory={category} people={[]} legalHeirNames={new Set()} fxRates={{}} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
   expect(screen.queryByLabelText("名称")).toBeNull();
@@ -55,13 +65,13 @@ describe("PositionModal（明細を追加）", () => {
     fireEvent.submit(form);
     expect(submitted[0]).toMatchObject({ "assetDetail.propertyPlan": "SELL", "assetDetail.propertyPlanTiming": "相続後", "assetDetail.propertyPlanNote": "家族と相談して売却" });
   });
-  it("物件の名称は全幅、所在は市区町村・大字町名・字・地番と原文の欄で入力する", () => {
+  it("物件の用途は全幅、所在は市区町村・大字町名・字・地番と原文の欄で入力する", () => {
     const { container, form, submitted } = renderModal();
     fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "不動産" } });
     const grid = container.querySelector(".position-identity-grid")!;
-    expect(screen.getByLabelText("名称").closest("label")!.classList.contains("position-field-wide")).toBe(true);
+    expect(screen.getByLabelText("用途").closest("label")!.classList.contains("position-field-wide")).toBe(true);
     expect(screen.queryByLabelText("家屋番号")).toBeNull();
-    typeIn("名称", "自宅マンション");
+    typeIn("用途", "自宅マンション");
     typeIn(/^市区町村/, "港区");
     expect(grid.textContent).toContain("市区町村コード 13103");
     typeIn(/^大字・町名/, "テスト一丁目");
@@ -281,7 +291,7 @@ describe("PositionModal（明細を追加）", () => {
 
   it("貸付金の返済期限・利率・担保を登録できる", () => {
     const { form, submitted } = renderModal();
-    fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "事業用資産" } });
+    fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "事業関連資産" } });
     fireEvent.change(screen.getByLabelText("科目"), { target: { value: "LOAN_RECEIVABLE" } });
     typeIn("返済期限", "2030-03-31");
     typeIn("利率（年％）", "1.5");
@@ -329,7 +339,7 @@ describe("PositionModal（切り替えたときに残る値）", () => {
 
   it("科目を変えると算式の入力値を持ち越さない", () => {
     const { summary } = renderModal();
-    fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "事業用資産" } });
+    fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "事業関連資産" } });
     typeIn("単価（円）", "1000");
     typeIn("株数・口数", "10");
     typeIn("調整率", "0.5");

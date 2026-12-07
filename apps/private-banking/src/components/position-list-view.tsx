@@ -125,7 +125,7 @@ function positionReferenceInfo(position: Position) {
     if (details.collateral) return info("担保", details.collateral);
   }
   if (position.category === "LEASE_OBLIGATION" && details.contractEndDate) return info("契約終了日", details.contractEndDate);
-  if (position.category === "ACCOUNTS_PAYABLE" && details.paymentDueDate) return info("支払期限", details.paymentDueDate);
+  if (["ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES"].includes(position.category) && details.paymentDueDate) return info("支払期限", details.paymentDueDate);
   if (position.category === "DEPOSITS_RECEIVED") {
     if (details.relatedProperty) return info("対象物件", details.relatedProperty);
     if (details.returnTerms) return info("返還条件", details.returnTerms);

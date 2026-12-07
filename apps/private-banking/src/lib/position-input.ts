@@ -3,7 +3,7 @@ import { normalizePropertyLocationFields } from "@/lib/municipality";
 import { propertyPlanValues } from "@/lib/property-plan";
 import { fractionTotal, manualValuationLabel, realEstateCategories, unitRateBaseLabel, unitRateCategories, valuationFromFormula } from "@/lib/portfolio-view";
 
-const positionCategorySchema = z.enum(["DEPOSIT", "SECURITIES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE", "COLLECTIBLES", "LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LOAN", "LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "DEPOSITS_RECEIVED", "GUARANTEE"]);
+const positionCategorySchema = z.enum(["DEPOSIT", "SECURITIES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE", "COLLECTIBLES", "LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LOAN", "LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES", "DEPOSITS_RECEIVED", "GUARANTEE"]);
 const valuationFormulaSchema = z.enum(["MANUAL", "STOCK", "UNIT_RATE", "LAND_ROADSIDE", "LAND_MULTIPLIER", "BUILDING"]);
 const optionalNonnegativeNumber = z.preprocess(
   (value) => value === "" || value === undefined ? null : value,
@@ -111,7 +111,7 @@ const positionAllocationSchema = z.object({
 export const positionInputSchema = z.object({
   side: z.enum(["ASSET", "LIABILITY"]),
   category: positionCategorySchema,
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().max(100).default(""),
   institution: z.string().trim().max(100).default(""),
   currency: z.string().trim().length(3).default("JPY"),
   originalAmount: z.coerce.number().nonnegative(),
@@ -131,6 +131,11 @@ export const positionInputSchema = z.object({
   allocations: z.array(positionAllocationSchema).max(20).default([]),
   note: z.string().trim().max(500).default(""),
 }).superRefine((data, context) => {
+  if (data.category === "RETIREMENT_ALLOWANCE") {
+    if (!data.institution) context.addIssue({ code: z.ZodIssueCode.custom, path: ["institution"], message: "勤務先を入力してください。" });
+  } else if (!data.name) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["name"], message: "名称を入力してください。" });
+  }
   const requirePositive = (value: number | null, path: string, label: string) => {
     if (value === null || value <= 0) context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message: `${label}は0より大きい数値を入力してください。` });
   };

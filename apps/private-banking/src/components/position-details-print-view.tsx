@@ -45,7 +45,7 @@ function PrintCategoryTable({ page, rows, taxBurden }: { page: DetailPage; rows:
     : fixedWidths[key] ?? (preferences.widths[key] / flexibleWidth) * (100 - fixedTotal - numberWidth);
   return <section className="position-detail-print-section">
     <header><h3>{page.label}</h3><span>{rows.length}件</span></header>
-    <table className="position-detail-print-table">
+    <table className="position-detail-print-table" data-category={page.category} data-property-type={page.propertyType}>
       <caption className="sr-only">{page.label}の明細</caption>
       <colgroup><col data-column="number" style={{ width: `${numberWidth}%` }} />{visible.map((column) => <col key={column.key} data-column={column.key} style={{ width: `${printWidth(column.key)}%` }} />)}</colgroup>
       <thead><tr><th data-column="number" scope="col" className="number">No.</th>{visible.map((column) => <th key={column.key} data-column={column.key} scope="col" className={column.alignment ?? "text"}>{column.label}</th>)}</tr></thead>

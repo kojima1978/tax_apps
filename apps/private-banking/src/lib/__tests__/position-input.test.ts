@@ -10,6 +10,19 @@ import {
 /** 画面から送られてくる素の入力（未指定は schema の既定値に任せる）を通す。 */
 const parse = (input: Record<string, unknown>) => positionInputSchema.parse(input);
 
+it("退職金は勤務先が必須で、制度名・契約名は空でも登録できる", () => {
+  const input = { side: "ASSET", category: "RETIREMENT_ALLOWANCE", originalAmount: 1000000 };
+  expect(parse({ ...input, institution: "勤務先" }).name).toBe("");
+  expect(positionInputSchema.safeParse({ ...input, name: "制度名", institution: " " }).success).toBe(false);
+});
+
+it("葬儀関連費用を負債の科目として支払先・支払期限とともに登録できる", () => {
+  const saved = parse({ side: "LIABILITY", category: "FUNERAL_EXPENSES", name: "葬儀費用", institution: "葬儀社", originalAmount: 1200000, assetDetails: { paymentDueDate: "2026-12-20" } });
+  expect(saved.category).toBe("FUNERAL_EXPENSES");
+  expect(saved.assetDetails.paymentDueDate).toBe("2026-12-20");
+  expect(calculatedOriginalAmount(saved)).toBe(1200000);
+});
+
 describe("不動産の今後の方針", () => {
   const input = { side: "ASSET", category: "HOME_REAL_ESTATE", name: "自宅", originalAmount: 5000000, ownershipNumerator: 1, ownershipDenominator: 1 };
   const details = { propertyType: "LAND", propertyAddress: "東京都", propertyPlan: "SELL", propertyPlanNote: "  家族と相談  ", propertyPlanTiming: "相続後" };
@@ -377,7 +390,7 @@ describe("normalizedValuationMethod", () => {
 
   it.each(manualCases)("算式を使わない $category は科目から $expected を決める", ({ category, expected }) => {
     const side = ["LOAN_HOME", "LEASE_OBLIGATION", "GUARANTEE"].includes(category) ? "LIABILITY" : "ASSET";
-    expect(normalizedValuationMethod(parse({ side, category, name: "明細", originalAmount: 1 }))).toBe(expected);
+    expect(normalizedValuationMethod(parse({ side, category, name: "明細", institution: "勤務先", originalAmount: 1 }))).toBe(expected);
   });
 
   it("入力側が送ってきた評価方法名は使わない", () => {

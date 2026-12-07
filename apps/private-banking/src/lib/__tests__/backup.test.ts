@@ -26,6 +26,11 @@ const restoredPosition = (overrides: Record<string, unknown>) =>
     }],
   }).snapshots[0].positions[0];
 
+it("葬儀関連費用と、制度名が空の退職金をJSONから復元できる", () => {
+  expect(positionData(restoredPosition({ side: "LIABILITY", category: "FUNERAL_EXPENSES", name: "葬儀費用", assetDetails: { paymentDueDate: "2026-12-20" } })).category).toBe("FUNERAL_EXPENSES");
+  expect(positionData(restoredPosition({ category: "RETIREMENT_ALLOWANCE", name: "", institution: "勤務先" }))).toMatchObject({ name: "", institution: "勤務先" });
+});
+
 describe("バックアップの復元：評価方法", () => {
   it("不動産の方針・メモ・希望時期を復元時にも保持する", () => {
     const assetDetails = { propertyType: "LAND", propertyPlan: "KEEP", propertyPlanNote: "家族で保有", propertyPlanTiming: "相続後" };

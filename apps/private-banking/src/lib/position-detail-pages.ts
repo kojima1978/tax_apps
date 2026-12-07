@@ -60,19 +60,22 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
     : page.category === "PRIVATE_SHARES" ? ["所在地・金融機関等", "株式種類", "株数・口数", "単価", "発行済株式数", "評価方式"]
     : page.category === "INSURANCE" ? ["証券番号", "被保険者", "受取人・取り分", "死亡保険金"]
     : page.category === "INSURANCE_RIGHTS" ? ["証券番号", "被保険者"]
-    : page.category === "RETIREMENT_ALLOWANCE" ? ["所在地・金融機関等", "受取人・取り分", "死亡退職金"]
+    : page.category === "RETIREMENT_ALLOWANCE" ? ["受取人・取り分", "死亡退職金"]
     : page.propertyType === "LAND" ? ["所在地・金融機関等", "地目", "土地面積", "持分", "固定資産税評価額", "路線価", "倍率", "調整率", "小規模宅地等の区分"]
     : page.propertyType === "BUILDING" ? ["所在地・金融機関等", "建物種類", "構造", "床面積", "持分", "固定資産税評価額", "倍率", "調整率"]
     : page.category === "BUSINESS_ASSETS" ? ["所在地・金融機関等", "資産種類", "事業名", "単価", "調整率"]
     : page.category === "LOAN_RECEIVABLE" || ["LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LOAN"].includes(page.category) ? ["所在地・金融機関等", "返済期限", "利率", "担保"]
     : page.category === "LEASE_OBLIGATION" ? ["所在地・金融機関等", "契約終了日"]
-    : page.category === "ACCOUNTS_PAYABLE" ? ["所在地・金融機関等", "支払期限"]
+    : ["ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES"].includes(page.category) ? ["所在地・金融機関等", "支払期限"]
     : page.category === "DEPOSITS_RECEIVED" ? ["所在地・金融機関等", "対象物件", "返還条件"]
     : page.category === "GUARANTEE" ? ["所在地・金融機関等", "主債務者", "保証期限"]
     : page.category === "COLLECTIBLES" ? ["資産種類", "単価", "調整率"] : ["所在地・金融機関等"];
   const amountLabel = page.category === "INSURANCE" || page.category === "INSURANCE_RIGHTS" ? "解約返戻金（円）" : page.category === "RETIREMENT_ALLOWANCE" ? "解約手当金（円）" : page.section === "CONTINGENT" ? "保証金額（円）" : page.section === "LIABILITY" ? "残高（円）" : "評価額（円）";
   return [
-    ...(["DEPOSIT", "SECURITIES"].includes(page.category) ? [] : [{ key: "name", label: "名称", width: 130, alignment: "text" as const, required: true }]),
+    ...(page.category === "RETIREMENT_ALLOWANCE" ? [
+      { key: "所在地・金融機関等", label: "勤務先", width: 170, alignment: "text" as const, required: true },
+      { key: "name", label: "制度名・契約名", width: 130, alignment: "text" as const, defaultVisible: true },
+    ] : ["DEPOSIT", "SECURITIES"].includes(page.category) ? [] : [{ key: "name", label: page.propertyType ? "用途" : ["INSURANCE", "INSURANCE_RIGHTS"].includes(page.category) ? "保険会社" : "名称", width: 130, alignment: "text" as const, required: true }]),
     ...specific.map((label) => ({ key: label, label: label === "所在地・金融機関等" ? page.propertyType ? "所在地" : "金融機関・相手先等" : detailColumnLabels[label] ?? label, width: specificColumnWidth[label] ?? 120, alignment: detailAlignment(label), defaultVisible: !["口座番号（末尾）", "満期日", "調整率", "小規模宅地等の区分", "発行済株式数", "評価方式"].includes(label) })),
     { key: "value", label: amountLabel, width: 110, alignment: "number", required: true },
     { key: "method", label: "評価方法", width: 140, alignment: "text" },
@@ -114,6 +117,7 @@ export function parseColumnPreferences(raw: string | null, columns: DetailColumn
     if (value.version < 4 && value.widths?.value === 130 && defaults.widths.value === 110) widths.value = 110;
     if (value.version < 4 && value.widths?.["固定資産税評価額"] === 130 && defaults.widths["固定資産税評価額"] === 140) widths["固定資産税評価額"] = 140;
     if (value.version < 4 && value.widths?.["持分"] === 90 && defaults.widths["持分"] === 100) widths["持分"] = 100;
-    return { version: 4, order: valid.has("name") ? ["name", ...order.filter((key) => key !== "name")] : order, visible, widths };
+    const identityKey = columns.find((column) => column.required && column.alignment === "text")?.key;
+    return { version: 4, order: identityKey ? [identityKey, ...order.filter((key) => key !== identityKey)] : order, visible, widths };
   } catch { return defaults; }
 }

@@ -157,7 +157,7 @@ export function InheritanceTaxReport({
         <div className="tax-calc-money-list">
           <MoneyRow label="金融資産・保険資産" value={calculation.source.financialAssetsJpy} />
           <MoneyRow label="不動産" value={calculation.source.realEstateJpy} />
-          <MoneyRow label="事業用資産" value={calculation.source.businessAssetsJpy} />
+          <MoneyRow label="事業関連資産" value={calculation.source.businessAssetsJpy} />
           <MoneyRow label="その他資産" value={calculation.source.otherAssetsJpy} />
           <MoneyRow label="財産評価額 合計" value={calculation.source.totalAssetsJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="債務" value={calculation.source.deductibleLiabilitiesJpy} operator="−" />

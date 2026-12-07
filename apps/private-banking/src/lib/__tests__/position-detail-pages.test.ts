@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { DETAIL_PAGES, defaultColumns, detailColumns, detailNavigation, detailPageFor, detailPageGroup, parseColumnPreferences } from "@/lib/position-detail-pages";
 import { type Position } from "@/lib/portfolio-view";
 
+it("退職金は勤務先を先頭・必須表示にし、旧列設定でも制度名より前へ配置する", () => {
+  const columns = detailColumns(DETAIL_PAGES.find((page) => page.key === "retirement-allowance")!);
+  expect(columns[0]).toMatchObject({ key: "所在地・金融機関等", label: "勤務先", required: true });
+  expect(columns[1]).toMatchObject({ key: "name", label: "制度名・契約名", defaultVisible: true });
+  expect(columns[1].required).not.toBe(true);
+  const parsed = parseColumnPreferences(JSON.stringify({ version: 4, order: ["name", "value", "所在地・金融機関等"], visible: ["name", "value"], widths: {} }), columns);
+  expect(parsed.order[0]).toBe("所在地・金融機関等");
+  expect(parsed.visible).toContain("所在地・金融機関等");
+});
+
 it.each(["deposit", "securities"])("%s の画面・印刷の列設定から名称を削除し、旧設定でも復活しない", (key) => {
   const columns = detailColumns(DETAIL_PAGES.find((page) => page.key === key)!);
   expect(columns.some((column) => column.key === "name")).toBe(false);

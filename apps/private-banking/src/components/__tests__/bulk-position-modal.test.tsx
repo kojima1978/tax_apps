@@ -28,6 +28,18 @@ const people = ["本人", "配偶者", "長男", "兄"];
 const heirs: ReadonlySet<string> = new Set(["配偶者", "長男"]);
 
 describe("一括入力の複数受取人", () => {
+  it("退職金は勤務先を必須とし、制度名・契約名が空でも保存できる", async () => {
+    const onSubmit = renderModal();
+    selectEntryType("RETIREMENT_ALLOWANCE");
+    typeIn(1, "解約手当金（円）", "1000000");
+    save();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByText(/勤務先を入力してください/)).toBeTruthy();
+    typeIn(1, "勤務先", "テスト勤務先");
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(savedPayloads(onSubmit)[0].data).toMatchObject({ category: "RETIREMENT_ALLOWANCE", institution: "テスト勤務先", name: "" });
+  });
   it("現金・預金は名称を入力せず、自由入力した預金種類と残高で保存できる", async () => {
     const onSubmit = renderModal();
     selectEntryType("DEPOSIT");
@@ -335,7 +347,7 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
     const onSubmit = renderModal();
     selectEntryType("RETIREMENT_ALLOWANCE");
     typeIn(1, "制度名・契約名", "役員退職慰労金");
-    typeIn(1, "支給元・勤務先", "株式会社A");
+    typeIn(1, "勤務先", "株式会社A");
     typeIn(1, "解約手当金（円）", "2,000,000");
     typeIn(1, "死亡退職金（円）", "15,000,000");
     typeIn(1, "受取人", "配偶者");
@@ -425,7 +437,7 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
   it("建物は床面積を列として出し、assetDetails へ入れる", async () => {
     const onSubmit = renderModal();
     selectEntryType("BUILDING");
-    typeIn(1, "名称", "自宅家屋");
+    typeIn(1, "用途", "自宅家屋");
     typeIn(1, "所在・地番の原文", "東京都港区1-2-3");
     typeIn(1, "床面積（㎡）", "120.5");
     typeIn(1, "固定資産税評価額（円）", "8,000,000");
@@ -437,7 +449,7 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
   it("所在は市区町村・地番などの列で入れ、市区町村と地番があれば原文は空でも保存できる", async () => {
     const onSubmit = renderModal();
     selectEntryType("BUILDING");
-    typeIn(1, "名称", "貸家");
+    typeIn(1, "用途", "貸家");
     typeIn(1, "市区町村", "東京都港区");
     typeIn(1, "大字・町名", "テスト一丁目");
     typeIn(1, "地番", "12-3");
@@ -468,7 +480,7 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
   it("床面積が空欄の建物は、項目ごと持たせない", async () => {
     const onSubmit = renderModal();
     selectEntryType("BUILDING");
-    typeIn(1, "名称", "倉庫");
+    typeIn(1, "用途", "倉庫");
     typeIn(1, "所在・地番の原文", "東京都港区1-2-4");
     typeIn(1, "固定資産税評価額（円）", "3,000,000");
     save();

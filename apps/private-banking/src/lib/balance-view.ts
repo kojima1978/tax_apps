@@ -89,7 +89,7 @@ export function balanceCallouts(view: Pick<BalanceView, "assetAccounts" | "fundi
   }));
 }
 
-/** 中分類（金融資産・不動産・事業用資産）ごとの資産集計。貸借対照表の区画はこの数値で高さを決める。 */
+/** 中分類（金融資産・保険資産・不動産・事業関連資産）ごとの資産集計。貸借対照表の区画はこの数値で高さを決める。 */
 export function successionAssetTotals(positions: Position[]) {
   let deposits = 0, securities = 0, insurance = 0, insuranceDeathBenefit = 0, insuranceRights = 0, retirementAllowance = 0, retirementDeathBenefit = 0, deemedBenefitMissingCount = 0, privateShares = 0, businessAssets = 0, loanReceivables = 0;
   let homeRealEstate = 0, incomeRealEstate = 0, businessRealEstate = 0, idleRealEstate = 0, otherRealEstate = 0, otherAssets = 0;
@@ -129,7 +129,7 @@ export function successionAssetTotals(positions: Position[]) {
 /** 負債の内訳（借入金とその他負債）。個人保証はB/S外なので含めない（`totals` 側で分けている）。 */
 export function loanBreakdownTotals(positions: Position[]) {
   let home = 0, investmentProperty = 0, securities = 0, business = 0, other = 0;
-  let leaseObligations = 0, accountsPayable = 0, depositsReceived = 0;
+  let leaseObligations = 0, accountsPayable = 0, funeralExpenses = 0, depositsReceived = 0;
   for (const position of positions) {
     if (position.side !== "LIABILITY" || !position.includedInNetWorth) continue;
     if (position.category === "LOAN_HOME") home += position.valueJpy;
@@ -138,12 +138,13 @@ export function loanBreakdownTotals(positions: Position[]) {
     else if (position.category === "LOAN_BUSINESS") business += position.valueJpy;
     else if (position.category === "LEASE_OBLIGATION") leaseObligations += position.valueJpy;
     else if (position.category === "ACCOUNTS_PAYABLE") accountsPayable += position.valueJpy;
+    else if (position.category === "FUNERAL_EXPENSES") funeralExpenses += position.valueJpy;
     else if (position.category === "DEPOSITS_RECEIVED") depositsReceived += position.valueJpy;
     else other += position.valueJpy;
   }
   return {
     home, investmentProperty, securities, business, other, borrowings: home + investmentProperty + securities + business + other,
-    leaseObligations, accountsPayable, depositsReceived, otherLiabilities: leaseObligations + accountsPayable + depositsReceived,
+    leaseObligations, accountsPayable, funeralExpenses, depositsReceived, otherLiabilities: leaseObligations + accountsPayable + funeralExpenses + depositsReceived,
   };
 }
 
@@ -212,6 +213,7 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     otherLiabilities: nonZero([
       { label: "リース債務", value: loanBreakdown.leaseObligations },
       { label: "未払金", value: loanBreakdown.accountsPayable },
+      { label: "葬儀関連費用", value: loanBreakdown.funeralExpenses },
       { label: "預り敷金・保証金", value: loanBreakdown.depositsReceived },
     ]),
   };
@@ -220,7 +222,7 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
   const assetAccounts: BsAccount[] = [
     { key: "financial", label: "金融資産・保険資産", value: displayedAssets.financial, tone: "financial-account", items: subtotals.financial },
     { key: "realEstate", label: "不動産", value: displayedAssets.realEstate, tone: "real-estate-account", items: subtotals.realEstate },
-    { key: "business", label: "事業用資産", value: displayedAssets.business, tone: "business-account", items: subtotals.business },
+    { key: "business", label: "事業関連資産", value: displayedAssets.business, tone: "business-account", items: subtotals.business },
     { key: "otherAssets", label: "その他資産", value: displayedAssets.otherAssets, tone: "other-account" },
   ].filter(nonZeroAccount);
   const fundingAccounts: BsAccount[] = [

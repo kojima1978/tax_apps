@@ -45,7 +45,7 @@ const bulkEntryTypeLabels: Record<BulkEntryType, string> = { DEPOSIT: "現金・
 const bulkEntryGroups: { label: string; types: BulkEntryType[] }[] = [
   { label: "金融資産・保険資産", types: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"] },
   { label: "不動産", types: ["LAND", "BUILDING"] },
-  { label: "事業用資産", types: ["PRIVATE_SHARES", "LOAN_RECEIVABLE"] },
+  { label: "事業関連資産", types: ["PRIVATE_SHARES", "LOAN_RECEIVABLE"] },
 ];
 const bulkEntryTypes: BulkEntryType[] = bulkEntryGroups.flatMap((group) => group.types);
 
@@ -97,10 +97,10 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
   },
   RETIREMENT_ALLOWANCE: {
     nameFrom: "name",
-    required: ["name", "originalAmount"],
+    required: ["institution", "originalAmount"],
     columns: [
-      { key: "name", label: "制度名・契約名", required: true, width: "180px" },
-      { key: "institution", label: "支給元・勤務先", width: "150px" },
+      { key: "institution", label: "勤務先", required: true, width: "180px" },
+      { key: "name", label: "制度名・契約名", width: "150px" },
       { key: "originalAmount", label: "解約手当金（円）", numeric: true, required: true, width: "140px" },
       { key: "benefit", label: "死亡退職金（円）", numeric: true, width: "140px" },
       { key: "recipient", label: "受取人", kind: "person", legalHeirMark: true, width: "150px" },
@@ -367,7 +367,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
     ];
     const basic: BulkColumn[] = [
       { key: "category", label: "科目", required: true, kind: "category", width: "132px" },
-      { key: "name", label: "名称", required: true, width: "120px" },
+      { key: "name", label: "用途", required: true, width: "120px" },
       { key: "municipalityName", label: "市区町村", width: "136px" },
       { key: "townName", label: "大字・町名", width: "112px" },
       { key: "aza", label: "字", width: "80px" },
@@ -386,7 +386,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
       );
     } else {
       basic.push(
-        { key: "buildingType", label: "用途", kind: "buildingType", width: "104px" },
+        { key: "buildingType", label: "建物種類", kind: "buildingType", width: "104px" },
         { key: "floorArea", label: "床面積（㎡）", numeric: true, width: "84px" },
         { key: "valuationFormula", label: "方式", required: true, kind: "formula", width: "112px" },
         { key: "fixedAssetTaxValue", label: "固定資産税評価額（円）", numeric: true, width: "124px" },
@@ -600,6 +600,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
       // 生命保険・退職金・貸付金は列名が科目ごとに違うので、エラー文でも画面の見出しをそのまま使う。
       const simpleColumns = simpleEntryConfigOf(type)?.columns;
       const missing = missingFields.map((field) => type === "DEPOSIT" && field === "originalAmount" ? "残高"
+        : ["LAND", "BUILDING"].includes(type) && field === "name" ? "用途"
         : simpleColumns?.find((column) => column.key === field)?.label ?? fieldLabels[field] ?? field);
       const number = (value: string) => Number(value.replace(/,/g, "")) || 0;
       const invalidNumberFields = requiredFields.filter((field) => {

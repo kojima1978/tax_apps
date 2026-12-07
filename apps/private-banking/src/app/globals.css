@@ -68,8 +68,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
    0（広げない）。どれも周りに別の押せる部品が無いもの（表の行・札の行・サイドバーの縁）に限る。
    縦に詰めて並ぶ一覧（顧客一覧の行・ナビ・確認事項の札）は、広げると隣と重なって後ろの行が押されて
    しまうので対象にせず、タッチ操作の端末でだけ実寸を 44px にする（(pointer: coarse) の節）。 */
-.position-name-button, .properties-client-link, .properties-position-link, .position-summary-open, .tax-calc-recalc { position: relative; }
-.position-name-button::after, .properties-client-link::after, .properties-position-link::after, .position-summary-open::after, .tax-calc-recalc::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)); }
+.properties-client-link, .properties-position-link, .position-summary-open, .tax-calc-recalc { position: relative; }
+.properties-client-link::after, .properties-position-link::after, .position-summary-open::after, .tax-calc-recalc::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)); }
 /* サイドバーの開閉ボタン（38px の丸）は左半分がナビの右端に重なっているので、ナビ側（左）へは広げない。 */
 .sidebar-toggle::after { content: ""; position: absolute; inset: -3px -6px -3px 0; }
 .portal-link:hover { color: #16655d; background: #dcfcf9; border-color: #16a395; }
@@ -376,9 +376,6 @@ td strong, td small { display: block; }
 td strong { color: var(--navy-950); }
 td small { color: var(--slate-500); font-size: var(--font-note); }
 .category-tag { display: block; color: var(--gold-600); font-size: var(--font-note); font-weight: 800; }
-.position-name-button { display: block; max-width: 100%; padding: 0; color: var(--navy-950); background: transparent; border: 0; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
-.position-name-button:hover { color: #158075; text-decoration: underline; text-underline-offset: 2px; }
-.position-name-button:focus-visible { outline: 3px solid #bbf7f1; outline-offset: 1px; border-radius: 3px; }
 .number { text-align: right; white-space: nowrap; }
 .center { text-align: center; }
 .emphasis { color: var(--navy-800); font-weight: 800; }
@@ -2088,12 +2085,12 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .category-detail-table th { font-size: var(--font-note); letter-spacing: 0; }
 .category-detail-table th { position: sticky; top: 0; z-index: 2; background: #f4f6f8; }
 .category-detail-table .fixed-number { position: sticky; left: 0; z-index: 2; width: 44px; min-width: 44px; max-width: 44px; background: white; font-variant-numeric: tabular-nums; }
-.category-detail-table .fixed-name { position: sticky; left: 44px; z-index: 1; background: white; border-right: 1px solid var(--line); }
+.category-detail-table .fixed-name { position: sticky; left: 44px; z-index: 1; background: white; }
 .category-detail-table th.fixed-number { z-index: 4; background: #f4f6f8; }
 .category-detail-table th.fixed-name { z-index: 3; background: #f4f6f8; }
 .category-detail-table tr.is-spotlight td { background: #dcfcf9; }
 .category-detail-table td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.category-detail-table .position-name-button { white-space: normal; overflow-wrap: anywhere; }
+.category-detail-table .position-detail-name { display: block; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table td.category-row-actions-cell { padding-inline: 0; }
 .category-row-actions { display: flex; gap: 0; }
 /* 横に隙間なく並ぶので幅は実寸で 44px にし、高さは行（49px）を変えないよう押せる範囲だけ縦に広げる。 */
@@ -2150,6 +2147,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-detail-print-table tr { break-inside: avoid; page-break-inside: avoid; }
   .position-detail-print-table th, .position-detail-print-table td { min-width: 0; padding: 1.4mm 1.5mm; border: 1px solid #7b899d; color: #222a35; font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; box-sizing: border-box; }
   .position-detail-print-table th { border-color: #3b495c; color: #222a35; background: #f2f5f8; font-size: 7.5px; letter-spacing: 0; }
+  .position-detail-print-table [data-column="name"] { border-right: 0; }
+  .position-detail-print-table [data-column="name"] + [data-column] { border-left: 0; }
+  .position-detail-print-table[data-category="RETIREMENT_ALLOWANCE"] [data-column="所在地・金融機関等"] { border-right: 0; }
+  .position-detail-print-table[data-category="RETIREMENT_ALLOWANCE"] [data-column="name"] { border-left: 0; }
   .position-detail-print-table th.text, .position-detail-print-table td.text { text-align: left; }
   .position-detail-print-table th.number, .position-detail-print-table td.number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .position-detail-print-table th.center, .position-detail-print-table td.center { text-align: center; white-space: nowrap; }

@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { balanceCallouts, buildBalanceView, loanBreakdownTotals, successionAssetTotals } from "@/lib/balance-view";
-import { type Position, totals } from "@/lib/portfolio-view";
+import { type Position, type Snapshot, totals, trendValues } from "@/lib/portfolio-view";
 
 const asset = (category: string, valueJpy: number, assetDetails: Position["assetDetails"] = null) =>
   ({ side: "ASSET", category, valueJpy, currency: "JPY", fxRate: 1, includedInNetWorth: true, assetDetails } as Position);
 const liability = (category: string, valueJpy: number, includedInNetWorth = true) =>
   ({ side: "LIABILITY", category, valueJpy, currency: "JPY", fxRate: 1, includedInNetWorth, assetDetails: null } as Position);
 
+it("葬儀関連費用は借入金に混ぜず、その他負債の内訳・年度比較・純資産へ反映する", () => {
+  const positions = [asset("DEPOSIT", 10000000), liability("FUNERAL_EXPENSES", 1200000)];
+  const breakdown = loanBreakdownTotals(positions);
+  expect(breakdown).toMatchObject({ funeralExpenses: 1200000, borrowings: 0, otherLiabilities: 1200000 });
+  expect(totals(positions).netWorth).toBe(8800000);
+  const view = buildBalanceView({ scenario: "without-tax", summary: totals(positions), successionAssets: successionAssetTotals(positions), loanBreakdown: breakdown, estimatedInheritanceTax: 0, otherTaxes: 0, successionCosts: 0 });
+  expect(view.subtotals.otherLiabilities).toEqual([{ label: "葬儀関連費用", value: 1200000 }]);
+  expect(trendValues({ positions, estimatedInheritanceTax: 0, otherTaxes: 0 } as Snapshot)).toMatchObject({ funeralExpenses: 1200000, borrowings: 0, otherLiabilities: 1200000, liabilities: 1200000 });
+});
+
 describe("successionAssetTotals", () => {
-  it("科目を中分類（金融資産・不動産・事業用資産）へ合算する", () => {
+  it("科目を中分類（金融資産・保険資産・不動産・事業関連資産）へ合算する", () => {
     const result = successionAssetTotals([
       asset("DEPOSIT", 10_000_000),
       asset("SECURITIES", 5_000_000),

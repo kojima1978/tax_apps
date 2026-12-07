@@ -8,6 +8,24 @@ import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
 import { type Position, type Snapshot } from "@/lib/portfolio-view";
 import { type FamilyMember } from "@/lib/family";
 import { yen, triangleYen } from "@/lib/format";
+import { DETAIL_PAGES } from "@/lib/position-detail-pages";
+
+it.each(DETAIL_PAGES)("$label は名称クリックでは編集せず、変更アイコンからだけ編集する", (page) => {
+  navigation.path = `/customers/1/positions/${page.key}`;
+  const target = position(81, { category: page.category, side: page.section === "ASSET" ? "ASSET" : "LIABILITY", includedInNetWorth: page.section !== "CONTINGENT", name: "変更対象", assetDetails: page.propertyType ? { propertyType: page.propertyType } : null });
+  const onEdit = vi.fn();
+  render(<PositionDetailsView snapshot={{ ...snapshot, positions: [target] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={onEdit} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+  const table = screen.getByRole("table", { name: `${page.label}の明細` });
+  const name = within(table).queryByText("変更対象");
+  if (name) fireEvent.click(name);
+  expect(onEdit).not.toHaveBeenCalled();
+  expect(within(table).queryByRole("button", { name: "変更対象を修正" })).toBeNull();
+  expect([...table.querySelectorAll(".category-row-actions button")].map((button) => button.getAttribute("aria-label"))).toEqual(["変更対象を前へ移動", "変更対象を後ろへ移動", "変更対象を修正（操作）", "変更対象を削除"]);
+  fireEvent.click(within(table).getByRole("button", { name: "変更対象を修正（操作）" }));
+  expect(onEdit).toHaveBeenCalledTimes(1);
+  expect(onEdit).toHaveBeenCalledWith(target);
+  expect(navigation.push).not.toHaveBeenCalled();
+});
 
 const navigation = vi.hoisted(() => ({ query: "", path: "/customers/1/position-list", replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(navigation.query), usePathname: () => navigation.path, useRouter: () => ({ replace: navigation.replace, push: navigation.push }) }));
@@ -333,7 +351,7 @@ describe("資産・負債一覧と詳細の連携", () => {
     expect(screen.queryByRole("checkbox", { name: "取得者を表示" })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "受取人・取り分を表示" })).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "計算根拠を表示" }));
-    fireEvent.change(screen.getByRole("spinbutton", { name: "名称の列幅" }), { target: { value: "260" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "保険会社の列幅" }), { target: { value: "260" } });
     cleanup();
     render(<PositionDetailsView {...props} />);
     const table = screen.getByRole("table", { name: "生命保険の明細" });
@@ -353,13 +371,13 @@ describe("資産・負債一覧と詳細の連携", () => {
     localStorage.setItem("pb.position-columns.v1.insurance", JSON.stringify({ version: 1, order: ["name", "tax", "value"], visible: ["name", "tax", "value"], widths: { name: 150, tax: 140, value: 130 } }));
     render(<PositionDetailsPrintView snapshot={snapshot} taxBurden={() => 1_000_000} />);
     const table = await screen.findByRole("table", { name: "生命保険の明細" });
-    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["No.", "名称", "相続税負担額（円）", "解約返戻金（円）", "計算根拠"]);
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["No.", "保険会社", "相続税負担額（円）", "解約返戻金（円）", "計算根拠"]);
     expect(within(table).getByRole("cell", { name: "詳細番号 1" }).textContent).toBe("1");
     expect(within(table).queryByRole("columnheader", { name: "取得者" })).toBeNull();
     expect(within(table).getByText("入力額 5,000,000円")).toBeTruthy();
     expect(within(table).queryByRole("columnheader", { name: "評価方法" })).toBeNull();
     expect(within(table).queryByRole("columnheader", { name: "操作・並び順" })).toBeNull();
-    expect(within(table).getByRole("columnheader", { name: "名称" }).classList.contains("text")).toBe(true);
+    expect(within(table).getByRole("columnheader", { name: "保険会社" }).classList.contains("text")).toBe(true);
     expect(within(table).getByRole("columnheader", { name: "相続税負担額（円）" }).classList.contains("number")).toBe(true);
     expect(within(table).getByText("入力額 5,000,000円").classList.contains("text")).toBe(true);
     expect((table.querySelector('col[data-column="name"]') as HTMLElement).style.width).toBe("12%");

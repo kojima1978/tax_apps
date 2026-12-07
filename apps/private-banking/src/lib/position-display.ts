@@ -4,7 +4,7 @@ import { yen, valuationNumber } from "@/lib/format";
 export const DETAIL_GROUPS = [
   { key: "deposits", label: "預金・現金" }, { key: "securities", label: "有価証券" },
   { key: "insurance", label: "保険・退職金" }, { key: "property", label: "不動産" },
-  { key: "business", label: "事業用資産" }, { key: "other", label: "その他資産" },
+  { key: "business", label: "事業関連資産" }, { key: "other", label: "その他資産" },
   { key: "liabilities", label: "負債" }, { key: "contingent", label: "偶発債務" },
 ] as const;
 export function detailGroup(position: Position) {
@@ -14,7 +14,7 @@ export function detailGroup(position: Position) {
   if (position.category === "SECURITIES") return "securities";
   if (["INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"].includes(position.category)) return "insurance";
   const group = assetGroupOf(position.category);
-  return group === "不動産" ? "property" : group === "事業用資産" ? "business" : "other";
+  return group === "不動産" ? "property" : group === "事業関連資産" ? "business" : "other";
 }
 export function positionCaption(position: Position) {
   const propertyType = propertyTypeOf(position);
@@ -107,7 +107,7 @@ export function positionDetailFields(p: Position): Array<[string, string]> {
   typed("businessAssetType", "資産種類"); add("事業名", d.businessName); add("保管・所在場所", d.storageLocation); typed("otherAssetType", "資産種類");
   if (p.category === "LOAN_RECEIVABLE" || loanCategories.includes(p.category)) { add("返済期限", d.repaymentDueDate); add("利率", d.interestRate, "%"); add("担保", d.collateral); }
   if (p.category === "LEASE_OBLIGATION") add("契約終了日", d.contractEndDate);
-  if (p.category === "ACCOUNTS_PAYABLE") add("支払期限", d.paymentDueDate);
+  if (["ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES"].includes(p.category)) add("支払期限", d.paymentDueDate);
   if (p.category === "DEPOSITS_RECEIVED") { add("対象物件", d.relatedProperty); add("返還条件", d.returnTerms); }
   if (p.category === "GUARANTEE") { add("主債務者", d.principalDebtor); add("保証期限", d.guaranteeExpiryDate); }
   if (p.category === "BUSINESS_ASSETS" || p.category === "COLLECTIBLES") add("単価", p.valuationUnitPrice, ` ${amountUnit}`);

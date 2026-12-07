@@ -34,6 +34,11 @@ const portfolio = {
 } as unknown as Portfolio;
 
 describe("createInheritanceTaxRequest", () => {
+  it("葬儀関連費用を負債として一度だけ反映する", () => {
+    const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], positions: [...portfolio.snapshots[0].positions, { side: "LIABILITY", category: "FUNERAL_EXPENSES", valueJpy: 1200000, includedInNetWorth: true }] }] } as Portfolio);
+    expect(result.source.deductibleLiabilitiesJpy).toBe(21200000);
+    expect(result.estimatedNetEstate).toBe(78805000);
+  });
   it("外貨保険の保険金を円換算し、受取人別に税計算へ渡す", () => {
     const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], positions: [{ side: "ASSET", category: "INSURANCE", currency: "USD", originalAmount: 10000, valueJpy: 1500000, fxRate: 150, assetDetails: { deathBenefit: 100000, benefitAllocations: [{ recipient: "山田 花子", numerator: 2, denominator: 3 }, { recipient: "山田 一郎", numerator: 1, denominator: 3 }] } }] }] } as Portfolio);
     expect(result.request.lifeInsurance?.surrenderValueJpy).toBe(1500000);

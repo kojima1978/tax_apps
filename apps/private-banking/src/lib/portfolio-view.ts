@@ -113,7 +113,7 @@ export const categoryLabels: Record<string, string> = {
   PRIVATE_SHARES: "自社株", BUSINESS_ASSETS: "事業用資産", LOAN_RECEIVABLE: "貸付金", INSURANCE: "生命保険", INSURANCE_RIGHTS: "生命保険契約に関する権利", RETIREMENT_ALLOWANCE: "退職金", COLLECTIBLES: "その他資産",
   LOAN_HOME: "住宅ローン", LOAN_INVESTMENT_PROPERTY: "不動産投資ローン", LOAN_SECURITIES: "証券担保ローン",
   LOAN_BUSINESS: "事業用借入", LOAN_OTHER: "その他借入金", LOAN: "その他借入金",
-  LEASE_OBLIGATION: "リース債務", ACCOUNTS_PAYABLE: "未払金", DEPOSITS_RECEIVED: "預り敷金・保証金", GUARANTEE: "個人保証",
+  LEASE_OBLIGATION: "リース債務", ACCOUNTS_PAYABLE: "未払金", FUNERAL_EXPENSES: "葬儀関連費用", DEPOSITS_RECEIVED: "預り敷金・保証金", GUARANTEE: "個人保証",
 };
 /** その他資産の資産種類。明細フォームの選択肢と一覧の表示ラベルを兼ねる。 */
 export const otherAssetTypeLabels: Record<string, string> = {
@@ -190,7 +190,7 @@ export const smallLotTypeOptions = [
 export const assetCategoryGroups = [
   { label: "金融資産・保険資産", categories: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"] },
   { label: "不動産", categories: ["HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE"] },
-  { label: "事業用資産", categories: ["PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE"] },
+  { label: "事業関連資産", categories: ["PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE"] },
   { label: "その他資産", categories: ["COLLECTIBLES"] },
 ] as const;
 export type AssetGroupLabel = typeof assetCategoryGroups[number]["label"];
@@ -207,13 +207,13 @@ export const unitRateBaseLabel = (category: string) => category === "BUSINESS_AS
 /** 中分類の科目を引く。同じ並びを別の場所に書き写すと、科目を足したときにそちらだけ漏れる。 */
 const categoriesOfGroup = (label: AssetGroupLabel): readonly string[] => assetCategoryGroups.find((group) => group.label === label)!.categories;
 export const financialCategories: readonly string[] = categoriesOfGroup("金融資産・保険資産");
-export const businessCategories: readonly string[] = categoriesOfGroup("事業用資産");
+export const businessCategories: readonly string[] = categoriesOfGroup("事業関連資産");
 const assetGroupByCategory = new Map<string, AssetGroupLabel>(assetCategoryGroups.flatMap((group) => group.categories.map((category) => [category, group.label] as const)));
 /** 科目からその中分類を引く。資産以外（借入金・その他負債・個人保証）は null。 */
 export const assetGroupOf = (category: string) => assetGroupByCategory.get(category) ?? null;
 export const loanCategories = ["LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER"];
 /** 借入金ではない負債。B/S・推移表では「借入金」と分けて「その他負債」にまとめる。 */
-export const otherLiabilityCategories = ["LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "DEPOSITS_RECEIVED"];
+export const otherLiabilityCategories = ["LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES", "DEPOSITS_RECEIVED"];
 export const liabilityCategories = [...loanCategories, ...otherLiabilityCategories];
 
 export const fiscalYearLabel = (snapshot: Pick<Snapshot, "fiscalYear">) => `${snapshot.fiscalYear}年度`;
@@ -438,7 +438,7 @@ export function valuationDetailLine(position: Position): string {
   return breakdown ? `${breakdown}（${area}）` : area;
 }
 
-const middleClassificationOrder = ["金融資産・保険資産", "不動産", "事業用資産", "その他資産", "借入金", "その他負債", "個人保証"];
+const middleClassificationOrder = ["金融資産・保険資産", "不動産", "事業関連資産", "その他資産", "借入金", "その他負債", "個人保証"];
 export const middleClassificationRank = new Map(middleClassificationOrder.map((classification, index) => [classification, index]));
 /** 中分類が同じ明細を並べるときの科目順。科目の選択肢と同じ並びを使う（預金・現金が先頭）。 */
 export const categoryRank = new Map([...assetCategories, ...liabilityCategories, "GUARANTEE"].map((category, index) => [category, index]));
@@ -461,7 +461,7 @@ export function trendValues(snapshot: Snapshot) {
   let homeRealEstate = 0, incomeRealEstate = 0, businessRealEstate = 0, idleRealEstate = 0, otherRealEstate = 0;
   let privateShares = 0, businessAssets = 0, loanReceivables = 0, otherAssets = 0;
   let loanHome = 0, loanInvestmentProperty = 0, loanSecurities = 0, loanBusiness = 0, loanOther = 0, guarantees = 0;
-  let leaseObligations = 0, accountsPayable = 0, depositsReceived = 0;
+  let leaseObligations = 0, accountsPayable = 0, funeralExpenses = 0, depositsReceived = 0;
   for (const position of snapshot.positions) {
     if (position.side === "ASSET") {
       if (position.category === "DEPOSIT") deposits += position.valueJpy;
@@ -485,6 +485,7 @@ export function trendValues(snapshot: Snapshot) {
       else if (position.category === "LOAN_BUSINESS") loanBusiness += position.valueJpy;
       else if (position.category === "LEASE_OBLIGATION") leaseObligations += position.valueJpy;
       else if (position.category === "ACCOUNTS_PAYABLE") accountsPayable += position.valueJpy;
+      else if (position.category === "FUNERAL_EXPENSES") funeralExpenses += position.valueJpy;
       else if (position.category === "DEPOSITS_RECEIVED") depositsReceived += position.valueJpy;
       else loanOther += position.valueJpy;
     } else {
@@ -495,7 +496,7 @@ export function trendValues(snapshot: Snapshot) {
   const realEstate = homeRealEstate + incomeRealEstate + businessRealEstate + idleRealEstate + otherRealEstate;
   const business = privateShares + businessAssets + loanReceivables;
   const borrowings = loanHome + loanInvestmentProperty + loanSecurities + loanBusiness + loanOther;
-  const otherLiabilities = leaseObligations + accountsPayable + depositsReceived;
+  const otherLiabilities = leaseObligations + accountsPayable + funeralExpenses + depositsReceived;
   const inheritanceTax = snapshot.estimatedInheritanceTax;
   const otherTaxes = snapshot.otherTaxes;
   const taxes = inheritanceTax + otherTaxes;
@@ -507,7 +508,7 @@ export function trendValues(snapshot: Snapshot) {
     privateShares, businessAssets, loanReceivables, business, otherAssets, assets,
     inheritanceTax, otherTaxes, taxes,
     loanHome, loanInvestmentProperty, loanSecurities, loanBusiness, loanOther, borrowings,
-    leaseObligations, accountsPayable, depositsReceived, otherLiabilities, liabilities,
+    leaseObligations, accountsPayable, funeralExpenses, depositsReceived, otherLiabilities, liabilities,
     netWorth: assets - liabilities, guarantees,
   };
 }
@@ -519,7 +520,7 @@ export const trendRows: TrendRow[] = [
   { label: "資産の部", key: "assets", tone: "section" },
   { label: "金融資産・保険資産", key: "financial", group: "financial" },
   { label: "不動産", key: "realEstate", group: "realEstate" },
-  { label: "事業用資産", key: "business", group: "business" },
+  { label: "事業関連資産", key: "business", group: "business" },
   { label: "その他資産", key: "otherAssets" },
   { label: "資産合計", key: "assets", tone: "total" },
   { label: "負債・税金等", key: "liabilities", tone: "section" },
@@ -565,6 +566,7 @@ export const trendChildRows: Record<TrendGroup, TrendRow[]> = {
   otherLiabilities: [
     { label: "リース債務", key: "leaseObligations", child: true },
     { label: "未払金", key: "accountsPayable", child: true },
+    { label: "葬儀関連費用", key: "funeralExpenses", child: true },
     { label: "預り敷金・保証金", key: "depositsReceived", child: true },
   ],
 };
