@@ -17,7 +17,7 @@ const candidate = (positionId: number, source: string, isCurrent = true): Proper
 const rows = [
   candidate(1, "東京都港区テスト一丁目123番4"),
   candidate(2, "北海道余市町大字テスト字サンプル45番地"),
-  candidate(3, "東京都港区テスト1-2-3", false),
+  candidate(3, "東京都港区テスト", false),
 ];
 
 function setup(saveResponse: { ok: boolean; body: unknown } = { ok: true, body: { updated: [2], skipped: [] } }) {
@@ -38,8 +38,8 @@ describe("所在をまとめて分ける", () => {
     const [ready, manual] = screen.getAllByRole("table");
     const readyRows = within(ready).getAllByRole("row").slice(1);
     expect(readyRows.map((row) => within(row).getAllByRole("cell").slice(4).map((cell) => cell.textContent))).toEqual([
-      ["東京都港区13103", "テスト一丁目", "－", "123番4"],
-      ["北海道余市郡余市町01408", "大字テスト", "サンプル", "45番"],
+      ["東京都港区13103", "テスト", "一丁目", "123番4"],
+      ["北海道余市郡余市町01408", "大字テスト", "字サンプル", "45番"],
     ]);
     expect(within(ready).getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(true);
     expect(screen.getByText("人が確かめて入力する明細（1件）")).toBeTruthy();

@@ -53,36 +53,37 @@ function renderModal(onClose: () => void = () => {}) {
 const typeIn = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe("PositionModal（明細を追加）", () => {
-  it("不動産で方針・希望時期・メモを入力し、土地建物を切り替えても保持する", () => {
+  it("不動産の方針・希望時期・方針メモは明細では編集しない", () => {
     const { form, submitted } = renderModal();
-    expect(screen.queryByLabelText("方針")).toBeNull();
     fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "不動産" } });
-    expect((screen.getByLabelText("方針") as HTMLSelectElement).value).toBe("UNDECIDED");
-    typeIn("方針", "SELL");
-    typeIn("希望時期", "相続後");
-    typeIn("方針メモ", "家族と相談して売却");
-    typeIn("資産区分", "BUILDING");
+    for (const type of ["LAND", "BUILDING"]) {
+      typeIn("資産区分", type);
+      expect(screen.queryByLabelText("方針")).toBeNull();
+      expect(screen.queryByLabelText("希望時期")).toBeNull();
+      expect(screen.queryByLabelText("方針メモ")).toBeNull();
+    }
     fireEvent.submit(form);
-    expect(submitted[0]).toMatchObject({ "assetDetail.propertyPlan": "SELL", "assetDetail.propertyPlanTiming": "相続後", "assetDetail.propertyPlanNote": "家族と相談して売却" });
+    expect(submitted[0]).not.toHaveProperty("assetDetail.propertyPlan");
   });
-  it("物件の用途は全幅、所在は市区町村・大字町名・字・地番と原文の欄で入力する", () => {
+  it("物件の用途は全幅、所在は県・市区町村・大字・小字丁目・番地の順で入力する", () => {
     const { container, form, submitted } = renderModal();
     fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "不動産" } });
     const grid = container.querySelector(".position-identity-grid")!;
     expect(screen.getByLabelText("用途").closest("label")!.classList.contains("position-field-wide")).toBe(true);
     expect(screen.queryByLabelText("家屋番号")).toBeNull();
     typeIn("用途", "自宅マンション");
+    typeIn("県", "東京都");
     typeIn(/^市区町村/, "港区");
     expect(grid.textContent).toContain("市区町村コード 13103");
-    typeIn(/^大字・町名/, "テスト一丁目");
-    typeIn(/^地番/, "1-2");
+    typeIn(/^大字/, "テスト一丁目");
+    typeIn(/^番地/, "1-2");
     expect(grid.textContent).toContain("一覧・印刷での表示：東京都港区テスト一丁目1番2");
-    expect((screen.getByLabelText("所在・地番の原文") as HTMLInputElement).required).toBe(false);
+    expect(screen.queryByLabelText("所在・地番の原文")).toBeNull();
     fireEvent.change(screen.getByLabelText("資産区分"), { target: { value: "BUILDING" } });
     typeIn("家屋番号", "1番2");
     expect(grid.textContent).toContain("東京都港区テスト一丁目1番2　家屋番号 1番2");
     fireEvent.submit(form);
-    expect(submitted[0]).toMatchObject({ name: "自宅マンション", "assetDetail.municipalityName": "港区", "assetDetail.townName": "テスト一丁目", "assetDetail.lotNumber": "1-2", "assetDetail.houseNumber": "1番2", "assetDetail.propertyAddress": "" });
+    expect(submitted[0]).toMatchObject({ name: "自宅マンション", "assetDetail.municipalityName": "港区", "assetDetail.townName": "テスト一丁目", "assetDetail.lotNumber": "1-2", "assetDetail.houseNumber": "1番2", "assetDetail.prefectureName": "東京都" });
   });
   it("市区町村の案内は、同じ名前が複数あるときと表に無いときを分けて知らせる", () => {
     expect(municipalityHintFor("府中市")).toMatchObject({ municipality: null, warning: true, text: "同じ名前の市区町村が複数あります（東京都府中市・広島県府中市）。都道府県から入力してください。" });
@@ -90,19 +91,15 @@ describe("PositionModal（明細を追加）", () => {
     expect(municipalityHintFor("東京都府中市")).toMatchObject({ warning: false, text: "市区町村コード 13206" });
     expect(municipalityHintFor(" ")).toMatchObject({ warning: false, text: "市区町村コードは名前から自動で付きます。" });
   });
-  it("原文だけを入れたときは原文が必須のまま、「原文から分ける」で各欄の案を入れる", () => {
+  it.each([["テスト", "サンプル"], ["大字テスト", "字サンプル"]])("大字と小字は入力どおりに表示する：%s・%s", (town, aza) => {
     const { container } = renderModal();
-    fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "不動産" } });
-    const source = screen.getByLabelText("所在・地番の原文") as HTMLInputElement;
-    expect(source.required).toBe(true);
-    typeIn("所在・地番の原文", "東京都港区テスト1-2-3 サンプル101");
-    fireEvent.click(screen.getByRole("button", { name: "原文から分ける" }));
-    expect((screen.getByLabelText(/^市区町村/) as HTMLInputElement).value).toBe("東京都港区");
-    expect((screen.getByLabelText(/^地番/) as HTMLInputElement).value).toBe("");
-    const notes = container.querySelector(".property-location-notes")!.textContent;
-    expect(notes).toContain("原文から自動で分けた案です");
-    expect(notes).toContain("住居表示");
-    expect(notes).toContain("サンプル101");
+    typeIn("中分類", "不動産");
+    typeIn("県", "東京都");
+    typeIn(/^市区町村/, "港区");
+    typeIn("大字", town);
+    typeIn("小字・丁目", aza);
+    typeIn("番地", "1");
+    expect(container.textContent).toContain(`一覧・印刷での表示：東京都港区${town}${aza}1番`);
   });
   it.each(["LAND_ROADSIDE", "LAND_MULTIPLIER", "BUILDING"])("%sの評価方式・単価または倍率・調整率を同じ行にまとめる", (method) => {
     const { container, form, submitted } = renderModal();

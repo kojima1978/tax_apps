@@ -123,3 +123,8 @@ describe("バックアップの復元：系統キー", () => {
     expect(() => restoredPosition({ lineageKey: "壊れた値" })).toThrow();
   });
 });
+
+it("旧住所のバックアップも復元時に5項目へ移行し、原文を再保存しない", () => {
+  const saved = positionData(restoredPosition({ category: "HOME_REAL_ESTATE", assetDetails: { propertyType: "LAND", propertyAddress: "東京都港区大字テスト字サンプル1番2", propertyPlan: "KEEP" } }));
+  expect(saved.assetDetails).toEqual({ propertyType: "LAND", prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", townName: "大字テスト", aza: "字サンプル", lotNumber: "1番2", propertyPlan: "KEEP" });
+});

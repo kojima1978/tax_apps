@@ -60,6 +60,7 @@ const assetDetailsSchema = z.object({
   ),
   // 所在の構造。市区町村コード（municipalityCode）は受け取らず、名前から付け直す（normalizePropertyLocationFields）
   municipalityName: optionalDetailText,
+  prefectureName: optionalDetailText,
   townName: optionalDetailText,
   aza: optionalDetailText,
   lotNumber: optionalDetailText,

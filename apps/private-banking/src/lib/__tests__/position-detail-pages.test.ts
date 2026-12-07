@@ -30,14 +30,14 @@ describe("科目の切り替え（区分と科目の件数）", () => {
     expect(deposits.count).toBe(2);
     expect(deposits.pages.find((p) => p.key === "deposit")?.count).toBe(2);
     expect(nav.reduce((sum, group) => sum + group.pages.length, 0)).toBe(DETAIL_PAGES.length);
-    expect(nav.find((group) => group.label === "負債")?.count).toBe(0);
+    expect(nav.find((group) => group.label === "債務・葬儀費用等")?.count).toBe(0);
   });
   it("区分を押した先は明細のある最初の科目、全部0件なら区分の先頭", () => {
     const nav = detailNavigation([position("HOME_REAL_ESTATE", { assetDetails: { propertyType: "BUILDING" } })]);
     const property = nav.find((group) => group.pages.some((p) => p.key === "home-real-estate-building"))!;
     expect(property.pages[0].key).not.toBe("home-real-estate-building");
     expect(property.first.key).toBe("home-real-estate-building");
-    const liabilities = nav.find((group) => group.label === "負債")!;
+    const liabilities = nav.find((group) => group.label === "債務・葬儀費用等")!;
     expect(liabilities.first.key).toBe(liabilities.pages[0].key);
   });
 });

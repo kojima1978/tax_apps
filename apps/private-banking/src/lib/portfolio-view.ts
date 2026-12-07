@@ -32,7 +32,7 @@ export type AssetDetails = {
   insuranceType?: string; policyNumber?: string; insuredPerson?: string; beneficiary?: string; deathBenefit?: number;
   propertyType?: string; propertyAddress?: string; landCategory?: string; smallLotType?: string;
   /** 所在の構造（property-location.ts）。propertyAddress はその原文 */
-  municipalityCode?: string; municipalityName?: string; townName?: string; aza?: string; lotNumber?: string; houseNumber?: string;
+  municipalityCode?: string; prefectureName?: string; municipalityName?: string; townName?: string; aza?: string; lotNumber?: string; houseNumber?: string;
   propertyPlan?: string; propertyPlanNote?: string; propertyPlanTiming?: string;
   buildingType?: string; buildingStructure?: string; floorArea?: number;
   shareClass?: string; totalIssuedShares?: number; valuationApproach?: string;
@@ -361,8 +361,7 @@ export function middleClassification(position: Position): string {
   const group = assetGroupOf(position.category);
   if (group) return group;
   if (position.category === "GUARANTEE") return "個人保証";
-  if (otherLiabilityCategories.includes(position.category)) return "その他負債";
-  return "借入金";
+  return "債務・葬儀費用等";
 }
 
 export type PropertyType = "LAND" | "BUILDING";
@@ -438,7 +437,7 @@ export function valuationDetailLine(position: Position): string {
   return breakdown ? `${breakdown}（${area}）` : area;
 }
 
-const middleClassificationOrder = ["金融資産・保険資産", "不動産", "事業関連資産", "その他資産", "借入金", "その他負債", "個人保証"];
+const middleClassificationOrder = ["金融資産・保険資産", "不動産", "事業関連資産", "その他資産", "債務・葬儀費用等", "個人保証"];
 export const middleClassificationRank = new Map(middleClassificationOrder.map((classification, index) => [classification, index]));
 /** 中分類が同じ明細を並べるときの科目順。科目の選択肢と同じ並びを使う（預金・現金が先頭）。 */
 export const categoryRank = new Map([...assetCategories, ...liabilityCategories, "GUARANTEE"].map((category, index) => [category, index]));

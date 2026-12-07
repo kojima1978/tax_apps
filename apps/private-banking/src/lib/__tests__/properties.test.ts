@@ -162,13 +162,13 @@ describe("propertiesCsv", () => {
 
   it("所在は市区町村コード・市区町村・大字町名・字・地番・家屋番号・原文の列に分け、家屋番号は建物だけ出す", () => {
     const header = csv.split("\r\n")[0];
-    expect(header).toContain('"市区町村コード","市区町村","大字・町名","字","地番","家屋番号","所在・地番の原文"');
+    expect(header).toContain('"市区町村コード","県","市区町村","大字","小字・丁目","番地","家屋番号"');
     expect(header).not.toContain('"所在地"');
     const details = { municipalityName: "北海道余市郡余市町", municipalityCode: "01408", townName: "大字テスト", aza: "サンプル", lotNumber: "45番", houseNumber: "45番1", propertyAddress: "余市町大字テスト字サンプル45" };
     const land = propertiesCsv(propertyRows([{ position: position({ assetDetails: { propertyType: "LAND", ...details } }), owner: owner() }])).split("\r\n")[1];
-    expect(land).toContain('"01408","北海道余市郡余市町","大字テスト","サンプル","45番","","余市町大字テスト字サンプル45"');
+    expect(land).toContain('"01408","北海道","余市郡余市町","大字テスト","サンプル","45番",""');
     const building = propertiesCsv(propertyRows([{ position: position({ valuationFormula: "BUILDING", assetDetails: { propertyType: "BUILDING", ...details } }), owner: owner() }])).split("\r\n")[1];
-    expect(building).toContain('"45番","45番1","余市町大字テスト字サンプル45"');
+    expect(building).toContain('"45番","45番1"');
   });
 
   it("固定資産税評価額は列として書き出し、未入力は空欄にする", () => {

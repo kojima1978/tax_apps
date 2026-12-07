@@ -79,7 +79,7 @@ export function PropertyLocationAdoptModal({ onClose, onSaved }: {
     <header>
       <div>
         <h2 id="location-adopt-title" tabIndex={-1}>所在をまとめて分ける</h2>
-        <p id="location-adopt-description">所在・地番の原文しか持たない不動産（全年度）を、市区町村・大字町名・字・地番に分けて保存します。原文は残し、評価額などほかの項目は変えません。</p>
+        <p id="location-adopt-description">所在・地番の原文しか持たない不動産（全年度）を、県・市区町村・大字・小字・丁目・番地に分けて保存し、移行できた原文は削除します。評価額などほかの項目は変えません。</p>
       </div>
       <button type="button" className="icon-button" aria-label="閉じる" onClick={onClose} disabled={saving}><X /></button>
     </header>
@@ -95,14 +95,14 @@ export function PropertyLocationAdoptModal({ onClose, onSaved }: {
             <thead><tr>
               <th scope="col" className="location-adopt-check"><input ref={selectAllRef} type="checkbox" aria-label="分けられた明細をすべて選ぶ" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(adoptable.map((row) => row.positionId)))} disabled={saving} /></th>
               <th scope="col">顧客・年度</th><th scope="col">名称</th><th scope="col">所在・地番の原文</th>
-              <th scope="col">市区町村</th><th scope="col">大字・町名</th><th scope="col">字</th><th scope="col">地番</th>
+              <th scope="col">市区町村</th><th scope="col">大字</th><th scope="col">小字・丁目</th><th scope="col">番地</th>
             </tr></thead>
             <tbody>{adoptable.map((row) => <tr key={row.positionId} className={selected.has(row.positionId) ? "is-selected" : undefined}>
               <td className="location-adopt-check"><input type="checkbox" aria-label={`${row.name}（${clientText(row)}）を保存する`} checked={selected.has(row.positionId)} onChange={() => toggle(row.positionId)} disabled={saving} /></td>
               <td className="location-adopt-client">{clientText(row)}</td>
               <td><span className="category-tag">{row.categoryLabel}</span>{row.propertyTypeLabel}<br />{row.name}</td>
               <td className="location-adopt-source">{row.location.source}</td>
-              <td>{row.location.municipalityName}<small>{row.location.municipalityCode}</small></td>
+              <td>{row.location.prefectureName}{row.location.municipalityName}<small>{row.location.municipalityCode}</small></td>
               <td>{blank(row.location.townName)}</td>
               <td>{blank(row.location.aza)}</td>
               <td>{row.location.lotNumber}</td>

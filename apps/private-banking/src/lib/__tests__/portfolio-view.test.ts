@@ -110,10 +110,10 @@ describe("事業用不動産", () => {
 describe("その他負債（リース債務・未払金・預り敷金・保証金）", () => {
   const liability = (category: string, valueJpy: number) => ({ side: "LIABILITY", category, valueJpy, includedInNetWorth: true } as Position);
 
-  it("借入金とは別の中分類「その他負債」に入れる", () => {
-    expect(middleClassification(liability("LOAN_HOME", 1))).toBe("借入金");
+  it("負債の中分類は債務・葬儀費用等に統一する", () => {
+    expect(middleClassification(liability("LOAN_HOME", 1))).toBe("債務・葬儀費用等");
     for (const category of ["LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "DEPOSITS_RECEIVED"]) {
-      expect(middleClassification(liability(category, 1))).toBe("その他負債");
+      expect(middleClassification(liability(category, 1))).toBe("債務・葬儀費用等");
     }
   });
 

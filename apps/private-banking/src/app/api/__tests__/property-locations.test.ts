@@ -14,7 +14,7 @@ const position = (id: number, assetDetails: Record<string, unknown>, household =
   snapshot: { id: snapshotId, isCurrent: true, fiscalYear: 2026, household },
 });
 const ready = position(1, { propertyAddress: "東京都港区テスト一丁目123番4", propertyType: "LAND", landArea: 100 });
-const residential = position(2, { propertyAddress: "東京都港区テスト1-2-3", propertyType: "LAND" });
+const residential = position(2, { propertyAddress: "東京都港区テスト", propertyType: "LAND" });
 const structured = position(3, { propertyAddress: "港区テスト5番", municipalityName: "東京都港区", municipalityCode: "13103", lotNumber: "5番", propertyType: "LAND" });
 const otherClient = position(4, { propertyAddress: "北海道余市町大字テスト12番3", propertyType: "LAND" }, householdB, 9);
 
@@ -32,9 +32,9 @@ describe("GET 所在を分けていない不動産", () => {
     expect(rows.map((row: { positionId: number }) => row.positionId)).toEqual([4, 1, 2]);
     expect(rows[1]).toMatchObject({
       householdId: 3, snapshotId: 8, isCurrent: true, clientCode: "003", fiscalYear: 2026, name: "物件1", problems: [],
-      location: { municipalityCode: "13103", municipalityName: "東京都港区", townName: "テスト一丁目", lotNumber: "123番4", source: "東京都港区テスト一丁目123番4" },
+      location: { municipalityCode: "13103", prefectureName: "東京都", municipalityName: "港区", townName: "テスト", aza: "一丁目", lotNumber: "123番4", source: "東京都港区テスト一丁目123番4" },
     });
-    expect(rows[2].problems[0]).toContain("住居表示");
+    expect(rows[2].problems[0]).toContain("番地");
   });
 });
 
@@ -44,7 +44,7 @@ describe("POST 分けた案をまとめて保存", () => {
     expect(await response.json()).toEqual({ updated: [1, 4], skipped: [] });
     expect(prisma.position.update).toHaveBeenCalledWith({
       where: { id: 1 },
-      data: { assetDetails: { ...ready.assetDetails, municipalityName: "東京都港区", municipalityCode: "13103", townName: "テスト一丁目", lotNumber: "123番4" } },
+      data: { assetDetails: { propertyType: "LAND", landArea: 100, prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", townName: "テスト", aza: "一丁目", lotNumber: "123番4" } },
     });
     for (const [call] of vi.mocked(prisma.position.update).mock.calls) expect(Object.keys(call.data)).toEqual(["assetDetails"]);
     expect(prisma.snapshot.update).toHaveBeenCalledWith({ where: { id: 8 }, data: { updatedAt: expect.any(Date) } });
@@ -57,7 +57,7 @@ describe("POST 分けた案をまとめて保存", () => {
     const response = await post({ items: [
       { positionId: 1, source: "東京都港区テスト一丁目999番" },
       { positionId: 3, source: "港区テスト5番" },
-      { positionId: 2, source: "東京都港区テスト1-2-3" },
+      { positionId: 2, source: "東京都港区テスト" },
       { positionId: 99, source: "x" },
     ] });
     const result = await response.json();
@@ -65,7 +65,7 @@ describe("POST 分けた案をまとめて保存", () => {
     expect(result.skipped).toEqual([
       { positionId: 1, reason: "原文が変わっています。開き直して確かめてください。" },
       { positionId: 3, reason: "すでに所在を分けてあります。" },
-      { positionId: 2, reason: expect.stringContaining("住居表示") },
+      { positionId: 2, reason: expect.stringContaining("番地") },
       { positionId: 99, reason: "不動産の明細が見つかりません。" },
     ]);
     expect(prisma.position.update).not.toHaveBeenCalled();

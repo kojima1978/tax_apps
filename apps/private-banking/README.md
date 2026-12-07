@@ -141,3 +141,7 @@ Next の dev サーバはスキャンに失敗したディレクトリ配下の�
   既定の `test` では飛ばされる。顧客データの入った DB に対して叩くときはその前提で
 - `npm run test:staff-integration` は担当者コード・履歴・JSON全体復元の検証用。全体復元を含むため、
   `DATABASE_URL` のDB名が `pb_staff_verification` の検証専用DBでのみ実行する。既定の `test` では飛ばされる。
+
+### 旧住所の移行（2026-12）
+
+通常の更新時の `prisma migrate deploy` で `20261207000000_structured_property_locations` を実行し、旧原文を県・市区町村・大字・小字・丁目・番地へ移します。移行できた明細から `assetDetails.propertyAddress` キーを削除し、非空の既存入力値・金額・方針を保全します。解析不能な原文は残します。旧JSONの復元でも住所を正規化します。各稼働環境は更新前にバックアップを取り、更新後に不動産の住所を確認してください。DB全体やテーブルの削除は不要です。

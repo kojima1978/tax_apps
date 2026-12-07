@@ -217,7 +217,7 @@ describe("positionInputSchema", () => {
       assetDetails: { propertyType: "LAND", municipalityName: "港区", townName: "テスト一丁目", aza: "", lotNumber: "1-2" },
     });
     expect(structured.success).toBe(true);
-    expect(structured.data?.assetDetails).toEqual({ propertyType: "LAND", municipalityName: "東京都港区", municipalityCode: "13103", townName: "テスト一丁目", lotNumber: "1番2" });
+    expect(structured.data?.assetDetails).toEqual({ propertyType: "LAND", prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", townName: "テスト", aza: "一丁目", lotNumber: "1番2" });
     const noLot = positionInputSchema.safeParse({ ...landRoadsideInput, assetDetails: { propertyType: "LAND", municipalityName: "東京都港区" } });
     expect(noLot.success).toBe(false);
   });

@@ -6,9 +6,9 @@ import { normalizePropertyPlan, propertyPlanLabel } from "@/lib/property-plan";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { List, Plus, Save, Scale, Search, Table2, UsersRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { CommaNumberInput } from "@/components/form-fields";
-import { type Position, type PositionSection, type Snapshot, positionSection, propertyTypeOf, deemedConfig, deemedAllocations, deemedBenefitJpy, hasDeemedBenefit, splitBenefit, categoryLabels, fractionTotal, ownershipFraction, smallLotTypeOptions, loanCategories } from "@/lib/portfolio-view";
+import { type Position, type PositionSection, type Snapshot, positionSection, middleClassification, propertyTypeOf, deemedConfig, deemedAllocations, deemedBenefitJpy, hasDeemedBenefit, splitBenefit, categoryLabels, fractionTotal, ownershipFraction, smallLotTypeOptions, loanCategories } from "@/lib/portfolio-view";
 import { comparePositionClassification } from "@/lib/position-order";
 import { type FamilyMember } from "@/lib/family";
 import { matchesSearchTerms, searchTerms } from "@/lib/clients";
@@ -23,6 +23,18 @@ import { type CarriedOverPositions } from "@/lib/position-trend";
 type AllocationPayload = { positionId: number; amounts: Array<{ familyMemberId: number; amountJpy: number }> };
 type AllocationSummary = { amountJpy: number };
 type AllocationFocusTarget = { positionId: number; familyMemberId?: number };
+
+const sectionMeta: Record<PositionSection, { label: string; order: number }> = {
+  ASSET: { label: "資産の部", order: 0 },
+  LIABILITY: { label: "負債の部", order: 1 },
+  CONTINGENT: { label: "偶発債務（B/S外）", order: 2 },
+};
+
+function PositionSectionHeading({ rows, index, familyCount }: { rows: Position[]; index: number; familyCount: number }) {
+  const section = positionSection(rows[index]);
+  if (index > 0 && positionSection(rows[index - 1]) === section) return null;
+  return <tbody className="position-summary-section-heading"><tr><th colSpan={familyCount + 6} scope="rowgroup"><span>{sectionMeta[section].label}</span></th><td className="position-summary-action-column" aria-hidden="true" /></tr></tbody>;
+}
 
 const summaryExcludedLabels = new Set(["科目", "土地・建物", "取得者", "負担者", "負担予定者", "所在地・金融機関等", "保管・所在場所", "受取人・取り分"]);
 
@@ -364,17 +376,17 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
       <div className="allocation-toolbar-actions"><button type="button" className="button secondary" onClick={applyLegalShares} disabled={saving || !legalSharesValid || allEditablePositions.length === 0} aria-describedby={legalShareError ? "legal-share-error" : undefined}><Scale />全明細を法定相続分で割り振る</button><button type="button" className="button primary" onClick={() => void save()} disabled={saving || dirtyIds.length === 0 || invalidRows.length > 0}><Save />割り振りを保存</button></div>
     </div>
     <ScrollRegion className="position-summary-scroll allocation-inline-scroll" label="資産・負債の割り振り編集"><table className="position-summary-table allocation-inline-table" aria-label="財産の割り振り入力">
-      <thead><tr><th className="number position-summary-sticky-number">No.</th><th className="center position-summary-sticky-section">区分</th><th className="position-summary-sticky-subject">科目・名称</th><th>所在地・金融機関等／参考情報</th><th className="number position-summary-sticky-money"><MoneyColumnHeading /></th>{familyMembers.map((member) => <th key={member.id} className="number position-summary-heir">{member.name}<span className="position-summary-heading-sub">取得・負担</span></th>)}<th className="number position-summary-unallocated">未割当</th><th>操作</th></tr></thead>
+      <thead><tr><th className="number position-summary-sticky-number">No.</th><th className="center position-summary-sticky-section">中分類</th><th className="position-summary-sticky-subject">科目・名称</th><th>所在地・金融機関等／参考情報</th><th className="number position-summary-sticky-money"><MoneyColumnHeading /></th>{familyMembers.map((member) => <th key={member.id} className="number position-summary-heir">{member.name}<span className="position-summary-heading-sub">取得・負担</span></th>)}<th className="number position-summary-unallocated">未割当</th><th>操作</th></tr></thead>
       {rows.map((position, index) => {
         const readOnly = ["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category);
         const total = rowTotal(position.id);
         const remaining = position.valueJpy - total;
         const burden = taxBurden(position);
         const benefitAllocations = allocationSummaries(position, familyMembers);
-        return <tbody key={position.id} className={`position-summary-group ${remaining < 0 ? "allocation-row-error" : ""}`}>
+        return <Fragment key={position.id}><PositionSectionHeading rows={rows} index={index} familyCount={familyMembers.length} /><tbody className={`position-summary-group ${remaining < 0 ? "allocation-row-error" : ""}`}>
           <tr className="position-summary-primary-row">
             <td rowSpan={2} className="number position-summary-sticky-number" aria-label={`一覧番号 ${index + 1}`}>{index + 1}</td>
-            <td rowSpan={2} className="center position-summary-sticky-section"><span className={`position-section-badge section-${positionSection(position)}`}>{positionSection(position) === "ASSET" ? "資産" : positionSection(position) === "LIABILITY" ? "負債" : "B/S外"}</span></td>
+            <td rowSpan={2} className="center position-summary-sticky-section"><span className={`position-section-badge section-${positionSection(position)}`}>{middleClassification(position)}</span></td>
             <th scope="rowgroup" className="position-summary-sticky-subject"><Link href={detailHref(position)} className="position-summary-name"><span className="position-summary-caption">{positionCaption(position)}</span><strong>{position.name || "名称未登録"}</strong></Link></th>
             <td className="position-summary-info" title={positionKeyInfo(position)}>{positionKeyInfo(position)}</td>
             <td rowSpan={2} className="number position-summary-sticky-money"><PositionMoneyLines position={position} burden={burden} /></td>
@@ -391,7 +403,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             {familyMembers.map((member) => <td key={member.id} className="number position-summary-person-share">{readOnly ? null : <div className="allocation-quick-actions"><button type="button" className="allocation-full-button" onClick={() => assignFullAmount(position, member.id)} disabled={saving} aria-label={`${position.name}の全額を${member.name}へ割り振る`}>全額</button><button type="button" className="allocation-full-button" onClick={() => assignRemaining(position, member.id)} disabled={saving || remaining <= 0} aria-label={`${position.name}の残額すべてを${member.name}へ割り振る`}>残額すべて</button></div>}</td>)}
             <td className="number position-summary-unallocated" />
           </tr>
-        </tbody>;
+        </tbody></Fragment>;
       })}
     </table></ScrollRegion>
     {invalidRows.length > 0 ? <p className="allocation-save-warning" role="alert">{invalidRows.length}件の割当合計が評価額と一致していません。</p> : <p className="allocation-save-status" aria-live="polite">{bulkNotice || (dirtyIds.length > 0 ? `${dirtyIds.length}件を変更中` : "保存済み")}</p>}
@@ -422,8 +434,8 @@ export function PositionListView({ snapshot, detailHref, taxBurden, carriedOver,
   }
   const rows = useMemo(() => {
     const terms = searchTerms(query);
-    const filtered = snapshot.positions.filter((p) => (section === "all" || positionSection(p) === section) && (category === "all" || p.category === category) && (!carryoverOnly || carriedOver!.ids.has(p.id)) && matchesSearchTerms([p.name, positionKeyInfo(p), positionAllocationLabel(p), positionCaption(p), p.institution, p.assetDetails?.propertyAddress ?? "", p.note], terms));
-    return filtered.sort((a, b) => sort === "value-desc" ? primaryAmount(b).valueJpy - primaryAmount(a).valueJpy || a.id - b.id : sort === "value-asc" ? primaryAmount(a).valueJpy - primaryAmount(b).valueJpy || a.id - b.id : sort === "registered" ? a.id - b.id : comparePositionClassification(a, b));
+    const filtered = snapshot.positions.filter((p) => (section === "all" || positionSection(p) === section) && (category === "all" || p.category === category) && (!carryoverOnly || carriedOver!.ids.has(p.id)) && matchesSearchTerms([p.name, middleClassification(p), positionKeyInfo(p), positionAllocationLabel(p), positionCaption(p), p.institution, p.assetDetails?.propertyAddress ?? "", p.note], terms));
+    return filtered.sort((a, b) => sectionMeta[positionSection(a)].order - sectionMeta[positionSection(b)].order || (sort === "value-desc" ? primaryAmount(b).valueJpy - primaryAmount(a).valueJpy || a.id - b.id : sort === "value-asc" ? primaryAmount(a).valueJpy - primaryAmount(b).valueJpy || a.id - b.id : sort === "registered" ? a.id - b.id : comparePositionClassification(a, b)));
   }, [snapshot.positions, query, section, category, sort, carryoverOnly, carriedOver]);
   const categories = [...new Set(snapshot.positions.map((p) => p.category))];
   const allocationTotals = useMemo(() => listAllocationTotals(snapshot.positions, familyMembers), [snapshot.positions, familyMembers]);
@@ -450,14 +462,14 @@ export function PositionListView({ snapshot, detailHref, taxBurden, carriedOver,
       <label className="position-list-search"><span>検索</span><div><Search /><input type="search" aria-label="資産・負債を検索" value={query} onChange={(e) => change("q", e.target.value)} placeholder="名称・所在地・金融機関・受取人" /></div></label>
       <label>区分<select value={section} onChange={(e) => change("listSection", e.target.value)}><option value="all">すべて</option><option value="ASSET">資産</option><option value="LIABILITY">負債</option><option value="CONTINGENT">偶発債務（B/S外）</option></select></label>
       <label>科目<select value={category} onChange={(e) => change("listCategory", e.target.value)}><option value="all">すべて</option>{categories.map((c) => <option key={c} value={c}>{categoryLabels[c] ?? c}</option>)}</select></label>
-      <label>表示順<select value={sort} onChange={(e) => change("listSort", e.target.value)}><option value="classification">区分・科目順</option><option value="value-desc">評価額・給付額の大きい順</option><option value="value-asc">評価額・給付額の小さい順</option><option value="registered">登録順</option></select></label>
+      <label>表示順<select value={sort} onChange={(e) => change("listSort", e.target.value)}><option value="classification">区分・中分類・科目順</option><option value="value-desc">区分内で金額の大きい順</option><option value="value-asc">区分内で金額の小さい順</option><option value="registered">区分内で登録順</option></select></label>
       {carryoverCount > 0 ? <label className="position-list-carryover" title={`${carriedOver!.previous!.fiscalYear}年度と金額が同じ明細だけを表示します`}><input type="checkbox" checked={carryoverOnly} onChange={(e) => change("carryover", e.target.checked ? "1" : "")} />前年のままだけ（{carryoverCount}件）</label> : null}
     </div>
     <p className="position-result-count" aria-live="polite">{rows.length}件（全{snapshot.positions.length}件中）{carryoverCount > 0 ? `・前年のまま${carryoverCount}件` : ""}</p>
     <section className="panel position-summary-panel">
       <div className={allocationMode ? "" : "allocation-editor-hidden"}><AllocationMatrix key={`${snapshot.id}-${familyMembers.map((member) => member.id).join("-")}`} rows={rows} allPositions={snapshot.positions} familyMembers={familyMembers} saving={saving} onSave={onSaveAllocations} taxBurden={taxBurden} detailHref={href} focusTarget={allocationFocusTarget} /></div>
       <div className={allocationMode ? "allocation-view-hidden" : ""}><ScrollRegion className="position-summary-scroll" label="資産・負債一覧"><table className="position-summary-table" aria-label="資産・負債一覧" data-print-size={positionPrintSize(familyMembers.length)}>
-      <thead><tr><th className="number position-summary-sticky-number">No.</th><th className="center position-summary-sticky-section">区分</th><th className="position-summary-sticky-subject">科目・名称</th><th>所在地・金融機関等／参考情報</th><th className="number position-summary-sticky-money"><MoneyColumnHeading /></th>{familyMembers.map((member) => <th key={member.id} className="number position-summary-heir">{member.name}<span className="position-summary-heading-sub">取得・負担／相続税額</span></th>)}<th className="number position-summary-unallocated">未割当</th><th className="position-summary-action-column"><span className="sr-only">詳細</span></th></tr></thead>
+      <thead><tr><th className="number position-summary-sticky-number">No.</th><th className="center position-summary-sticky-section">中分類</th><th className="position-summary-sticky-subject">科目・名称</th><th>所在地・金融機関等／参考情報</th><th className="number position-summary-sticky-money"><MoneyColumnHeading /></th>{familyMembers.map((member) => <th key={member.id} className="number position-summary-heir">{member.name}<span className="position-summary-heading-sub">取得・負担／相続税額</span></th>)}<th className="number position-summary-unallocated">未割当</th><th className="position-summary-action-column"><span className="sr-only">詳細</span></th></tr></thead>
       {rows.map((p, index) => {
         const burden = taxBurden(p);
         const config = deemedConfig(p);
@@ -468,12 +480,12 @@ export function PositionListView({ snapshot, detailHref, taxBurden, carriedOver,
         const allocatedTaxes = allocationTaxSummaries(burden, comparisonTotal, allocations);
         const allocationReadOnly = ["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(p.category);
         const targetHref = href(p);
-        return <tbody key={p.id} className="position-summary-group">
+        return <Fragment key={p.id}><PositionSectionHeading rows={rows} index={index} familyCount={familyMembers.length} /><tbody className="position-summary-group">
           <tr className="position-summary-primary-row">
             <td rowSpan={2} data-label="No." className={`number position-summary-sticky-number ${allocationReadOnly ? "position-summary-detail-target" : "position-summary-allocation-target"}`} aria-label={`一覧番号 ${index + 1}`}>{allocationReadOnly
               ? <Link href={targetHref} className="position-summary-cell-link" aria-label={`${p.name}の詳細を開く`}>{index + 1}</Link>
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の割り振りを編集`}>{index + 1}</button>}</td>
-            <td rowSpan={2} data-label="区分" className="center position-summary-sticky-section position-summary-detail-target"><Link href={targetHref} className="position-summary-cell-link" aria-label={`${p.name}の詳細を開く`}><span className={`position-section-badge section-${positionSection(p)}`}>{positionSection(p) === "ASSET" ? "資産" : positionSection(p) === "LIABILITY" ? "負債" : "B/S外"}</span></Link></td>
+            <td rowSpan={2} data-label="中分類" className="center position-summary-sticky-section position-summary-detail-target"><Link href={targetHref} className="position-summary-cell-link" aria-label={`${p.name}の詳細を開く`}><span className={`position-section-badge section-${positionSection(p)}`}>{middleClassification(p)}</span></Link></td>
             <th scope="rowgroup" className="position-summary-sticky-subject position-summary-detail-target"><Link href={targetHref} className="position-summary-name"><span className="position-summary-caption">{positionCaption(p)}</span><span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span></Link></th>
             <td className="position-summary-info position-summary-detail-target" title={positionKeyInfo(p)}><Link href={targetHref} className="position-summary-cell-link" aria-label={`${p.name}の詳細を開く`}>{positionKeyInfo(p)} <PropertyPlanBadge position={p} /></Link></td>
             <td className="number position-summary-sticky-money position-summary-value-amount position-summary-detail-target" aria-label={`${primaryAmount(p).label} ${primaryAmountText(p)}`}><Link href={targetHref} className="position-summary-cell-link" aria-label={`${p.name}の詳細を開く`}><strong>{primaryAmountText(p)}</strong></Link></td>
@@ -504,7 +516,7 @@ export function PositionListView({ snapshot, detailHref, taxBurden, carriedOver,
               ? <Link href={targetHref} className="position-summary-cell-link" aria-label={`${p.name}の受取人情報を開く`}><strong>{allocatedTaxes.unallocatedTax ? triangleYen(allocatedTaxes.unallocatedTax) : "—"}</strong></Link>
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の未割当相続税額を編集`}><strong>{allocatedTaxes.unallocatedTax ? triangleYen(allocatedTaxes.unallocatedTax) : "—"}</strong></button>}</td>
           </tr>
-        </tbody>;
+        </tbody></Fragment>;
       })}
       <tfoot className="position-summary-totals">
         <tr>

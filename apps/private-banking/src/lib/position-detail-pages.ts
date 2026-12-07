@@ -13,7 +13,7 @@ export const matchesDetailPage = (p: Position, page: DetailPage) => positionSect
 export function detailPageFor(p: Position) { return DETAIL_PAGES.find((page) => matchesDetailPage(p, page)); }
 
 /** 科目別ページの区分（資産は中分類、負債と保証はそれぞれ1つ）。select の optgroup と区分のチップが同じものを使う。 */
-export const detailPageGroup = (page: DetailPage) => page.section === "ASSET" ? assetGroupOf(page.category) ?? "その他資産" : page.section === "LIABILITY" ? "負債" : "偶発債務";
+export const detailPageGroup = (page: DetailPage) => page.section === "ASSET" ? assetGroupOf(page.category) ?? "その他資産" : page.section === "LIABILITY" ? "債務・葬儀費用等" : "偶発債務";
 export type DetailNavPage = DetailPage & { count: number };
 export type DetailNavGroup = { label: string; count: number; pages: DetailNavPage[]; first: DetailNavPage };
 /**

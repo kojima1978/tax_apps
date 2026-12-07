@@ -5,7 +5,7 @@ export const DETAIL_GROUPS = [
   { key: "deposits", label: "預金・現金" }, { key: "securities", label: "有価証券" },
   { key: "insurance", label: "保険・退職金" }, { key: "property", label: "不動産" },
   { key: "business", label: "事業関連資産" }, { key: "other", label: "その他資産" },
-  { key: "liabilities", label: "負債" }, { key: "contingent", label: "偶発債務" },
+  { key: "liabilities", label: "債務・葬儀費用等" }, { key: "contingent", label: "偶発債務" },
 ] as const;
 export function detailGroup(position: Position) {
   const section = positionSection(position);

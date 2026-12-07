@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { calculatedOriginalAmount, calculatedOwnershipShare, liquidityForCategory, normalizedValuationMethod, positionInputErrorMessage, positionInputSchema } from "@/lib/position-input";
 import { writeActivityLog } from "@/lib/activity-log";
 import { z } from "zod";
-import { propertyPlanLabel, propertyPlanValues } from "@/lib/property-plan";
+import { preservePropertyPlan, propertyPlanLabel, propertyPlanValues } from "@/lib/property-plan";
 import { realEstateCategories } from "@/lib/portfolio-view";
 
 const propertyPlanPatchSchema = z.object({ snapshotId: z.number().int().positive(), propertyPlan: z.enum(propertyPlanValues) }).strict();
@@ -77,7 +77,8 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
       where: { id: position.id },
       data: {
         ...positionData,
-          assetDetails: storedBenefitDetails(positionData.assetDetails),
+        // 方針は専用ページの PATCH で変更する。明細の編集では既存の設定を保つ。
+        assetDetails: storedBenefitDetails(preservePropertyPlan(positionData.assetDetails, position.assetDetails)),
         ownershipShare: calculatedOwnershipShare(data),
         valuationMethod: normalizedValuationMethod(data),
         liquidity: liquidityForCategory(data.category),

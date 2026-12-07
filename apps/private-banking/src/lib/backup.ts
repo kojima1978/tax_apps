@@ -1,5 +1,7 @@
 import { exportBenefitReferences, importBenefitReferences, invalidBenefitMember, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
 import type { AssetDetails } from "@/lib/portfolio-view";
+import { realEstateCategories } from "@/lib/portfolio-view";
+import { normalizePropertyLocationFields } from "@/lib/municipality";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { ActivityLog, FamilyMember, Household, Position, PositionAllocation, Snapshot } from "@prisma/client";
@@ -542,7 +544,7 @@ export function positionData(row: PositionFields) {
     ownershipShare: toDecimalOrNull(row.ownershipShare),
     ownershipNumerator: row.ownershipNumerator ?? null,
     ownershipDenominator: row.ownershipDenominator ?? null,
-    assetDetails: toJson(row.assetDetails),
+    assetDetails: toJson(row.assetDetails && (realEstateCategories as readonly string[]).includes(row.category) ? normalizePropertyLocationFields(row.assetDetails as Record<string, unknown>) : row.assetDetails),
     note: row.note,
     sortOrder: row.sortOrder,
   };

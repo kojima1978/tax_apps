@@ -8,16 +8,17 @@
  */
 
 /** 所在を構造で持つキー。原文（propertyAddress）とは別に、どれか1つでもあれば「構造あり」とみなす。 */
-export const propertyLocationKeys = ["municipalityName", "townName", "aza", "lotNumber", "houseNumber"] as const;
+export const propertyLocationKeys = ["prefectureName", "municipalityName", "townName", "aza", "lotNumber", "houseNumber"] as const;
 
 export type PropertyLocation = {
+  prefectureName: string;
   /** 全国地方公共団体コードの上5桁（検査数字なし）。市区町村名から自動で付ける。表に無い名前なら空 */
   municipalityCode: string;
-  /** 都道府県から書いた市区町村名（例: 東京都港区）。表に無い名前は入力のまま */
+  /** 県を除いた市区町村名（例: 港区）。表に無い名前は入力のまま */
   municipalityName: string;
   /** 大字・町名。元資料の表記のまま（「大字」「丁目」も含めて） */
   townName: string;
-  /** 字。先頭の「字」は付けずに持つ。記載が無ければ空 */
+  /** 小字・丁目。「字」を含め入力どおりに持つ */
   aza: string;
   /** 地番（例: 123番4）。数字だけ・ハイフンは保存時に「番」へ揃える */
   lotNumber: string;
@@ -31,17 +32,29 @@ type LocationDetails = Partial<Record<(typeof propertyLocationKeys)[number] | "m
 
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
+export function splitPrefectureName(name: string) {
+  const match = /^(北海道|東京都|大阪府|京都府|.{2,3}県)(.*)$/.exec(name.trim());
+  return match ? { prefectureName: match[1], municipalityName: match[2] } : { prefectureName: "", municipalityName: name.trim() };
+}
+
+export function splitChome(townName: string, aza: string) {
+  const match = /^(.*?)([0-9０-９一二三四五六七八九十百]+丁目)$/.exec(townName);
+  return match && !aza ? { townName: match[1], aza: match[2] } : { townName, aza };
+}
+
 /** 構造の欄を1つでも保存しているか。保存していない古い明細は原文だけを使う。 */
 export const hasStoredPropertyLocation = (details: LocationDetails | null | undefined) =>
   propertyLocationKeys.some((key) => text(details?.[key]) !== "");
 
 /** 保存されている所在（構造の欄が空でも原文は返す）。 */
 export function storedPropertyLocation(details: LocationDetails | null | undefined): PropertyLocation {
+  const split = splitPrefectureName(text(details?.municipalityName));
+  const area = text(details?.prefectureName) ? { townName: text(details?.townName), aza: text(details?.aza) } : splitChome(text(details?.townName), text(details?.aza));
   return {
+    prefectureName: text(details?.prefectureName) || split.prefectureName,
     municipalityCode: text(details?.municipalityCode),
-    municipalityName: text(details?.municipalityName),
-    townName: text(details?.townName),
-    aza: text(details?.aza),
+    municipalityName: split.municipalityName,
+    ...area,
     lotNumber: text(details?.lotNumber),
     houseNumber: text(details?.houseNumber),
     source: text(details?.propertyAddress),
@@ -68,15 +81,15 @@ export function normalizeLotNumber(value: string) {
   return normalized;
 }
 
-/** 字は先頭の「字」を付けずに持つ（表示で付け直す）。「大字」は字ではないので外さない。 */
-export const normalizeAza = (value: string) => value.trim().replace(/^字(?=.)/, "");
+/** 小字・丁目は接頭辞を付け外しせず、入力どおりに持つ。 */
+export const normalizeAza = (value: string) => value.trim();
 
 /** 構造から組んだ所在の文。市区町村と地番がそろっていないときは null（原文を使わせる）。 */
 export function composedPropertyLocation(location: PropertyLocation) {
   if (!location.municipalityName || !location.lotNumber) return null;
-  const aza = location.aza ? `字${location.aza}` : "";
+  const aza = location.aza;
   const house = location.houseNumber ? `　家屋番号 ${location.houseNumber}` : "";
-  return `${location.municipalityName}${location.townName}${aza}${location.lotNumber}${house}`;
+  return `${location.prefectureName}${location.municipalityName}${location.townName}${aza}${location.lotNumber}${house}`;
 }
 
 /**

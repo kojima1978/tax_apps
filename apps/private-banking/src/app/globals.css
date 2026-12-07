@@ -1898,11 +1898,13 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-table thead th > .position-summary-heading-main { margin-top: 0; color: inherit; font-size: inherit; font-weight: inherit; }
 .position-summary-table .position-summary-action-column { min-width: 60px; width: 60px; }
 .position-summary-table tbody { cursor: default; }
+.position-summary-section-heading th { padding: 8px 11px; color: var(--navy-950); background: var(--rpt-fill, #eef0f4); border-block: 1px solid var(--line); text-align: left; }
+.position-summary-section-heading th > span { position: sticky; left: 10px; }
 .position-summary-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .position-summary-table .position-summary-sticky-number { position: sticky; left: 0; z-index: 2; min-width: 44px; width: 44px; max-width: 44px; background: #fff; text-align: right; font-variant-numeric: tabular-nums; }
-.position-summary-table .position-summary-sticky-section { position: sticky; left: 44px; z-index: 2; min-width: 72px; width: 72px; background: #fff; }
-.position-summary-table .position-summary-sticky-subject { position: sticky; left: 116px; z-index: 2; min-width: 230px; width: 230px; max-width: 230px; background: #fff; }
-.position-summary-table .position-summary-sticky-money { position: sticky; left: 346px; z-index: 2; min-width: 150px; width: 150px; background: #fff; box-shadow: 1px 0 0 var(--line); }
+.position-summary-table .position-summary-sticky-section { position: sticky; left: 44px; z-index: 2; min-width: 144px; width: 144px; background: #fff; }
+.position-summary-table .position-summary-sticky-subject { position: sticky; left: 188px; z-index: 2; min-width: 230px; width: 230px; max-width: 230px; background: #fff; }
+.position-summary-table .position-summary-sticky-money { position: sticky; left: 418px; z-index: 2; min-width: 150px; width: 150px; background: #fff; box-shadow: 1px 0 0 var(--line); }
 .position-summary-table thead .position-summary-sticky-number, .position-summary-table thead .position-summary-sticky-section, .position-summary-table thead .position-summary-sticky-subject, .position-summary-table thead .position-summary-sticky-money { z-index: 4; background: #e7ebf0; }
 .position-summary-table .position-summary-info { min-width: 210px; max-width: 250px; }
 .position-summary-table .position-summary-heir { min-width: 140px; width: 140px; }
@@ -2021,7 +2023,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
      見出しだけを前ページへ残して表全体が次ページへ送られる。 */
   .panel.position-summary-panel { overflow: visible; border: 0; break-inside: auto; page-break-inside: auto; }
 }
-.position-section-badge { padding: 3px 7px; border-radius: 4px; font-size: var(--font-note); font-weight: 700; color: #16655d; background: #dcfcf9; }
+.position-section-badge { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; box-sizing: border-box; padding: 3px 7px; border-radius: 4px; font-size: var(--font-note); font-weight: 700; color: #16655d; background: #dcfcf9; }
 .position-section-badge.section-LIABILITY { color: #9a3412; background: #ffedd5; }
 .position-section-badge.section-CONTINGENT { color: #475569; background: #e2e8f0; }
 .position-list-note { color: var(--slate-600); font-size: var(--font-note); line-height: 1.7; }
@@ -2159,6 +2161,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-summary-scroll { overflow: visible; }
   .position-summary-table { min-width: 0; width: 100%; table-layout: fixed; border-collapse: collapse; }
   .position-summary-table thead { display: table-header-group; }
+  .position-summary-section-heading { break-after: avoid; page-break-after: avoid; }
+  .position-summary-section-heading th > span { position: static; }
+  .position-summary-table .position-section-badge { font-size: inherit; padding: 0; background: transparent; }
   .position-summary-table tfoot { display: table-row-group; }
   .position-summary-table td, .position-summary-table th { min-width: 0 !important; width: auto !important; max-width: none !important; padding: 1.2mm 1mm; font-size: 7px; white-space: normal; }
   .position-summary-table thead th { border-top: 1px solid var(--line); }

@@ -438,7 +438,9 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
     const onSubmit = renderModal();
     selectEntryType("BUILDING");
     typeIn(1, "用途", "自宅家屋");
-    typeIn(1, "所在・地番の原文", "東京都港区1-2-3");
+    typeIn(1, "県", "東京都");
+    typeIn(1, "市区町村", "港区");
+    typeIn(1, "番地", "1-2-3");
     typeIn(1, "床面積（㎡）", "120.5");
     typeIn(1, "固定資産税評価額（円）", "8,000,000");
     save();
@@ -450,15 +452,16 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
     const onSubmit = renderModal();
     selectEntryType("BUILDING");
     typeIn(1, "用途", "貸家");
-    typeIn(1, "市区町村", "東京都港区");
-    typeIn(1, "大字・町名", "テスト一丁目");
-    typeIn(1, "地番", "12-3");
+    typeIn(1, "県", "東京都");
+    typeIn(1, "市区町村", "港区");
+    typeIn(1, "大字", "テスト一丁目");
+    typeIn(1, "番地", "12-3");
     typeIn(1, "家屋番号", "12番3");
     typeIn(1, "固定資産税評価額（円）", "3,000,000");
     expect(cell(1, "市区町村").title).toContain("13103");
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ propertyType: "BUILDING", propertyAddress: "", municipalityName: "東京都港区", townName: "テスト一丁目", lotNumber: "12-3", houseNumber: "12番3" });
+    expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ propertyType: "BUILDING", prefectureName: "東京都", municipalityName: "港区", townName: "テスト一丁目", lotNumber: "12-3", houseNumber: "12番3" });
     expect(savedPayloads(onSubmit)[0].data.assetDetails).not.toHaveProperty("aza");
   });
 
@@ -470,10 +473,12 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
       assetDetails: { propertyType: "LAND", propertyAddress: "東京都港区テスト一丁目5番6", landCategory: "RESIDENTIAL" },
     })]);
     selectEntryType("LAND");
-    expect(cell(1, "市区町村").value).toBe("東京都港区");
-    expect(cell(1, "大字・町名").value).toBe("テスト一丁目");
-    expect(cell(1, "地番").value).toBe("5番6");
-    expect(cell(1, "所在・地番の原文").value).toBe("東京都港区テスト一丁目5番6");
+    expect(cell(1, "県").value).toBe("東京都");
+    expect(cell(1, "市区町村").value).toBe("港区");
+    expect(cell(1, "大字").value).toBe("テスト");
+    expect(cell(1, "小字・丁目").value).toBe("一丁目");
+    expect(cell(1, "番地").value).toBe("5番6");
+    expect(screen.queryByLabelText("1行目 所在・地番の原文")).toBeNull();
     expect(screen.getByText(/所在地を原文から自動で分けた案の行が1件あります/)).toBeTruthy();
   });
 
@@ -481,7 +486,9 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
     const onSubmit = renderModal();
     selectEntryType("BUILDING");
     typeIn(1, "用途", "倉庫");
-    typeIn(1, "所在・地番の原文", "東京都港区1-2-4");
+    typeIn(1, "県", "東京都");
+    typeIn(1, "市区町村", "港区");
+    typeIn(1, "番地", "1-2-4");
     typeIn(1, "固定資産税評価額（円）", "3,000,000");
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -525,14 +532,14 @@ describe("BulkPositionModal（表に列の無い項目）", () => {
       id: 8, category: "HOME_REAL_ESTATE", name: "自宅土地", valuationFormula: "LAND_ROADSIDE",
       landArea: 180, roadsideValue: 600_000, adjustmentRate: 1, ownershipNumerator: 1, ownershipDenominator: 1,
       originalAmount: 108_000_000, valueJpy: 108_000_000,
-      assetDetails: { propertyType: "LAND", propertyAddress: "A市B町1-1", landCategory: "RESIDENTIAL", smallLotType: "SPECIFIC_RESIDENTIAL", propertyPlan: "KEEP", propertyPlanNote: "家族で保有", propertyPlanTiming: "相続後" },
+      assetDetails: { propertyType: "LAND", prefectureName: "東京都", municipalityName: "港区", townName: "テスト", lotNumber: "1番1", landCategory: "RESIDENTIAL", smallLotType: "SPECIFIC_RESIDENTIAL", propertyPlan: "KEEP", propertyPlanNote: "家族で保有", propertyPlanTiming: "相続後" },
     })]);
     selectEntryType("LAND");
     fireEvent.change(cell(1, "地目"), { target: { value: "MISCELLANEOUS" } });
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toEqual({
-      propertyType: "LAND", propertyAddress: "A市B町1-1", landCategory: "MISCELLANEOUS", smallLotType: "SPECIFIC_RESIDENTIAL", propertyPlan: "KEEP", propertyPlanNote: "家族で保有", propertyPlanTiming: "相続後",
+      propertyType: "LAND", prefectureName: "東京都", municipalityName: "港区", townName: "テスト", lotNumber: "1番1", landCategory: "MISCELLANEOUS", smallLotType: "SPECIFIC_RESIDENTIAL", propertyPlan: "KEEP", propertyPlanNote: "家族で保有", propertyPlanTiming: "相続後",
     });
   });
 
@@ -541,14 +548,14 @@ describe("BulkPositionModal（表に列の無い項目）", () => {
       id: 9, category: "REAL_ESTATE", name: "貸家", valuationFormula: "BUILDING",
       fixedAssetTaxValue: 8_000_000, valuationMultiplier: 1.1, adjustmentRate: 1, ownershipNumerator: 1, ownershipDenominator: 1,
       originalAmount: 8_800_000, valueJpy: 8_800_000,
-      assetDetails: { propertyType: "BUILDING", propertyAddress: "A市B町2-2", buildingType: "APARTMENT", floorArea: 120.5, buildingStructure: "RC" },
+      assetDetails: { propertyType: "BUILDING", prefectureName: "東京都", municipalityName: "港区", townName: "テスト", lotNumber: "2番2", buildingType: "APARTMENT", floorArea: 120.5, buildingStructure: "RC" },
     })]);
     selectEntryType("BUILDING");
     typeIn(1, "床面積（㎡）", "");
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toEqual({
-      propertyType: "BUILDING", propertyAddress: "A市B町2-2", buildingType: "APARTMENT", buildingStructure: "RC",
+      propertyType: "BUILDING", prefectureName: "東京都", municipalityName: "港区", townName: "テスト", lotNumber: "2番2", buildingType: "APARTMENT", buildingStructure: "RC",
     });
   });
 

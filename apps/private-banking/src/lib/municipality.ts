@@ -11,7 +11,7 @@
 import municipalityTable from "@/lib/data/municipalities.json";
 import {
   hasStoredPropertyLocation, normalizeAza, normalizeLocationText, normalizeLotNumber,
-  storedPropertyLocation, type PropertyLocation,
+  storedPropertyLocation, splitPrefectureName, splitChome, type PropertyLocation,
 } from "@/lib/property-location";
 
 export type Municipality = {
@@ -19,7 +19,7 @@ export type Municipality = {
   prefecture: string;
   /** 都道府県を除いた名前（例: 港区、札幌市中央区、余市郡余市町） */
   city: string;
-  /** 都道府県から書いた名前（例: 東京都港区）。保存する名前はこれ */
+  /** 都道府県から書いた照合名（例: 東京都港区）。保存は県と市区町村を分ける */
   name: string;
 };
 
@@ -28,7 +28,8 @@ const table = municipalityTable as Record<string, Record<string, string>>;
 export const municipalities: Municipality[] = Object.entries(table).flatMap(([prefecture, cities]) =>
   Object.entries(cities).map(([code, city]) => ({ code, prefecture, city, name: `${prefecture}${city}` })));
 
-const prefectures = Object.keys(table);
+export const prefectureNames = Object.keys(table);
+const prefectures = prefectureNames;
 
 /** 照合用のキー。空白を除き、全角英数を半角へ、「ヶ」「ケ」の揺れを「ケ」へ寄せる（表は「鎌ケ谷市」の形）。 */
 const matchKey = (value: string) => value.normalize("NFKC").replace(/\s+/g, "").replace(/[ヶヵ]/g, "ケ");
@@ -79,6 +80,7 @@ export function findMunicipality(name: string): Municipality | null {
 export type ParsedPropertyLocation = { location: PropertyLocation; problems: string[] };
 
 const emptyLocation = (source: string): PropertyLocation => ({
+  prefectureName: "",
   municipalityCode: "", municipalityName: "", townName: "", aza: "", lotNumber: "", houseNumber: "", source,
 });
 
@@ -87,19 +89,19 @@ const emptyLocation = (source: string): PropertyLocation => ({
  * 先頭が「字」・「大字…」の後ろの「字」・「町」「村」の直後の「字」だけ。
  */
 function splitAza(town: string) {
-  if (town.startsWith("字")) return { townName: "", aza: town.slice(1) };
+  if (town.startsWith("字")) return { townName: "", aza: town };
   for (let index = 1; index < town.length - 1; index += 1) {
     if (town[index] !== "字" || town[index - 1] === "大") continue;
     if (town.startsWith("大字") || /[町村]/.test(town[index - 1])) {
-      return { townName: town.slice(0, index), aza: town.slice(index + 1) };
+      return { townName: town.slice(0, index), aza: town.slice(index) };
     }
   }
   return { townName: town, aza: "" };
 }
 
 /**
- * 所在・地番の原文を、市区町村・大字町名・字・地番の案に分ける。分け切れなかった点は problems に出す。
- * 画面では保存前に人が原文と見比べる前提の「案」── 迷う形（住居表示・市区町村が絞れない）は分けずに空で返す。
+ * 旧原文を県・市区町村・大字・小字丁目・番地へ分ける。分け切れなかった点は problems に出す。
+ * 市区町村が絞れない場合は原文を保持する。番号以降の文字も番地に残して欠落を避ける。
  */
 export function parsePropertyLocation(source: string): ParsedPropertyLocation {
   const original = source.trim();
@@ -107,9 +109,7 @@ export function parsePropertyLocation(source: string): ParsedPropertyLocation {
   const problems: string[] = [];
   if (!original) return { location, problems };
 
-  const normalized = normalizeLocationText(original);
-  const [head, ...restParts] = normalized.split(/\s+/);
-  if (restParts.length > 0) problems.push(`後ろの「${restParts.join(" ")}」は分けていません。`);
+  const head = normalizeLocationText(original).replace(/\s+/g, "");
 
   const key = matchKey(head);
   const { prefecture, rest } = splitPrefecture(key);
@@ -123,22 +123,28 @@ export function parsePropertyLocation(source: string): ParsedPropertyLocation {
   }
   const municipality = candidates[0];
   location.municipalityCode = municipality.code;
-  location.municipalityName = municipality.name;
+  location.prefectureName = municipality.prefecture;
+  location.municipalityName = municipality.city;
 
   // 町名以降は元の表記のまま切り出す（照合キーは「ヶ」を「ケ」へ寄せているので使わない。長さは同じ）
-  const remainder = head.slice((prefecture?.length ?? 0) + alias!.length);
-  if (/\d+-\d+-\d+$/.test(remainder) || /号$/.test(remainder)) {
-    problems.push("住居表示（○番○号・1-2-3 の形）のようです。地番は登記事項証明書などで確かめて入力してください。");
-    location.townName = splitAza(remainder.replace(/\d.*$/, "")).townName;
+  const [remainder, houseNumber = ""] = head.slice((prefecture?.length ?? 0) + alias!.length).split(/家屋番号[:：]?/);
+  location.houseNumber = normalizeLotNumber(houseNumber);
+  const chome = /^(.*?)([0-9一二三四五六七八九十百]+丁目)(.*)$/.exec(remainder);
+  const lot = /^(.*?)(\d.*)$/.exec(remainder);
+  if (chome) {
+    location.townName = chome[1];
+    location.aza = chome[2];
+    location.lotNumber = normalizeLotNumber(chome[3]);
+    if (!location.lotNumber) problems.push("番地を見つけられませんでした。");
     return { location, problems };
   }
-  const lot = /^(.*?)(\d+(?:(?:-|番地の|番地|番の|番|の)\d+)?(?:番地|番)?)$/.exec(remainder);
   if (!lot) {
-    problems.push("地番を見つけられませんでした。");
+    problems.push("番地を見つけられませんでした。");
     Object.assign(location, splitAza(remainder));
     return { location, problems };
   }
-  Object.assign(location, splitAza(lot[1]));
+  const area = splitAza(lot[1]);
+  Object.assign(location, splitChome(area.townName, area.aza));
   location.lotNumber = normalizeLotNumber(lot[2]);
   return { location, problems };
 }
@@ -164,32 +170,42 @@ export function propertyLocationDraft(details: Parameters<typeof storedPropertyL
 
 /**
  * 分けた案を assetDetails へ重ねる。所在の欄（市区町村・大字町名・字・地番）だけを足し、
- * 原文・家屋番号・ほかの補足項目はそのまま。コードは名前から付け直す（normalizePropertyLocationFields）。
+ * 家屋番号・ほかの補足項目は保全する。移行できた原文は削除し、コードは名前から付け直す。
  */
 export function adoptedPropertyLocationDetails<T extends Record<string, unknown>>(details: T, location: PropertyLocation): T {
-  const { municipalityName, townName, aza, lotNumber } = location;
-  return normalizePropertyLocationFields({ ...details, municipalityName, townName, aza, lotNumber });
+  const { prefectureName, municipalityName, townName, aza, lotNumber } = location;
+  return normalizePropertyLocationFields({ ...details, prefectureName, municipalityName, townName, aza, lotNumber });
 }
 
 /**
  * 保存前に所在の欄を揃える（API の検証から呼ぶ）。市区町村コードは名前から付け直し、
- * 名前は表の書き方（都道府県から）へ寄せる。表に無い名前は入力のまま残しコードを外す。
+ * 県と市区町村を分けて表の書き方へ寄せる。表に無い名前は入力のまま残しコードを外す。
  */
 export function normalizePropertyLocationFields<T extends Record<string, unknown>>(details: T): T {
   const result: Record<string, unknown> = { ...details };
   delete result.municipalityCode;
-  const name = typeof details.municipalityName === "string" ? details.municipalityName.trim() : "";
+  const stored = storedPropertyLocation(details);
+  const legacy = typeof details.propertyAddress === "string" ? parsePropertyLocation(details.propertyAddress).location : null;
+  for (const key of ["prefectureName", "municipalityName", "townName", "aza", "lotNumber", "houseNumber"] as const) {
+    const value = stored[key] || legacy?.[key];
+    if (value) result[key] = value;
+  }
+  const name = `${result.prefectureName ?? ""}${result.municipalityName ?? ""}`;
   if (name) {
     const municipality = findMunicipality(name);
-    result.municipalityName = municipality?.name ?? name;
-    if (municipality) result.municipalityCode = municipality.code;
+    if (municipality) {
+      result.prefectureName = municipality.prefecture;
+      result.municipalityName = municipality.city;
+      result.municipalityCode = municipality.code;
+    } else if (!result.prefectureName) Object.assign(result, splitPrefectureName(String(result.municipalityName ?? "")));
   }
   for (const field of ["lotNumber", "houseNumber"] as const) {
     if (typeof details[field] === "string") result[field] = normalizeLotNumber(details[field]);
   }
   if (typeof details.aza === "string") result.aza = normalizeAza(details.aza);
-  for (const field of ["townName", "aza", "lotNumber", "houseNumber", "municipalityName"] as const) {
+  for (const field of ["townName", "aza", "lotNumber", "houseNumber", "municipalityName", "prefectureName"] as const) {
     if (result[field] === "") delete result[field];
   }
+  if (result.prefectureName && result.municipalityName && result.lotNumber) delete result.propertyAddress;
   return result as T;
 }

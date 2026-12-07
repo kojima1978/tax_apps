@@ -50,8 +50,8 @@ describe("normalizeLotNumber / normalizeAza", () => {
     ["123の4", "123番4"], ["123番4", "123番4"], ["123", "123番"], ["123番地", "123番"], ["123番4外", "123番4外"],
   ])("%s → %s", (input, expected) => expect(normalizeLotNumber(input)).toBe(expected));
 
-  it("字は先頭の「字」を外し、「大字」は残す", () => {
-    expect(normalizeAza("字テスト")).toBe("テスト");
+  it("字・大字は接頭辞を含め入力どおりに残す", () => {
+    expect(normalizeAza("字テスト")).toBe("字テスト");
     expect(normalizeAza("大字テスト")).toBe("大字テスト");
     expect(normalizeAza("字")).toBe("字");
   });
@@ -60,7 +60,7 @@ describe("normalizeLotNumber / normalizeAza", () => {
 describe("parsePropertyLocation", () => {
   it("市区町村・町名・地番に分け、市区町村コードを付ける", () => {
     expect(parsePropertyLocation("東京都港区テスト一丁目123番4")).toEqual({
-      location: { municipalityCode: "13103", municipalityName: "東京都港区", townName: "テスト一丁目", aza: "", lotNumber: "123番4", houseNumber: "", source: "東京都港区テスト一丁目123番4" },
+      location: { municipalityCode: "13103", prefectureName: "東京都", municipalityName: "港区", townName: "テスト", aza: "一丁目", lotNumber: "123番4", houseNumber: "", source: "東京都港区テスト一丁目123番4" },
       problems: [],
     });
   });
@@ -71,13 +71,13 @@ describe("parsePropertyLocation", () => {
 
   it("大字の後ろの字を分ける", () => {
     expect(parsePropertyLocation("北海道余市郡余市町大字テスト字サンプル45番地").location).toMatchObject({
-      municipalityCode: "01408", townName: "大字テスト", aza: "サンプル", lotNumber: "45番",
+      municipalityCode: "01408", townName: "大字テスト", aza: "字サンプル", lotNumber: "45番",
     });
   });
 
   it("郡名を省いた原文でも照合する", () => {
     expect(parsePropertyLocation("北海道余市町大字テスト12番3").location).toMatchObject({
-      municipalityName: "北海道余市郡余市町", townName: "大字テスト", lotNumber: "12番3",
+      prefectureName: "北海道", municipalityName: "余市郡余市町", townName: "大字テスト", lotNumber: "12番3",
     });
   });
 
@@ -89,7 +89,7 @@ describe("parsePropertyLocation", () => {
 
   it("町名の「ヶ」は原文のまま残し、市区町村名は表の書き方にする", () => {
     expect(parsePropertyLocation("千葉県鎌ヶ谷市テストヶ丘1-1").location).toMatchObject({
-      municipalityName: "千葉県鎌ケ谷市", townName: "テストヶ丘", lotNumber: "1番1",
+      prefectureName: "千葉県", municipalityName: "鎌ケ谷市", townName: "テストヶ丘", lotNumber: "1番1",
     });
   });
 
@@ -104,29 +104,22 @@ describe("parsePropertyLocation", () => {
     expect(parsePropertyLocation("テスト県テスト市1番").problems).toEqual(["市区町村を照合できませんでした。"]);
   });
 
-  it("住居表示は地番として扱わない", () => {
-    const parsed = parsePropertyLocation("東京都港区テスト1-2-3");
-    expect(parsed.location).toMatchObject({ municipalityCode: "13103", townName: "テスト", lotNumber: "" });
-    expect(parsed.problems[0]).toContain("住居表示");
-    expect(parsePropertyLocation("東京都港区テスト一丁目2番3号").location.lotNumber).toBe("");
-  });
-
-  it("空白の後ろ（建物名など）は分けずに知らせる", () => {
-    const parsed = parsePropertyLocation("東京都港区テスト一丁目123番4 サンプルマンション101");
-    expect(parsed.location.lotNumber).toBe("123番4");
-    expect(parsed.problems).toEqual(["後ろの「サンプルマンション101」は分けていません。"]);
+  it("番号や建物名を欠落させず番地欄へ移す", () => {
+    expect(parsePropertyLocation("東京都港区テスト1-2-3").location).toMatchObject({ townName: "テスト", lotNumber: "1-2-3" });
+    expect(parsePropertyLocation("東京都港区テスト一丁目2番3号").location).toMatchObject({ townName: "テスト", aza: "一丁目", lotNumber: "2番3号" });
+    expect(parsePropertyLocation("東京都港区テスト一丁目123番4 サンプルマンション101").location.lotNumber).toBe("123番4サンプルマンション101");
   });
 
   it("地番が無ければ町名までにして知らせる", () => {
     const parsed = parsePropertyLocation("東京都港区テスト");
     expect(parsed.location).toMatchObject({ townName: "テスト", lotNumber: "" });
-    expect(parsed.problems).toEqual(["地番を見つけられませんでした。"]);
+    expect(parsed.problems).toEqual(["番地を見つけられませんでした。"]);
   });
 });
 
 describe("保存済みの所在の読み方", () => {
   it("構造を保存していればそれを使い、原文から分けない", () => {
-    const details = { municipalityName: "東京都港区", municipalityCode: "13103", lotNumber: "1番", propertyAddress: "港区テスト1" };
+    const details = { prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", lotNumber: "1番", propertyAddress: "港区テスト1" };
     expect(propertyLocationOf(details)).toMatchObject({ inferred: false, location: { townName: "", lotNumber: "1番", source: "港区テスト1" } });
   });
 
@@ -136,9 +129,9 @@ describe("保存済みの所在の読み方", () => {
   });
 
   it("表示は市区町村と地番がそろえば構造から組み、そうでなければ原文", () => {
-    const stored = storedPropertyLocation({ municipalityName: "北海道余市郡余市町", townName: "大字テスト", aza: "サンプル", lotNumber: "45番", houseNumber: "45番1", propertyAddress: "原文" });
+    const stored = storedPropertyLocation({ prefectureName: "北海道", municipalityName: "余市郡余市町", townName: "大字テスト", aza: "字サンプル", lotNumber: "45番", houseNumber: "45番1", propertyAddress: "原文" });
     expect(composedPropertyLocation(stored)).toBe("北海道余市郡余市町大字テスト字サンプル45番　家屋番号 45番1");
-    expect(propertyLocationText({ municipalityName: "東京都港区", propertyAddress: "東京都港区テスト1-2-3" })).toBe("東京都港区テスト1-2-3");
+    expect(propertyLocationText({ prefectureName: "東京都", municipalityName: "港区", propertyAddress: "東京都港区テスト1-2-3" })).toBe("東京都港区テスト1-2-3");
     expect(propertyLocationText({ propertyAddress: "東京都港区テスト1-2-3" })).toBe("東京都港区テスト1-2-3");
     expect(propertyLocationText(null)).toBe("");
   });
@@ -147,7 +140,7 @@ describe("保存済みの所在の読み方", () => {
 describe("normalizePropertyLocationFields", () => {
   it("市区町村コードは名前から付け直し（送られたコードは使わない）、名前・地番・字を揃える", () => {
     expect(normalizePropertyLocationFields({ municipalityName: "港区", municipalityCode: "99999", townName: "", aza: "字テスト", lotNumber: "1-2", propertyAddress: "x" })).toEqual({
-      municipalityName: "東京都港区", municipalityCode: "13103", aza: "テスト", lotNumber: "1番2", propertyAddress: "x",
+      prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", aza: "字テスト", lotNumber: "1番2",
     });
   });
 
@@ -155,18 +148,18 @@ describe("normalizePropertyLocationFields", () => {
     expect(normalizePropertyLocationFields({ municipalityName: "テスト市", municipalityCode: "13103" })).toEqual({ municipalityName: "テスト市" });
   });
 
-  it("所在の欄が無い明細はそのまま", () => {
-    expect(normalizePropertyLocationFields({ propertyAddress: "東京都港区テスト1" })).toEqual({ propertyAddress: "東京都港区テスト1" });
+  it("原文のみの旧明細は分割して原文を削除する", () => {
+    expect(normalizePropertyLocationFields({ propertyAddress: "東京都港区テスト1" })).toEqual({ prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", townName: "テスト", lotNumber: "1番" });
   });
 });
 
 describe("所在をまとめて分ける", () => {
   it("対象は構造を持たず原文だけがある明細。分け切れなかった点も一緒に返す", () => {
     expect(propertyLocationDraft({ propertyAddress: "東京都港区テスト一丁目123番4" })).toEqual({
-      location: expect.objectContaining({ municipalityCode: "13103", townName: "テスト一丁目", lotNumber: "123番4" }), problems: [],
+      location: expect.objectContaining({ municipalityCode: "13103", townName: "テスト", aza: "一丁目", lotNumber: "123番4" }), problems: [],
     });
-    expect(propertyLocationDraft({ propertyAddress: "東京都港区テスト1-2-3" })?.problems[0]).toContain("住居表示");
-    expect(propertyLocationDraft({ propertyAddress: "港区テスト1", municipalityName: "東京都港区" })).toBeNull();
+    expect(propertyLocationDraft({ propertyAddress: "東京都港区テスト1-2-3" })?.location.lotNumber).toBe("1-2-3");
+    expect(propertyLocationDraft({ propertyAddress: "港区テスト1", prefectureName: "東京都", municipalityName: "港区" })).toBeNull();
     expect(propertyLocationDraft({})).toBeNull();
     expect(propertyLocationDraft(null)).toBeNull();
   });
@@ -175,8 +168,8 @@ describe("所在をまとめて分ける", () => {
     const details = { propertyAddress: "北海道余市町大字テスト字サンプル45番地", landArea: 120.5, propertyPlan: "KEEP" };
     const draft = propertyLocationDraft(details)!;
     expect(adoptedPropertyLocationDetails(details, draft.location)).toEqual({
-      propertyAddress: "北海道余市町大字テスト字サンプル45番地", landArea: 120.5, propertyPlan: "KEEP",
-      municipalityName: "北海道余市郡余市町", municipalityCode: "01408", townName: "大字テスト", aza: "サンプル", lotNumber: "45番",
+      landArea: 120.5, propertyPlan: "KEEP",
+      prefectureName: "北海道", municipalityName: "余市郡余市町", municipalityCode: "01408", townName: "大字テスト", aza: "字サンプル", lotNumber: "45番",
     });
   });
 
@@ -189,7 +182,7 @@ describe("所在をまとめて分ける", () => {
   it("空の字・町名はキーを作らない", () => {
     const details = { propertyAddress: "東京都港区123番4" };
     expect(adoptedPropertyLocationDetails(details, propertyLocationDraft(details)!.location)).toEqual({
-      propertyAddress: "東京都港区123番4", municipalityName: "東京都港区", municipalityCode: "13103", lotNumber: "123番4",
+      prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", lotNumber: "123番4",
     });
   });
 });
