@@ -137,6 +137,7 @@ model Snapshot {
   /// 相続税を計算（または手で入力）した時刻。年度ごとに持つ。
   inheritanceTaxUpdatedAt DateTime?
   /// 通貨→円換算レート。明細ではなく年度で持つ（例: {"USD": 150.25}）。
+  giftAdjustments         Json?
   fxRates                 Json?
   positions               Position[]
   createdAt               DateTime   @default(now())

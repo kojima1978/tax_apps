@@ -3,6 +3,7 @@ import { familyComposition, type AcquisitionReason, type Relationship } from "@/
 import { parseFxRates, positionCurrencies } from "@/lib/fx-rates";
 import { parseInheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import type { AssetDetails, Position, ValuationFormula } from "@/lib/portfolio-view";
+import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { prisma } from "@/lib/prisma";
 import { migrateLegacyBenefitDetails, resolveBenefitDetails } from "@/lib/benefit-recipients";
 
@@ -120,6 +121,7 @@ export async function getPortfolio(householdId?: number) {
       otherTaxes: toNumber(snapshot.otherTaxes),
       successionCosts: toNumber(snapshot.successionCosts),
       inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,
+      giftAdjustments: giftAdjustmentsOf(snapshot.giftAdjustments),
       fxRates: parseFxRates(snapshot.fxRates),
       updatedAt: snapshot.updatedAt.toISOString(),
       positions: snapshot.positions.map((position) => {

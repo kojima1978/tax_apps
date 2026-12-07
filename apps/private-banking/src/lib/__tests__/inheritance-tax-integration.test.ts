@@ -342,3 +342,12 @@ describe("createInheritanceTaxRequest", () => {
     expect(result.source.smallLotReductionJpy).toBe(25_000_000);
   });
 });
+
+it("贈与加算と年別税額をIDで集計し、B/S財産とは分けて受贈者別に渡す", () => {
+  const data = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 102, regime: "CALENDAR" as const, giftValueJpy: 5_000_000, additionJpy: 4_000_000, note: "" }, { id: "00000000-0000-4000-8000-000000000003", name: "贈与株式", giftDate: "2025-02-01", familyMemberId: 102, regime: "CALENDAR" as const, giftValueJpy: 2_000_000, additionJpy: 1_000_000, note: "" }], taxes: [{ id: "00000000-0000-4000-8000-000000000002", familyMemberId: 102, year: 2025, regime: "CALENDAR" as const, taxCreditJpy: 400_000, note: "" }] };
+  const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], giftAdjustments: data }] });
+  expect(result.source.totalAssetsJpy).toBe(100_005_000);
+  expect(result.request.estateValueJpy).toBe(80_010_000);
+  expect(result.request.giftAdjustments).toEqual([{ recipient: { kind: "heir", index: 0 }, additionJpy: 5_000_000, calendarTaxCreditJpy: 400_000, settlementTaxCreditJpy: 0 }]);
+  expect(() => createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], giftAdjustments: { ...data, assets: data.assets.map(row=>({...row,familyMemberId:999})), taxes: [] } }] })).toThrow();
+});

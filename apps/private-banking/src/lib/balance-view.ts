@@ -1,3 +1,5 @@
+import { giftAdjustmentsOf, type GiftAdjustments } from "@/lib/gift-adjustments";
+import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import {
   type BalanceScenario,
   type Position,
@@ -152,7 +154,7 @@ export function loanBreakdownTotals(positions: Position[]) {
  * 貸借対照表1枚分の表示値。「税金なし（現在価値）」と「税金あり（相続時予測）」では
  * 保険・退職金の金額と税金区画の有無だけが変わるので、シナリオを引数にして同じ式から作る。
  */
-export function buildBalanceView({ scenario, summary, successionAssets, loanBreakdown, estimatedInheritanceTax, otherTaxes, successionCosts }: {
+export function buildBalanceView({ scenario, summary, successionAssets, loanBreakdown, estimatedInheritanceTax, otherTaxes, successionCosts, giftAdjustments, giftCalculation }: {
   scenario: BalanceScenario;
   summary: ReturnType<typeof totals>;
   successionAssets: SuccessionAssets;
@@ -160,8 +162,22 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
   estimatedInheritanceTax: number;
   otherTaxes: number;
   successionCosts: number;
+  giftAdjustments?: GiftAdjustments;
+  giftCalculation?: InheritanceTaxCalculation | null;
 }) {
   const taxIncluded = scenario === "with-tax";
+  const giftData = giftAdjustmentsOf(giftAdjustments);
+  const hasGifts = giftData.assets.length > 0 || giftData.taxes.length > 0;
+  const giftsCalculated = giftCalculation?.giftAdjustmentsApplied === true && giftCalculation.source.giftAdjustmentsSignature === JSON.stringify(giftData);
+  const giftTaxAdjustments = taxIncluded && hasGifts ? {
+    additionJpy: giftData.assets.reduce((sum,row)=>sum+row.additionJpy,0),
+    registeredTaxCreditJpy: giftData.taxes.reduce((sum,row)=>sum+row.taxCreditJpy,0),
+    calendarCreditJpy: giftsCalculated ? giftCalculation?.calendarGiftCreditJpy ?? 0 : null,
+    settlementCreditJpy: giftsCalculated ? giftCalculation?.settlementGiftCreditJpy ?? 0 : null,
+    refundJpy: giftsCalculated ? giftCalculation?.giftTaxRefundJpy ?? 0 : null,
+    calculated: giftsCalculated,
+  } : null;
+
   const displayedInsurance = taxIncluded ? successionAssets.insuranceDeathBenefit : successionAssets.insurance;
   const displayedRetirement = taxIncluded ? successionAssets.retirementDeathBenefit : successionAssets.retirementAllowance;
   const displayedAssets = {
@@ -232,5 +248,5 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     { key: "successionCosts", label: "承継関連費用", value: displayedSuccessionCosts, tone: "forecast-account", caption: "承継時の諸費用", captionClassName: "bs-subcategories" },
     { key: "netWorth", label: "純資産", value: displayedNetWorth, tone: "net-assets", caption: taxIncluded ? "資産 − 負債 − 税金等" : "資産 − 負債" },
   ].filter(nonZeroAccount);
-  return { taxIncluded, assetAccounts, fundingAccounts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
+  return { giftTaxAdjustments, taxIncluded, assetAccounts, fundingAccounts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
 }

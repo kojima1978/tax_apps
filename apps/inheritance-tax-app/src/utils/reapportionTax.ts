@@ -29,6 +29,7 @@ export function reapportionTax(
   adjustAcquisitions: (breakdowns: HeirTaxBreakdown[]) => void,
   getDenominator: (breakdowns: HeirTaxBreakdown[]) => number,
   shouldApplySurcharge?: (breakdown: HeirTaxBreakdown) => boolean,
+  calendarGiftCredit: (breakdown: HeirTaxBreakdown) => number = () => 0,
 ): DetailedTaxCalculationResult {
   const breakdowns = taxResult.heirBreakdowns.map(b => ({ ...b }));
   if (breakdowns.length === 0) return taxResult;
@@ -126,7 +127,7 @@ export function reapportionTax(
     const spouse = breakdowns[spouseIdx];
     const legalShareOfEstate = Math.floor(denominator * spouseLegalRatio);
     const deductionLimit = Math.max(legalShareOfEstate, SPOUSE_DEDUCTION_LIMIT);
-    const taxBeforeDeduction = spouse.proportionalTax + spouse.surchargeAmount;
+    const taxBeforeDeduction = Math.max(0, spouse.proportionalTax + spouse.surchargeAmount - calendarGiftCredit(spouse));
 
     let actualDeduction: number;
     if (spouse.acquisitionAmount <= deductionLimit) {
@@ -149,7 +150,7 @@ export function reapportionTax(
 
   // 6. 最終税額
   for (const b of breakdowns) {
-    b.finalTax = Math.max(0, b.proportionalTax + b.surchargeAmount - b.spouseDeduction);
+    b.finalTax = Math.max(0, b.proportionalTax + b.surchargeAmount - calendarGiftCredit(b) - b.spouseDeduction);
   }
 
   const totalFinalTax = breakdowns.reduce((sum, b) => sum + b.finalTax, 0);

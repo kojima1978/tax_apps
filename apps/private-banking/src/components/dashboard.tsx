@@ -1,5 +1,8 @@
 "use client";
 
+import { GiftAdjustmentsSection } from "@/components/gift-adjustments";
+import type { GiftAdjustments } from "@/lib/gift-adjustments";
+
 import {
   Activity, Calculator, ChevronLeft, ChevronRight, CircleUserRound, DatabaseBackup, History, LayoutDashboard, Link2,
   LoaderCircle, Menu, Settings, PanelLeftClose, PanelLeftOpen, Printer, ShieldCheck, UsersRound, WalletCards, X,
@@ -137,6 +140,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   const successionCosts = workingSnapshot?.successionCosts ?? 0;
   const balanceView = (scenario: BalanceScenario) => buildBalanceView({
     scenario, summary, successionAssets, loanBreakdown, estimatedInheritanceTax, otherTaxes, successionCosts,
+    giftAdjustments: workingSnapshot?.giftAdjustments, giftCalculation: workingSnapshot?.inheritanceTaxCalculation,
   });
 
   // 不動産一覧から送られてきた明細まで画面を送る。明細が描かれてから探すので、読み込みを待つ。
@@ -256,6 +260,14 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     await load();
     showToast("明細をまとめて保存しました");
     return true;
+  }
+
+  async function saveGiftAdjustments(adjustments: GiftAdjustments) {
+    if (!workingSnapshot) return "対象年度がありません。";
+    const { ok, result } = await mutate("/gift-adjustments", "PUT", { snapshotId: workingSnapshot.id, expectedUpdatedAt: workingSnapshot.updatedAt, adjustments }, "生前贈与・贈与税を保存できませんでした。");
+    if (!ok) return String(result?.error ?? "保存できませんでした。再読み込み後にお試しください。");
+    await load(); showToast("生前贈与・贈与税を保存しました。相続税を再計算してください。");
+    return null;
   }
 
   async function savePositionAllocations(positions: Array<{ positionId: number; amounts: Array<{ familyMemberId: number; amountJpy: number }> }>) {
@@ -381,7 +393,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   async function calculateInheritanceTaxViaApi() {
     if (!portfolio || taxApiStatus === "loading") return;
     setTaxApiStatus("loading");
-    const { ok } = await mutate("/inheritance-tax-calculate", "POST", { householdId: portfolio.household.id }, "相続税を計算できませんでした。");
+    const { ok } = await mutate("/inheritance-tax-calculate", "POST", { householdId: portfolio.household.id, snapshotId: workingSnapshot?.id }, "相続税を計算できませんでした。");
     if (!ok) { setTaxApiStatus("idle"); return; }
     await load();
     setBalanceScenario("with-tax");
@@ -455,15 +467,15 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             id="print-section-tax-calculation"
             className={`report-document tax-calculation-document ${section !== "tax" ? "print-only-document" : ""} ${printIncludes("tax-calculation") ? "" : "print-excluded-document"}`}
           >
-            {section === "tax" && reportSnapshot.isCurrent ? <div className="tax-section-toolbar">
+            {section === "tax" ? <div className="tax-section-toolbar">
               <button className="button secondary tax-api-button" type="button" onClick={() => void calculateInheritanceTaxViaApi()} disabled={taxApiStatus === "loading"} aria-live="polite">{taxApiStatus === "loading" ? <LoaderCircle className="spin" /> : <Calculator />}{taxCalcLabel(taxApiStatus, Boolean(reportSnapshot.inheritanceTaxCalculation))}</button>
             </div> : null}
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
-                <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" && reportSnapshot.isCurrent ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxApiStatus === "loading"} />
+                <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxApiStatus === "loading"} />
                 {section === "tax" && portfolio.planning.hasSpouse && portfolio.planning.heirRank === "rank1" ? <SecondaryInheritanceSimulator householdId={portfolio.household.id} /> : null}
               </>
-              : section === "tax" ? <div className="tax-empty-state" role="note"><Calculator /><p>まだ相続税の概算を計算していません。</p><p>{reportSnapshot.isCurrent ? "上のボタンから、現在のB/Sと親族関係をもとに概算税額を計算できます。" : "概算は現在年度のB/Sで計算してください。"}</p></div>
+              : section === "tax" ? <div className="tax-empty-state" role="note"><Calculator /><p>まだ相続税の概算を計算していません。</p><p>上のボタンから、表示年度のB/S・親族関係・贈与記録をもとに概算税額を計算できます。</p></div>
               : null}
           </div> : null}
           {(section === "balance" || printIncludes("balance")) ? (
@@ -500,9 +512,9 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             </div>
           ) : null}
 
-          {(section === "position-list" || printIncludes("position-list")) && workingSnapshot ? <div id="print-section-position-list" className={`report-document ${section !== "position-list" ? "print-only-document" : ""} ${printIncludes("position-list") ? "" : "print-excluded-document"}`}><PositionListView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} familyMembers={portfolio.familyMembers} onSaveAllocations={savePositionAllocations} saving={saving} /></div> : null}
-          {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen"><PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={() => setBulkModalOpen(true)} onEdit={openEditPosition} onDelete={deletePosition} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} /></div> : null}
-          {printIncludes("details") && workingSnapshot ? <div id="print-section-details" className="report-document print-only-document"><PositionDetailsPrintView snapshot={workingSnapshot} taxBurden={positionTaxBurden} /></div> : null}
+          {(section === "position-list" || printIncludes("position-list")) && workingSnapshot ? <div id="print-section-position-list" className={`report-document ${section !== "position-list" ? "print-only-document" : ""} ${printIncludes("position-list") ? "" : "print-excluded-document"}`}><PositionListView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} familyMembers={portfolio.familyMembers} onSaveAllocations={savePositionAllocations} saving={saving} /><GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} /></div> : null}
+          {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen"><PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={() => setBulkModalOpen(true)} onEdit={openEditPosition} onDelete={deletePosition} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} /><GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} onSave={saveGiftAdjustments} /></div> : null}
+          {printIncludes("details") && workingSnapshot ? <div id="print-section-details" className="report-document print-only-document"><PositionDetailsPrintView snapshot={workingSnapshot} taxBurden={positionTaxBurden} /><GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} /></div> : null}
           {(section === "property-plan" || printIncludes("property-plan")) && workingSnapshot ? <div id="print-section-property-plan" className={`report-document ${section !== "property-plan" ? "print-only-document" : ""} ${printIncludes("property-plan") ? "" : "print-excluded-document"}`}><PropertyPlanReport key={workingSnapshot.id} snapshot={workingSnapshot} onEdit={openEditPosition} onChangePlan={section === "property-plan" ? savePropertyPlan : undefined} /></div> : null}
           {section === "profile" ? <div className="report-document print-excluded-document"><PersonView household={portfolio.household} referenceDate={reportSnapshot.asOfDate} saving={saving} saved={clientSaved} onSubmit={saveClient} onRequestDelete={() => { setError(""); setClientDeleteOpen(true); }} /></div> : null}
           {section === "family" ? <div className="report-document print-excluded-document"><FamilyView members={portfolio.familyMembers} referenceDate={reportSnapshot.asOfDate} saving={saving} onSave={saveFamilyMembers} /></div> : null}

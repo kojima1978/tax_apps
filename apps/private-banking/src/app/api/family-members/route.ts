@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { parseDateOnlyUtc } from "@/lib/snapshot-date";
 import { writeActivityLog } from "@/lib/activity-log";
 import { normalizePersonNameSpacing } from "@/shared/person-name/personName";
+import { giftMemberIds } from "@/lib/gift-adjustments";
 import { benefitRows, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
 import type { AssetDetails } from "@/lib/portfolio-view";
 
@@ -74,6 +75,11 @@ export async function PUT(request: Request) {
 
   const composition = familyComposition(parsed.data.members);
   const saved = await prisma.$transaction(async (tx) => {
+    if (removedIds.length) {
+      await tx.$executeRaw`UPDATE "Household" SET "updatedAt" = "updatedAt" WHERE id = ${household.id}`;
+      const giftSnapshots = await tx.snapshot.findMany({ where: { householdId: household.id }, select: { giftAdjustments: true } });
+      if (giftSnapshots.some((snapshot) => removedIds.some((id) => giftMemberIds(snapshot.giftAdjustments).has(id)))) return false;
+    }
     // 改名前の氏名で旧データをIDへ結び付ける。全年度が対象。名前の置換はしない。
     const membersBefore = await tx.familyMember.findMany({ where: { householdId: household.id }, select: { id: true, name: true } });
     const benefits = await tx.position.findMany({ where: { snapshot: { householdId: household.id }, category: { in: ["INSURANCE", "RETIREMENT_ALLOWANCE"] } }, select: { id: true, category: true, assetDetails: true } });
@@ -116,7 +122,7 @@ export async function PUT(request: Request) {
     return true;
   });
 
-  if (!saved) return NextResponse.json({ error: "削除する親族が死亡保険金・死亡退職金の受取人に登録されています。先に各年度の受取人を変更してください。" }, { status: 409 });
+  if (!saved) return NextResponse.json({ error: "削除する親族が死亡保険金・死亡退職金の受取人または生前贈与の受贈者に登録されています。先に各年度の受取人・受贈者を変更してください。" }, { status: 409 });
 
   return NextResponse.json({ ok: true, composition });
 }

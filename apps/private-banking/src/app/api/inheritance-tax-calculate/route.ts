@@ -10,6 +10,7 @@ import { writeActivityLog } from "@/lib/activity-log";
 
 const inputSchema = z.object({
   householdId: z.coerce.number().int().positive(),
+  snapshotId: z.coerce.number().int().positive().optional(),
 });
 
 export async function POST(request: Request) {
@@ -25,9 +26,10 @@ export async function POST(request: Request) {
 
   let integration;
   try {
-    integration = createInheritanceTaxRequest(portfolio as Portfolio);
+    if (input.data.snapshotId && !portfolio.snapshots.some((snapshot) => snapshot.id === input.data.snapshotId)) return NextResponse.json({ error: "対象年度がこの顧客に見つかりません。" }, { status: 404 });
+    integration = createInheritanceTaxRequest((input.data.snapshotId ? { ...portfolio, snapshots: portfolio.snapshots.map((snapshot) => ({ ...snapshot, isCurrent: snapshot.id === input.data.snapshotId })) } : portfolio) as Portfolio);
   } catch {
-    return NextResponse.json({ error: "現在年度のB/Sがありません。" }, { status: 404 });
+    return NextResponse.json({ error: "対象年度のB/Sがありません。" }, { status: 404 });
   }
 
   const apiUrl = process.env.INHERITANCE_TAX_API_URL
@@ -55,6 +57,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "相続税を計算できませんでした。" }, { status: 502 });
   }
 
+  if (integration.request.giftAdjustments?.length && (!calculation.data.giftAdjustmentsApplied || calculation.data.giftAdditionJpy !== integration.request.giftAdjustments.reduce((sum, row) => sum + row.additionJpy, 0))) return NextResponse.json({ error: "相続税計算サービスが贈与加算に対応していません。サービスを更新してください。" }, { status: 502 });
+
   const estimatedInheritanceTax = new Prisma.Decimal(calculation.data.totalInheritanceTaxJpy);
   const inheritanceTaxUpdatedAt = new Date(calculation.data.calculatedAt);
   const smallLotApplied = integration.source.smallLotReductionJpy > 0;
@@ -65,7 +69,8 @@ export async function POST(request: Request) {
       "B/S登録額を基礎とした概算です。相続税評価額との差異を確認してください。",
       smallLotApplied
         ? "小規模宅地等の特例は選択した宅地ごとに減額割合・限度面積を概算適用しています。複数宅地の限度面積調整・選択替えや要件充足の判定は行っていません。"
-        : "小規模宅地等の特例、葬式費用、生前贈与加算、未成年者・障害者控除等はこの概算に含めていません。",
+        : "小規模宅地等の特例、葬式費用、未成年者・障害者控除等はこの概算に含めていません。",
+      ...(integration.request.giftAdjustments?.length ? ["生前贈与の加算対象額・控除対象贈与税額は登録額を使用しています。対象期間・加算額・控除対象額の判定は自動では行っていません。"] : []),
       integration.acquisitionAllocationMode === "ACTUAL"
         ? "資産の取得者と負債の負担者の登録内容を、各人の取得割合と納付税額へ反映しています。死亡保険金・死亡退職金は登録した受取人へ帰属させています。"
         : "取得者・負担者が未確定のため、死亡保険金・死亡退職金を除く財産は法定相続分で按分しています。実際の遺産分割により配偶者の税額軽減および各人の納付税額は変動します。",
@@ -83,17 +88,20 @@ export async function POST(request: Request) {
         : []),
     ],
   };
-  await prisma.$transaction(async (tx) => {
-    await tx.snapshot.update({
-      where: { id: integration.snapshotId },
+  const saved = await prisma.$transaction(async (tx) => {
+    const update = await tx.snapshot.updateMany({
+      where: { id: integration.snapshotId, updatedAt: new Date(portfolio.snapshots.find((snapshot) => snapshot.id === integration.snapshotId)!.updatedAt) },
       data: {
         estimatedInheritanceTax,
         inheritanceTaxCalculation: calculationRecord as Prisma.InputJsonValue,
         inheritanceTaxUpdatedAt,
       },
     });
+    if (!update.count) return false;
     await writeActivityLog(tx, { householdId: portfolio.household.id, householdName: portfolio.household.name, clientCode: portfolio.household.clientCode, action: "CALCULATE", entityType: "TAX", entityId: integration.snapshotId, summary: `相続税概算を再計算（${calculation.data.totalInheritanceTaxJpy.toLocaleString("ja-JP")}円）` });
+    return true;
   });
+  if (!saved) return NextResponse.json({ error: "計算中に年度の情報が変更されました。最新の内容で再計算してください。" }, { status: 409 });
 
   return NextResponse.json({
     estimatedInheritanceTax: calculation.data.totalInheritanceTaxJpy,

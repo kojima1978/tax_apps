@@ -1,4 +1,5 @@
 import { decimalToFraction, eraYearWareki, valuationNumber } from "@/lib/format";
+import type { GiftAdjustments } from "@/lib/gift-adjustments";
 import type { FamilyMember } from "@/lib/family";
 import type { FxRates } from "@/lib/fx-rates";
 import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
@@ -51,6 +52,7 @@ export type Snapshot = {
   id: number; label: string; asOfDate: string; fiscalYear: number; isCurrent: boolean;
   estimatedInheritanceTax: number; inheritanceTaxCalculation: InheritanceTaxCalculation | null;
   otherTaxes: number; successionCosts: number; inheritanceTaxUpdatedAt: string | null;
+  giftAdjustments?: GiftAdjustments;
   fxRates: FxRates; updatedAt: string; positions: Position[];
 };
 export type PositionSection = "ASSET" | "LIABILITY" | "CONTINGENT";

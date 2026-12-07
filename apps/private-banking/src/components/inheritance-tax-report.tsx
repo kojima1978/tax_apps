@@ -1,3 +1,4 @@
+import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { PersonName } from "@/components/person-name";
 import { legalHeirRoster } from "@/lib/family";
@@ -30,6 +31,11 @@ const heirColumns: Array<{
   { key: "proportional", label: "算出税額", value: (heir) => heir.proportionalTaxJpy, text: (heir) => yen(heir.proportionalTaxJpy) },
   { key: "surcharge", label: "2割加算", optional: true, value: (heir) => heir.surchargeAmountJpy, text: (heir) => yen(heir.surchargeAmountJpy) },
   { key: "spouseDeduction", label: "配偶者の税額軽減", optional: true, value: (heir) => heir.spouseDeductionJpy, text: (heir) => yen(heir.spouseDeductionJpy) },
+  { key: "calendarGift", label: "暦年贈与税額控除", optional: true, value: (heir) => heir.calendarGiftCreditJpy ?? 0, text: (heir) => yen(heir.calendarGiftCreditJpy ?? 0) },
+  { key: "settlementGift", label: "精算課税贈与税額控除", optional: true, value: (heir) => heir.settlementGiftCreditJpy ?? 0, text: (heir) => yen(heir.settlementGiftCreditJpy ?? 0) },
+  { key: "giftAddition", label: "贈与加算額（内数）", optional: true, value: (heir) => heir.giftAdditionJpy ?? 0, text: (heir) => yen(heir.giftAdditionJpy ?? 0) },
+  { key: "giftRefund", label: "精算課税の還付額", optional: true, value: (heir) => heir.giftTaxRefundJpy ?? 0, text: (heir) => yen(heir.giftTaxRefundJpy ?? 0) },
+  { key: "unusedGift", label: "暦年控除の未使用額", optional: true, value: (heir) => heir.unusedCalendarGiftCreditJpy ?? 0, text: (heir) => yen(heir.unusedCalendarGiftCreditJpy ?? 0) },
   { key: "final", label: "納付税額", emphasis: true, value: (heir) => heir.finalTaxJpy, text: (heir) => yen(heir.finalTaxJpy) },
 ];
 
@@ -77,7 +83,8 @@ function HeirSummary({
     return Number.isInteger(order) ? roster.heirNames[order - 1] ?? null : null;
   };
 
-  const columns = heirColumns.filter((column) => !column.optional || heirs.some((heir) => column.value(heir) > 0));
+  const order = ["acquisition", "giftAddition", "rate", "proportional", "surcharge", "calendarGift", "spouseDeduction", "settlementGift", "final", "giftRefund", "unusedGift"];
+  const columns = heirColumns.filter((column) => !column.optional || heirs.some((heir) => column.value(heir) > 0)).sort((a,b) => order.indexOf(a.key)-order.indexOf(b.key));
 
   return <div className="tax-calc-heir-summary">
     <strong>受取人ごとの取得額・納付税額</strong>
@@ -85,7 +92,7 @@ function HeirSummary({
       <thead>
         <tr>
           <th scope="col">取得者</th>
-          {columns.map((column) => <th key={column.key} scope="col" className={column.left ? "left" : "number"}>{column.label}</th>)}
+          {columns.map((column) => <th key={column.key} scope="col" className={column.left ? "left" : "number"}>{column.key === "acquisition" && heirs.some((heir) => (heir.giftAdditionJpy ?? 0) > 0) ? "課税価格（贈与加算含む）" : column.label}</th>)}
         </tr>
       </thead>
       <tbody>
@@ -131,7 +138,7 @@ export function InheritanceTaxReport({
     || calculation.familyComposition.heirCount !== (planning.heirRank === "none" ? 0 : planning.heirCount);
   const balanceChanged = currentTotals.assets !== calculation.source.totalAssetsJpy
     || currentTotals.liabilities !== calculation.source.deductibleLiabilitiesJpy;
-  const isStale = familyChanged || balanceChanged;
+  const isStale = familyChanged || balanceChanged || (calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== JSON.stringify(giftAdjustmentsOf(snapshot.giftAdjustments)));
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
   const spouseDeduction = calculation.heirs.reduce((sum, heir) => sum + heir.spouseDeductionJpy, 0);
   const surcharge = calculation.heirs.reduce((sum, heir) => sum + heir.surchargeAmountJpy, 0);
@@ -149,7 +156,7 @@ export function InheritanceTaxReport({
       </dl>
     </header>
 
-    {isStale ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>計算後にB/Sまたは家族情報が変更されています。最新条件で再計算してください。</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
+    {isStale ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
 
     <div className="tax-calc-columns">
       <article className="tax-calc-statement">
@@ -169,12 +176,16 @@ export function InheritanceTaxReport({
           {calculation.retirementSurrenderValueJpy > 0 ? <MoneyRow label="退職金の解約返戻金" value={calculation.retirementSurrenderValueJpy} operator="−" /> : null}
           {calculation.retirementDeathBenefitJpy > 0 ? <MoneyRow label="死亡退職金" value={calculation.retirementDeathBenefitJpy} operator="＋" /> : null}
           {calculation.retirementNonTaxableAmountJpy > 0 ? <MoneyRow label="死亡退職金の非課税額" value={calculation.retirementNonTaxableAmountJpy} operator="−" /> : null}
+          {(calculation.giftAdditionJpy ?? 0) > 0 ? <MoneyRow label="生前贈与の加算対象額" value={calculation.giftAdditionJpy!} operator="＋" /> : null}
           <MoneyRow label="相続税計算上の遺産額" value={calculation.estateValueJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="基礎控除額" value={calculation.basicDeductionJpy} operator="−" />
           <MoneyRow label="課税遺産総額" value={calculation.taxableEstateJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="相続税の総額" value={calculation.totalTaxBeforeDeductionsJpy} rate={calculation.effectiveTaxRateBeforeDeductions} />
           {surcharge > 0 ? <MoneyRow label="相続税額の2割加算" value={surcharge} operator="＋" /> : null}
+          {(calculation.calendarGiftCreditJpy ?? 0) > 0 ? <MoneyRow label="暦年課税の贈与税額控除" value={calculation.calendarGiftCreditJpy!} operator="−" /> : null}
           {spouseDeduction > 0 ? <MoneyRow label="配偶者の税額軽減" value={spouseDeduction} operator="−" /> : null}
+          {(calculation.settlementGiftCreditJpy ?? 0) > 0 ? <MoneyRow label="相続時精算課税の贈与税額控除" value={calculation.settlementGiftCreditJpy!} operator="−" /> : null}
+          {(calculation.giftTaxRefundJpy ?? 0) > 0 ? <MoneyRow label="相続時精算課税の還付額" value={calculation.giftTaxRefundJpy!} /> : null}
           <MoneyRow label="相続税の納付税額（概算）" value={calculation.totalInheritanceTaxJpy} operator="＝" emphasis="total" />
         </div>
       </article>
@@ -182,9 +193,10 @@ export function InheritanceTaxReport({
       <article className="tax-calc-basis">
         <h2><ShieldCheck />計算根拠</h2>
         <ol>
-          <li><strong>財産評価額と債務</strong><p>現在年度のB/S登録額を使用。個人保証などB/S外債務は控除していません。</p></li>
+          <li><strong>財産評価額と債務</strong><p>表示年度のB/S登録額を使用。個人保証などB/S外債務は控除していません。</p></li>
           <li><strong>生命保険金の非課税額</strong><p>500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}（対象保険金が上限）。</p></li>
           {calculation.retirementDeathBenefitJpy > 0 ? <li><strong>死亡退職金の非課税額</strong><p>500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.retirementNonTaxableLimitJpy)}（対象退職金が上限）。生命保険金とは別枠で適用します。</p></li> : null}
+          {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与・贈与税</strong><p>登録済みの加算対象額を受贈者へ帰属させ、暦年課税の贈与税額控除は配偶者軽減前、相続時精算課税の控除・還付は軽減後に反映。日付からの対象判定は行いません。</p></li> : null}
           <li><strong>基礎控除額</strong><p>3,000万円 ＋ 600万円 × {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
           <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
           <li><strong>各人の取得額と納付税額</strong><p>{deemedAttributed > 0 ? "死亡保険金・死亡退職金は受取人へ帰属させ、残りの財産を法定相続分で按分。" : "財産を法定相続分で按分。"}取得額に応じて相続税の総額を割り振り、配偶者の税額軽減と兄弟姉妹等の2割加算を反映。</p></li>
@@ -192,7 +204,7 @@ export function InheritanceTaxReport({
         {calculation.heirs.length > 0 ? <HeirSummary heirs={calculation.heirs} familyMembers={familyMembers} effectiveTaxRate={calculation.effectiveTaxRateBeforeDeductions} /> : null}
         <div className="tax-calc-assumptions">
           <strong>概算に含めていない主な項目</strong>
-          <p>{smallLotReduction > 0 ? "葬式費用、生前贈与加算、未成年者・障害者控除、相次相続控除、外国税額控除（小規模宅地等の特例は選択宅地に概算適用）" : "小規模宅地等の特例、葬式費用、生前贈与加算、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
+          <p>{smallLotReduction > 0 ? "葬式費用、未成年者・障害者控除、相次相続控除、外国税額控除（小規模宅地等の特例は選択宅地に概算適用）" : "小規模宅地等の特例、葬式費用、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
         </div>
       </article>
     </div>

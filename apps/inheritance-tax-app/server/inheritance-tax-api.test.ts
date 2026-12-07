@@ -13,7 +13,7 @@ describe('calculateInheritanceTaxApi', () => {
     });
 
     expect(result.unit).toBe('JPY');
-    expect(result.calculationVersion).toBe('inheritance-tax-2026.2');
+    expect(result.calculationVersion).toBe('inheritance-tax-2026.3-gifts');
     expect(result.taxRuleAsOf).toBe('2026-01-01');
     expect(result.legalHeirCount).toBe(3);
     expect(result.estateValueJpy).toBe(200_000_000);
@@ -288,5 +288,45 @@ describe('calculateInheritanceTaxApi', () => {
     });
 
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe('生前贈与の加算・贈与税額控除', () => {
+  const base = { estateValueJpy: 50_000_000, familyComposition: { hasSpouse: false, selectedRank: 'rank1', heirCount: 1 } };
+  it('贈与加算を受贈者へ帰属し暦年贈与税額を控除する', () => {
+    const result = calculateInheritanceTaxApi({ ...base, giftAdjustments: [{ recipient: heir(0), additionJpy: 10_000_000, calendarTaxCreditJpy: 600_000, settlementTaxCreditJpy: 0 }] });
+    expect(result.estateValueJpy).toBe(60_000_000);
+    expect(result.divisibleEstateJpy).toBe(50_000_000);
+    expect(result.totalTaxBeforeDeductionsJpy).toBe(3_100_000);
+    expect(result.heirs[0]).toMatchObject({ giftAdditionJpy: 10_000_000, calendarGiftCreditJpy: 600_000, acquisitionAmountJpy: 60_000_000, finalTaxJpy: 2_500_000 });
+    expect(result.totalInheritanceTaxJpy).toBe(2_500_000);
+  });
+  it('暦年贈与税額控除を配偶者軽減前に適用し二重控除しない', () => {
+    const result = calculateInheritanceTaxApi({ estateValueJpy: 200_000_000, familyComposition: { hasSpouse: true, selectedRank: 'rank1', heirCount: 1 }, giftAdjustments: [{ recipient: spouse, additionJpy: 10_000_000, calendarTaxCreditJpy: 1_000_000, settlementTaxCreditJpy: 0 }] });
+    const wife = result.heirs.find(row => row.type === 'spouse')!;
+    expect(wife.finalTaxJpy).toBe(0);
+    expect(wife.calendarGiftCreditJpy).toBe(1_000_000);
+    expect(wife.calendarGiftCreditJpy + wife.spouseDeductionJpy).toBe(wife.taxBeforeDeductionsJpy);
+  });
+  it('暦年の未使用額と精算課税の還付額を区別し円単位を保つ', () => {
+    const result = calculateInheritanceTaxApi({ ...base, estateValueJpy: 10_000_000, giftAdjustments: [{ recipient: heir(0), additionJpy: 5_000_001, calendarTaxCreditJpy: 123_456, settlementTaxCreditJpy: 234_567 }] });
+    expect(result.totalInheritanceTaxJpy).toBe(0);
+    expect(result.giftTaxRefundJpy).toBe(234_567);
+    expect(result.heirs[0].unusedCalendarGiftCreditJpy).toBe(123_456);
+    expect(result.heirs[0].giftAdditionJpy).toBe(5_000_001);
+  });
+  it('法定相続人以外の受贈者にも加算額と2割加算を帰属する', () => {
+    const result = calculateInheritanceTaxApi({ ...base, giftAdjustments: [{ recipient: { kind: 'namedOther', id: '42', label: '受贈者', specialTaxAddition: true }, additionJpy: 10_000_000, calendarTaxCreditJpy: 0, settlementTaxCreditJpy: 0 }] });
+    const other = result.heirs.find(row => row.id === 'other:42')!;
+    expect(other.acquisitionAmountJpy).toBe(10_000_000);
+    expect(other.giftAdditionJpy).toBe(10_000_000);
+    expect(other.surchargeAmountJpy).toBeGreaterThan(0);
+    expect(result.heirs.reduce((sum,row)=>sum+row.finalTaxJpy,0)).toBe(result.totalInheritanceTaxJpy);
+  });
+  it('未特定・範囲外・重複受贈者の贈与を拒否する', () => {
+    const gift = { recipient: heir(0), additionJpy: 10_000, calendarTaxCreditJpy: 0, settlementTaxCreditJpy: 0 };
+    expect(parseInheritanceTaxApiRequest({ ...base, giftAdjustments: [gift,gift] }).success).toBe(false);
+    expect(parseInheritanceTaxApiRequest({ ...base, giftAdjustments: [{ ...gift, recipient: other }] }).success).toBe(false);
+    expect(parseInheritanceTaxApiRequest({ ...base, giftAdjustments: [{ ...gift, recipient: heir(2) }] }).success).toBe(false);
   });
 });

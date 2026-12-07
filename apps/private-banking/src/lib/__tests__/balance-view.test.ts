@@ -244,3 +244,16 @@ describe("buildBalanceView", () => {
   });
 });
 
+
+it("贈与加算と税額控除の表示は税金ありに限定し、資産や控除を二重計上しない", () => {
+  const positions = [asset("DEPOSIT", 10_000_000)];
+  const data = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 10, regime: "CALENDAR" as const, giftValueJpy: 5_000_000, additionJpy: 4_000_000, note: "" }], taxes: [] };
+  const input = { summary: totals(positions), successionAssets: successionAssetTotals(positions), loanBreakdown: loanBreakdownTotals(positions), estimatedInheritanceTax: 100_000, otherTaxes: 0, successionCosts: 0, giftAdjustments: data };
+  const before = buildBalanceView({ ...input, scenario: "without-tax" });
+  const after = buildBalanceView({ ...input, scenario: "with-tax" });
+  expect(before.giftTaxAdjustments).toBeNull();
+  expect(after.giftTaxAdjustments).toMatchObject({ additionJpy: 4_000_000, calculated: false, calendarCreditJpy: null });
+  expect(before.displayedAssetTotal).toBe(10_000_000);
+  expect(after.displayedAssetTotal).toBe(10_000_000);
+  expect(after.displayedNetWorth).toBe(9_900_000);
+});

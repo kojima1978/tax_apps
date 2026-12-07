@@ -1,3 +1,4 @@
+import { giftAdjustmentsOf, giftMemberIds, exportGiftReferences, importGiftReferences } from "@/lib/gift-adjustments";
 import { exportBenefitReferences, importBenefitReferences, invalidBenefitMember, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
 import type { AssetDetails } from "@/lib/portfolio-view";
 import { realEstateCategories } from "@/lib/portfolio-view";
@@ -72,6 +73,7 @@ function serializeSnapshot(snapshot: Snapshot) {
     otherTaxes: decimalText(snapshot.otherTaxes),
     successionCosts: decimalText(snapshot.successionCosts),
     inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,
+    giftAdjustments: giftAdjustmentsOf(snapshot.giftAdjustments),
     fxRates: parseFxRates(snapshot.fxRates),
     createdAt: snapshot.createdAt.toISOString(),
     updatedAt: snapshot.updatedAt.toISOString(),
@@ -230,6 +232,7 @@ export async function exportHousehold(householdId: number) {
     activityLogs: household.activityLogs.map((log) => omit(serializeActivityLog(log), ["id", "householdId", "householdName", "clientCode"])),
     snapshots: household.snapshots.map((snapshot) => ({
       ...omit(serializeSnapshot(snapshot), ["id", "householdId", "createdAt", "updatedAt"]),
+      giftAdjustments: exportGiftReferences(snapshot.giftAdjustments, familyMemberIndex),
       positions: snapshot.positions.map(({ allocations, ...position }) => ({
         ...omit(serializePosition(position), ["id", "snapshotId", "createdAt", "updatedAt"]),
         assetDetails: position.assetDetails === null ? null : exportBenefitReferences(storedBenefitDetails(migrateLegacyBenefitDetails(position.assetDetails as AssetDetails, position.category, household.familyMembers)), familyMemberIndex),
@@ -301,6 +304,7 @@ const snapshotFieldsSchema = z.object({
   inheritanceTaxUpdatedAt: z.string().nullable().optional(),
   // 円換算レートは後から追加した項目のため、旧バックアップファイルでも取り込めるようにしておく。
   fxRates: z.unknown().optional(),
+  giftAdjustments: z.unknown().optional(),
 });
 
 const positionFieldsSchema = z.object({
@@ -513,6 +517,7 @@ function snapshotData(row: SnapshotFields, household: HouseholdFields) {
     otherTaxes: toDecimal(row.otherTaxes),
     successionCosts: toDecimal(row.successionCosts ?? household.successionCosts),
     inheritanceTaxUpdatedAt: inheritanceTaxUpdatedAt === null ? null : new Date(inheritanceTaxUpdatedAt),
+    giftAdjustments: giftAdjustmentsOf(row.giftAdjustments) as Prisma.InputJsonValue,
     fxRates: parseFxRates(row.fxRates),
   };
 }
@@ -657,6 +662,12 @@ export async function restoreAll(backup: FullBackup): Promise<BackupCounts> {
     const householdId = snapshots.find((snapshot) => snapshot.id === position.snapshotId)?.householdId;
     if (invalidBenefitMember((position.assetDetails ?? {}) as AssetDetails, position.category, familyMembers.filter((member) => member.householdId === householdId))) throw new BackupError("受取人に別の顧客または存在しない親族が含まれています。");
   }
+  try {
+    for (const snapshot of snapshots) {
+      const ownIds = new Set(familyMembers.filter((member) => member.householdId === snapshot.householdId).map((member) => member.id));
+      if ([...giftMemberIds(snapshot.giftAdjustments)].some((id) => !ownIds.has(id))) throw new Error();
+    }
+  } catch { throw new BackupError("贈与記録または受贈者の参照が正しくありません。"); }
   const positionIds = new Set(positions.map((position) => position.id));
   const familyMemberIds = new Set(familyMembers.map((member) => member.id));
   const orphanAllocation = positionAllocations.find((allocation) => !positionIds.has(allocation.positionId) || !familyMemberIds.has(allocation.familyMemberId));
@@ -775,6 +786,8 @@ export async function importHousehold(backup: HouseholdBackup) {
 
   for (const snapshot of backup.snapshots) for (const position of snapshot.positions) importBenefitReferences(position.assetDetails, backup.familyMembers.map((_, index) => index + 1));
 
+  try { for (const snapshot of backup.snapshots) importGiftReferences(snapshot.giftAdjustments, backup.familyMembers.map((_, index) => index + 1)); }
+  catch { throw new BackupError("贈与記録または受贈者の参照が正しくありません。"); }
   const currentFiscalYear = currentFiscalYearOf(backup.snapshots);
   const lineageKeys = importedLineageKeys(backup.snapshots);
 
@@ -791,7 +804,7 @@ export async function importHousehold(backup: HouseholdBackup) {
       memberIds.push(createdMember.id);
     }
     for (const [snapshotIndex, snapshot] of backup.snapshots.entries()) {
-      const createdSnapshot = await tx.snapshot.create({ data: { householdId: household.id, ...snapshotData(snapshot, backup.household), isCurrent: snapshot.fiscalYear === currentFiscalYear }, select: { id: true } });
+      const createdSnapshot = await tx.snapshot.create({ data: { householdId: household.id, ...snapshotData({ ...snapshot, giftAdjustments: importGiftReferences(snapshot.giftAdjustments, memberIds) }, backup.household), isCurrent: snapshot.fiscalYear === currentFiscalYear }, select: { id: true } });
       for (const [positionIndex, position] of snapshot.positions.entries()) {
         const { allocations, ...positionFields } = position;
         const createdPosition = await tx.position.create({ data: { snapshotId: createdSnapshot.id, ...positionData({ ...positionFields, assetDetails: importBenefitReferences(positionFields.assetDetails, memberIds) as Record<string, unknown> | null }), lineageKey: lineageKeys[snapshotIndex][positionIndex] }, select: { id: true } });

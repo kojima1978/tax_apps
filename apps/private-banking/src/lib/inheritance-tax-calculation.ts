@@ -20,6 +20,11 @@ const heirCalculationSchema = z.object({
   surchargeAmountJpy: nonNegativeJpy,
   taxBeforeDeductionsJpy: nonNegativeJpy,
   spouseDeductionJpy: nonNegativeJpy,
+  giftAdditionJpy: nonNegativeJpy.optional(),
+  calendarGiftCreditJpy: nonNegativeJpy.optional(),
+  settlementGiftCreditJpy: nonNegativeJpy.optional(),
+  giftTaxRefundJpy: nonNegativeJpy.optional(),
+  unusedCalendarGiftCreditJpy: nonNegativeJpy.optional(),
   finalTaxJpy: nonNegativeJpy,
   // 受取人へ帰属させた死亡保険金・死亡退職金。後から追加した項目なので、
   // これ以前に保存した計算結果でも読めるよう既定値0にする。
@@ -29,6 +34,11 @@ const heirCalculationSchema = z.object({
 });
 
 export const inheritanceTaxApiCalculationSchema = z.object({
+  giftAdditionJpy: nonNegativeJpy.optional(),
+  calendarGiftCreditJpy: nonNegativeJpy.optional(),
+  settlementGiftCreditJpy: nonNegativeJpy.optional(),
+  giftTaxRefundJpy: nonNegativeJpy.optional(),
+  giftAdjustmentsApplied: z.boolean().optional(),
   schemaVersion: z.string(),
   calculationVersion: z.string(),
   taxRuleAsOf: z.string(),
@@ -74,6 +84,7 @@ const sourceSchema = z.object({
   deductibleLiabilitiesJpy: nonNegativeJpy,
   estimatedNetEstateJpy: nonNegativeJpy,
   smallLotReductionJpy: nonNegativeJpy.optional(),
+  giftAdjustmentsSignature: z.string().optional(),
 });
 
 export const inheritanceTaxCalculationSchema = inheritanceTaxApiCalculationSchema.extend({

@@ -1,3 +1,4 @@
+import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { benefitMember, migrateLegacyBenefitDetails } from "@/lib/benefit-recipients";
 import { legalHeirMemberRoster } from "@/lib/family";
 import { businessCategories, deemedAllocations, deemedBenefit, financialCategories, realEstateCategories, splitBenefit, type Portfolio } from "@/lib/portfolio-view";
@@ -105,6 +106,15 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
     }
   }
 
+  const gifts = giftAdjustmentsOf(current.giftAdjustments);
+  const giftByMember = new Map<number, { recipient: DeemedRecipient; additionJpy: number; calendarTaxCreditJpy: number; settlementTaxCreditJpy: number }>();
+  const giftRow = (id: number) => {
+    if (!recipientIndexById.has(id)) throw new Error("GIFT_RECIPIENT_NOT_FOUND");
+    if (!giftByMember.has(id)) giftByMember.set(id, { recipient: resolveRecipient({ familyMemberId: id, recipient: "" }), additionJpy: 0, calendarTaxCreditJpy: 0, settlementTaxCreditJpy: 0 });
+    return giftByMember.get(id)!;
+  };
+  gifts.assets.forEach((gift) => { giftRow(gift.familyMemberId).additionJpy += gift.additionJpy; });
+  gifts.taxes.forEach((tax) => { const row = giftRow(tax.familyMemberId); if (tax.regime === "CALENDAR") row.calendarTaxCreditJpy += tax.taxCreditJpy; else row.settlementTaxCreditJpy += tax.taxCreditJpy; });
   const estimatedNetEstate = Math.max(0, assets - liabilities);
   const smallLotReductionJpy = Math.round(smallLotReductionRaw);
   const estateAfterSmallLot = Math.max(0, estimatedNetEstate - smallLotReductionJpy);
@@ -133,8 +143,10 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
       deductibleLiabilitiesJpy: liabilities,
       estimatedNetEstateJpy: estimatedNetEstate,
       smallLotReductionJpy,
+      giftAdjustmentsSignature: JSON.stringify(gifts),
     },
     request: {
+      ...(giftByMember.size ? { giftAdjustments: [...giftByMember.values()] } : {}),
       estateValueJpy: Math.round(estateAfterSmallLot / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
       familyComposition: {
         hasSpouse: portfolio.planning.hasSpouse,

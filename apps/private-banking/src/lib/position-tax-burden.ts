@@ -61,7 +61,7 @@ export function buildPositionTaxBurden(snapshot: Snapshot, legalHeirNames: Reado
   const calculation = snapshot.inheritanceTaxCalculation;
   const taxable = buildPositionTaxableValue(snapshot, legalHeirNames, familyMembers);
   const taxableValue = (position: Position) => taxable(position) ?? position.valueJpy;
-  const netEstate = assets.reduce((sum, p) => sum + taxableValue(p), 0) - liabilities.reduce((sum, p) => sum + taxableValue(p), 0);
+  const netEstate = (calculation?.giftAdditionJpy ?? 0) + assets.reduce((sum, p) => sum + taxableValue(p), 0) - liabilities.reduce((sum, p) => sum + taxableValue(p), 0);
   const burdenTaxTotal = calculation?.totalTaxBeforeDeductionsJpy ?? snapshot.estimatedInheritanceTax;
   const burdenRate = netEstate > 0 && burdenTaxTotal > 0 ? burdenTaxTotal / netEstate : 0;
   return (position: Position) => {

@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import type { Heir, HeirComposition, HeirTaxBreakdown, HeirType, SpouseAcquisitionMode } from '../src/types';
 import { calculateDetailedInheritanceTax } from '../src/utils/taxCalculator';
+import { SHARE_RATIOS } from '../src/constants';
 import { reapportionTax } from '../src/utils/reapportionTax';
 
 const JPY_PER_MAN_YEN = 10_000;
 const INSURANCE_EXEMPTION_PER_LEGAL_HEIR_JPY = 5_000_000;
 // 退職手当金等の非課税枠。生命保険金とは別枠で、限度額は同じ「500万円 × 法定相続人数」。
 const RETIREMENT_EXEMPTION_PER_LEGAL_HEIR_JPY = 5_000_000;
-const CALCULATION_VERSION = 'inheritance-tax-2026.2';
+const CALCULATION_VERSION = 'inheritance-tax-2026.3-gifts';
 const TAX_RULE_AS_OF = '2026-01-01';
 const rankSchema = z.enum(['none', 'rank1', 'rank2', 'rank3']);
 const jpySchema = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER).multipleOf(JPY_PER_MAN_YEN, {
@@ -79,6 +80,12 @@ const requestSchema = z.object({
     spouse: z.boolean(),
     heirs: z.array(z.boolean()).max(20),
   }).optional(),
+  giftAdjustments: z.array(z.object({
+    recipient: recipientSchema.refine((recipient) => recipient.kind !== 'other', '贈与の受贈者を特定してください。'),
+    additionJpy: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    calendarTaxCreditJpy: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    settlementTaxCreditJpy: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  }).strict()).max(40).default([]),
   lifeInsurance: deemedAssetSchema.optional(),
   // 死亡退職金（退職手当金等）。小規模企業共済などは生存中の解約手当金がB/Sに載るため、
   // 生命保険と同じく「解約返戻金を差し引いて、課税対象の死亡退職金を加える」形で受け取る。
@@ -98,6 +105,12 @@ const requestSchema = z.object({
       }
     });
   };
+  for (const gift of value.giftAdjustments) {
+    if ((gift.recipient.kind === 'spouse' && !hasSpouse) || (gift.recipient.kind === 'heir' && (selectedRank === 'none' || gift.recipient.index >= heirCount))) context.addIssue({ code: z.ZodIssueCode.custom, path: ['giftAdjustments'], message: '贈与の受贈者が家族構成と一致しません。' });
+  }
+  const giftKeys = value.giftAdjustments.map((gift) => JSON.stringify(gift.recipient.kind === 'namedOther' ? ['namedOther',gift.recipient.id] : gift.recipient));
+  if (new Set(giftKeys).size !== giftKeys.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ['giftAdjustments'], message: '贈与の受贈者が重複しています。' });
+  if (!Number.isSafeInteger(value.estateValueJpy + value.giftAdjustments.reduce((sum, gift) => sum + gift.additionJpy, 0))) context.addIssue({ code: z.ZodIssueCode.custom, message: '贈与加算後の金額が上限を超えています。' });
   checkRecipients(value.lifeInsurance, 'lifeInsurance');
   checkRecipients(value.retirementAllowance, 'retirementAllowance');
   if (value.actualAcquisitionShares) {
@@ -251,9 +264,20 @@ export function calculateInheritanceTaxApi(payload: unknown) {
   const insurance = summarizeDeemedAsset(input.lifeInsurance, INSURANCE_EXEMPTION_PER_LEGAL_HEIR_JPY, legalHeirCount, input.familyComposition);
   // 死亡退職金も生命保険金と同じ手順で置き換える。非課税枠は生命保険とは別枠で判定する。
   const retirement = summarizeDeemedAsset(input.retirementAllowance, RETIREMENT_EXEMPTION_PER_LEGAL_HEIR_JPY, legalHeirCount, input.familyComposition);
+  const giftAdditionByHeirId: AmountsByHeirId = new Map();
+  const calendarCredits: AmountsByHeirId = new Map();
+  const settlementCredits: AmountsByHeirId = new Map();
+  for (const gift of input.giftAdjustments) {
+    const id = recipientHeirId(gift.recipient, input.familyComposition);
+    if (!id) throw new Error('GIFT_RECIPIENT_NOT_FOUND');
+    addAmount(giftAdditionByHeirId, id, gift.additionJpy);
+    addAmount(calendarCredits, id, gift.calendarTaxCreditJpy);
+    addAmount(settlementCredits, id, gift.settlementTaxCreditJpy);
+  }
+  const giftAdditionJpy = sumAmounts(giftAdditionByHeirId);
   const adjustedEstateValueJpy = Math.max(
     0,
-    input.estateValueJpy
+    input.estateValueJpy + giftAdditionJpy
       - insurance.surrenderValueJpy + insurance.taxableDeathBenefitJpy
       - retirement.surrenderValueJpy + retirement.taxableDeathBenefitJpy,
   );
@@ -262,11 +286,22 @@ export function calculateInheritanceTaxApi(payload: unknown) {
   // 相続税の総額は課税価格の合計額から決まるので変わらない。変わるのは各人の取得額と、
   // そこから決まる按分税額・2割加算・配偶者の税額軽減。
   const deemedTaxableByHeirId = mergeAmounts(insurance.taxableByHeirId, retirement.taxableByHeirId);
-  const divisibleEstateJpy = Math.max(0, adjustedEstateValueJpy - sumAmounts(deemedTaxableByHeirId));
+  const divisibleEstateJpy = Math.max(0, adjustedEstateValueJpy - sumAmounts(deemedTaxableByHeirId) - giftAdditionJpy);
 
   const composition = createComposition(input.familyComposition);
   const spouseMode = createSpouseMode(input.spouseAcquisition);
   const baseResult = calculateDetailedInheritanceTax(adjustedEstateValueJpy / JPY_PER_MAN_YEN, composition, spouseMode);
+  // 基礎控除以下でも、精算課税の還付先を消さない。
+  if (input.giftAdjustments.length && !baseResult.heirBreakdowns.length) {
+    const rankNumber = { rank1: 1, rank2: 2, rank3: 3 } as const;
+    const spouseRatio = input.familyComposition.hasSpouse ? (input.familyComposition.selectedRank === 'none' ? 1 : SHARE_RATIOS[rankNumber[input.familyComposition.selectedRank]].spouse) : 0;
+    const empty = (heirId: string, type: HeirType, label: string, legalShareRatio: number): HeirTaxBreakdown => ({ heirId, type, label, legalShareRatio, legalShareAmount: 0, taxOnShare: 0, acquisitionAmount: 0, proportionalTax: 0, surchargeAmount: 0, spouseDeduction: 0, finalTax: 0 });
+    if (input.familyComposition.hasSpouse) baseResult.heirBreakdowns.push(empty('spouse', 'spouse', '配偶者', spouseRatio));
+    if (input.familyComposition.selectedRank !== 'none') {
+      const type = heirTypeByRank[input.familyComposition.selectedRank];
+      for (let index = 0; index < input.familyComposition.heirCount; index++) baseResult.heirBreakdowns.push(empty(`${type}-${index+1}`, type, `相続人${index+1}`, (1-spouseRatio)/input.familyComposition.heirCount));
+    }
+  }
   const otherRecipients = new Map<string, { label: string; share: number; specialTaxAddition: boolean }>(
     (input.actualAcquisitionShares?.others ?? []).map((recipient) => [`other:${recipient.id}`, recipient]),
   );
@@ -275,6 +310,12 @@ export function calculateInheritanceTaxApi(payload: unknown) {
     if (recipient.kind !== 'namedOther' || contract.deathBenefitJpy === 0) continue;
     const id = `other:${recipient.id}`;
     if (!otherRecipients.has(id)) otherRecipients.set(id, { ...recipient, share: 0 });
+  }
+  for (const gift of input.giftAdjustments) {
+    if (gift.recipient.kind === 'namedOther') {
+      const id = `other:${gift.recipient.id}`;
+      if (!otherRecipients.has(id)) otherRecipients.set(id, { ...gift.recipient, share: 0 });
+    }
   }
   for (const [heirId, recipient] of otherRecipients) {
     baseResult.heirBreakdowns.push({
@@ -309,7 +350,7 @@ export function calculateInheritanceTaxApi(payload: unknown) {
       }
       for (const breakdown of breakdowns) {
         if (!input.actualAcquisitionShares && otherRecipients.has(breakdown.heirId ?? '')) breakdown.acquisitionAmount = 0;
-        breakdown.acquisitionAmount += (deemedTaxableByHeirId.get(breakdown.heirId ?? '') ?? 0) / JPY_PER_MAN_YEN;
+        breakdown.acquisitionAmount += ((deemedTaxableByHeirId.get(breakdown.heirId ?? '') ?? 0) + (giftAdditionByHeirId.get(breakdown.heirId ?? '') ?? 0)) / JPY_PER_MAN_YEN;
       }
     },
     // 按分の分母は課税価格の合計額
@@ -322,12 +363,28 @@ export function calculateInheritanceTaxApi(payload: unknown) {
         ? input.specialTaxAdditionTargets?.spouse ?? false
         : input.specialTaxAdditionTargets?.heirs[Math.max(0, Number(breakdown.heirId?.split('-').at(-1) ?? 1) - 1)] ?? false;
     } : undefined,
+    (heir) => Math.min(Math.max(0, heir.proportionalTax + heir.surchargeAmount), (calendarCredits.get(heir.heirId ?? '') ?? 0) / JPY_PER_MAN_YEN),
   );
 
   const deemedBenefitByHeirId = mergeAmounts(insurance.benefitByHeirId, retirement.benefitByHeirId);
   const deemedNonTaxableByHeirId = mergeAmounts(insurance.nonTaxableByHeirId, retirement.nonTaxableByHeirId);
 
+  const giftsOf = (heir: HeirTaxBreakdown) => {
+    const id = heir.heirId ?? '';
+    const requestedCalendar = calendarCredits.get(id) ?? 0;
+    const calendarGiftCreditJpy = Math.min(toJpy(heir.proportionalTax + heir.surchargeAmount), requestedCalendar);
+    const requestedSettlement = settlementCredits.get(id) ?? 0;
+    const beforeSettlement = toJpy(heir.finalTax);
+    const settlementGiftCreditJpy = Math.min(beforeSettlement, requestedSettlement);
+    return { giftAdditionJpy: giftAdditionByHeirId.get(id) ?? 0, calendarGiftCreditJpy, unusedCalendarGiftCreditJpy: requestedCalendar - calendarGiftCreditJpy, settlementGiftCreditJpy, giftTaxRefundJpy: requestedSettlement - settlementGiftCreditJpy, finalTaxJpy: beforeSettlement - settlementGiftCreditJpy };
+  };
+  const totalInheritanceTaxJpy = result.heirBreakdowns.reduce((sum, heir) => sum + giftsOf(heir).finalTaxJpy, 0);
   return {
+    giftAdjustmentsApplied: true,
+    giftAdditionJpy,
+    calendarGiftCreditJpy: result.heirBreakdowns.reduce((sum, heir) => sum + giftsOf(heir).calendarGiftCreditJpy, 0),
+    settlementGiftCreditJpy: result.heirBreakdowns.reduce((sum, heir) => sum + giftsOf(heir).settlementGiftCreditJpy, 0),
+    giftTaxRefundJpy: result.heirBreakdowns.reduce((sum, heir) => sum + giftsOf(heir).giftTaxRefundJpy, 0),
     schemaVersion: '1.0',
     calculationVersion: CALCULATION_VERSION,
     taxRuleAsOf: TAX_RULE_AS_OF,
@@ -352,9 +409,9 @@ export function calculateInheritanceTaxApi(payload: unknown) {
     basicDeductionJpy: toJpy(result.basicDeduction),
     taxableEstateJpy: toJpy(result.taxableAmount),
     totalTaxBeforeDeductionsJpy: toJpy(result.totalTax),
-    totalInheritanceTaxJpy: toJpy(result.totalFinalTax),
+    totalInheritanceTaxJpy,
     effectiveTaxRateBeforeDeductions: result.effectiveTaxRate,
-    effectiveTaxRate: result.estateValue > 0 ? result.totalFinalTax / result.estateValue * 100 : 0,
+    effectiveTaxRate: result.estateValue > 0 ? totalInheritanceTaxJpy / toJpy(result.estateValue) * 100 : 0,
     heirs: result.heirBreakdowns.map((heir) => ({
       id: heir.heirId ?? null,
       label: heir.label,
@@ -370,7 +427,7 @@ export function calculateInheritanceTaxApi(payload: unknown) {
       surchargeAmountJpy: toJpy(heir.surchargeAmount),
       taxBeforeDeductionsJpy: toJpy(heir.proportionalTax + heir.surchargeAmount),
       spouseDeductionJpy: toJpy(heir.spouseDeduction),
-      finalTaxJpy: toJpy(heir.finalTax),
+      ...giftsOf(heir),
     })),
   };
 }

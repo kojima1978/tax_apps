@@ -581,3 +581,13 @@ interface SplitSimulationResult {
 | `src/utils/realEstateCalculator.test.ts` | 賃貸不動産の計算 |
 | `src/components/gift/cashGiftReportUtils.test.ts` | 現金贈与の帳票 |
 
+
+### 外部計算APIの手入力贈与調整（2026-12）
+
+`giftAdjustments` は受贈者ごとの `recipient`（既存のspouse / heir / namedOther）、`additionJpy`、`calendarTaxCreditJpy`、`settlementTaxCreditJpy` の配列（最大40人、金額は非負の円単位整数）。未特定・家族構成の範囲外・受贈者重複を拒否する。日付・加算対象期間・控除対象贈与税額の判定は呼び出し側で確認済みとする。
+
+加算額を課税価格に足し、受贈者本人へ帰属させる。暦年贈与税額控除は2割加算後・配偶者軽減前に適用し、税額が限度。精算課税分は軽減後に控除し、超過額は還付額に分ける。相続税0円でも受贈者の内訳と還付額を保持する。既存の贈与なし入力の結果は維持する。
+
+応答に `giftAdjustmentsApplied`, `giftAdditionJpy`, `calendarGiftCreditJpy`, `settlementGiftCreditJpy`, `giftTaxRefundJpy` を追加。各人の内訳には同項目に加えて `unusedCalendarGiftCreditJpy` を返す。`finalTaxJpy` は非負の納付額、還付は別項目とし、合計納付額と各人の納付額合計を一致させる。計算バージョンは `inheritance-tax-2026.3-gifts`。
+
+根拠：国税庁 No.4152 https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4152.htm 、No.4161 https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4161.htm 、No.4301 https://www.nta.go.jp/taxes/shiraberu/taxanswer/sozoku/4301.htm 。

@@ -138,6 +138,13 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
 
   return <article className={`panel balance-panel print-section-balance balance-report-${headingSuffix}`}>
     <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={subtitle} action={action} />
+    {view.giftTaxAdjustments ? <section className="gift-bs-note" aria-label="生前贈与・贈与税の調整"><h3>生前贈与・贈与税の調整</h3><dl>
+      <div><dt>贈与加算額（税額計算用）</dt><dd>{compactYen(view.giftTaxAdjustments.additionJpy)}</dd></div>
+      <div><dt>控除対象贈与税額（登録額）</dt><dd>{compactYen(view.giftTaxAdjustments.registeredTaxCreditJpy)}</dd></div>
+      <div><dt>暦年贈与税額控除（適用額）</dt><dd>{view.giftTaxAdjustments.calendarCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.calendarCreditJpy)}</dd></div>
+      <div><dt>精算課税の控除（適用額）</dt><dd>{view.giftTaxAdjustments.settlementCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.settlementCreditJpy)}</dd></div>
+      <div><dt>精算課税の還付額</dt><dd>{view.giftTaxAdjustments.refundJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.refundJpy)}</dd></div>
+    </dl><p>{view.giftTaxAdjustments.calculated ? "控除適用額は相続税に反映済みです。" : "贈与記録を反映するには相続税を再計算してください。"}贈与加算額は保有資産・分割対象へ足し戻していません。還付額は予定額の表示です。</p></section> : null}
     {taxIncluded && deemedBenefitMissingCount > 0 ? <p className="insurance-data-note" role="note"><AlertTriangle />死亡保険金・死亡退職金が未入力の明細 {deemedBenefitMissingCount}件は、税金ありB/Sでは0円として計算しています。</p> : null}
     <div ref={bsRef} className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>
