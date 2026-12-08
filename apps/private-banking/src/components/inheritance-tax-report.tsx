@@ -63,7 +63,7 @@ function MoneyRow({
 /**
  * 誰がいくら取得し、いくら納めるかを計算根拠へ添える表。
  * 死亡保険金・死亡退職金は遺産分割の対象ではなく受取人固有の権利なので受取人へ帰属させ、
- * 残りの財産を法定相続分で按分している。相続税の総額が同じでも取得割合によって
+ * 残りの財産は登録済みの取得割合、または法定相続分で按分する。相続税の総額が同じでも取得割合によって
  * 配偶者の税額軽減と2割加算が動くため、納付税額は人ごとにしか読み取れない。
  */
 function HeirSummary({
@@ -142,8 +142,9 @@ export function InheritanceTaxReport({
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
   const spouseDeduction = calculation.heirs.reduce((sum, heir) => sum + heir.spouseDeductionJpy, 0);
   const surcharge = calculation.heirs.reduce((sum, heir) => sum + heir.surchargeAmountJpy, 0);
-  // 受取人へ帰属させた課税対象のみなし相続財産。0なら全額が法定相続分の按分対象なので、按分の内訳行は出さない。
+  // 受取人へ帰属させた課税対象のみなし相続財産。
   const deemedAttributed = calculation.heirs.reduce((sum, heir) => sum + heir.deemedTaxableJpy, 0);
+  const actualAcquisitions = calculation.acquisitionAllocationMode === "ACTUAL";
 
   return <section className="inheritance-tax-report" aria-labelledby="inheritance-tax-report-title">
     <header className="inheritance-tax-report-heading">
@@ -199,7 +200,7 @@ export function InheritanceTaxReport({
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与・贈与税</strong><p>登録済みの加算対象額を受贈者へ帰属させ、暦年課税の贈与税額控除は配偶者軽減前、相続時精算課税の控除・還付は軽減後に反映。日付からの対象判定は行いません。</p></li> : null}
           <li><strong>基礎控除額</strong><p>3,000万円 ＋ 600万円 × {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
           <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
-          <li><strong>各人の取得額と納付税額</strong><p>{deemedAttributed > 0 ? "死亡保険金・死亡退職金は受取人へ帰属させ、残りの財産を法定相続分で按分。" : "財産を法定相続分で按分。"}取得額に応じて相続税の総額を割り振り、配偶者の税額軽減と兄弟姉妹等の2割加算を反映。</p></li>
+          <li><strong>各人の取得額と納付税額</strong><p>{actualAcquisitions ? "「財産目録・分割案」に登録した資産の取得額から負債の負担額を差し引き、その割合で分割対象財産を配分。" : "分割対象財産を法定相続分で按分。"}{deemedAttributed > 0 ? "死亡保険金・死亡退職金の課税対象額は指定受取人へ帰属。" : ""}{(calculation.giftAdditionJpy ?? 0) > 0 ? "贈与加算額は受贈者へ帰属。" : ""}各人の課税価格に応じて相続税の総額を割り振り、2割加算、配偶者の税額軽減、登録済みの贈与税額控除を反映。</p></li>
         </ol>
         {calculation.heirs.length > 0 ? <HeirSummary heirs={calculation.heirs} familyMembers={familyMembers} effectiveTaxRate={calculation.effectiveTaxRateBeforeDeductions} /> : null}
         <div className="tax-calc-assumptions">
