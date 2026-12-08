@@ -2781,3 +2781,9 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .gift-record-table .gift-actions-column { width: 100px; min-width: 100px; text-align: center; }
 .gift-delete-confirm { padding: 12px; border: 1px solid var(--line); margin: 12px 0; }
 .gift-delete-confirm .button + .button { margin-left: 8px; }
+
+/* 財産目録・分割案: 印刷時の負債見出しは白地にする。 */
+@media print {
+  .position-summary-section-heading[data-section="LIABILITY"] th,
+  .position-summary-table .position-section-badge.section-LIABILITY { background: transparent; }
+}

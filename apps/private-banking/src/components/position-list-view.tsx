@@ -30,13 +30,13 @@ const sectionMeta: Record<PositionSection, { label: string; order: number }> = {
 
 function MiddleClassificationBadge({ position }: { position: Position }) {
   const classification = middleClassification(position);
-  return <span className={`position-section-badge section-${positionSection(position)}`}>{classification === "金融資産・保険資産" ? <><span className="position-classification-line">金融資産</span><span className="position-classification-line">保険資産</span></> : classification}</span>;
+  return <span className={`position-section-badge section-${positionSection(position)}`}>{classification === "金融資産・保険資産" ? <><span className="position-classification-line">金融資産</span><span className="position-classification-line">保険資産</span></> : classification === "事業関連資産" ? <><span className="position-classification-line">事業関連</span><span className="position-classification-line">資産</span></> : classification}</span>;
 }
 
 function PositionSectionHeading({ rows, index, familyCount, withActions = false }: { rows: Position[]; index: number; familyCount: number; withActions?: boolean }) {
   const section = positionSection(rows[index]);
   if (index > 0 && positionSection(rows[index - 1]) === section) return null;
-  return <tbody className="position-summary-section-heading"><tr><th colSpan={familyCount + 6} scope="rowgroup"><span>{sectionMeta[section].label}</span></th>{withActions ? <td className="position-summary-action-column" aria-hidden="true" /> : null}</tr></tbody>;
+  return <tbody className="position-summary-section-heading" data-section={section}><tr><th colSpan={familyCount + 6} scope="rowgroup"><span>{sectionMeta[section].label}</span></th>{withActions ? <td className="position-summary-action-column" aria-hidden="true" /> : null}</tr></tbody>;
 }
 
 const summaryExcludedLabels = new Set(["科目", "土地・建物", "取得者", "負担者", "負担予定者", "所在地・金融機関等", "保管・所在場所", "受取人・取り分"]);
