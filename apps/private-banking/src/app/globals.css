@@ -2476,8 +2476,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 }
 .property-plan-report { padding: 20px; min-width: 0; }
 .property-plan-report .table-scroll { overflow-x: auto; }
-.property-plan-report-heading h1 { margin: 0 0 8px; color: var(--navy-950); font-size: 24px; }
-.property-plan-screen-help { color: var(--slate-500); font-size: var(--font-body); line-height: 1.6; }
+.property-plan-report-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 8px; }
+.property-plan-report-heading h1 { margin: 0; color: var(--navy-950); font-size: 24px; }
+.property-plan-screen-help { margin: 0; color: var(--slate-500); font-size: var(--font-body); line-height: 1.6; }
 /* 画面の列幅。サイドバーを開いた 1280px の画面（枠の幅 934px）で、右端の方針5列まで横スクロールなしに見える幅にしている。
    方針の5列は見出し（5文字・10px）が1行に収まる 54px を下限に取り、残りを名称と所在地へ回す。
    紙の列幅はこの下の @media print に別に持つ（画面の都合で紙の割り付けを動かさない）。 */
@@ -2485,11 +2486,17 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .property-plan-report-table .plan-choice { width: 6%; }
 .property-plan-report-table .plan-no { width: 4%; }
 .property-plan-report-table .plan-type { width: 6.5%; }
-.property-plan-report-table .plan-name { width: 16%; }
-.property-plan-report-table .plan-address { width: 18%; }
+.property-plan-report-table .plan-name { width: 13%; }
+.property-plan-report-table .plan-address { width: 15%; }
 .property-plan-report-table .plan-area { width: 8.5%; }
-.property-plan-report-table .plan-share { width: 6%; }
+.property-plan-report-table .plan-share { width: 12%; }
 .property-plan-report-table .plan-value { width: 11%; }
+.property-plan-report-table[data-share-size="long"] .plan-share { width: 17%; }
+.property-plan-report-table[data-share-size="long"] .plan-name { width: 11%; }
+.property-plan-report-table[data-share-size="long"] .plan-address { width: 12%; }
+.property-plan-report-table[data-share-size="extra-long"] .plan-share { width: 23%; }
+.property-plan-report-table[data-share-size="extra-long"] .plan-name { width: 9%; }
+.property-plan-report-table[data-share-size="extra-long"] .plan-address { width: 8%; }
 .property-plan-report-table .plan-type-heading { padding-inline: 3px; font-size: var(--font-note); white-space: nowrap; }
 .property-plan-report-table .plan-choice-heading, .property-plan-report-table .plan-choice-cell { text-align: center; }
 .property-plan-report-table .plan-choice-heading { padding: 6px 2px; font-size: var(--font-note); }
@@ -2504,12 +2511,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .property-plan-report-table th, .property-plan-report-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; overflow-wrap: anywhere; font-size: var(--font-body); line-height: 1.6; }
 .property-plan-report-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .property-plan-report-table .plan-share-cell { white-space: normal; }
-.plan-share-fraction { display: inline-grid; grid-template-columns: minmax(2em, auto); vertical-align: middle; text-align: center; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.plan-share-fraction > span:first-child { padding: 0 3px 2px; border-bottom: 1px solid currentColor; }
-.plan-share-fraction > span:last-child { padding: 2px 3px 0; }
-.property-plan-edit { display: block; min-height: 44px; max-width: 100%; padding: 4px 0; border: 0; background: transparent; color: var(--navy-900); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.property-plan-edit:hover { text-decoration: underline; }
-.property-plan-edit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.plan-share-fraction { display: inline-block; white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.plan-share-fraction[data-long="true"] { font-size: var(--font-note); }
+.property-plan-report-table tfoot th { text-align: center; }
 .property-plan-empty { padding: 24px 0; }
 /* スマホ幅では1物件1枚のカードにする。表のままだと横スクロールの先に方針5列があり、
    どの物件の方針を選んでいるのかを名称と同時に見られない。
@@ -2532,6 +2536,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-report-table .plan-area-cell { text-align: left; }
   .property-plan-report-table .plan-share-cell { text-align: center; }
   .property-plan-report-table .plan-value-cell { text-align: right; }
+  .property-plan-report-table tr[data-wide-share="true"] .plan-area-cell { grid-column: 1 / 4; }
+  .property-plan-report-table tr[data-wide-share="true"] .plan-value-cell { grid-column: 4 / -1; }
+  .property-plan-report-table tr[data-wide-share="true"] .plan-share-cell { grid-row: 5; grid-column: 1 / -1; text-align: left; }
   .property-plan-report-table tbody td[data-label]::before { content: attr(data-label); display: block; color: var(--slate-600); font-size: var(--font-note); }
   .property-plan-report-table .plan-choice-cell { grid-column: span 2; border-radius: 6px; }
   .property-plan-radio { justify-content: flex-start; gap: 6px; padding: 0 4px; }
@@ -2560,6 +2567,13 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-report-table .plan-address { width: 20%; }
   .property-plan-report-table .plan-area { width: 9%; }
   .property-plan-report-table .plan-share { width: 10%; }
+  .property-plan-report-table[data-share-size="long"] .plan-share { width: 14%; }
+  .property-plan-report-table[data-share-size="long"] .plan-name { width: 14%; }
+  .property-plan-report-table[data-share-size="long"] .plan-address { width: 18%; }
+  .property-plan-report-table[data-share-size="extra-long"] .plan-share { width: 18%; }
+  .property-plan-report-table[data-share-size="extra-long"] .plan-name { width: 12%; }
+  .property-plan-report-table[data-share-size="extra-long"] .plan-address { width: 16%; }
+  .plan-share-fraction[data-long="true"] { font-size: 8.5px; }
   .property-plan-report-table .plan-value { width: 11%; }
   .property-plan-report-table thead { display: table-header-group; }
   .property-plan-report-table tfoot { display: table-row-group; }
@@ -2570,7 +2584,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .property-plan-report-table .plan-choice-cell { text-align: center; }
   .property-plan-print-mark { display: inline; }
   .property-plan-radio, .property-plan-save-status { display: none; }
-  .property-plan-edit { min-height: 0; padding: 0; color: inherit; text-decoration: none; }
   .property-plan-report .property-plan-badge { font-size: 8px; padding: 1px 3px; }
   .property-plan-screen-help { display: none; }
 }

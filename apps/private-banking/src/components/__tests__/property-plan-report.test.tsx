@@ -9,9 +9,8 @@ const land = (id: number, fields: Partial<Position> = {}) => ({ id, side: "ASSET
 const snapshot = (positions: Position[]) => ({ id: 8, fiscalYear: 2024, asOfDate: "2024-12-31", positions } as Snapshot);
 describe("不動産の今後の方針", () => {
   it("選択年度の不動産のみを未定も含めて表示し、方針を編集できる", () => {
-    const onEdit = vi.fn();
-    const sell = land(2, { assetDetails: { propertyType: "BUILDING", propertyPlan: "SELL", propertyPlanTiming: "相続後", propertyPlanNote: "境界確認\n売却条件を家族と相談" } });
-    const { container } = render(<PropertyPlanReport snapshot={snapshot([land(1), sell, land(3, { category: "DEPOSIT" })])} onEdit={onEdit} />);
+    const sell = land(2, { ownershipNumerator: 1234567890, ownershipDenominator: 2000000000, assetDetails: { propertyType: "BUILDING", propertyPlan: "SELL", propertyPlanTiming: "相続後", propertyPlanNote: "境界確認\n売却条件を家族と相談" } });
+    const { container } = render(<PropertyPlanReport snapshot={snapshot([land(1), sell, land(3, { category: "DEPOSIT" })])} />);
     expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
     expect(screen.queryByText("物件3")).toBeNull();
     expect(container.querySelectorAll("tbody tr:first-child .property-plan-readonly-mark")[0].textContent).toBe("●");
@@ -26,8 +25,9 @@ describe("不動産の今後の方針", () => {
     expect(container.textContent).not.toContain("基準日");
     expect(container.textContent).not.toContain("計算には影響しません");
     expect(container.querySelector("tfoot")?.textContent).toContain("246,000");
-    fireEvent.click(screen.getByRole("button", { name: "物件2の方針を編集" }));
-    expect(onEdit).toHaveBeenCalledWith(sell);
+    expect(screen.queryByRole("button", { name: "物件2の方針を編集" })).toBeNull();
+    expect(screen.getByText("物件2").tagName).toBe("STRONG");
+    expect(screen.getByText("1,234,567,890 / 2,000,000,000")).toBeTruthy();
   });
   it("五択から一つを選び、保存中は操作を止め、保存後の値を表示する", async () => {
     let resolve!: (ok: boolean) => void;
