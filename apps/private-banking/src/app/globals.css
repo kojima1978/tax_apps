@@ -2296,17 +2296,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .balance-panel .panel-header p { font-size: 10.5px; }
   .balance-panel { --bs-gutter: 34px; }
   .classified-bs { height: 120mm; padding: 9px var(--bs-gutter) 0; gap: 9px; }
-  /* 注記は区画エリアの下へ積むので、同じ側に2つ以上並ぶとA4横1枚に収まらなくなる。1枚に
-     使えるのは 699px で、区画より上（表題・パネル見出し）に132px、合計欄から下（個人保証の行と
-     余白）に31px 要るため、区画と注記で分け合えるのは 536px。注記が1つなら 120mm(453px) の
-     ままで足りるが、2つ3つ積むと注記だけで120px前後になり、縮めないと4ページ目へこぼれる
-     （中身は消えないが、注記が途中で切られた数行だけのページが出る。顧客8・9で実測）。
-     縮めた先の 106mm(401px) から見出しと合計欄（計約70px）を引くと区画エリアは約330px
-     （実測329.6〜331.6px。見出しの折返しでウィンドウ幅により±2px動く）。どの区画を注記へ回すかは
-     balance-view.ts が 120mm／106mm それぞれの区画エリアの高さ（PRINT_AREA_HEIGHT／_SHRUNK）で
-     判定しているので、**ここの高さを変えたらあちらの値も実測し直すこと**。数えるのは印刷に出る注記だけ
-     （画面だけの注記 .bs-only-screen は除く）。内訳3行の注記が3つ並ぶような回はこの高さでも収まらないので、縮めずにこぼす。 */
-  .balance-panel:has(.bs-callout-column > .bs-callout-note:not(.bs-only-screen) ~ .bs-callout-note:not(.bs-only-screen)) .classified-bs { height: 106mm; }
   .classified-bs, .classified-bs-side, .classified-bs-side > div, .bs-account, .bs-account-heading, .bs-subtotals, .bs-subtotals > div { min-width: 0; max-width: 100%; box-sizing: border-box; }
   /* 番号の印は区画の左端からはみ出して置くので、切り取らない。 */
   .classified-bs-side { overflow: visible; }
@@ -2358,7 +2347,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .detail-status.current::after { display: none !important; }
   .position-table-tools, .list-pager, .tax-section-toolbar, .tax-calc-recalc, .secondary-sim { display: none !important; }
   .tax-calculation-document { margin-top: 0; }
-  .inheritance-tax-report { width: 100%; height: auto; max-height: 174mm; padding: 4mm 5mm 3mm; border: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .inheritance-tax-report { width: 100%; height: auto; max-height: none; padding: 4mm 5mm 3mm; border: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
   .inheritance-tax-report-heading { min-height: 18mm; padding: 0 1mm 3mm; gap: 8mm; }
   .inheritance-tax-report-heading h1 { font-size: 21px; }
   .inheritance-tax-report-heading dl { min-width: 105mm; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1mm 6mm; }
@@ -2792,4 +2781,59 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .property-plan-report-table .plan-address-separator { display: none; }
   .property-plan-report-table .plan-house-number { display: block; }
   #print-section-position-list .gift-adjustments-section { display: none; }
+}
+
+/* 贈与済みの加算対象額は税金ありB/Sだけに載せ、他区画と同じ白地にする。 */
+.gift-account { --bs-accent: #7b899d; --bs-fill: #fff; }
+@media print {
+  .balance-panel { overflow: visible; }
+  .balance-panel .bs-callout-notes, .balance-panel .bs-callout-link { display: none !important; }
+  .bs-page-guide { margin: 0 12px 2mm; font-size: 10px; color: #4c5767; }
+  .bs-detail-page { break-before: page; page-break-before: always; padding: 3mm 5mm; }
+  .bs-detail-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 2mm; border-bottom: 2px solid #3b495c; }
+  .bs-detail-heading h2 { margin: 0; font-size: 16px; }
+  .bs-detail-heading > span { font-size: 11px; white-space: nowrap; }
+  .bs-detail-guide { margin: 2mm 0; color: #4c5767; font-size: 11px; }
+  .bs-detail-columns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 7mm; align-items: start; }
+  .bs-detail-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .bs-detail-table caption { padding: 2mm; color: #222a35; border-bottom: 1px solid #7b899d; font-size: 14px; font-weight: 700; text-align: center; }
+  .bs-detail-table th, .bs-detail-table td { padding: .55mm 1.5mm; border-bottom: 1px solid #d7dde5; line-height: 1.4; font-size: 12px; }
+  .bs-detail-table th { text-align: left; }
+  .bs-detail-table thead th { font-size: 10px; }
+  .bs-detail-table th:first-child { width: 55%; }
+  .bs-detail-table .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bs-detail-account-row > * { border-top: 1px solid #7b899d; font-weight: 700; background: #fff; }
+  .bs-detail-account-row th small { display: block; color: #4c5767; font-size: 10px; font-weight: 400; }
+  .bs-detail-item-row th { padding-left: 5mm; font-weight: 400; background: #fff; }
+  .bs-detail-marker { margin-right: 1mm; font-size: 14px; }
+  .bs-detail-table tfoot > tr > * { border-block: 2px solid #7b899d; font-weight: 700; }
+  .bs-detail-page .gift-bs-note { margin: 4mm 0 0; padding: 2mm 3mm; break-inside: avoid; }
+  .bs-detail-page .gift-bs-note h3 { font-size: 12px; }
+  .bs-detail-page .gift-bs-note :is(dt,dd,p) { font-size: 10px; }
+}
+
+.benefit-recipient-lines > span { display: block; }
+
+@media print { .bs-account[data-print-detail="true"] .bs-subtotals { display: none; } }
+
+@media print { body:has(#print-section-balance:not(.print-excluded-document)) .topbar { display: none !important; } }
+
+/* 目次と同じ選択順の番号を、印刷する各書類の表題に付ける。 */
+@media print {
+  #main-content { counter-reset: report-document; }
+  .report-document[id^="print-section-"]:not(.print-excluded-document) { counter-increment: report-document; }
+  #print-section-profile-family .detail-page-heading h2::before,
+  #print-section-tax-calculation .inheritance-tax-report-heading h1::before,
+  #print-section-balance > .detail-page-heading h1::before,
+  #print-section-balance .balance-panel .panel-header h2::before,
+  #print-section-balance .bs-detail-heading h2::before,
+  #print-section-position-list .position-list-print-title::before,
+  #print-section-details .position-details-print-heading h2::before,
+  #print-section-property-plan .property-plan-report-heading h1::before,
+  #print-section-history .history-page-heading h1::before { content: counter(report-document, decimal-leading-zero) "　"; }
+}
+
+@media print {
+  /* 保険・退職金・贈与をすべて載せても、納付税額と末尾の注記を切り落とさない。 */
+  .tax-calc-money-list:has(.tax-calc-money-row:nth-child(25)) .tax-calc-money-row { min-height: 4.3mm; padding-block: .35mm; line-height: 1.3; }
 }

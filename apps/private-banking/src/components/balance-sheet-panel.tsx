@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, Calculator, LoaderCircle } from "lucide-react";
-import { type CSSProperties, ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, Fragment, ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanelHeader } from "@/components/panel-header";
 import { DENSE_AREA_RATIO, MICRO_AREA_RATIO, SMALL_AREA_RATIO, balanceCallouts, type BalanceView, type BsAccount, type BsCallout, type BsCalloutPlace } from "@/lib/balance-view";
 import { compactYen, percent } from "@/lib/format";
@@ -79,16 +79,17 @@ function BsSubtotals({ items, total }: { items: ReadonlyArray<{ label: string; v
 }
 
 /** 区画1つ。小分類つき（items）と補足文つき（caption）の2種類を同じ部品で描く。 */
-function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, hover }: {
+function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, printDetail, active, hover }: {
   account: BsAccount;
   areaTotal: number;
   amountTotal: number;
   hasCallout: boolean;
+  printDetail: boolean;
   active: boolean;
   hover: CalloutHover;
 }) {
   const className = ["bs-account", account.tone, account.items ? "grouped-account" : "", accountDensity(account.value, areaTotal), active ? "is-callout-active" : ""].filter(Boolean).join(" ");
-  return <div className={className} data-bs-key={account.key} style={{ height: areaHeight(account.value, areaTotal) }} {...(hasCallout ? hover(account.key) : {})}>
+  return <div className={className} data-bs-key={account.key} data-print-detail={printDetail ? "true" : undefined} style={{ height: areaHeight(account.value, areaTotal) }} {...(hasCallout ? hover(account.key) : {})}>
     {account.items
       ? <>
         <div className="bs-account-heading"><span>{account.label}</span><strong><BsAmount value={account.value} total={amountTotal} /></strong></div>
@@ -132,25 +133,19 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const hover: CalloutHover = (key) => ({ onPointerEnter: () => setActiveKey(key), onPointerLeave: () => setActiveKey(null) });
   const sides = ([
-    { side: "asset", headingId: `assets-heading-${headingSuffix}`, heading: "資産の部", accounts: assetAccounts, areaTotal: displayedAssetTotal, footerLabel: "資産合計", footerValue: displayedAssetTotal },
+    { side: "asset", headingId: `assets-heading-${headingSuffix}`, heading: "資産の部", accounts: assetAccounts, areaTotal: displayedAssetTotal, footerLabel: view.giftAdditionJpy > 0 ? "資産合計（贈与加算含む）" : "資産合計", footerValue: displayedAssetTotal },
     { side: "funding", headingId: `funding-heading-${headingSuffix}`, heading: "負債・純資産の部", accounts: fundingAccounts, areaTotal: fundingAreaTotal, footerLabel: "負債・純資産合計", footerValue: liabilities + forecastAdjustments + displayedNetWorth },
   ] as const).map((entry) => ({ ...entry, callouts: callouts.filter((callout) => callout.side === entry.side) }));
 
   return <article className={`panel balance-panel print-section-balance balance-report-${headingSuffix}`}>
     <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={subtitle} action={action} />
-    {view.giftTaxAdjustments ? <section className="gift-bs-note" aria-label="生前贈与・贈与税の調整"><h3>生前贈与・贈与税の調整</h3><dl>
-      <div><dt>贈与加算額（税額計算用）</dt><dd>{compactYen(view.giftTaxAdjustments.additionJpy)}</dd></div>
-      <div><dt>控除対象贈与税額（登録額）</dt><dd>{compactYen(view.giftTaxAdjustments.registeredTaxCreditJpy)}</dd></div>
-      <div><dt>暦年贈与税額控除（適用額）</dt><dd>{view.giftTaxAdjustments.calendarCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.calendarCreditJpy)}</dd></div>
-      <div><dt>精算課税の控除（適用額）</dt><dd>{view.giftTaxAdjustments.settlementCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.settlementCreditJpy)}</dd></div>
-      <div><dt>精算課税の還付額</dt><dd>{view.giftTaxAdjustments.refundJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.refundJpy)}</dd></div>
-    </dl><p>{view.giftTaxAdjustments.calculated ? "控除適用額は相続税に反映済みです。" : "贈与記録を反映するには相続税を再計算してください。"}贈与加算額は保有資産・分割対象へ足し戻していません。還付額は予定額の表示です。</p></section> : null}
+    <p className="bs-page-guide bs-only-print">全体図　1 / 2　｜　区画の丸数字は、次ページの同じ番号・科目名の内訳に対応しています。</p>
     {taxIncluded && deemedBenefitMissingCount > 0 ? <p className="insurance-data-note" role="note"><AlertTriangle />死亡保険金・死亡退職金が未入力の明細 {deemedBenefitMissingCount}件は、税金ありB/Sでは0円として計算しています。</p> : null}
     <div ref={bsRef} className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>
         <h4 id={entry.headingId}><span>{entry.heading}</span></h4>
         <div className="bs-account-area">
-          {entry.accounts.map((account) => <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} active={account.key === activeKey} hover={hover} />)}
+          {entry.accounts.map((account) => <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} printDetail={entry.callouts.some((callout) => callout.key === account.key && callout.print !== null)} active={account.key === activeKey} hover={hover} />)}
           {entry.callouts.flatMap((callout) => calloutVariants(callout).map(({ media, place }) => <span key={`${callout.key}${media}`} className={`bs-callout-marker${media}${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ top: `${callout.anchor}%`, "--bs-src-anchor": calloutAnchors(headingSuffix, callout.key).src })} aria-hidden="true" {...hover(callout.key)}>{calloutMark(place.no)}</span>))}
         </div>
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
@@ -172,6 +167,23 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       return <span key={`link-${callout.key}${media}`} className={`bs-callout-link ${entry.side}-link${media}${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ "--bs-src": anchors.src, "--bs-note": anchors.note, "--bs-mark": anchors.mark, "--bs-lane": place.lane, "--bs-lanes": place.lanes })} aria-hidden="true" />;
     })))}
     <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong></p>
+    <section className="bs-detail-page" aria-label={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）の内訳`}>
+      <div className="bs-only-print">
+        <header className="bs-detail-heading"><h2>貸借対照表（{taxIncluded ? "税金あり" : "税金なし"}）内訳</h2><span>内訳　2 / 2</span></header>
+        <p className="bs-detail-guide">前ページと同じ左右の並び・科目名・色で表示しています。丸数字が付いた項目は、前ページの小さな区画の補足です。</p>
+        <div className="bs-detail-columns">{sides.map(entry => <table key={entry.side} className="bs-detail-table"><caption>{entry.heading}</caption><thead><tr><th>科目・内訳</th><th className="number">金額</th><th className="number">構成比</th></tr></thead><tbody>{entry.accounts.map(account => {
+          const mark = callouts.find(callout => callout.key === account.key)?.print;
+          return <Fragment key={account.key}><tr className={`bs-detail-account-row ${account.tone}`} data-detail-key={account.key}><th scope="row">{mark ? <span className="bs-detail-marker">{calloutMark(mark.no)}</span> : null}{account.label}{account.caption ? <small>{account.caption}</small> : null}</th><td className="number">{compactYen(account.value)}</td><td className="number">{percentOf(account.value, displayedAssetTotal)}%</td></tr>{account.items?.map(item => <tr key={item.label} className="bs-detail-item-row"><th scope="row">{item.label}</th><td className="number">{compactYen(item.value)}</td><td className="number">{percentOf(item.value, displayedAssetTotal)}%</td></tr>)}</Fragment>;
+        })}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
+      </div>
+    {view.giftTaxAdjustments ? <section className="gift-bs-note" aria-label="生前贈与・贈与税の調整"><h3>生前贈与・贈与税の調整</h3><dl>
+      <div><dt>贈与加算額（税額計算用）</dt><dd>{compactYen(view.giftTaxAdjustments.additionJpy)}</dd></div>
+      <div><dt>控除対象贈与税額（登録額）</dt><dd>{compactYen(view.giftTaxAdjustments.registeredTaxCreditJpy)}</dd></div>
+      <div><dt>暦年贈与税額控除（適用額）</dt><dd>{view.giftTaxAdjustments.calendarCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.calendarCreditJpy)}</dd></div>
+      <div><dt>精算課税の控除（適用額）</dt><dd>{view.giftTaxAdjustments.settlementCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.settlementCreditJpy)}</dd></div>
+      <div><dt>精算課税の還付額</dt><dd>{view.giftTaxAdjustments.refundJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.refundJpy)}</dd></div>
+    </dl><p>{view.giftTaxAdjustments.calculated ? "控除適用額は相続税に反映済みです。" : "贈与記録を反映するには相続税を再計算してください。"}税金ありB/Sの資産合計・純資産には贈与加算額を含めています。贈与済みの金額は分割対象外です。還付額は予定額の表示です。</p></section> : null}
+    </section>
   </article>;
 }
 

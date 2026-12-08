@@ -25,13 +25,8 @@ export const SMALL_AREA_RATIO = 0.04;
 /** これ未満の面積比の区画は、字と余白を詰めて描く（dense-account）。 */
 export const DENSE_AREA_RATIO = 0.22;
 
-/**
- * 印刷の区画エリア（科目を積む領域）の高さ(px)。`.classified-bs` の 120mm から見出しと合計欄を引いた
- * 実測 382.5〜384.5px。注記が同じ側に2つ以上並ぶ回は A4 横1枚に収めるため 106mm へ縮め、
- * そのときは実測 329.6〜331.6px（globals.css の印刷側）。どちらも下限側に寄せて判定する。
- */
+/** 印刷の区画エリアの高さ(px)。全体図は120mm固定、内訳は次ページに分ける。 */
 export const PRINT_AREA_HEIGHT = 382;
-export const PRINT_AREA_HEIGHT_SHRUNK = 329;
 
 /**
  * 印刷で、小分類つきの区画の科目名・金額と内訳が全部読めるのに要る高さ(px)。globals.css の印刷側の実測値
@@ -81,9 +76,7 @@ export function balanceCallouts(view: Pick<BalanceView, "assetAccounts" | "fundi
   const small = (target: BsCalloutTarget) => target.ratio < SMALL_AREA_RATIO;
   const screen = placeCallouts(targets, (target) => small(target) || screenClipped.has(target.key));
   const printAt = (areaHeight: number) => placeCallouts(targets, (target) => small(target) || (target.items.length > 0 && target.ratio * areaHeight < printRequiredHeight(target.ratio, target.items.length)));
-  // 同じ側に2つ以上並ぶと印刷は区画を縮める（globals.css）ので、縮めた高さで判定し直す。縮めると注記は増えるだけなので1回で決まる。
-  let print = printAt(PRINT_AREA_HEIGHT);
-  if ([...print.values()].some((place) => place.lanes >= 2)) print = printAt(PRINT_AREA_HEIGHT_SHRUNK);
+  const print = printAt(PRINT_AREA_HEIGHT);
   return targets.filter((target) => screen.has(target.key) || print.has(target.key)).map(({ ratio: _ratio, ...target }) => ({
     ...target,
     screen: screen.get(target.key) ?? null,
@@ -186,7 +179,10 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     retirementAllowance: displayedRetirement,
     financial: successionAssets.deposits + successionAssets.securities + displayedInsurance + successionAssets.insuranceRights + displayedRetirement,
   };
-  const displayedAssetTotal = summary.assets - successionAssets.insurance - successionAssets.retirementAllowance + displayedInsurance + displayedRetirement;
+  const heldAssetTotal = summary.assets - successionAssets.insurance - successionAssets.retirementAllowance + displayedInsurance + displayedRetirement;
+  // 税金ありB/Sだけ、登録済みの加算対象額を贈与済みの独立区画として含める。
+  const giftAdditionJpy = giftTaxAdjustments?.additionJpy ?? 0;
+  const displayedAssetTotal = heldAssetTotal + giftAdditionJpy;
   const displayedTaxes = taxIncluded ? estimatedInheritanceTax + otherTaxes : 0;
   const displayedSuccessionCosts = taxIncluded ? successionCosts : 0;
   const forecastAdjustments = displayedTaxes + displayedSuccessionCosts;
@@ -240,13 +236,14 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     { key: "realEstate", label: "不動産", value: displayedAssets.realEstate, tone: "real-estate-account", items: subtotals.realEstate },
     { key: "business", label: "事業関連資産", value: displayedAssets.business, tone: "business-account", items: subtotals.business },
     { key: "otherAssets", label: "その他資産", value: displayedAssets.otherAssets, tone: "other-account" },
+    { key: "giftAddition", label: "生前贈与加算額（贈与済み）", value: giftAdditionJpy, tone: "gift-account", caption: "登録済みの加算対象額・分割対象外" },
   ].filter(nonZeroAccount);
   const fundingAccounts: BsAccount[] = [
     { key: "taxes", label: "税金", value: displayedTaxes, tone: "tax-account", items: subtotals.taxes },
     { key: "loans", label: "借入金", value: loanBreakdown.borrowings, tone: "liability-account", items: subtotals.loans },
     { key: "otherLiabilities", label: "その他負債", value: loanBreakdown.otherLiabilities, tone: "liability-account", items: subtotals.otherLiabilities },
     { key: "successionCosts", label: "承継関連費用", value: displayedSuccessionCosts, tone: "forecast-account", caption: "承継時の諸費用", captionClassName: "bs-subcategories" },
-    { key: "netWorth", label: "純資産", value: displayedNetWorth, tone: "net-assets", caption: taxIncluded ? "資産 − 負債 − 税金等" : "資産 − 負債" },
+    { key: "netWorth", label: giftAdditionJpy > 0 ? "純資産（贈与加算後）" : "純資産", value: displayedNetWorth, tone: "net-assets", caption: taxIncluded ? "資産 − 負債 − 税金等" : "資産 − 負債" },
   ].filter(nonZeroAccount);
-  return { giftTaxAdjustments, taxIncluded, assetAccounts, fundingAccounts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
+  return { giftTaxAdjustments, giftAdditionJpy, heldAssetTotal, taxIncluded, assetAccounts, fundingAccounts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
 }

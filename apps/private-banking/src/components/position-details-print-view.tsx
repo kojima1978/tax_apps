@@ -1,5 +1,7 @@
 "use client";
 
+import { BenefitRecipientLines } from "@/components/benefit-recipient-lines";
+
 import { useEffect, useMemo, useState } from "react";
 import { DetailSubtotalRow } from "@/components/position-detail-subtotal";
 import { positionDetailTableValue } from "@/lib/position-display";
@@ -10,6 +12,7 @@ import { fiscalYearLabel, type Position, type Snapshot, valuationDetailLine } fr
 type Props = { snapshot: Snapshot; taxBurden: (position: Position) => number | null };
 
 function cellText(position: Position, key: string, taxBurden: Props["taxBurden"]) {
+  if (key === "受取人・取り分") return <BenefitRecipientLines position={position} />;
   if (key === "name") return position.name || "名称未登録";
   if (key === "value") return yenNumber.format(position.valueJpy);
   if (key === "tax") { const burden = taxBurden(position); return burden === null ? "—" : triangleYenNumber(burden); }

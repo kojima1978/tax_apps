@@ -213,3 +213,30 @@ describe("BalanceScenarioActions", () => {
     expect((screen.getByText("計算中").closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+
+it("印刷2ページ目は左右の配置と科目を保ち、小さい区画の丸数字を1ページ目と一致させる", () => {
+  renderPanel("with-tax", {}, {estimatedInheritanceTax:2_000_000,otherTaxes:1_000_000});
+  const detail=document.querySelector('.bs-detail-page')!;
+  expect([...detail.querySelectorAll('caption')].map(el=>el.textContent)).toEqual(['資産の部','負債・純資産の部']);
+  for (const row of detail.querySelectorAll('[data-detail-key]')) {
+    const mark=row.querySelector('.bs-detail-marker');
+    if (!mark) continue;
+    const key=row.getAttribute('data-detail-key');
+    const markers=[...document.querySelectorAll<HTMLElement>('.bs-callout-marker')].filter(el=>el.style.getPropertyValue('--bs-src-anchor')===`--bs-with-tax-${key}-src` && !el.classList.contains('bs-only-screen'));
+    expect(markers).toHaveLength(1);expect(markers[0].textContent).toBe(mark.textContent);
+  }
+  expect(detail.querySelector('[data-detail-key="taxes"]')?.textContent).toContain('①税金');
+  expect(detail.querySelector('[data-detail-key="successionCosts"]')?.textContent).toContain('②承継関連費用');
+});
+
+it("贈与加算は資産側の独立区画になり、合計・純資産に贈与加算後と明示する", () => {
+  const giftAdjustments={assets:[{id:'00000000-0000-4000-8000-000000000001',name:'贈与',giftDate:'2025-01-01',familyMemberId:1,regime:'CALENDAR' as const,giftValueJpy:6_000_000,additionJpy:4_000_000,note:''}],taxes:[]};
+  const view=buildBalanceView({scenario:'with-tax',summary,successionAssets,loanBreakdown:loanBreakdownTotals(positions),estimatedInheritanceTax:12_000_000,otherTaxes:3_000_000,successionCosts:5_000_000,giftAdjustments});
+  renderPanel('with-tax',{view});
+  const gift=document.querySelector('.asset-side [data-bs-key="giftAddition"]')!;
+  expect(gift.textContent).toContain('生前贈与加算額（贈与済み）');expect(gift.textContent).toContain('400万円');
+  expect(document.querySelector('.asset-side footer')?.textContent).toBe('資産合計（贈与加算含む）1億5,400万円');
+  expect(document.querySelector('[data-bs-key="netWorth"]')?.textContent).toContain('純資産（贈与加算後）');
+  expect(document.querySelector('.gift-bs-note')?.textContent).toContain('贈与済みの金額は分割対象外');
+});

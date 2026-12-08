@@ -220,12 +220,12 @@ describe("buildBalanceView", () => {
     expect(result.some((callout) => callout.label === "金融資産・保険資産" || callout.label === "借入金")).toBe(false);
   });
 
-  it("印刷で内訳が収まるかは密度クラスと同じ寸法で決め、注記が2つ並ぶ回は縮めた高さで判定する", () => {
+  it("印刷で内訳が収まるかは全体図の固定高さと密度クラスの寸法で判定する", () => {
     // 字を詰めた区画（4〜22%）は小分類2行に 41.5px 要る。1,700万円（11.3%）は382pxで43.3px取れて収まる。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 14_000_000 })).some((callout) => callout.key === "taxes")).toBe(false);
     // 1,600万円（10.7%）は40.7pxで届かない。承継関連費用と2つ並ぶので329pxへ縮めて判定し直しても注記のまま。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 13_000_000 })).find((callout) => callout.key === "taxes")?.print).toEqual({ no: 1, lane: 0, lanes: 2 });
-    // 22%以上は字を詰めないが、小分類2行の 59px は縮めた329pxでも18%で取れるので、印刷では注記に回らない。
+    // 22%以上は字を詰めないが、小分類2行の 59px は382pxでも十分取れるので、印刷では注記に回らない。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 30_000_000, otherTaxes: 3_000_000 })).some((callout) => callout.key === "taxes")).toBe(false);
   });
 
@@ -245,7 +245,7 @@ describe("buildBalanceView", () => {
 });
 
 
-it("贈与加算と税額控除の表示は税金ありに限定し、資産や控除を二重計上しない", () => {
+it("税金ありだけに贈与加算区画を含め、登録贈与額・税額を重ねて加減算しない", () => {
   const positions = [asset("DEPOSIT", 10_000_000)];
   const data = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 10, regime: "CALENDAR" as const, giftValueJpy: 5_000_000, additionJpy: 4_000_000, note: "" }], taxes: [] };
   const input = { summary: totals(positions), successionAssets: successionAssetTotals(positions), loanBreakdown: loanBreakdownTotals(positions), estimatedInheritanceTax: 100_000, otherTaxes: 0, successionCosts: 0, giftAdjustments: data };
@@ -254,6 +254,15 @@ it("贈与加算と税額控除の表示は税金ありに限定し、資産や�
   expect(before.giftTaxAdjustments).toBeNull();
   expect(after.giftTaxAdjustments).toMatchObject({ additionJpy: 4_000_000, calculated: false, calendarCreditJpy: null });
   expect(before.displayedAssetTotal).toBe(10_000_000);
-  expect(after.displayedAssetTotal).toBe(10_000_000);
-  expect(after.displayedNetWorth).toBe(9_900_000);
+  expect(after.heldAssetTotal).toBe(10_000_000);
+  expect(after.displayedAssetTotal).toBe(14_000_000);
+  expect(after.assetAccounts.find(account=>account.key === "giftAddition")?.value).toBe(4_000_000);
+  expect(before.assetAccounts.some(account=>account.key === "giftAddition")).toBe(false);
+  expect(after.fundingAreaTotal).toBe(after.displayedAssetTotal);
+  expect(after.assetAccounts.reduce((sum,account)=>sum+account.value,0)).toBe(after.displayedAssetTotal);
+  expect(after.fundingAccounts.reduce((sum,account)=>sum+account.value,0)).toBe(after.displayedAssetTotal);
+  expect(totals(positions).assets).toBe(10_000_000);
+  expect(after.displayedNetWorth).toBe(13_900_000);
+  expect(after.displayedTaxes).toBe(100_000);
+  expect(after.fundingAccounts.find(account=>account.key === "netWorth")?.label).toBe("純資産（贈与加算後）");
 });

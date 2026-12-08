@@ -494,7 +494,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
                     key={reportScenario}
                     view={view}
                     headingSuffix={reportScenario}
-                    subtitle={`${reportSnapshot.isCurrent ? "" : `${fiscalYearLabel(reportSnapshot)}・`}${view.taxIncluded ? "相続時予測（死亡保険金・税金を反映）" : "現在価値（保険は解約返戻金）"}`}
+                    subtitle={`${reportSnapshot.isCurrent ? "" : `${fiscalYearLabel(reportSnapshot)}・`}${view.taxIncluded ? view.giftAdditionJpy > 0 ? "相続時予測（死亡給付金・贈与加算・税金を反映）" : "相続時予測（死亡給付金・税金を反映）" : "現在価値（保険は解約返戻金）"}`}
                     liabilities={summary.liabilities}
                     guarantees={summary.guarantees}
                     deemedBenefitMissingCount={successionAssets.deemedBenefitMissingCount}

@@ -92,7 +92,7 @@ describe("科目別ページと列設定", () => {
   it("旧標準幅と不動産の倍率表示を新しい標準へ移行する", () => {
     const columns = detailColumns(DETAIL_PAGES.find((p) => p.key === "insurance")!);
     const result = parseColumnPreferences(JSON.stringify({ version: 1, order: ["name", "formula", "value"], visible: ["name", "formula", "value"], widths: { name: 150, formula: 220, value: 130 } }), columns);
-    expect(result.version).toBe(4);
+    expect(result.version).toBe(5);
     expect(result.widths.name).toBe(130);
     expect(result.widths.value).toBe(110);
     expect(result.widths.formula).toBe(420);
@@ -113,7 +113,19 @@ describe("科目別ページと列設定", () => {
     const fixedIndex = oldOrder.indexOf("固定資産税評価額");
     [oldOrder[fixedIndex], oldOrder[fixedIndex + 1]] = [oldOrder[fixedIndex + 1], oldOrder[fixedIndex]];
     const migrated = parseColumnPreferences(JSON.stringify({ version: 2, order: oldOrder, visible: oldOrder, widths: {} }), columns);
-    expect(migrated.version).toBe(4);
+    expect(migrated.version).toBe(5);
     expect(migrated.order.indexOf("固定資産税評価額")).toBeLessThan(migrated.order.indexOf("路線価"));
   });
+});
+
+
+it.each([['insurance','死亡保険金'],['retirement-allowance','死亡退職金']])('%s は解約時の金額を死亡給付金より先に表示し、旧隣接設定だけを移行する', (pageKey,benefitKey) => {
+  const columns=detailColumns(DETAIL_PAGES.find(page=>page.key===pageKey)!);
+  const defaults=defaultColumns(columns);
+  expect(defaults.order.indexOf('value')+1).toBe(defaults.order.indexOf(benefitKey));
+  const oldOrder=[...defaults.order];const index=oldOrder.indexOf('value');[oldOrder[index],oldOrder[index+1]]=[oldOrder[index+1],oldOrder[index]];
+  const migrated=parseColumnPreferences(JSON.stringify({...defaults,version:4,order:oldOrder}),columns);
+  expect(migrated.order).toEqual(defaults.order);
+  const customOrder=oldOrder.filter(key=>key!=='value');customOrder.push('value');
+  expect(parseColumnPreferences(JSON.stringify({...defaults,version:4,order:customOrder}),columns).order).toEqual(customOrder);
 });

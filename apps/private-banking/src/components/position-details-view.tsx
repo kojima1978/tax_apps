@@ -1,5 +1,7 @@
 "use client";
 
+import { BenefitRecipientLines } from "@/components/benefit-recipient-lines";
+
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowUp, Columns3, Pencil, Plus, Table2, Trash2 } from "lucide-react";
@@ -96,6 +98,7 @@ function CategoryTable({ page, root, snapshot, taxBurden, carriedOver, onAdd, on
   }
   const add = () => onAdd(page.section, page.category, page.propertyType);
   function cell(p: Position, key: string) {
+    if (key === "受取人・取り分") return <BenefitRecipientLines position={p} />;
     if (key === "name") return <><strong className="position-detail-name">{p.name || (page.category === "RETIREMENT_ALLOWANCE" ? "—" : "名称未登録")}</strong>{identityColumn?.key === "name" ? <CarryoverBadge carriedOver={carriedOver} positionId={p.id} /> : null}</>;
     if (key === "value") return yenNumber.format(p.valueJpy);
     if (key === "tax") { const burden = taxBurden(p); return burden === null ? "—" : triangleYenNumber(burden); }

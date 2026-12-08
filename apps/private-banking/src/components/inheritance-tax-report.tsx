@@ -1,9 +1,18 @@
 import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { PersonName } from "@/components/person-name";
-import { compactYen, dateJaWithWareki } from "@/lib/format";
+import { compactYen, dateJaWithWareki, yenNumber } from "@/lib/format";
 import { taxCalcLabel, type InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import { fiscalYearLabel, totals, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
+
+// 計算の途中式を追えるよう、万円未満の端数も省略しない。
+function exactMoney(value: number) {
+  const absolute = Math.abs(value);
+  const whole = Math.trunc(absolute / 10_000) * 10_000;
+  const remainder = absolute - whole;
+  if (remainder === 0) return value === 0 ? "0円" : compactYen(value);
+  return `${value < 0 ? "△" : ""}${whole ? compactYen(whole).slice(0, -1) : ""}${yenNumber.format(remainder)}円`;
+}
 
 function MoneyRow({
   label,
@@ -22,7 +31,7 @@ function MoneyRow({
   return <div className={`tax-calc-money-row ${emphasis ?? ""}`}>
     <span className="tax-calc-operator">{operator ?? ""}</span>
     <span>{label}{rate === undefined ? null : <small className="tax-calc-rate-badge">実効税率 <b>{rate.toFixed(1)}%</b></small>}</span>
-    <strong>{value === 0 ? "0円" : compactYen(value)}</strong>
+    <strong>{exactMoney(value)}</strong>
   </div>;
 }
 
@@ -49,6 +58,8 @@ export function InheritanceTaxReport({
     || currentTotals.liabilities !== calculation.source.deductibleLiabilitiesJpy;
   const isStale = familyChanged || balanceChanged || (calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== JSON.stringify(giftAdjustmentsOf(snapshot.giftAdjustments)));
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
+  const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
+  const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
   const spouseDeduction = calculation.heirs.reduce((sum, heir) => sum + heir.spouseDeductionJpy, 0);
   const surcharge = calculation.heirs.reduce((sum, heir) => sum + heir.surchargeAmountJpy, 0);
   // 受取人へ帰属させた課税対象のみなし相続財産。
@@ -76,10 +87,11 @@ export function InheritanceTaxReport({
           <MoneyRow label="不動産" value={calculation.source.realEstateJpy} />
           <MoneyRow label="事業関連資産" value={calculation.source.businessAssetsJpy} />
           <MoneyRow label="その他資産" value={calculation.source.otherAssetsJpy} />
-          <MoneyRow label="財産評価額 合計" value={calculation.source.totalAssetsJpy} operator="＝" emphasis="subtotal" />
-          <MoneyRow label="債務" value={calculation.source.deductibleLiabilitiesJpy} operator="−" />
-          <MoneyRow label="B/S基準の正味財産" value={calculation.source.estimatedNetEstateJpy} operator="＝" emphasis="subtotal" />
+          <MoneyRow label="登録財産評価額 合計" value={calculation.source.totalAssetsJpy} operator="＝" emphasis="subtotal" />
+          <MoneyRow label="債務・葬儀費用等" value={calculation.source.deductibleLiabilitiesJpy} operator="−" />
+          <MoneyRow label="登録額基準の正味財産" value={calculation.source.estimatedNetEstateJpy} operator="＝" emphasis="subtotal" />
           {smallLotReduction > 0 ? <MoneyRow label="小規模宅地等の特例（概算）" value={smallLotReduction} operator="−" /> : null}
+          {inputAdjustment !== 0 ? <MoneyRow label={estateBeforeCalculationUnit < 0 ? "遺産額の下限・端数調整" : "計算単位の端数調整"} value={Math.abs(inputAdjustment)} operator={inputAdjustment > 0 ? "＋" : "−"} /> : null}
           {calculation.insuranceSurrenderValueJpy > 0 ? <MoneyRow label="生命保険の解約返戻金" value={calculation.insuranceSurrenderValueJpy} operator="−" /> : null}
           {calculation.insuranceDeathBenefitJpy > 0 ? <MoneyRow label="死亡保険金" value={calculation.insuranceDeathBenefitJpy} operator="＋" /> : null}
           {calculation.insuranceDeathBenefitJpy > 0 ? <MoneyRow label="① 生命保険金の非課税額" value={calculation.insuranceNonTaxableAmountJpy} operator="−" /> : null}
@@ -103,7 +115,7 @@ export function InheritanceTaxReport({
       <article className="tax-calc-basis">
         <h2><ShieldCheck />計算根拠</h2>
         <ol>
-          <li><strong>財産評価額と債務</strong><p>表示年度のB/S登録額を使用。個人保証などB/S外債務は控除していません。</p></li>
+          <li><strong>財産評価額と債務</strong><p>税金なしB/Sの登録額を起点に、登録済みの債務・葬儀関連費用を控除します。死亡給付金への置換と贈与加算は下段で反映します。個人保証などB/S外債務は控除していません。</p></li>
           <li><strong>{calculation.insuranceDeathBenefitJpy > 0 ? "① " : ""}生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}。実際の非課税額：{compactYen(calculation.insuranceNonTaxableAmountJpy)}（対象となる保険金が上限）。</p></li>
           {calculation.retirementDeathBenefitJpy > 0 ? <li><strong>② 死亡退職金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.retirementNonTaxableLimitJpy)}。実際の非課税額：{compactYen(calculation.retirementNonTaxableAmountJpy)}（対象となる退職金が上限）。生命保険金とは別枠で適用します。</p></li> : null}
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与・贈与税</strong><p>登録済みの加算対象額を受贈者へ帰属させ、暦年課税の贈与税額控除は配偶者軽減前、相続時精算課税の控除・還付は軽減後に反映。日付からの対象判定は行いません。</p></li> : null}
@@ -117,7 +129,7 @@ export function InheritanceTaxReport({
         </div>
         <div className="tax-calc-assumptions">
           <strong>概算に含めていない主な項目</strong>
-          <p>{smallLotReduction > 0 ? "葬式費用、未成年者・障害者控除、相次相続控除、外国税額控除（小規模宅地等の特例は選択宅地に概算適用）" : "小規模宅地等の特例、葬式費用、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
+          <p>{smallLotReduction > 0 ? "未成年者・障害者控除、相次相続控除、外国税額控除（小規模宅地等の特例は選択宅地に概算適用）" : "小規模宅地等の特例、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
         </div>
       </article>
     </div>

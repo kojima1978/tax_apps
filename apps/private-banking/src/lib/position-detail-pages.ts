@@ -58,9 +58,9 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
   const specific = page.category === "DEPOSIT" ? ["所在地・金融機関等", "支店", "預金種類", "口座番号（末尾）", "満期日"]
     : page.category === "SECURITIES" ? ["所在地・金融機関等", "証券種類", "銘柄コード", "株数・口数", "単価", "調整率"]
     : page.category === "PRIVATE_SHARES" ? ["所在地・金融機関等", "株式種類", "株数・口数", "単価", "発行済株式数", "評価方式"]
-    : page.category === "INSURANCE" ? ["証券番号", "被保険者", "受取人・取り分", "死亡保険金"]
+    : page.category === "INSURANCE" ? ["証券番号", "被保険者", "受取人・取り分"]
     : page.category === "INSURANCE_RIGHTS" ? ["証券番号", "被保険者"]
-    : page.category === "RETIREMENT_ALLOWANCE" ? ["受取人・取り分", "死亡退職金"]
+    : page.category === "RETIREMENT_ALLOWANCE" ? ["受取人・取り分"]
     : page.propertyType === "LAND" ? ["所在地・金融機関等", "地目", "土地面積", "持分", "固定資産税評価額", "路線価", "倍率", "調整率", "小規模宅地等の区分"]
     : page.propertyType === "BUILDING" ? ["所在地・金融機関等", "建物種類", "構造", "床面積", "持分", "固定資産税評価額", "倍率", "調整率"]
     : page.category === "BUSINESS_ASSETS" ? ["所在地・金融機関等", "資産種類", "事業名", "単価", "調整率"]
@@ -78,6 +78,7 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
     ] : ["DEPOSIT", "SECURITIES"].includes(page.category) ? [] : [{ key: "name", label: page.propertyType ? "用途" : ["INSURANCE", "INSURANCE_RIGHTS"].includes(page.category) ? "保険会社" : "名称", width: 130, alignment: "text" as const, required: true }]),
     ...specific.map((label) => ({ key: label, label: label === "所在地・金融機関等" ? page.propertyType ? "所在地" : "金融機関・相手先等" : detailColumnLabels[label] ?? label, width: specificColumnWidth[label] ?? 120, alignment: detailAlignment(label), defaultVisible: !["口座番号（末尾）", "満期日", "調整率", "小規模宅地等の区分", "発行済株式数", "評価方式"].includes(label) })),
     { key: "value", label: amountLabel, width: 110, alignment: "number", required: true },
+    ...(["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(page.category) ? [{ key: page.category === "INSURANCE" ? "死亡保険金" : "死亡退職金", label: page.category === "INSURANCE" ? "死亡保険金（円）" : "死亡退職金（円）", width: 140, alignment: "number" as const, defaultVisible: true }] : []),
     { key: "method", label: "評価方法", width: 140, alignment: "text" },
     { key: "formula", label: "計算根拠", width: 420, alignment: "text" },
     { key: "tax", label: "相続税負担額（円）", width: 140, alignment: "number" },
@@ -87,13 +88,13 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
     { key: "メモ", label: "メモ", width: 200, alignment: "text" },
   ];
 }
-export type ColumnPreferences = { version: 4; order: string[]; visible: string[]; widths: Record<string, number> };
-export function defaultColumns(columns: DetailColumn[]): ColumnPreferences { return { version: 4, order: columns.map((c) => c.key), visible: columns.filter((c) => c.required || c.defaultVisible).map((c) => c.key), widths: Object.fromEntries(columns.map((c) => [c.key, c.width])) }; }
+export type ColumnPreferences = { version: 5; order: string[]; visible: string[]; widths: Record<string, number> };
+export function defaultColumns(columns: DetailColumn[]): ColumnPreferences { return { version: 5, order: columns.map((c) => c.key), visible: columns.filter((c) => c.required || c.defaultVisible).map((c) => c.key), widths: Object.fromEntries(columns.map((c) => [c.key, c.width])) }; }
 export function parseColumnPreferences(raw: string | null, columns: DetailColumn[]): ColumnPreferences {
   const defaults = defaultColumns(columns);
   try {
     const value = JSON.parse(raw ?? "null");
-    if (![1, 2, 3, 4].includes(value?.version) || !Array.isArray(value.order) || !Array.isArray(value.visible)) return defaults;
+    if (![1, 2, 3, 4, 5].includes(value?.version) || !Array.isArray(value.order) || !Array.isArray(value.visible)) return defaults;
     const valid = new Set(columns.map((c) => c.key));
     const order = [...new Set<string>(value.order.filter((key: unknown) => typeof key === "string" && valid.has(key)))];
     for (const col of columns) if (!order.includes(col.key)) order.push(col.key);
@@ -103,6 +104,12 @@ export function parseColumnPreferences(raw: string | null, columns: DetailColumn
     const fixedAssetTaxIndex = order.indexOf("固定資産税評価額");
     if (value.version < 3 && roadsideIndex >= 0 && fixedAssetTaxIndex === roadsideIndex + 1) {
       [order[roadsideIndex], order[fixedAssetTaxIndex]] = [order[fixedAssetTaxIndex], order[roadsideIndex]];
+    }
+    // 生命保険・退職金の旧標準の隣接順だけを移行し、独自に離した配置は保つ。
+    const benefitKey = columns.find(col => col.key === "死亡保険金" || col.key === "死亡退職金")?.key;
+    if (value.version < 5 && benefitKey) {
+      const benefitIndex = order.indexOf(benefitKey);
+      if (benefitIndex >= 0 && order[benefitIndex + 1] === "value") [order[benefitIndex], order[benefitIndex + 1]] = [order[benefitIndex + 1], order[benefitIndex]];
     }
     const visible = [...new Set<string>(value.visible.filter((key: unknown) => typeof key === "string" && valid.has(key)))];
     for (const col of columns) if (col.required && !visible.includes(col.key)) visible.push(col.key);
@@ -118,6 +125,6 @@ export function parseColumnPreferences(raw: string | null, columns: DetailColumn
     if (value.version < 4 && value.widths?.["固定資産税評価額"] === 130 && defaults.widths["固定資産税評価額"] === 140) widths["固定資産税評価額"] = 140;
     if (value.version < 4 && value.widths?.["持分"] === 90 && defaults.widths["持分"] === 100) widths["持分"] = 100;
     const identityKey = columns.find((column) => column.required && column.alignment === "text")?.key;
-    return { version: 4, order: identityKey ? [identityKey, ...order.filter((key) => key !== identityKey)] : order, visible, widths };
+    return { version: 5, order: identityKey ? [identityKey, ...order.filter((key) => key !== identityKey)] : order, visible, widths };
   } catch { return defaults; }
 }
