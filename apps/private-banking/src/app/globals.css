@@ -2787,3 +2787,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .position-summary-section-heading[data-section="LIABILITY"] th,
   .position-summary-table .position-section-badge.section-LIABILITY { background: transparent; }
 }
+
+@media print {
+  .property-plan-report-table .plan-address-separator { display: none; }
+  .property-plan-report-table .plan-house-number { display: block; }
+}

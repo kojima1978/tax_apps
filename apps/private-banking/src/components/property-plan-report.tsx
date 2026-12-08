@@ -42,12 +42,14 @@ export function PropertyPlanReport({ snapshot, onChangePlan }: { snapshot: Snaps
         const plan = pending?.id === position.id ? pending.plan : normalizePropertyPlan(position.assetDetails?.propertyPlan);
         const propertyType = propertyTypeOf(position)!;
         const area = propertyArea(position, propertyType);
+        const address = institutionOrPropertyAddress(position) || "—";
+        const houseIndex = address.indexOf("家屋番号");
         const fraction = ownershipFraction(position).replace("/", " / ");
         return <tr key={position.id} data-wide-share={fraction.length > 15 ? "true" : undefined}>
           <td className="number plan-no-cell">{number}</td>
           <td className="plan-type-cell">{propertyTypeLabels[propertyType]}</td>
           <td className="plan-name-cell"><strong>{position.name}</strong></td>
-          <td className="plan-address-cell">{institutionOrPropertyAddress(position) || "—"}</td>
+          <td className="plan-address-cell">{houseIndex >= 0 ? <><span>{address.slice(0, houseIndex).trimEnd()}</span><span className="plan-address-separator">　</span><span className="plan-house-number">{address.slice(houseIndex)}</span></> : address}</td>
           <td className="number plan-area-cell" data-label="面積（㎡）">{area == null ? "—" : area.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}</td>
           <td className="number plan-share-cell" data-label="持分"><span className="plan-share-fraction" data-long={fraction.length > 23 ? "true" : undefined}>{fraction}</span></td>
           <td className="number plan-value-cell" data-label="評価額（円）">{amount(position.valueJpy)}</td>
