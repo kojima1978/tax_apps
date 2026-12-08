@@ -68,13 +68,13 @@ describe("科目別ページと列設定", () => {
     expect(defaults.widths["固定資産税評価額"]).toBe(140);
     expect(defaults.widths["持分"]).toBe(100);
     expect(defaults.order.indexOf("固定資産税評価額")).toBeLessThan(defaults.order.indexOf("路線価"));
-    expect(depositColumns.find((column) => column.key === "満期日")?.alignment).toBe("center");
+    expect(depositColumns.find((column) => column.key === "満期日")?.alignment).toBe("text");
   });
   it("貸付・負債・保証は科目固有の判断項目を列にする", () => {
     const loan = detailColumns(DETAIL_PAGES.find((p) => p.key === "loan-receivable")!);
     const guarantee = detailColumns(DETAIL_PAGES.find((p) => p.key === "guarantee")!);
     expect(loan.filter((column) => ["返済期限", "利率", "担保"].includes(column.key)).map((column) => column.label)).toEqual(["返済期限", "利率（年％）", "担保"]);
-    expect(loan.find((column) => column.key === "返済期限")?.alignment).toBe("center");
+    expect(loan.find((column) => column.key === "返済期限")?.alignment).toBe("text");
     expect(loan.find((column) => column.key === "利率")?.alignment).toBe("number");
     expect(guarantee.map((column) => column.key)).toEqual(expect.arrayContaining(["主債務者", "保証期限"]));
   });

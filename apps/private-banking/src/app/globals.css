@@ -2168,10 +2168,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-detail-print-table tr { break-inside: avoid; page-break-inside: avoid; }
   .position-detail-print-table th, .position-detail-print-table td { min-width: 0; padding: 1.4mm 1.5mm; border: 1px solid #7b899d; color: #222a35; font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; box-sizing: border-box; }
   .position-detail-print-table th { border-color: #3b495c; color: #222a35; background: #f2f5f8; font-size: 7.5px; letter-spacing: 0; }
-  .position-detail-print-table [data-column="name"] { border-right: 0; }
-  .position-detail-print-table [data-column="name"] + [data-column] { border-left: 0; }
-  .position-detail-print-table[data-category="RETIREMENT_ALLOWANCE"] [data-column="所在地・金融機関等"] { border-right: 0; }
-  .position-detail-print-table[data-category="RETIREMENT_ALLOWANCE"] [data-column="name"] { border-left: 0; }
   .position-detail-print-table th.text, .position-detail-print-table td.text { text-align: left; }
   .position-detail-print-table th.number, .position-detail-print-table td.number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .position-detail-print-table th.center, .position-detail-print-table td.center { text-align: center; white-space: nowrap; }

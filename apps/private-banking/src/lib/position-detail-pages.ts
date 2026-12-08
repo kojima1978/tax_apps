@@ -33,7 +33,7 @@ const numericDetailKeys = new Set([
   "value", "tax", "original", "fx", "株数・口数", "単価", "発行済株式数", "死亡保険金", "死亡退職金",
   "土地面積", "床面積", "持分", "路線価", "固定資産税評価額", "倍率", "調整率", "利率",
 ]);
-const centeredDetailKeys = new Set(["currency", "満期日", "返済期限", "契約終了日", "支払期限", "保証期限"]);
+const centeredDetailKeys = new Set(["currency"]);
 const detailAlignment = (key: string): DetailColumn["alignment"] => numericDetailKeys.has(key) ? "number" : centeredDetailKeys.has(key) ? "center" : "text";
 const specificColumnWidth: Record<string, number> = {
   "所在地・金融機関等": 170, "受取人・取り分": 180, "小規模宅地等の区分": 160,
