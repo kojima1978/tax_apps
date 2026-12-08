@@ -41,13 +41,15 @@ export function PropertyPlanReport({ snapshot, onEdit, onChangePlan }: { snapsho
         const plan = pending?.id === position.id ? pending.plan : normalizePropertyPlan(position.assetDetails?.propertyPlan);
         const propertyType = propertyTypeOf(position)!;
         const area = propertyArea(position, propertyType);
+        const fraction = ownershipFraction(position);
+        const [numerator, denominator] = fraction.split("/");
         return <tr key={position.id}>
           <td className="number plan-no-cell">{number}</td>
           <td className="plan-type-cell">{propertyTypeLabels[propertyType]}</td>
           <td className="plan-name-cell">{onEdit ? <button type="button" className="property-plan-edit" onClick={() => onEdit(position)} aria-label={`${position.name}の方針を編集`}>{position.name}</button> : <strong>{position.name}</strong>}</td>
           <td className="plan-address-cell">{institutionOrPropertyAddress(position) || "—"}</td>
           <td className="number plan-area-cell" data-label="面積（㎡）">{area == null ? "—" : area.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}</td>
-          <td className="number plan-share-cell" data-label="持分">{ownershipFraction(position) || "—"}</td>
+          <td className="number plan-share-cell" data-label="持分"><span className="plan-share-fraction" role="img" aria-label={`持分 ${fraction}`}><span aria-hidden="true">{numerator}</span><span aria-hidden="true">{denominator}</span></span></td>
           <td className="number plan-value-cell" data-label="評価額（円）">{amount(position.valueJpy)}</td>
           {propertyPlanOptions.map((option) => <td key={option.value} className={`plan-choice-cell ${plan === option.value ? "is-selected" : ""}`}>
             {onChangePlan ? <label className="property-plan-radio"><input type="radio" name={`${groupId}-plan-${position.id}`} aria-label={`${position.name}（No.${number}）：${option.label}`} checked={plan === option.value} disabled={pending !== null} onChange={() => void changePlan(position, option.value)} /><span className="sr-only property-plan-radio-label">{option.label}</span></label> : null}

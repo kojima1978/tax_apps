@@ -2504,6 +2504,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .property-plan-report-table th, .property-plan-report-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; overflow-wrap: anywhere; font-size: var(--font-body); line-height: 1.6; }
 .property-plan-report-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .property-plan-report-table .plan-share-cell { white-space: normal; }
+.plan-share-fraction { display: inline-grid; grid-template-columns: minmax(2em, auto); vertical-align: middle; text-align: center; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plan-share-fraction > span:first-child { padding: 0 3px 2px; border-bottom: 1px solid currentColor; }
+.plan-share-fraction > span:last-child { padding: 2px 3px 0; }
 .property-plan-edit { display: block; min-height: 44px; max-width: 100%; padding: 4px 0; border: 0; background: transparent; color: var(--navy-900); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .property-plan-edit:hover { text-decoration: underline; }
 .property-plan-edit:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

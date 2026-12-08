@@ -123,7 +123,7 @@ export function InheritanceTaxReport({
     </div>
 
     <footer className="tax-calc-notes">
-      <p>※ {calculation.warnings.join(" ")}</p>
+      <p>※ B/S登録額を基礎とした概算です。</p>
       <p>適用ルール基準日：{dateJaWithWareki(calculation.taxRuleAsOf)}／本資料は申告税額を確定するものではありません。</p>
     </footer>
   </section>;
