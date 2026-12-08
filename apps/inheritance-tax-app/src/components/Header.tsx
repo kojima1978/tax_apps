@@ -28,7 +28,7 @@ const NAV_ITEMS = [
   { to: '/real-estate', label: '賃貸不動産', pageTitle: '賃貸不動産シミュレーション', icon: Building2, group: 'planning' },
   { to: '/split', label: '遺産分割', pageTitle: '遺産分割シミュレーション', icon: Sliders, group: 'planning' },
   { to: '/timeline', label: '税務タイムライン', pageTitle: '相続税務タイムライン', icon: Clock, group: 'reference' },
-  { to: '/table', label: '税率早見表', pageTitle: '相続税率早見表', icon: Table, group: 'reference' },
+  { to: '/table', label: '税額早見表', pageTitle: '相続税額早見表', icon: Table, group: 'reference' },
 ] as const;
 
 const NAV_GROUPS = [

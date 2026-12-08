@@ -18,6 +18,7 @@ import { buildTableConditionLabel } from '../utils/tableConditionLabel';
 import {
   TABLE_PRINT_SECTIONS,
   ALL_TABLE_PRINT_SECTION_IDS,
+  DEFAULT_TABLE_PRINT_SECTION_IDS,
   tablePrintSectionClasses,
   type TablePrintSectionId,
 } from '../utils/tablePrintSections';
@@ -35,7 +36,7 @@ export const TablePage: React.FC = () => {
   const [maxValue, setMaxValue] = useState<number>(TABLE_CONFIG.DEFAULT_MAX_VALUE);
   const [results, setResults] = useState<TableResults | null>(null);
   const [printSelection, setPrintSelection] = useState<ReadonlySet<TablePrintSectionId>>(
-    () => new Set(ALL_TABLE_PRINT_SECTION_IDS),
+    () => new Set(DEFAULT_TABLE_PRINT_SECTION_IDS),
   );
 
   const togglePrintSection = useCallback((id: TablePrintSectionId) => {

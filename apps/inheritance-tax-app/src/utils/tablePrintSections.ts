@@ -14,6 +14,12 @@ export const ALL_TABLE_PRINT_SECTION_IDS: readonly TablePrintSectionId[] =
   TABLE_PRINT_SECTIONS.map(s => s.id);
 
 /**
+ * 既定で印刷する表。加重平均適用税率表より下は参考資料なので、
+ * チェックを入れたときだけ刷る（既定で付けると毎回2〜3枚出てしまう）。
+ */
+export const DEFAULT_TABLE_PRINT_SECTION_IDS: readonly TablePrintSectionId[] = ['taxTable'];
+
+/**
  * 各表の囲みに付ける印刷用クラス。
  * 選ばれていない表は印刷から外し、印刷する表のうち先頭以外の前で改ページする
  * （先頭の前で改ページすると1枚目が白紙になる）。

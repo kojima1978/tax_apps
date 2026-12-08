@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_TABLE_PRINT_SECTION_IDS, tablePrintSectionClasses, type TablePrintSectionId } from './tablePrintSections';
+import {
+  ALL_TABLE_PRINT_SECTION_IDS,
+  DEFAULT_TABLE_PRINT_SECTION_IDS,
+  tablePrintSectionClasses,
+  type TablePrintSectionId,
+} from './tablePrintSections';
 
 const set = (...ids: TablePrintSectionId[]) => new Set(ids);
 
@@ -25,6 +30,14 @@ describe('tablePrintSectionClasses', () => {
       taxTable: 'print-excluded',
       bracketRate: '',
       taxBracket: 'print-page-break',
+    });
+  });
+
+  it('既定では相続税早見表だけを刷り、加重平均適用税率表より下は外す', () => {
+    expect(tablePrintSectionClasses(ALL_TABLE_PRINT_SECTION_IDS, set(...DEFAULT_TABLE_PRINT_SECTION_IDS))).toEqual({
+      taxTable: '',
+      bracketRate: 'print-excluded',
+      taxBracket: 'print-excluded',
     });
   });
 

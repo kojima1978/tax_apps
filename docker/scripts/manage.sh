@@ -241,7 +241,6 @@ PROD_SECRETS=(
 # 毎回突き合わせる（テストや型検査を足したのに載せ忘れると、そこで出る）。
 # ------------------------------------
 TEST_TARGETS=(
-  "inheritance-tax-app:inheritance-tax-app:npm test"
   "mcp-server:run@mcp-server-test:npm test"
   "inheritance-tax-form:inheritance-tax-form:npm test"
   "private-banking:private-banking-app:npm test"
@@ -251,6 +250,7 @@ TEST_TARGETS=(
   # （本番イメージに vitest は無い）
   "bank-analyzer:run@bank-analyzer-test:npm test"
   "insurance-app:run@insurance-app-test:npm test"
+  "inheritance-tax-app:run@inheritance-tax-app-test:npm test"
   "retirement-tax-calc:run@retirement-tax-calc-test:npm test"
   # dev で動いているが、稼働中のイメージを作り直さずに済み、本番へ切り替えても
   # 経路が変わらないよう、こちらも使い捨てサービスで回す
