@@ -1300,7 +1300,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .secondary-sim-note { margin: 12px 0 0; padding: 10px 12px; font-size: var(--font-note); color: #606e82; background: #f7f8fa; border: 1px solid #e2e6ec; border-radius: 8px; line-height: 1.65; }
 .history-tax-rate { display: block; margin-top: 2px; font-size: var(--font-note); color: #6a7a90; font-weight: 600; white-space: nowrap; }
 .history-tax-empty { color: #919dae; font-size: var(--font-note); }
-.tax-calc-basis ol { margin: 0; padding: 8px 14px 5px 34px; }
+.tax-calc-basis ol { margin: 0; padding: 8px 14px 5px; list-style: none; }
 .tax-calc-basis li { padding: 5px 2px; color: #7c2d2d; font-size: var(--font-note); font-weight: 800; }
 .tax-calc-basis li p { margin: 2px 0 0; color: var(--slate-700); font-size: var(--font-note); font-weight: 500; line-height: 1.55; }
 .tax-calc-assumptions { margin: 5px 12px 12px; padding: 9px 10px; color: #1e3a8a; background: #eff6ff; border-left: 3px solid #2563eb; }
@@ -1309,15 +1309,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 /* 生年月日は西暦を主・和暦を下段に添える（列幅を広げずに両方読めるようにする）。 */
 .birth-date-full { display: block; }
 .birth-date-age { display: block; color: var(--slate-500); font-size: var(--font-note); font-weight: 600; }
-.tax-calc-heir-summary { margin: 4px 12px 0; padding: 8px 10px 5px; border: 1px solid #dbe0e8; border-radius: 6px; }
-.tax-calc-heir-summary > strong { color: #7c2d2d; font-size: var(--font-note); }
-.tax-calc-heir-summary table { width: 100%; margin-top: 4px; border-collapse: collapse; font-size: var(--font-body); }
-.tax-calc-heir-summary th, .tax-calc-heir-summary td { padding: 4px 3px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tax-calc-heir-summary thead th { color: #345c58; font-size: var(--font-note); font-weight: 700; }
-.tax-calc-heir-summary tbody th, .tax-calc-heir-summary thead th:first-child { color: var(--slate-700); text-align: left; }
-.tax-calc-heir-summary .left { text-align: left; }
-.tax-calc-heir-summary tbody tr:last-child th, .tax-calc-heir-summary tbody tr:last-child td { border-bottom: 0; }
-.tax-calc-heir-summary td strong { color: #14534d; }
 .tax-calc-notes { margin-top: 10px; color: var(--slate-500); font-size: var(--font-note); line-height: 1.55; }
 .tax-calc-notes p { margin: 2px 0; }
 .print-section-options label[aria-disabled="true"] { color: var(--slate-400); background: var(--slate-50); cursor: not-allowed; }
@@ -2386,18 +2377,13 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-calc-money-row.total strong { font-size: 14px; }
   .tax-calc-rate-badge { margin-left: 1.5mm; padding: 0 1.5mm; font-size: 8.5px; }
   .tax-calc-rate-badge b { font-size: 10.5px; }
-  .tax-calc-basis ol { padding: 1mm 2.5mm .5mm 7mm; }
+  .tax-calc-basis ol { padding: 1mm 2.5mm .5mm; }
   .tax-calc-basis li { padding: .8mm .4mm; font-size: 9.5px; line-height: 1.4; }
   .tax-calc-basis li p { margin-top: .3mm; font-size: 9px; line-height: 1.45; }
   .tax-calc-assumptions { margin: 1mm 2.5mm 2mm; padding: 1.5mm 2mm; }
   .tax-calc-assumptions strong { font-size: 9.5px; }
   .tax-calc-assumptions p { margin-top: .5mm; font-size: 9px; line-height: 1.45; }
   .birth-date-age { font-size: 9px; }
-  .tax-calc-heir-summary { margin: 1mm 2.5mm 0; padding: 1.2mm 1.6mm .6mm; border-radius: 1px; }
-  .tax-calc-heir-summary > strong { font-size: 9.5px; }
-  .tax-calc-heir-summary table { margin-top: .6mm; font-size: 9px; }
-  .tax-calc-heir-summary th, .tax-calc-heir-summary td { padding: .8mm .6mm; }
-  .tax-calc-heir-summary thead th { font-size: 8.5px; }
   .tax-calc-notes { margin-top: 2mm; font-size: 8.5px; line-height: 1.45; }
   .tax-calc-notes p { margin: .5mm 0; }
   /* 氏名には必ず敬称を付ける。 */
@@ -2665,12 +2651,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 /* 相続税の概算: 見出しは薄いティールの帯、合計は濃いグレーの太枠。納付税額欄と税率の赤・前提の青は残す */
 .inheritance-tax-report-heading h1 { color: var(--rpt-ink); }
 .tax-calc-statement h2, .tax-calc-basis h2 { color: var(--rpt-band-ink); background: var(--rpt-band); border-bottom: 1px solid var(--line); }
-.tax-calc-money-row strong, .tax-calc-operator, .tax-calc-basis li,
-.tax-calc-heir-summary > strong, .tax-calc-heir-summary td strong { color: var(--rpt-ink); }
-.tax-calc-heir-summary { border-color: var(--line); }
-.tax-calc-heir-summary thead th { color: var(--rpt-ink-sub); background: transparent; }
-/* 取得者の名前は行の見出し。年度比較の各行の見出しと同じく網掛けせず白地にする */
-.tax-calc-heir-summary tbody th { background: transparent; }
+.tax-calc-money-row strong, .tax-calc-operator, .tax-calc-basis li { color: var(--rpt-ink); }
 .tax-calc-money-row.subtotal { color: var(--rpt-ink); background: var(--rpt-fill); border-color: var(--line); }
 .tax-calc-stale { color: var(--rpt-ink); background: var(--rpt-fill); border-color: var(--line); }
 
@@ -2763,4 +2744,18 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .gift-bs-note { padding: 1mm 2mm; margin: 1mm 0; break-inside: avoid; }
   .gift-bs-note h3, .gift-bs-note dt, .gift-bs-note dd, .gift-bs-note p { font-size: 7px; margin-block: 0; }
   .gift-bs-note dl { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2mm; }
+}
+
+/* 紙では帳票タイトル・節見出し・列見出しの位置を揃える。本文・金額の配置は各帳票のまま。 */
+@media print {
+  .report-document :is(h1, h2, h3), .print-front-matter :is(h1, h2) { text-align: center; justify-content: center; }
+  .report-document thead th { text-align: center !important; }
+  .report-document :is(.panel-header, .detail-page-heading, .history-page-heading, .gift-section-heading) > div { flex: 1; width: 100%; }
+  .inheritance-tax-report-heading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1mm; }
+  .inheritance-tax-report-heading dl { justify-self: end; }
+  .position-details-print-heading { position: relative; display: block; }
+  .position-details-print-heading > span { position: absolute; right: 2mm; bottom: 2mm; }
+  .position-detail-print-section > header, .print-profile-panel > header, .print-family-panel > header { position: relative; justify-content: center; }
+  .position-detail-print-section > header > :is(span, p), .print-family-panel > header > p { position: absolute; right: 2.5mm; }
+  .property-plan-report-heading { display: block; }
 }

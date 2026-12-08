@@ -472,7 +472,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             </div> : null}
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
-                <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxApiStatus === "loading"} />
+                <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxApiStatus === "loading"} />
                 {section === "tax" && portfolio.planning.hasSpouse && portfolio.planning.heirRank === "rank1" ? <SecondaryInheritanceSimulator householdId={portfolio.household.id} /> : null}
               </>
               : section === "tax" ? <div className="tax-empty-state" role="note"><Calculator /><p>まだ相続税の概算を計算していません。</p><p>上のボタンから、表示年度のB/S・親族関係・贈与記録をもとに概算税額を計算できます。</p></div>
