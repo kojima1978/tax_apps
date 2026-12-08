@@ -91,6 +91,11 @@ function primaryAmountText(position: Position) {
 
 type ReferenceInfo = { label: string; value: string; sourceLabels: string[] };
 
+function PositionPeopleInfo({ position, members }: { position: Position; members: FamilyMember[] }) {
+  if (position.category !== "INSURANCE") return <>{positionKeyInfo(position)}</>;
+  return <span className="position-summary-insurance-people"><span>被保険者：{position.assetDetails?.insuredPerson || "未設定"}</span>{deemedAllocations(position).map((allocation, index) => <span key={index}>受取人：{benefitMember(allocation, members)?.name || allocation.recipient || "未設定"}（{allocation.numerator}/{allocation.denominator}）</span>)}</span>;
+}
+
 /** 主金額と対比して判断に使う情報。計算根拠ではなく、科目固有の判断材料を優先する。 */
 function positionReferenceInfo(position: Position) {
   const config = deemedConfig(position);
@@ -392,7 +397,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             <td rowSpan={2} className="number position-summary-sticky-number" aria-label={`一覧番号 ${index + 1}`}>{index + 1}</td>
             <td rowSpan={2} className="center position-summary-sticky-section"><MiddleClassificationBadge position={position} /></td>
             <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-caption">{positionCaption(position)}</span><strong>{position.name || "名称未登録"}</strong></span></th>
-            <td className="position-summary-info" title={positionKeyInfo(position)}>{positionKeyInfo(position)}</td>
+            <td className="position-summary-info" title={positionKeyInfo(position)}><PositionPeopleInfo position={position} members={familyMembers} /></td>
             <td rowSpan={2} className="number position-summary-sticky-money"><PositionMoneyLines position={position} burden={burden} taxableAmount={taxableValue(position)} /></td>
             {familyMembers.map((member) => {
               const benefitAllocation = benefitAllocations.get(member.id);
@@ -483,7 +488,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の割り振りを編集`}>{index + 1}</button>}</td>
             <td rowSpan={2} data-label="中分類" className="center position-summary-sticky-section"><span className="position-summary-cell-link"><MiddleClassificationBadge position={p} /></span></td>
             <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-caption">{positionCaption(p)}</span><span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span></span></th>
-            <td className="position-summary-info" title={positionKeyInfo(p)}><span className="position-summary-cell-link">{positionKeyInfo(p)}</span></td>
+            <td className="position-summary-info" title={positionKeyInfo(p)}><span className="position-summary-cell-link"><PositionPeopleInfo position={p} members={familyMembers} /></span></td>
             <td className="number position-summary-sticky-money position-summary-value-amount" aria-label={`${primaryAmount(p).label} ${primaryAmountText(p)}`}><span className="position-summary-cell-link"><PositionPrimaryAmount position={p} taxableAmount={taxableValue(p)} /></span></td>
             {familyMembers.map((member) => {
               const allocation = allocations.get(member.id);

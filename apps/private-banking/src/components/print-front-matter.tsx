@@ -29,7 +29,7 @@ export function PrintFrontMatter({
     <div className="print-front-matter" aria-hidden="true">
       <section className="print-cover">
         <div className="print-cover-main">
-          <h1>個人資産・負債管理レポート</h1>
+          <h1>わたしの 資産・負債 まとめ帳</h1>
           <span className="print-cover-rule" />
           <dl>
             <div><dt>顧客名</dt><dd><PersonName name={household.name} /></dd></div>

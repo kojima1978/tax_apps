@@ -11,7 +11,7 @@ export const appTitleMetadata = { template: `%s｜${APP_TITLE}`, default: APP_TI
  * 科目別の詳細（`/positions/<科目>`）は、開いている科目も添えてタブを見分けられるようにする。
  */
 export function customerPageTitle(clientCode: string | null | undefined, section: Section, detailKey?: string) {
-  const detail = section === "positions" && detailKey ? DETAIL_PAGES.find((page) => page.key === detailKey)?.label : undefined;
+  const detail = section === "positions" && detailKey ? detailKey === "gifts" ? "生前贈与・贈与税" : DETAIL_PAGES.find((page) => page.key === detailKey)?.label : undefined;
   const screen = detail ? `${sectionLabels[section]}（${detail}）` : sectionLabels[section];
   return [clientCode?.trim(), screen].filter(Boolean).join(" ");
 }

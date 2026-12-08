@@ -101,7 +101,7 @@ describe("FamilyEditorModal", () => {
     fireEvent.change(field("1人目の民法上の法定相続分"), { target: { value: "２／３" } });
     fireEvent.click(screen.getAllByLabelText("民法上と同じ")[1]);
     fireEvent.change(field("2人目の税法上の法定相続分"), { target: { value: "1/4" } });
-    await act(async () => { click("保存する"); });
+    await act(async () => { click("保存して閉じる"); });
 
     const drafts = onSave.mock.calls[0][0];
     expect(drafts.map(({ id, civilShareNumerator, civilShareDenominator, taxShareNumerator, taxShareDenominator, sortOrder }) =>

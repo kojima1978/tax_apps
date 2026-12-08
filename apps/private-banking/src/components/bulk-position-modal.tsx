@@ -783,7 +783,7 @@ export function BulkPositionModal({ snapshot, carriedOver, people, familyMembers
         </table>
       </div>
       <button type="button" className="button secondary bulk-add-row" onClick={() => addRow()}><Plus />新しい行を追加</button>
-      <footer><span>保存対象：編集 {savedExistingCount}件・新規 {savedNewCount}件（全{bulkEntryTypes.length}種類の合計）</span><div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="button" className="button primary" onClick={() => void submitBulk()} disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <CircleCheck />}変更をまとめて保存</button></>}</div></footer>
+      <footer><span>保存対象：編集 {savedExistingCount}件・新規 {savedNewCount}件（全{bulkEntryTypes.length}種類の合計）</span><div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="button" className="button primary" onClick={() => void submitBulk()} disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <CircleCheck />}保存して閉じる</button></>}</div></footer>
     </div>
   </div></div>;
 }

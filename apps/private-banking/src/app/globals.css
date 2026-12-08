@@ -2717,33 +2717,39 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .gift-section-heading h2 { margin: 0; }
 .gift-section-heading p, .gift-editor-body > p { color: var(--slate-600); line-height: 1.6; }
 .gift-table-scroll { margin-top: 12px; }
-.gift-record-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: var(--font-body); }
-.gift-record-table th, .gift-record-table td { padding: 9px; border: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+.position-summary-insurance-people { display: grid; gap: 3px; white-space: normal; }
+.gift-record-table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-body); }
+.gift-record-table th, .gift-record-table td { padding: 9px; border: 1px solid var(--line); font-size: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .gift-record-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gift-record-table thead th, .gift-record-table tfoot { background: var(--rpt-fill, #eef0f4); font-weight: 700; }
-.gift-editor-modal { width: min(960px, 100%); display: flex; flex-direction: column; overflow: hidden; }
+.gift-record-table td { vertical-align: top; }
+.gift-tax-hint { color: var(--slate-600); font-size: var(--font-note); line-height: 1.6; }
+.gift-entry-scroll { overflow: auto; max-width: 100%; margin-bottom: 14px; }
+.gift-entry-table { width: 100%; min-width: 1050px; table-layout: fixed; border-collapse: collapse; }
+.gift-entry-table th, .gift-entry-table td { padding: 7px; border: 1px solid var(--line); font-size: var(--font-body); vertical-align: top; }
+.gift-entry-table th { position: sticky; top: 0; background: #f4f6f8; z-index: 2; }
+.gift-entry-table :is(input, select) { width: 100%; min-width: 0; min-height: 44px; padding: 7px; border: 1px solid var(--field-border); border-radius: 5px; background: #fff; font-size: 14px; }
+.gift-entry-table input[inputmode] { text-align: right; font-variant-numeric: tabular-nums; }
+.gift-entry-table th:first-child, .gift-entry-table td:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+.gift-entry-table th:first-child { z-index: 3; background: #f4f6f8; }
+.gift-removed-row { color: var(--slate-600); }
+.gift-removed-row button { margin-left: 14px; }
+body:has(.gift-editor-modal) .toast-region { z-index: 50; }
+.gift-editor-modal { width: min(1280px, 100%); display: flex; flex-direction: column; overflow: hidden; }
 .gift-editor-modal > header { flex: 0 0 auto; }
 .gift-editor-modal form { min-height: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
 .gift-editor-modal form > footer { flex: 0 0 auto; margin: 0; padding: 14px 24px; background: #fff; }
 .gift-editor-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 24px; }
-.gift-editor-record { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
-.gift-editor-record legend { padding: 0 6px; font-weight: 700; }
-.gift-editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
-.gift-editor-grid > label { min-width: 0; }
-.gift-editor-record > button { margin-top: 14px; }
-.gift-editor-grid input[inputmode="decimal"] { text-align: right; font-variant-numeric: tabular-nums; }
 .gift-editor-error { color: #b42318; white-space: pre-wrap; }
 @media (max-width: 600px) {
   .gift-adjustments-section { padding: 12px; }
   .gift-editor-body { padding: 12px; }
-  .gift-editor-grid { grid-template-columns: minmax(0, 1fr); }
-  .gift-editor-grid :is(input, select) { font-size: 16px; }
   .gift-editor-modal form > footer { padding: 12px; flex-wrap: wrap; }
 }
 @media print {
   .gift-edit-action { display: none !important; }
   .gift-adjustments-section { border: 0; padding: 0; break-before: auto; }
-  .gift-record-table { min-width: 0; table-layout: fixed; font-size: 7px; }
+  .gift-record-table { min-width: 0; table-layout: fixed; font-size: 9px; }
   .gift-record-table th, .gift-record-table td { padding: 1.2mm; }
   .gift-record-table tbody tr, .gift-section-heading { break-inside: avoid; }
   .gift-record-table .number { white-space: normal; }

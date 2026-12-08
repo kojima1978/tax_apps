@@ -196,7 +196,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).queryByText("一覧に出さない長い方針メモ")).toBeNull();
     expect(within(list).getByText("保有比率")).toBeTruthy();
     expect(within(list).getByText("30%")).toBeTruthy();
-    expect(within(list).queryByText("被保険者：本人")).toBeNull();
+    expect(within(list).getByText("被保険者：本人")).toBeTruthy();
     expect(within(list).queryByText("計算根拠")).toBeNull();
   });
 

@@ -97,7 +97,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = prepare();
     expect(screen.getByLabelText("1行目 受取人1の配分額").textContent).toBe("51円");
     expect(screen.getByLabelText("1行目 受取人2の配分額").textContent).toBe("50円");
-    fireEvent.click(screen.getByRole("button", { name: "変更をまとめて保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(positionInputSchema.safeParse(savedPayloads(onSubmit)[0].data).success).toBe(true);
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ beneficiary: "配偶者", benefitAllocations: [{ recipient: "配偶者", numerator: 1, denominator: 2 }, { recipient: "長男", numerator: 1, denominator: 2 }] });
@@ -118,7 +118,7 @@ describe("一括入力の複数受取人", () => {
     const [label, value] = kind === "合計" ? ["1行目 受取人1の分子", "2"] : kind === "重複" ? ["1行目 受取人2", "配偶者"] : kind === "分母" ? ["1行目 受取人2の分母", "0"] : ["1行目 受取人2", ""];
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "設定を閉じる" }));
-    fireEvent.click(screen.getByRole("button", { name: "変更をまとめて保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("配分を確認してください")).toBeTruthy();
   });
@@ -127,7 +127,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = prepare();
     fireEvent.click(screen.getByRole("button", { name: "1行目 受取人2を削除" }));
     expect((screen.getByLabelText("1行目 受取人1の分子") as HTMLInputElement).readOnly).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "変更をまとめて保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ benefitAllocations: [{ recipient: "配偶者", numerator: 1, denominator: 1 }] });
   });
@@ -137,7 +137,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = renderModal([position({ id: 9, category: "INSURANCE", name: "生命", institution: "生命", originalAmount: 1000, assetDetails: { deathBenefit: 10000, benefitAllocations: allocations } })]);
     selectEntryType("INSURANCE");
     typeIn(1, "メモ", "更新");
-    fireEvent.click(screen.getByRole("button", { name: "変更をまとめて保存" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ benefitAllocations: allocations });
   });
@@ -163,7 +163,7 @@ const entryTab = (value: string) => screen.getByRole("tab", { name: new RegExp(`
 const selectEntryType = (value: string) => fireEvent.click(entryTab(value));
 const cell = (rowIndex: number, label: string) => screen.getByLabelText(`${rowIndex}行目 ${label}`) as HTMLInputElement;
 const typeIn = (rowIndex: number, label: string, value: string) => fireEvent.change(cell(rowIndex, label), { target: { value } });
-const save = () => fireEvent.click(screen.getByText("変更をまとめて保存"));
+const save = () => fireEvent.click(screen.getByText("保存して閉じる"));
 
 describe("BulkPositionModal（種類タブ）", () => {
   it("タブを明細一覧と同じ中分類順に並べ、登録済み件数を出す", () => {

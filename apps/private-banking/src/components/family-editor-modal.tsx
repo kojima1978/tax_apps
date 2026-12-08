@@ -222,7 +222,7 @@ export function FamilyEditorModal({ members, referenceDate, saving, onSave, onCl
           {submitError ? <p className="family-editor-error" role="alert">{submitError}</p> : null}
           {closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <>
             <button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button>
-            <button type="submit" className="button primary" disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <Pencil />}{saving ? "保存中" : "保存する"}</button>
+            <button type="submit" className="button primary" disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <Pencil />}{saving ? "保存中…" : "保存して閉じる"}</button>
           </>}
         </footer>
       </form>

@@ -46,7 +46,7 @@ function renderModal(onClose: () => void = () => {}) {
   return {
     form, submitted, container,
     summary: () => container.querySelector(".position-modal-summary strong")?.textContent,
-    submitButton: () => screen.getByRole("button", { name: "登録する" }) as HTMLButtonElement,
+    submitButton: () => screen.getByRole("button", { name: "保存して閉じる" }) as HTMLButtonElement,
   };
 }
 
@@ -408,7 +408,7 @@ describe("PositionModal（モーダルの作法）", () => {
     expect(screen.getByRole("alert").textContent).toBe("変更を保存せずに閉じますか？");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "編集に戻る" }));
     // 確認の間は、登録のボタンを出さない（Enter で確認を飛ばして閉じる・登録するの取り違えを避ける）。
-    expect(screen.queryByRole("button", { name: "登録する" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "保存して閉じる" })).toBeNull();
   });
 
   it("「編集に戻る」で入力は残り、「変更を破棄して閉じる」で閉じる", () => {
@@ -418,7 +418,7 @@ describe("PositionModal（モーダルの作法）", () => {
     fireEvent.keyDown(container.querySelector(".modal-layer")!, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "編集に戻る" }));
     expect((screen.getByLabelText("預金種類") as HTMLInputElement).value).toBe("普通預金");
-    expect(screen.getByRole("button", { name: "登録する" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "保存して閉じる" })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));

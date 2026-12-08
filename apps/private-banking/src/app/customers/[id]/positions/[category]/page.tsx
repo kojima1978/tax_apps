@@ -7,6 +7,6 @@ export const generateMetadata = customerSectionMetadata("positions");
 
 export default async function Page({ params }: { params: Promise<{ id: string; category: string }> }) {
   const { category } = await params;
-  if (!DETAIL_PAGES.some((page) => page.key === category)) notFound();
+  if (category !== "gifts" && !DETAIL_PAGES.some((page) => page.key === category)) notFound();
   return <CustomerSectionPage params={params} section="positions" />;
 }
