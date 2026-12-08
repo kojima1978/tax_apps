@@ -2791,4 +2791,5 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 @media print {
   .property-plan-report-table .plan-address-separator { display: none; }
   .property-plan-report-table .plan-house-number { display: block; }
+  #print-section-position-list .gift-adjustments-section { display: none; }
 }
