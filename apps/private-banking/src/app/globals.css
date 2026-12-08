@@ -2122,7 +2122,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .category-detail-table td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .category-detail-table .position-detail-name { display: block; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table td.category-row-actions-cell { padding-inline: 0; }
-.category-row-actions { display: flex; gap: 0; }
+.category-row-actions { display: flex; justify-content: center; gap: 0; }
 /* 横に隙間なく並ぶので幅は実寸で 44px にし、高さは行（49px）を変えないよう押せる範囲だけ縦に広げる。 */
 .category-row-actions .icon-button { position: relative; flex: 0 0 auto; width: 44px; height: 32px; }
 .category-row-actions .icon-button::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)) 0; }

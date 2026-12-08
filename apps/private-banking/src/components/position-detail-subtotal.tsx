@@ -14,5 +14,5 @@ export function DetailSubtotalRow({ rows, columns, taxBurden, withActions = fals
     }
     return "";
   }
-  return <tfoot className="position-detail-subtotal"><tr><th scope="row" data-column="number" className={withActions ? "fixed-number" : undefined}>小計</th>{columns.map((column) => <td key={column.key} data-column={column.key} className={column.alignment ?? "text"}>{total(column.key)}</td>)}{withActions ? <td className="category-row-actions-cell" /> : null}</tr></tfoot>;
+  return <tfoot className="position-detail-subtotal"><tr><th scope="row" data-column="number" className={withActions ? "fixed-number" : undefined}>小計</th>{columns.map((column) => <td key={column.key} data-column={column.key} className={column.alignment ?? "text"}>{total(column.key)}</td>)}{withActions ? <td className="category-row-actions-cell" colSpan={2} /> : null}</tr></tfoot>;
 }

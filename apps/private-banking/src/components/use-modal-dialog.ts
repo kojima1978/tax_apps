@@ -56,7 +56,7 @@ export function useModalDialog<T extends HTMLElement>(options: PlainOptions | Gu
     // 開いたときの入力の控え。子の初期化（useEffect）が済んだ後に取る。
     const form = dialogRef.current?.querySelector("form");
     if (form) initialSnapshot.current = formSnapshot(form);
-    return () => { if (opener?.isConnected) opener.focus(); };
+    return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

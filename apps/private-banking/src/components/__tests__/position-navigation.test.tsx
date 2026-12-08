@@ -323,7 +323,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     confirm.mockRestore();
   });
 
-  it("詳細は死亡保険金と現在価値を分け、一覧に戻る検索条件を維持する", () => {
+  it("詳細は死亡保険金と現在価値を分け、個別入力を先に表示する", () => {
     navigation.path = "/customers/1/positions/insurance"; navigation.query = "snapshot=7&q=子&position=2";
     const add = vi.fn();
     render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={add} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} spotlightId={2} />);
@@ -338,7 +338,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(table.querySelector('[data-column="死亡保険金"]')?.textContent).not.toContain("￥");
     expect(table.querySelector('[data-column="value"]')?.textContent).toContain("5,000,000");
     expect(table.querySelector('[data-column="value"]')?.textContent).not.toContain("￥");
-    expect(screen.getByRole("link", { name: "財産目録・分割案へ" }).getAttribute("href")).toBe("/customers/1/position-list?snapshot=7&q=%E5%AD%90");
+    expect(screen.queryByRole("link", { name: "財産目録・分割案へ" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "生命保険を追加" }));
     expect(add).toHaveBeenCalledWith("ASSET", "INSURANCE", undefined);
   });
