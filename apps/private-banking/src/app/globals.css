@@ -2723,9 +2723,12 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .gift-record-table .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gift-record-table thead th, .gift-record-table tfoot { background: var(--rpt-fill, #eef0f4); font-weight: 700; }
 .gift-record-table td { vertical-align: top; }
+.gift-print-table { display: none; }
 .gift-tax-hint { color: var(--slate-600); font-size: var(--font-note); line-height: 1.6; }
 .gift-entry-scroll { overflow: auto; max-width: 100%; margin-bottom: 14px; }
-.gift-entry-table { width: 100%; min-width: 1050px; table-layout: fixed; border-collapse: collapse; }
+.gift-entry-table { width: 100%; min-width: 1100px; table-layout: fixed; border-collapse: collapse; }
+.gift-entry-actions { display: flex; gap: 0; }
+.gift-entry-actions .icon-button { flex: 0 0 44px; width: 44px; height: 44px; }
 .gift-entry-table th, .gift-entry-table td { padding: 7px; border: 1px solid var(--line); font-size: var(--font-body); vertical-align: top; }
 .gift-entry-table th { position: sticky; top: 0; background: #f4f6f8; z-index: 2; }
 .gift-entry-table :is(input, select) { width: 100%; min-width: 0; min-height: 44px; padding: 7px; border: 1px solid var(--field-border); border-radius: 5px; background: #fff; font-size: 14px; }
@@ -2748,6 +2751,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 }
 @media print {
   .gift-edit-action { display: none !important; }
+  .gift-screen-table { display: none !important; }
+  .gift-print-table { display: block; }
   .gift-adjustments-section { border: 0; padding: 0; break-before: auto; }
   .gift-record-table { min-width: 0; table-layout: fixed; font-size: 9px; }
   .gift-record-table th, .gift-record-table td { padding: 1.2mm; }
@@ -2772,3 +2777,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 @media print {
   .report-document thead th { text-align: center !important; }
 }
+
+.gift-record-table .gift-actions-column { width: 100px; min-width: 100px; text-align: center; }
+.gift-delete-confirm { padding: 12px; border: 1px solid var(--line); margin: 12px 0; }
+.gift-delete-confirm .button + .button { margin-left: 8px; }

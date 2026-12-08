@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Plus, Pencil, Trash2, X, Undo2 } from "lucide-react";
-import { giftAdjustmentsOf, giftAdjustmentsSchema, giftRegimes, type GiftAdjustments, type GiftAsset, type GiftTax } from "@/lib/gift-adjustments";
+import { Plus, Pencil, Trash2, X, Undo2, ArrowUp, ArrowDown, Copy, Table2 } from "lucide-react";
+import { giftAdjustmentsOf, giftAdjustmentsSchema, giftAssetSchema, giftTaxSchema, giftRegimes, type GiftAdjustments, type GiftAsset, type GiftTax } from "@/lib/gift-adjustments";
 import type { FamilyMember } from "@/lib/family";
 import type { Snapshot } from "@/lib/portfolio-view";
 import { yenNumber } from "@/lib/format";
@@ -25,23 +25,51 @@ function groupData(data: GiftAdjustments) {
   for (const tax of data.taxes) groups.get(groupKey(tax.familyMemberId, tax.year, tax.regime))!.tax = tax;
   return [...groups.values()];
 }
+
+function GiftPrintTable({ data, members }: { data: GiftAdjustments; members: FamilyMember[] }) {
+  const memberOrder = new Map(members.map((member, index) => [member.id, index]));
+  const names = new Map(members.map((member) => [member.id, member.name]));
+  const groups = groupData(data).sort((a, b) => b.year - a.year || (memberOrder.get(a.member) ?? 999) - (memberOrder.get(b.member) ?? 999) || a.regime.localeCompare(b.regime));
+  return <div className="gift-print-table" aria-hidden="true"><table className="gift-record-table"><thead><tr><th>贈与年</th><th>受贈者</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th></tr></thead><tbody>{groups.map((group) => <tr key={group.key}><td>{group.year}年</td><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td></tr>)}</tbody><tfoot><tr><th scope="row" colSpan={3}>合計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td></tr></tfoot></table></div>;
+}
 export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, navigation }: Props) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState<string | null>(null);
   const data = giftAdjustmentsOf(snapshot.giftAdjustments); const groups = groupData(data);
   const names = new Map(members.map((member) => [member.id, member.name]));
+  async function saveRows(rows: Group[]) {
+    if (!onSave || saving) return;
+    setSaving(true); setError("");
+    try {
+      const message = await onSave({assets: rows.flatMap(row => row.assets), taxes: rows.flatMap(row => row.tax ? [row.tax] : [])});
+      if (message) setError(message); else setDeleting(null);
+    } catch { setError("保存できませんでした。もう一度お試しください。"); }
+    finally { setSaving(false); }
+  }
+  function moveRow(index: number, direction: number) {
+    const rows = [...groups]; const target = index + direction;
+    if (target < 0 || target >= rows.length) return;
+    [rows[index], rows[target]] = [rows[target], rows[index]];
+    void saveRows(rows);
+  }
+  const editable = Boolean(onSave && detailPage);
   if (!onSave && !data.assets.length && !data.taxes.length) return null;
   return <>
-    {detailPage ? <section className="page-heading"><div><h1>資産・負債詳細</h1><p>生前贈与・贈与税を受贈者・贈与年ごとの合計で登録します。</p></div><div className="page-heading-actions"><button className="button primary" onClick={() => setEditing(true)}><Pencil />入力・編集</button></div></section> : null}
+    {detailPage ? <section className="page-heading"><div><h1>資産・負債詳細</h1><p>生前贈与・贈与税を受贈者・贈与年ごとの合計で登録します。</p></div><div className="page-heading-actions"><button className="button primary" disabled={saving} onClick={() => setEditing("new")}><Plus />生前贈与・贈与税を追加</button><button className="button secondary" disabled={saving} onClick={() => setEditing("all")}><Table2 />まとめて入力</button></div></section> : null}
     {navigation}
     <section className="panel gift-adjustments-section" aria-label="生前贈与・贈与税">
-      <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。貸借対照表の資産・分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing(true)}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
-      {groups.length ? <ScrollRegion className="gift-table-scroll" label="生前贈与・贈与税の明細"><table className="gift-record-table"><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th></tr></thead><tbody>
-        {groups.map((group) => <tr key={group.key}><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{period(group.year, snapshot.fiscalYear)}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td></tr>)}
-        </tbody><tfoot><tr><th scope="row" colSpan={3}>小計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td></tr></tfoot>
-      </table></ScrollRegion> : <p>贈与は未登録です。</p>}
+      <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。貸借対照表の資産・分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing("all")}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
+      {groups.length ? <><ScrollRegion className="gift-table-scroll gift-screen-table" label="生前贈与・贈与税の明細"><table className="gift-record-table"><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th>{editable ? <><th className="gift-actions-column">並び順</th><th className="gift-actions-column">操作</th></> : null}</tr></thead><tbody>
+        {groups.map((group, index) => <tr key={group.key}><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{period(group.year, snapshot.fiscalYear)}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td>{editable ? <><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を上へ移動`} disabled={saving || index === 0} onClick={() => moveRow(index,-1)}><ArrowUp /></button><button className="icon-button" aria-label={`${index+1}行目を下へ移動`} disabled={saving || index === groups.length-1} onClick={() => moveRow(index,1)}><ArrowDown /></button></div></td><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を編集`} disabled={saving} onClick={() => setEditing(group.key)}><Pencil /></button><button className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={saving} onClick={() => setDeleting(group.key)}><Trash2 /></button></div></td></> : null}</tr>)}
+        </tbody><tfoot><tr><th scope="row" colSpan={3}>小計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td>{editable ? <td colSpan={2} /> : null}</tr></tfoot>
+      </table></ScrollRegion><GiftPrintTable data={data} members={members} /></> : <p>贈与は未登録です。</p>}
+      {deleting ? <div role="alert" className="gift-delete-confirm"><p>この受贈者・贈与年の贈与額と贈与税額を削除しますか？</p><button className="button secondary" disabled={saving} onClick={() => setDeleting(null)}>キャンセル</button><button className="button danger" disabled={saving} onClick={() => void saveRows(groups.filter(row => row.key !== deleting))}>削除する</button></div> : null}
+      {error ? <p role="alert">{error}</p> : null}
       <p className="position-list-note">人・贈与年・課税方式ごとの合計額です。加算対象額・控除対象贈与税額は確認済みの金額を手入力し、対象期間や金額の自動判定は行いません。保存後は相続税を再計算してください。</p>
     </section>
-    {editing && onSave ? <GiftEditor snapshot={snapshot} members={members} data={data} onSave={onSave} onClose={() => setEditing(false)} /> : null}
+    {editing && onSave ? <GiftEditor mode={editing} snapshot={snapshot} members={members} data={data} onSave={onSave} onClose={() => setEditing(null)} /> : null}
   </>;
 }
 
@@ -55,28 +83,56 @@ function annualAssets(group: Draft): GiftAsset[] {
   if (group.assets.length && group.assets.reduce((sum, asset) => sum + asset.giftValueJpy, 0) === value && group.assets.reduce((sum, asset) => sum + asset.additionJpy, 0) === addition) return group.assets.map((asset) => ({ ...asset, ...context, giftDate: date(asset) }));
   return [{ id: group.assetId, name: group.assets[0]?.name ?? `${group.year}年 贈与合計`, ...context, giftDate: date(group.assets[0]), giftValueJpy: value, additionJpy: addition, note: group.assets[0]?.note ?? "" }];
 }
-function GiftEditor({ snapshot, members, data, onSave, onClose }: { snapshot: Snapshot; members: FamilyMember[]; data: GiftAdjustments; onSave: Save; onClose: () => void }) {
+function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: string; snapshot: Snapshot; members: FamilyMember[]; data: GiftAdjustments; onSave: Save; onClose: () => void }) {
   const [initial] = useState<Draft[]>(() => groupData(data).map((group) => ({ id: group.key, member: group.member, year: group.year, regime: group.regime, taxId: group.tax?.id ?? crypto.randomUUID(), credit: group.tax ? String(group.tax.taxCreditJpy) : "", taxNote: group.tax?.note ?? "", assets: group.assets, assetId: group.assets[0].id, value: String(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0)), addition: String(group.assets.reduce((sum, row) => sum + row.additionJpy, 0)) })));
-  const [groups, setGroups] = useState(initial);
+  const [added] = useState(() => newGroup(snapshot.fiscalYear));
+  const [groups, setGroups] = useState(() => mode === "new" ? [...initial, added] : initial);
+  const selectedId = mode === "new" ? added.id : mode;
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
-  const { dialogRef, onKeyDown, requestClose, closeConfirm } = useModalDialog<HTMLDivElement>({ onClose, busy, isDirty: () => JSON.stringify(groups) !== JSON.stringify(initial), initialFocus: ".gift-add-group" });
+  const [notice, setNotice] = useState("");
+  const { dialogRef, onKeyDown, requestClose, closeConfirm } = useModalDialog<HTMLDivElement>({ onClose, busy, isDirty: () => JSON.stringify(groups) !== JSON.stringify(initial), initialFocus: mode === "all" ? ".gift-add-group" : "select" });
   const change = (id: string, patch: Partial<Draft>) => setGroups((rows) => rows.map((row) => row.id === id ? { ...row, ...patch } : row));
+  function copy(group: Draft, index: number) {
+    const duplicate = { ...newGroup(group.year), member: group.member, regime: group.regime, value: group.value, addition: group.addition, credit: group.credit };
+    setGroups((rows) => [...rows.slice(0, index + 1), duplicate, ...rows.slice(index + 1)]);
+    setNotice("行をコピーしました。同じ受贈者・贈与年・課税方式の行は合算して保存します。");
+  }
   function money(label: string, value: string, update: (value: string) => void, required = true) { return <CommaNumberInput ariaLabel={label} name={label} defaultValue="" value={value} onValueChange={update} placeholder={required ? "" : "未登録"} maxFractionDigits={0} required={required} disabled={busy} />; }
   async function save(event: FormEvent) {
     event.preventDefault(); setError("");
     const active = groups.filter((group) => !group.removed);
-    const keys = active.map((group) => groupKey(group.member, group.year, group.regime));
-    if (new Set(keys).size !== keys.length) { setError("同じ受贈者・贈与年・課税方式の合計額は1行にまとめてください。"); return; }
-    const parsed = giftAdjustmentsSchema.safeParse({assets: active.flatMap(annualAssets), taxes: active.filter((group) => group.credit.trim() !== "").map((group) => ({ id: group.taxId, familyMemberId: group.member, year: group.year, regime: group.regime, taxCreditJpy: numberOf(group.credit), note: group.taxNote }))});
+    // 合算で負数や不正値が隠れないよう、各行の金額を先に検証する。
+    for (const group of active) {
+      const assets = annualAssets(group).map((asset) => giftAssetSchema.safeParse(asset));
+      const invalid = assets.find((result) => !result.success);
+      if (invalid && !invalid.success) { setError(invalid.error.issues[0]?.message ?? "入力内容を確認してください。"); return; }
+      if (group.credit.trim() !== "") {
+        const tax = giftTaxSchema.safeParse({ id: group.taxId, familyMemberId: group.member, year: group.year, regime: group.regime, taxCreditJpy: numberOf(group.credit), note: group.taxNote });
+        if (!tax.success) { setError(tax.error.issues[0]?.message ?? "贈与税額を確認してください。"); return; }
+      }
+    }
+    const byYear = new Map<string, Draft[]>();
+    for (const group of active) {
+      const key = groupKey(group.member, group.year, group.regime);
+      byYear.set(key, [...(byYear.get(key) ?? []), group]);
+    }
+    const merged = [...byYear.values()].map((rows): Draft => {
+      if (rows.length === 1) return rows[0];
+      const base = rows.find((row) => row.assets.length > 0) ?? rows[0];
+      const credits = rows.filter((row) => row.credit.trim() !== "");
+      return { ...base, assets: rows.flatMap((row) => row.assets), value: String(rows.reduce((sum, row) => sum + numberOf(row.value), 0)), addition: String(rows.reduce((sum, row) => sum + numberOf(row.addition), 0)), credit: credits.length ? String(credits.reduce((sum, row) => sum + numberOf(row.credit), 0)) : "" };
+    });
+    const parsed = giftAdjustmentsSchema.safeParse({assets: merged.flatMap(annualAssets), taxes: merged.filter((group) => group.credit.trim() !== "").map((group) => ({ id: group.taxId, familyMemberId: group.member, year: group.year, regime: group.regime, taxCreditJpy: numberOf(group.credit), note: group.taxNote }))});
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "入力内容を確認してください。"); return; }
     setBusy(true); try { const message = await onSave(parsed.data); if (message) setError(message); else onClose(); } catch { setError("保存できませんでした。入力内容を残したまま再度お試しください。"); } finally { setBusy(false); }
   }
   return <div className="modal-layer" onKeyDown={onKeyDown}><div className="modal gift-editor-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gift-editor-title" aria-busy={busy}>
-    <header><div><h2 id="gift-editor-title">生前贈与・贈与税の入力</h2><p>{snapshot.fiscalYear}年度・人と贈与年ごとの合計</p></div><button type="button" className="icon-button" aria-label="閉じる" disabled={busy} onClick={requestClose}><X /></button></header>
+    <header><div><h2 id="gift-editor-title">{mode === "all" ? "生前贈与・贈与税をまとめて入力" : "生前贈与・贈与税の入力"}</h2><p>{snapshot.fiscalYear}年度・人と贈与年ごとの合計</p></div><button type="button" className="icon-button" aria-label="閉じる" disabled={busy} onClick={requestClose}><X /></button></header>
     <form onSubmit={save}><div className="gift-editor-body"><p>1人・1年・課税方式ごとの合計額を1行に入力します。日付・財産別・メモの入力は不要です。加算・控除対象額は確認済みの金額を入力してください。</p>
       {!members.length ? <p role="alert">先に「親族関係」で受贈者を登録してください。</p> : null}
-      <ScrollRegion className="gift-entry-scroll" label="生前贈与・贈与税の入力表"><table className="gift-entry-table"><colgroup><col style={{width:'18%'}} /><col style={{width:'19%'}} /><col style={{width:'14%'}} /><col style={{width:'15%'}} /><col style={{width:'15%'}} /><col style={{width:'15%'}} /><col style={{width:'4%'}} /></colgroup><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th>贈与額合計（円）</th><th>加算対象額（円）</th><th>控除対象贈与税額（円）</th><th>操作</th></tr></thead><tbody>
+      <ScrollRegion className="gift-entry-scroll" label="生前贈与・贈与税の入力表"><table className="gift-entry-table"><colgroup><col style={{width:'18%'}} /><col style={{width:'18%'}} /><col style={{width:'12%'}} /><col style={{width:'12%'}} /><col style={{width:'12%'}} /><col style={{width:'12%'}} />{mode === "all" ? <col style={{width:'12%'}} /> : null}</colgroup><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th>贈与額合計（円）</th><th>加算対象額（円）</th><th>控除対象贈与税額（円）</th>{mode === "all" ? <th>操作</th> : null}</tr></thead><tbody>
       {groups.map((group, index) => {
+        if (mode !== "all" && group.id !== selectedId) return null;
         const older = group.regime === "SETTLEMENT" && group.year < snapshot.fiscalYear - 7;
         const years = [...new Set([...(older ? [] : [group.year]), ...Array.from({ length: 8 }, (_, offset) => snapshot.fiscalYear - offset).filter((year) => year >= 1900)])].sort((a, b) => b - a);
         return <tr key={group.id}>{group.removed ? <td colSpan={7} className="gift-removed-row">{index+1}行目を削除します。<button type="button" className="button secondary" disabled={busy} onClick={() => change(group.id,{removed:false})}><Undo2 />元に戻す</button></td> : <>
@@ -84,13 +140,14 @@ function GiftEditor({ snapshot, members, data, onSave, onClose }: { snapshot: Sn
           <td><select aria-label="贈与時期" value={older ? "older" : group.year} disabled={busy} onChange={(event) => change(group.id, { year: event.target.value === "older" ? snapshot.fiscalYear - 8 : Number(event.target.value) })}>{years.map((year) => <option key={year} value={year}>{period(year, snapshot.fiscalYear)}</option>)}{group.regime === "SETTLEMENT" && snapshot.fiscalYear - 8 >= 1900 ? <option value="older">7年前より前（精算課税）</option> : null}</select>{older ? <input aria-label="贈与年（西暦）" type="number" min={1900} max={snapshot.fiscalYear-8} required disabled={busy} value={group.year} onChange={(event) => change(group.id,{year:Number(event.target.value)})} /> : null}</td>
           <td><select aria-label="課税方式" value={group.regime} disabled={busy} onChange={(event) => {const regime=event.target.value as GiftAsset['regime'];change(group.id,{regime,...(regime==='CALENDAR'?{year:Math.max(group.year,snapshot.fiscalYear-7)}:{})});}}>{Object.entries(giftRegimes).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></td>
           <td>{money("贈与額合計（円）",group.value,(value)=>change(group.id,{value}))}</td><td>{money("加算対象額（円）",group.addition,(addition)=>change(group.id,{addition}))}</td><td>{money("控除対象贈与税額（円）",group.credit,(credit)=>change(group.id,{credit}),false)}</td>
-          <td><button type="button" className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={busy} onClick={()=>change(group.id,{removed:true})}><Trash2 /></button></td>
+          {mode === "all" ? <td><div className="gift-entry-actions"><button type="button" className="icon-button" aria-label={`${index+1}行目をコピー`} disabled={busy} onClick={()=>copy(group,index)}><Copy /></button><button type="button" className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={busy} onClick={()=>change(group.id,{removed:true})}><Trash2 /></button></div></td> : null}
         </>}</tr>;
       })}
       </tbody></table></ScrollRegion>
-      <button type="button" className="button secondary gift-add-group" disabled={busy||!members.length} onClick={()=>setGroups(rows=>[...rows,newGroup(snapshot.fiscalYear)])}><Plus />入力行を追加</button>
-      <p className="gift-tax-hint">贈与税額はこの人・年・方式の合計を1回だけ入力します。空欄は未登録、該当なしは0円です。</p>
+      {mode === "all" ? <button type="button" className="button secondary gift-add-group" disabled={busy||!members.length} onClick={()=>setGroups(rows=>[...rows,newGroup(snapshot.fiscalYear)])}><Plus />入力行を追加</button> : null}
+      {notice ? <p className="gift-tax-hint" role="status">{notice}</p> : null}
+      <p className="gift-tax-hint">同じ受贈者・贈与年・課税方式の行は、贈与額・加算対象額・控除対象贈与税額をそれぞれ合算して1行に保存します。税額の空欄は未登録、該当なしは0円です。</p>
       {error ? <p role="alert" className="gift-editor-error">{error}</p> : null}
-    </div><footer><span>入力 {groups.filter(g=>!g.removed).length}行{groups.some(g=>g.removed)?`・削除予定 ${groups.filter(g=>g.removed).length}行`:''}</span>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" disabled={busy} onClick={requestClose}>キャンセル</button><button type="submit" className="button primary" disabled={busy}>{busy?'保存中…':'保存して閉じる'}</button></>}</footer></form>
+    </div><footer><span>入力 {groups.filter(g=>!g.removed && (mode === "all" || g.id === selectedId)).length}行{groups.some(g=>g.removed)?`・削除予定 ${groups.filter(g=>g.removed).length}行`:''}</span>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" disabled={busy} onClick={requestClose}>キャンセル</button><button type="submit" className="button primary" disabled={busy}>{busy?'保存中…':'保存して閉じる'}</button></>}</footer></form>
   </div></div>;
 }
