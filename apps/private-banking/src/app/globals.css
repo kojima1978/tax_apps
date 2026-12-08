@@ -2821,8 +2821,6 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   #print-section-profile-family .detail-page-heading h2::before,
   #print-section-tax-calculation .inheritance-tax-report-heading h1::before,
   #print-section-balance > .detail-page-heading h1::before,
-  #print-section-balance .balance-panel .panel-header h2::before,
-  #print-section-balance .bs-detail-heading h2::before,
   #print-section-position-list .position-list-print-title::before,
   #print-section-details .position-details-print-heading h2::before,
   #print-section-property-plan .property-plan-report-heading h1::before,
