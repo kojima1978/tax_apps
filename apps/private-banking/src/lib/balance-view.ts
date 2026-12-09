@@ -25,8 +25,8 @@ export const SMALL_AREA_RATIO = 0.04;
 /** これ未満の面積比の区画は、字と余白を詰めて描く（dense-account）。 */
 export const DENSE_AREA_RATIO = 0.22;
 
-/** 印刷の区画エリアの高さ(px)。全体図は120mm固定、内訳は次ページに分ける。 */
-export const PRINT_AREA_HEIGHT = 382;
+/** 印刷の区画エリアの高さ(px)。全体図は145mm固定、内訳は次ページに分ける。 */
+export const PRINT_AREA_HEIGHT = 477;
 
 /**
  * 印刷で、小分類つきの区画の科目名・金額と内訳が全部読めるのに要る高さ(px)。globals.css の印刷側の実測値
@@ -211,6 +211,10 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
       { label: "事業用資産", value: displayedAssets.businessAssets },
       { label: "貸付金", value: displayedAssets.loanReceivables },
     ]),
+    gifts: taxIncluded ? [
+      { label: "暦年課税の加算分", value: giftData.assets.filter(row => row.regime === "CALENDAR").reduce((sum, row) => sum + row.additionJpy, 0) },
+      { label: "相続時精算課税の加算分", value: giftData.assets.filter(row => row.regime === "SETTLEMENT").reduce((sum, row) => sum + row.additionJpy, 0) },
+    ] : [],
     taxes: nonZero([
       { label: "相続税", value: estimatedInheritanceTax },
       { label: "その他税金", value: otherTaxes },
@@ -236,7 +240,7 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     { key: "realEstate", label: "不動産", value: displayedAssets.realEstate, tone: "real-estate-account", items: subtotals.realEstate },
     { key: "business", label: "事業関連資産", value: displayedAssets.business, tone: "business-account", items: subtotals.business },
     { key: "otherAssets", label: "その他資産", value: displayedAssets.otherAssets, tone: "other-account" },
-    { key: "giftAddition", label: "生前贈与加算額（贈与済み）", value: giftAdditionJpy, tone: "gift-account", caption: "登録済みの加算対象額・分割対象外" },
+    { key: "giftAddition", label: "生前贈与加算額（贈与済み）", value: giftAdditionJpy, tone: "gift-account", items: subtotals.gifts, caption: "登録済みの加算対象額・分割対象外" },
   ].filter(nonZeroAccount);
   const fundingAccounts: BsAccount[] = [
     { key: "taxes", label: "税金", value: displayedTaxes, tone: "tax-account", items: subtotals.taxes },

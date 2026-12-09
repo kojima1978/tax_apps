@@ -131,8 +131,8 @@ describe("BalanceSheetPanel", () => {
   });
 
   it("画面と印刷で注記の要る区画が違えば、番号と矢印を媒体ごとに出し分ける", () => {
-    // 税金1,500万円（10%）は印刷では内訳2行が収まらず注記に回るが、画面では区画からはみ出していない（jsdom は高さ0）。
-    renderPanel("with-tax");
+    // 税金1,100万円は印刷では内訳2行が収まらず、画面でははみ出していない（jsdomは高さ0）。
+    renderPanel("with-tax", {}, { estimatedInheritanceTax: 8_000_000 });
     const notes = [...document.querySelectorAll(".funding-notes .bs-callout-note")];
     expect(notes.map((note) => [note.querySelector("strong")?.textContent, note.className.match(/bs-only-\w+/)?.[0] ?? "both"])).toEqual([["税金", "bs-only-print"], ["承継関連費用", "both"]]);
     // 承継関連費用は画面では①・1本目、印刷では税金に続く②・2本目。
@@ -147,7 +147,7 @@ describe("BalanceSheetPanel", () => {
   });
 
   it("注記に触れると、対応する区画と番号の印を強調する", () => {
-    renderPanel("with-tax");
+    renderPanel("with-tax", {}, { estimatedInheritanceTax: 8_000_000 });
     // 強調が番号どうし対応していることを見るために科目で選ぶ（承継関連費用は画面では①、印刷では②）。
     const note = [...document.querySelectorAll<HTMLElement>(".bs-callout-note")].find((row) => row.textContent?.includes("承継関連費用"))!;
     fireEvent.pointerEnter(note);
@@ -238,5 +238,7 @@ it("贈与加算は資産側の独立区画になり、合計・純資産に贈�
   expect(gift.textContent).toContain('生前贈与加算額（贈与済み）');expect(gift.textContent).toContain('400万円');
   expect(document.querySelector('.asset-side footer')?.textContent).toBe('資産合計（贈与加算含む）1億5,400万円');
   expect(document.querySelector('[data-bs-key="netWorth"]')?.textContent).toContain('純資産（贈与加算後）');
-  expect(document.querySelector('.gift-bs-note')?.textContent).toContain('贈与済みの金額は分割対象外');
+  expect(document.querySelector('.gift-bs-note')).toBeNull();
+  expect(gift.textContent).toContain('暦年課税の加算分');
+  expect(gift.textContent).toContain('相続時精算課税の加算分');
 });

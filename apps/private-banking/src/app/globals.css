@@ -2291,7 +2291,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .balance-panel .panel-header h2 { font-size: 14px; }
   .balance-panel .panel-header p { font-size: 10.5px; }
   .balance-panel { --bs-gutter: 34px; }
-  .classified-bs { height: 120mm; padding: 9px var(--bs-gutter) 0; gap: 9px; }
+  .classified-bs { height: 145mm; padding: 9px var(--bs-gutter) 0; gap: 9px; }
   .classified-bs, .classified-bs-side, .classified-bs-side > div, .bs-account, .bs-account-heading, .bs-subtotals, .bs-subtotals > div { min-width: 0; max-width: 100%; box-sizing: border-box; }
   /* 番号の印は区画の左端からはみ出して置くので、切り取らない。 */
   .classified-bs-side { overflow: visible; }

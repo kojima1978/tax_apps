@@ -176,13 +176,6 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
           return <Fragment key={account.key}><tr className={`bs-detail-account-row ${account.tone}`} data-detail-key={account.key}><th scope="row">{mark ? <span className="bs-detail-marker">{calloutMark(mark.no)}</span> : null}{account.label}{account.caption ? <small>{account.caption}</small> : null}</th><td className="number">{compactYen(account.value)}</td><td className="number">{percentOf(account.value, displayedAssetTotal)}%</td></tr>{account.items?.map(item => <tr key={item.label} className="bs-detail-item-row"><th scope="row">{item.label}</th><td className="number">{compactYen(item.value)}</td><td className="number">{percentOf(item.value, displayedAssetTotal)}%</td></tr>)}</Fragment>;
         })}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
       </div>
-    {view.giftTaxAdjustments ? <section className="gift-bs-note" aria-label="生前贈与・贈与税の調整"><h3>生前贈与・贈与税の調整</h3><dl>
-      <div><dt>贈与加算額（税額計算用）</dt><dd>{compactYen(view.giftTaxAdjustments.additionJpy)}</dd></div>
-      <div><dt>控除対象贈与税額（登録額）</dt><dd>{compactYen(view.giftTaxAdjustments.registeredTaxCreditJpy)}</dd></div>
-      <div><dt>暦年贈与税額控除（適用額）</dt><dd>{view.giftTaxAdjustments.calendarCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.calendarCreditJpy)}</dd></div>
-      <div><dt>精算課税の控除（適用額）</dt><dd>{view.giftTaxAdjustments.settlementCreditJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.settlementCreditJpy)}</dd></div>
-      <div><dt>精算課税の還付額</dt><dd>{view.giftTaxAdjustments.refundJpy === null ? "未計算" : compactYen(view.giftTaxAdjustments.refundJpy)}</dd></div>
-    </dl><p>{view.giftTaxAdjustments.calculated ? "控除適用額は相続税に反映済みです。" : "贈与記録を反映するには相続税を再計算してください。"}税金ありB/Sの資産合計・純資産には贈与加算額を含めています。贈与済みの金額は分割対象外です。還付額は予定額の表示です。</p></section> : null}
     </section>
   </article>;
 }

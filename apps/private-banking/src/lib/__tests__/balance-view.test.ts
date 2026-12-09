@@ -198,15 +198,15 @@ describe("buildBalanceView", () => {
     const costs = callouts(view("with-tax")).find((callout) => callout.key === "successionCosts")!;
     expect(costs).toMatchObject({ side: "funding", tone: "forecast-account", value: 5_000_000, items: [] });
     expect(costs.anchor).toBeCloseTo((0.1 + 0.2 + 5 / 150 / 2) * 100);
-    // 番号・通り道は媒体ごと。画面は税金の内訳が読めている（はみ出していない）ので承継関連費用だけ、印刷は税金に続く2本目。
+    // 拡大後は税金の内訳が枠内に収まり、どちらの媒体も承継関連費用だけを注記にする。
     expect(costs.screen).toEqual({ no: 1, lane: 0, lanes: 1 });
-    expect(costs.print).toEqual({ no: 2, lane: 1, lanes: 2 });
+    expect(costs.print).toEqual({ no: 1, lane: 0, lanes: 1 });
   });
 
   it("内訳が読めない区画だけ注記に回す（画面は測ったはみ出し、印刷は紙の上の高さ）", () => {
-    // 税金1,500万円（10%）は印刷の区画エリア382pxのうち38.2px。字を詰めた見出し＋小分類2行の 41.5px に届かない。
-    const taxes = callouts(view("with-tax")).find((callout) => callout.key === "taxes")!;
-    expect(taxes).toMatchObject({ side: "funding", value: 15_000_000, screen: null, print: { no: 1, lane: 0, lanes: 2 } });
+    // 税金1,100万円は拡大後の区画エリア477pxでも内訳2行に必要な41.5pxに届かない。
+    const taxes = callouts(view("with-tax", { estimatedInheritanceTax: 8_000_000 })).find((callout) => callout.key === "taxes")!;
+    expect(taxes).toMatchObject({ side: "funding", value: 11_000_000, screen: null, print: { no: 1, lane: 0, lanes: 2 } });
     expect(taxes.items.map((item) => item.label)).toEqual(["相続税", "その他税金"]);
     // 画面で実際にはみ出していれば画面にも出す。
     expect(callouts(view("with-tax"), ["taxes"]).find((callout) => callout.key === "taxes")?.screen).toEqual({ no: 1, lane: 0, lanes: 2 });
@@ -221,11 +221,11 @@ describe("buildBalanceView", () => {
   });
 
   it("印刷で内訳が収まるかは全体図の固定高さと密度クラスの寸法で判定する", () => {
-    // 字を詰めた区画（4〜22%）は小分類2行に 41.5px 要る。1,700万円（11.3%）は382pxで43.3px取れて収まる。
+    // 字を詰めた区画（4〜22%）は小分類2行に41.5px要る。拡大後は1,700万円の内訳が収まる。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 14_000_000 })).some((callout) => callout.key === "taxes")).toBe(false);
-    // 1,600万円（10.7%）は40.7pxで届かない。承継関連費用と2つ並ぶので329pxへ縮めて判定し直しても注記のまま。
-    expect(callouts(view("with-tax", { estimatedInheritanceTax: 13_000_000 })).find((callout) => callout.key === "taxes")?.print).toEqual({ no: 1, lane: 0, lanes: 2 });
-    // 22%以上は字を詰めないが、小分類2行の 59px は382pxでも十分取れるので、印刷では注記に回らない。
+    // 1,250万円（8.3%）は39.75pxで届かず、次ページの内訳へ回す。
+    expect(callouts(view("with-tax", { estimatedInheritanceTax: 9_500_000 })).find((callout) => callout.key === "taxes")?.print).toEqual({ no: 1, lane: 0, lanes: 2 });
+    // 22%以上は字を詰めないが、小分類2行の59pxは477pxで十分取れるので、印刷では注記に回らない。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 30_000_000, otherTaxes: 3_000_000 })).some((callout) => callout.key === "taxes")).toBe(false);
   });
 
@@ -247,22 +247,25 @@ describe("buildBalanceView", () => {
 
 it("税金ありだけに贈与加算区画を含め、登録贈与額・税額を重ねて加減算しない", () => {
   const positions = [asset("DEPOSIT", 10_000_000)];
-  const data = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 10, regime: "CALENDAR" as const, giftValueJpy: 5_000_000, additionJpy: 4_000_000, note: "" }], taxes: [] };
+  const data = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 10, regime: "CALENDAR" as "CALENDAR" | "SETTLEMENT", giftValueJpy: 5_000_000, additionJpy: 4_000_000, note: "" }], taxes: [] };
+  data.assets.push({ ...data.assets[0], id: "00000000-0000-4000-8000-000000000002", familyMemberId: 20, regime: "SETTLEMENT", giftValueJpy: 3_000_000, additionJpy: 2_000_000 });
   const input = { summary: totals(positions), successionAssets: successionAssetTotals(positions), loanBreakdown: loanBreakdownTotals(positions), estimatedInheritanceTax: 100_000, otherTaxes: 0, successionCosts: 0, giftAdjustments: data };
   const before = buildBalanceView({ ...input, scenario: "without-tax" });
   const after = buildBalanceView({ ...input, scenario: "with-tax" });
   expect(before.giftTaxAdjustments).toBeNull();
-  expect(after.giftTaxAdjustments).toMatchObject({ additionJpy: 4_000_000, calculated: false, calendarCreditJpy: null });
+  expect(after.giftTaxAdjustments).toMatchObject({ additionJpy: 6_000_000, calculated: false, calendarCreditJpy: null });
   expect(before.displayedAssetTotal).toBe(10_000_000);
   expect(after.heldAssetTotal).toBe(10_000_000);
-  expect(after.displayedAssetTotal).toBe(14_000_000);
-  expect(after.assetAccounts.find(account=>account.key === "giftAddition")?.value).toBe(4_000_000);
+  expect(after.displayedAssetTotal).toBe(16_000_000);
+  expect(after.assetAccounts.find(account=>account.key === "giftAddition")?.value).toBe(6_000_000);
   expect(before.assetAccounts.some(account=>account.key === "giftAddition")).toBe(false);
+  expect(after.subtotals.gifts).toEqual([{ label: "暦年課税の加算分", value: 4_000_000 }, { label: "相続時精算課税の加算分", value: 2_000_000 }]);
+  expect(before.subtotals.gifts).toEqual([]);
   expect(after.fundingAreaTotal).toBe(after.displayedAssetTotal);
   expect(after.assetAccounts.reduce((sum,account)=>sum+account.value,0)).toBe(after.displayedAssetTotal);
   expect(after.fundingAccounts.reduce((sum,account)=>sum+account.value,0)).toBe(after.displayedAssetTotal);
   expect(totals(positions).assets).toBe(10_000_000);
-  expect(after.displayedNetWorth).toBe(13_900_000);
+  expect(after.displayedNetWorth).toBe(15_900_000);
   expect(after.displayedTaxes).toBe(100_000);
   expect(after.fundingAccounts.find(account=>account.key === "netWorth")?.label).toBe("純資産（贈与加算後）");
 });
