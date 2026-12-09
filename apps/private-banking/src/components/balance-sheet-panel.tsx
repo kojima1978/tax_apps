@@ -138,7 +138,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   ] as const).map((entry) => ({ ...entry, callouts: callouts.filter((callout) => callout.side === entry.side) }));
 
   return <article className={`panel balance-panel print-section-balance balance-report-${headingSuffix}`}>
-    <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={subtitle} action={action} />
+    <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={taxIncluded ? subtitle : <span className="bs-only-screen">{subtitle}</span>} action={action} />
     <p className="bs-page-guide bs-only-print">全体図　1 / 2　｜　区画の丸数字は、次ページの同じ番号・科目名の内訳に対応しています。</p>
     {taxIncluded && deemedBenefitMissingCount > 0 ? <p className="insurance-data-note" role="note"><AlertTriangle />死亡保険金・死亡退職金が未入力の明細 {deemedBenefitMissingCount}件は、税金ありB/Sでは0円として計算しています。</p> : null}
     <div ref={bsRef} className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
@@ -166,7 +166,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       const anchors = calloutAnchors(headingSuffix, callout.key);
       return <span key={`link-${callout.key}${media}`} className={`bs-callout-link ${entry.side}-link${media}${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ "--bs-src": anchors.src, "--bs-note": anchors.note, "--bs-mark": anchors.mark, "--bs-lane": place.lane, "--bs-lanes": place.lanes })} aria-hidden="true" />;
     })))}
-    <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong></p>
+    <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong>{!taxIncluded ? <span className="bs-only-print"><br />※ 保険は解約返戻金で表示しています。</span> : null}</p>
     <section className="bs-detail-page" aria-label={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）の内訳`}>
       <div className="bs-only-print">
         <header className="bs-detail-heading"><h2>貸借対照表（{taxIncluded ? "税金あり" : "税金なし"}）内訳</h2><span>内訳　2 / 2</span></header>
