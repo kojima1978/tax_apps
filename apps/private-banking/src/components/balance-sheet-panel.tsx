@@ -138,8 +138,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   ] as const).map((entry) => ({ ...entry, callouts: callouts.filter((callout) => callout.side === entry.side) }));
 
   return <article className={`panel balance-panel print-section-balance balance-report-${headingSuffix}`}>
-    <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={<span className="bs-only-screen">{subtitle}</span>} action={action} />
-    <p className="bs-page-guide bs-only-print">全体図　1 / 2　｜　区画の丸数字は、次ページの同じ番号・科目名の内訳に対応しています。</p>
+    <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={<span className="bs-only-screen">{subtitle}</span>} action={<>{action}<span className="bs-page-number bs-only-print">全体図　1 / 2</span></>} />
     {taxIncluded && deemedBenefitMissingCount > 0 ? <p className="insurance-data-note" role="note"><AlertTriangle />死亡保険金・死亡退職金が未入力の明細 {deemedBenefitMissingCount}件は、税金ありB/Sでは0円として計算しています。</p> : null}
     <div ref={bsRef} className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>

@@ -2784,7 +2784,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 @media print {
   .balance-panel { overflow: visible; }
   .balance-panel .bs-callout-notes, .balance-panel .bs-callout-link { display: none !important; }
-  .bs-page-guide { margin: 0 12px 2mm; font-size: 10px; color: #4c5767; }
+  .bs-page-number { margin-left: auto; font-size: 11px; color: #4c5767; white-space: nowrap; }
   .bs-detail-page { break-before: page; page-break-before: always; padding: 3mm 5mm; }
   .bs-detail-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 2mm; border-bottom: 2px solid #3b495c; }
   .bs-detail-heading h2 { margin: 0; font-size: 16px; }
