@@ -138,6 +138,43 @@ services:
         reservations:
           memory: 512M
 
+  # 本番モードで稼働しているとき用の使い捨てテストサービス（dev ステージ＝vitest 入り）。
+  # `image:` を本体と別のタグにしてあるのは、本体の private-banking-web が `image:` を
+  # 持たないため ── 自動命名だと dev と runner が同じタグを共有し、次の apply / recover が
+  # 本番コンテナを dev イメージから作り直してしまう。
+  # entrypoint を空にして docker-entrypoint.sh（migrate と dev サーバ）を通らせない。
+  private-banking-test:
+    build:
+      context: .
+      target: dev
+    image: private-banking-test
+    profiles: ["test"]
+    entrypoint: []
+    environment:
+      NODE_ENV: development
+      TZ: Asia/Tokyo
+      NODE_OPTIONS: "--max-old-space-size=1536"
+      # 型検査も vitest も DB へは繋がないが、Prisma Client の読み込みで必要。
+      DATABASE_URL: postgresql://postgres:unused@127.0.0.1:5432/private_banking?schema=public
+    volumes:
+      - ./src:/app/src:ro
+    init: true
+    restart: "no"
+    networks:
+      - tax-apps-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    <<: *security-opts
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 256M
+
 networks:
   tax-apps-network:
     external: true

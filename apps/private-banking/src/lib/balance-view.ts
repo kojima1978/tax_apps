@@ -39,10 +39,9 @@ function printRequiredHeight(ratio: number, itemCount: number) {
   return itemCount >= 4 ? 17.5 + itemCount * 12 : 18.5 + itemCount * 11.5;
 }
 
-/** 表の下へ注記する区画。番号・通り道（lane）は画面と印刷で別々に振る（どちらかで注記が要らなければ null）。 */
+/** 全体図では内訳を出せず、次ページの内訳で番号を頼りに読ませる区画。 */
 type BsCalloutTarget = { key: string; side: BsSide; label: string; value: number; tone: string; items: BsItem[]; anchor: number; ratio: number };
-export type BsCalloutPlace = { no: number; lane: number; lanes: number };
-export type BsCallout = Omit<BsCalloutTarget, "ratio"> & { screen: BsCalloutPlace | null; print: BsCalloutPlace | null };
+export type BsCallout = Omit<BsCalloutTarget, "ratio"> & { no: number };
 
 function calloutTargets(side: BsSide, accounts: ReadonlyArray<BsAccount>, areaTotal: number): BsCalloutTarget[] {
   let offset = 0;
@@ -55,33 +54,20 @@ function calloutTargets(side: BsSide, accounts: ReadonlyArray<BsAccount>, areaTo
   });
 }
 
-/** 注記の要る区画に、資産側からの通し番号と、同じ側での何本目か（矢印の通り道）を振る。 */
-function placeCallouts(targets: ReadonlyArray<BsCalloutTarget>, needsNote: (target: BsCalloutTarget) => boolean) {
-  const picked = targets.filter(needsNote);
-  return new Map(picked.map((target, index) => {
-    const sameSide = picked.filter((other) => other.side === target.side);
-    return [target.key, { no: index + 1, lane: sameSide.indexOf(target), lanes: sameSide.length }] as const;
-  }));
-}
-
 /**
- * 表の下へ注記する区画を、画面と印刷で別々に決める。注記に回すのは B/S の中で字が読めないものだけ
+ * 番号の印を付ける区画を決める。印を付けるのは B/S の中で字が読めないものだけ
  * （ユーザー指定「表示範囲の関係で文字表示ができないものだけ・なるべく B/S 内に」）。
- * - 面積比 4% 未満の区画は科目名も出せないので、どちらでも注記する
- * - 小分類つきの区画は、内訳まで出し切れないときだけ注記する。画面は描いた区画が実際にはみ出しているか
- *   （`screenClipped`。ウィンドウの高さで変わるので描画後に測る）、印刷は紙の上の高さ（固定）で計算する
+ * 番号は資産側からの通し番号で、同じ番号を次ページの内訳の行頭にも出す。
+ * - 面積比 4% 未満の区画は科目名も出せないので必ず印を付ける
+ * - 小分類つきの区画は、内訳まで出し切れないときだけ印を付ける（紙の上の固定高さで計算する。
+ *   画面は窓の大きさで区画の高さが変わるが、番号を媒体で変えると読み合わせられないので紙に合わせる）
  */
-export function balanceCallouts(view: Pick<BalanceView, "assetAccounts" | "fundingAccounts" | "displayedAssetTotal" | "fundingAreaTotal">, screenClipped: ReadonlySet<string>): BsCallout[] {
+export function balanceCallouts(view: Pick<BalanceView, "assetAccounts" | "fundingAccounts" | "displayedAssetTotal" | "fundingAreaTotal">): BsCallout[] {
   const targets = [...calloutTargets("asset", view.assetAccounts, view.displayedAssetTotal), ...calloutTargets("funding", view.fundingAccounts, view.fundingAreaTotal)];
-  const small = (target: BsCalloutTarget) => target.ratio < SMALL_AREA_RATIO;
-  const screen = placeCallouts(targets, (target) => small(target) || screenClipped.has(target.key));
-  const printAt = (areaHeight: number) => placeCallouts(targets, (target) => small(target) || (target.items.length > 0 && target.ratio * areaHeight < printRequiredHeight(target.ratio, target.items.length)));
-  const print = printAt(PRINT_AREA_HEIGHT);
-  return targets.filter((target) => screen.has(target.key) || print.has(target.key)).map(({ ratio: _ratio, ...target }) => ({
-    ...target,
-    screen: screen.get(target.key) ?? null,
-    print: print.get(target.key) ?? null,
-  }));
+  const needsMark = (target: BsCalloutTarget) =>
+    target.ratio < SMALL_AREA_RATIO ||
+    (target.items.length > 0 && target.ratio * PRINT_AREA_HEIGHT < printRequiredHeight(target.ratio, target.items.length));
+  return targets.filter(needsMark).map(({ ratio: _ratio, ...target }, index) => ({ ...target, no: index + 1 }));
 }
 
 /** 中分類（金融資産・保険資産・不動産・事業関連資産）ごとの資産集計。貸借対照表の区画はこの数値で高さを決める。 */

@@ -191,30 +191,27 @@ describe("buildBalanceView", () => {
     }
   });
 
-  const callouts = (result: ReturnType<typeof view>, screenClipped: string[] = []) => balanceCallouts(result, new Set(screenClipped));
+  const callouts = (result: ReturnType<typeof view>) => balanceCallouts(result);
 
-  it("面積比4%未満の区画は、画面・印刷とも表の下の注記に回す", () => {
+  it("面積比4%未満の区画には番号の印を付け、内訳は次ページへ回す", () => {
     // 承継関連費用 500万円 ÷ 1億5,000万円 = 3.3%。番号の印は税金（10%）・借入金（20%）の下に積まれた区画の中央に置く。
     const costs = callouts(view("with-tax")).find((callout) => callout.key === "successionCosts")!;
     expect(costs).toMatchObject({ side: "funding", tone: "forecast-account", value: 5_000_000, items: [] });
     expect(costs.anchor).toBeCloseTo((0.1 + 0.2 + 5 / 150 / 2) * 100);
-    // 拡大後は税金の内訳が枠内に収まり、どちらの媒体も承継関連費用だけを注記にする。
-    expect(costs.screen).toEqual({ no: 1, lane: 0, lanes: 1 });
-    expect(costs.print).toEqual({ no: 1, lane: 0, lanes: 1 });
+    // 拡大後は税金の内訳が枠内に収まるので、印が付くのは承継関連費用だけ。
+    expect(costs.no).toBe(1);
   });
 
-  it("内訳が読めない区画だけ注記に回す（画面は測ったはみ出し、印刷は紙の上の高さ）", () => {
+  it("内訳が読めない区画だけ番号の印を付ける（判定は紙の上の高さ）", () => {
     // 税金1,100万円は拡大後の区画エリア477pxでも内訳2行に必要な41.5pxに届かない。
     const taxes = callouts(view("with-tax", { estimatedInheritanceTax: 8_000_000 })).find((callout) => callout.key === "taxes")!;
-    expect(taxes).toMatchObject({ side: "funding", value: 11_000_000, screen: null, print: { no: 1, lane: 0, lanes: 2 } });
+    expect(taxes).toMatchObject({ side: "funding", value: 11_000_000, no: 1 });
     expect(taxes.items.map((item) => item.label)).toEqual(["相続税", "その他税金"]);
-    // 画面で実際にはみ出していれば画面にも出す。
-    expect(callouts(view("with-tax"), ["taxes"]).find((callout) => callout.key === "taxes")?.screen).toEqual({ no: 1, lane: 0, lanes: 2 });
 
-    // 税金300万円（2%）は面積も小さいので、どちらの理由でも注記に出る。
+    // 税金300万円（2%）は面積も小さいので、どちらの理由でも印が付く。
     const result = callouts(view("with-tax", { estimatedInheritanceTax: 2_000_000, otherTaxes: 1_000_000 }));
     expect(result.map((callout) => callout.label)).toEqual(["税金", "承継関連費用"]);
-    expect(result.map((callout) => [callout.screen?.no, callout.print?.no])).toEqual([[1, 1], [2, 2]]);
+    expect(result.map((callout) => callout.no)).toEqual([1, 2]);
     expect(result[0].items.map((item) => item.label)).toEqual(["相続税", "その他税金"]);
     // 金融資産（60%）と借入金（20%・字を詰めた1行）は枠内に収まるので、表の中に出したまま。
     expect(result.some((callout) => callout.label === "金融資産・保険資産" || callout.label === "借入金")).toBe(false);
@@ -224,8 +221,8 @@ describe("buildBalanceView", () => {
     // 字を詰めた区画（4〜22%）は小分類2行に41.5px要る。拡大後は1,700万円の内訳が収まる。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 14_000_000 })).some((callout) => callout.key === "taxes")).toBe(false);
     // 1,250万円（8.3%）は39.75pxで届かず、次ページの内訳へ回す。
-    expect(callouts(view("with-tax", { estimatedInheritanceTax: 9_500_000 })).find((callout) => callout.key === "taxes")?.print).toEqual({ no: 1, lane: 0, lanes: 2 });
-    // 22%以上は字を詰めないが、小分類2行の59pxは477pxで十分取れるので、印刷では注記に回らない。
+    expect(callouts(view("with-tax", { estimatedInheritanceTax: 9_500_000 })).find((callout) => callout.key === "taxes")?.no).toBe(1);
+    // 22%以上は字を詰めないが、小分類2行の59pxは477pxで十分取れるので、印は付かない。
     expect(callouts(view("with-tax", { estimatedInheritanceTax: 30_000_000, otherTaxes: 3_000_000 })).some((callout) => callout.key === "taxes")).toBe(false);
   });
 

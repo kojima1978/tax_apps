@@ -42,17 +42,16 @@ function FinancialTaxBlock({ financial, taxes, total }: { financial: number; tax
   </div>;
 }
 
-function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, printDetail, active, hover }: {
+function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, hover }: {
   account: BsAccount;
   areaTotal: number;
   amountTotal: number;
   hasCallout: boolean;
-  printDetail: boolean;
   active: boolean;
   hover: CalloutHover;
 }) {
   const className = ["bs-account", account.tone, account.items ? "grouped-account" : "", accountDensity(account.value, areaTotal), active ? "is-callout-active" : ""].filter(Boolean).join(" ");
-  return <div className={className} data-bs-key={account.key} data-print-detail={printDetail ? "true" : undefined} style={{ height: areaHeight(account.value, areaTotal) }} {...(hasCallout ? hover(account.key) : {})}>
+  return <div className={className} data-bs-key={account.key} data-print-detail={hasCallout ? "true" : undefined} style={{ height: areaHeight(account.value, areaTotal) }} {...(hasCallout ? hover(account.key) : {})}>
     {account.items
       ? <>
         <div className="bs-account-heading"><span>{account.label}</span><strong><BsAmount value={account.value} total={amountTotal} /></strong></div>
@@ -76,8 +75,8 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
 }) {
   const { taxIncluded, assetAccounts, fundingAccounts, displayedAssetTotal, forecastAdjustments, displayedNetWorth, fundingAreaTotal } = view;
   const reportTitle = `貸借対照表（${taxIncluded ? "相続時／相続税を含む" : "現状／相続税を含まない"}）`;
-  const callouts = balanceCallouts(view, new Set()).filter((callout) => callout.print !== null);
-  // 区画・番号の印・表の下の注記のどれに触れても、対応する組をまとめて強調する。
+  const callouts = balanceCallouts(view);
+  // 区画・番号の印・内訳ページの行のどれに触れても、対応する組をまとめて強調する。
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const hover: CalloutHover = (key) => ({ onPointerEnter: () => setActiveKey(key), onPointerLeave: () => setActiveKey(null) });
   const sides = ([
@@ -92,8 +91,8 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>
         <h4 id={entry.headingId}><span>{entry.heading}</span></h4>
         <div className="bs-account-area">
-          {entry.accounts.map((account) => taxIncluded && account.key === "financial" ? <FinancialTaxBlock key={account.key} financial={account.value} taxes={view.displayedTaxes} total={displayedAssetTotal} /> : <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} printDetail={entry.callouts.some((callout) => callout.key === account.key && callout.print !== null)} active={account.key === activeKey} hover={hover} />)}
-          {entry.callouts.map((callout) => <span key={callout.key} data-callout-key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%` }} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.print!.no)}</span>)}
+          {entry.accounts.map((account) => taxIncluded && account.key === "financial" ? <FinancialTaxBlock key={account.key} financial={account.value} taxes={view.displayedTaxes} total={displayedAssetTotal} /> : <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} active={account.key === activeKey} hover={hover} />)}
+          {entry.callouts.map((callout) => <span key={callout.key} data-callout-key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%` }} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.no)}</span>)}
         </div>
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
       </section>)}
@@ -103,7 +102,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
         <header className="bs-detail-heading"><h2>{reportTitle}内訳</h2><span>内訳　2 / 2</span></header>
         <p className="bs-detail-guide">全体図と同じ左右の並び・科目名で表示しています。丸数字は全体図の同じ番号に対応しています。</p>
         <div className="bs-detail-columns">{sides.map(entry => <table key={entry.side} className="bs-detail-table"><caption>{entry.heading}</caption><thead><tr><th>科目・内訳</th><th className="number">金額</th><th className="number">構成比</th></tr></thead><tbody>{entry.accounts.map(account => {
-          const mark = callouts.find(callout => callout.key === account.key)?.print;
+          const mark = callouts.find(callout => callout.key === account.key);
           return <Fragment key={account.key}><tr className={`bs-detail-account-row ${account.tone}`} data-detail-key={account.key} {...hover(account.key)}><th scope="row">{mark ? <span className="bs-detail-marker">{calloutMark(mark.no)}</span> : null}{account.label}{account.caption ? <small>{account.caption}</small> : null}</th><td className="number">{compactYen(account.value)}</td><td className="number">{percentOf(account.value, displayedAssetTotal)}%</td></tr>{account.items?.map(item => <tr key={item.label} className="bs-detail-item-row"><th scope="row">{item.label}</th><td className="number">{compactYen(item.value)}</td><td className="number">{percentOf(item.value, displayedAssetTotal)}%</td></tr>)}</Fragment>;
         })}{taxIncluded && entry.side === "asset" ? <tr className="bs-detail-comparison-row"><th scope="row">金融資産・保険資産 − 税金</th><td className="number">{compactYen(view.displayedAssets.financial - view.displayedTaxes)}</td><td>参考</td></tr> : null}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
     </section>
