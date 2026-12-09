@@ -403,7 +403,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
           <tr className="position-summary-primary-row">
             <td rowSpan={2} className="number position-summary-sticky-number" aria-label={`一覧番号 ${index + 1}`}>{index + 1}</td>
             <td rowSpan={2} className="center position-summary-sticky-section"><MiddleClassificationBadge position={position} /></td>
-            <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-caption">{positionCaption(position)}</span><strong>{position.name || "名称未登録"}</strong></span></th>
+            <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name">{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}<strong>{position.name || "名称未登録"}</strong></span></th>
             <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category) ? undefined : positionKeyInfo(position)}><PositionPeopleInfo position={position} members={familyMembers} /></td>
             <td rowSpan={2} className="number position-summary-sticky-money"><PositionMoneyLines position={position} burden={burden} taxableAmount={taxableValue(position)} /></td>
             {familyMembers.map((member) => {
@@ -455,7 +455,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
     return filtered.sort((a, b) => sectionMeta[positionSection(a)].order - sectionMeta[positionSection(b)].order || (sort === "value-desc" ? primaryAmount(b).valueJpy - primaryAmount(a).valueJpy || a.id - b.id : sort === "value-asc" ? primaryAmount(a).valueJpy - primaryAmount(b).valueJpy || a.id - b.id : sort === "registered" ? a.id - b.id : comparePositionClassification(a, b)));
   }, [snapshot.positions, query, section, category, sort, carryoverOnly, carriedOver]);
   const allGifts = useMemo(() => buildGiftTaxReferenceRows(snapshot, legalHeirNames(familyMembers), familyMembers), [snapshot, familyMembers]);
-  const giftRows = useMemo(() => allGifts.filter(row => !carryoverOnly && (section === "all" || section === "GIFT") && (category === "all" || category === `gift-${row.regime.toLowerCase()}`) && matchesSearchTerms(["生前贈与", giftRegimes[row.regime], "分割対象外", familyMembers.find(member=>member.id===row.familyMemberId)?.name ?? "", ...row.years.map(String)], searchTerms(query))), [allGifts, carryoverOnly, section, category, query, familyMembers]);
+  const giftRows = useMemo(() => allGifts.filter(row => !carryoverOnly && (section === "all" || section === "GIFT") && (category === "all" || category === `gift-${row.regime.toLowerCase()}`) && matchesSearchTerms(["生前贈与", giftRegimes[row.regime], "分割対象外", familyMembers.find(member=>member.id===row.familyMemberId)?.name ?? "", String(row.year)], searchTerms(query))), [allGifts, carryoverOnly, section, category, query, familyMembers]);
   const categories = [...new Set(snapshot.positions.map((p) => p.category))];
   const allocationTotals = useMemo(() => listAllocationTotals(snapshot.positions, familyMembers), [snapshot.positions, familyMembers]);
   const taxTotals = useMemo(() => listTaxTotals(rows, familyMembers, taxBurden, giftRows), [rows, familyMembers, taxBurden, giftRows]);
@@ -473,15 +473,15 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
         <tr className="position-summary-primary-row">
           <td rowSpan={2} className="number position-summary-sticky-number">—</td>
           <td rowSpan={2} className="center position-summary-sticky-section">生前贈与</td>
-          <th scope="rowgroup" className="position-summary-sticky-subject">{giftRegimes[gift.regime]}の加算分</th>
+          <th scope="rowgroup" className="position-summary-sticky-subject">{gift.year}年{gift.regime === "CALENDAR" ? "贈与課税" : giftRegimes[gift.regime]}の加算分</th>
           <td className="position-summary-info">受贈者：{familyMembers.find(member=>member.id===gift.familyMemberId)?.name ?? "受贈者を確認"}</td>
           <td className="number position-summary-sticky-money position-summary-value-amount" aria-label="贈与加算対象額">{yen.format(gift.additionJpy)}</td>
-          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-amount">{member.id===gift.familyMemberId ? <span>贈与済み<br />{yen.format(gift.additionJpy)}</span> : "—"}</td>)}
+          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-amount">{member.id===gift.familyMemberId ? <span>{yen.format(gift.additionJpy)}</span> : "—"}</td>)}
           <td className="number position-summary-unallocated">—</td>
         </tr>
         <tr className="position-summary-secondary-row">
           <td className="position-summary-sticky-subject">分割対象外・受贈者固定</td>
-          <td>対象年：{gift.years.map(year=>`${year}年`).join("・")}</td>
+          <td><span className="position-summary-secondary-label">贈与税</span>{gift.registeredGiftTaxJpy === null ? "未登録" : yen.format(gift.registeredGiftTaxJpy)}</td>
           <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label="贈与分の参考相続税額">{gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy)}</td>
           {familyMembers.map(member=><td key={member.id} className="number position-summary-person-tax">{member.id===gift.familyMemberId ? gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy) : "—"}</td>)}
           <td className="number position-summary-unallocated">{!familyMembers.some(member=>member.id===gift.familyMemberId) && gift.taxJpy !== null ? triangleYen(gift.taxJpy) : "—"}</td>
@@ -518,7 +518,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               ? <span className="position-summary-cell-link">{index + 1}</span>
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の割り振りを編集`}>{index + 1}</button>}</td>
             <td rowSpan={2} data-label="中分類" className="center position-summary-sticky-section"><span className="position-summary-cell-link"><MiddleClassificationBadge position={p} /></span></td>
-            <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-caption">{positionCaption(p)}</span><span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span></span></th>
+            <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name">{p.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(p)}</span> : null}<span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span></span></th>
             <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(p.category) ? undefined : positionKeyInfo(p)}><span className="position-summary-cell-link"><PositionPeopleInfo position={p} members={familyMembers} /></span></td>
             <td className="number position-summary-sticky-money position-summary-value-amount" aria-label={`${primaryAmount(p).label} ${primaryAmountText(p)}`}><span className="position-summary-cell-link"><PositionPrimaryAmount position={p} taxableAmount={taxableValue(p)} /></span></td>
             {familyMembers.map((member) => {

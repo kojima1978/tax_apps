@@ -76,11 +76,11 @@ it("贈与の参考税額と資産・負債の参考税額を円単位で合計�
   expect(current.positions).toHaveLength(3);
 });
 
-it("同じ受贈者・方式の贈与は年をまとめ、変更後の贈与を古い計算結果で按分しない", () => {
+it("贈与は人・年度別に集計し、登録贈与税額の0円と未登録を区別する", () => {
   const gift={id:'00000000-0000-4000-8000-000000000001',name:'贈与',giftDate:'2024-01-01',familyMemberId:10,regime:'CALENDAR' as const,giftValueJpy:200,additionJpy:100,note:''};
-  const gifts={assets:[gift,{...gift,id:'00000000-0000-4000-8000-000000000002',giftDate:'2025-01-01'}],taxes:[]};
-  const a=position(1,'DEPOSIT',100);const current={...snapshot([a],calculation({giftAdditionJpy:200})),giftAdjustments:gifts};
-  const [reference]=buildGiftTaxReferenceRows(current,new Set());expect(reference).toMatchObject({familyMemberId:10,years:[2025,2024],additionJpy:200});expect(reference.taxJpy).not.toBeNull();
+  const gifts={assets:[gift,{...gift,id:'00000000-0000-4000-8000-000000000002',giftDate:'2025-01-01'},{...gift,id:'00000000-0000-4000-8000-000000000003',giftDate:'2025-06-01'}],taxes:[{id:'00000000-0000-4000-8000-000000000004',familyMemberId:10,year:2024,regime:'CALENDAR' as const,taxCreditJpy:0,note:''},{id:'00000000-0000-4000-8000-000000000005',familyMemberId:10,year:2025,regime:'CALENDAR' as const,taxCreditJpy:30,note:''}]};
+  const a=position(1,'DEPOSIT',100);const current={...snapshot([a],calculation({giftAdditionJpy:300})),giftAdjustments:gifts};
+  const references=buildGiftTaxReferenceRows(current,new Set());expect(references.map(({year,additionJpy,registeredGiftTaxJpy})=>({year,additionJpy,registeredGiftTaxJpy}))).toEqual([{year:2025,additionJpy:200,registeredGiftTaxJpy:30},{year:2024,additionJpy:100,registeredGiftTaxJpy:0}]);expect(references.every(reference=>reference.taxJpy!==null)).toBe(true);
   const changed={...current,giftAdjustments:{assets:[{...gift,additionJpy:50}],taxes:[]}};
   expect(buildGiftTaxReferenceRows(changed,new Set())[0].taxJpy).toBeNull();expect(buildPositionTaxBurden(changed,new Set())(a)).toBeNull();
 });

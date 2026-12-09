@@ -453,6 +453,7 @@ it("贈与の参考行は受贈者固定で編集不可とし、取得合計か�
   const table=screen.getByRole('table',{name:'財産目録・分割案'});
   const gift=table.querySelector('.position-summary-gift-reference')!;
   expect(gift.textContent).toContain('分割対象外・受贈者固定');expect(gift.querySelector('button')).toBeNull();
+  expect(gift.textContent).toContain('2025年贈与課税の加算分');expect(gift.textContent).toContain('贈与税');expect(gift.textContent).toContain('未登録');expect(gift.textContent).not.toContain('贈与済み');
   expect(gift.querySelector('.position-summary-tax-amount')?.textContent).toBe(triangleYen(60));
   expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYen(100));
   expect(table.querySelector('.position-summary-total-tax')?.textContent).toBe(triangleYen(90));

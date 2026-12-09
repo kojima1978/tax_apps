@@ -42,8 +42,8 @@ export function buildPositionTaxableValue(snapshot: Snapshot, legalHeirNames: Re
   return taxableValue;
 }
 
-/** 受贈者・課税方式ごとの、分割対象外の贈与参考行。 */
-export type GiftTaxReference = { key: string; familyMemberId: number; regime: GiftAsset["regime"]; years: number[]; additionJpy: number; taxJpy: number | null };
+/** 受贈者・贈与年・課税方式ごとの、分割対象外の贈与参考行。 */
+export type GiftTaxReference = { key: string; familyMemberId: number; regime: GiftAsset["regime"]; year: number; additionJpy: number; registeredGiftTaxJpy: number | null; taxJpy: number | null };
 
 /**
  * 控除・2割加算前の基準税額を、保有明細と贈与へ同じ率で参考按分する。
@@ -54,15 +54,17 @@ function taxBurdenLedger(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>
   const giftData = giftAdjustmentsOf(snapshot.giftAdjustments);
   const groups = new Map<string, GiftTaxReference>();
   for (const gift of giftData.assets) {
-    const key = `${gift.familyMemberId}-${gift.regime}`;
-    if (!groups.has(key)) groups.set(key, { key, familyMemberId: gift.familyMemberId, regime: gift.regime, years: [], additionJpy: 0, taxJpy: null });
-    const row = groups.get(key)!;
-    row.additionJpy += gift.additionJpy;
     const year = Number(gift.giftDate.slice(0, 4));
-    if (!row.years.includes(year)) row.years.push(year);
+    const key = `${gift.familyMemberId}-${year}-${gift.regime}`;
+    if (!groups.has(key)) groups.set(key, { key, familyMemberId: gift.familyMemberId, regime: gift.regime, year, additionJpy: 0, registeredGiftTaxJpy: null, taxJpy: null });
+    groups.get(key)!.additionJpy += gift.additionJpy;
   }
-  const gifts = [...groups.values()];
-  gifts.forEach(row => row.years.sort((a,b) => b-a));
+  for (const tax of giftData.taxes) {
+    const row = groups.get(`${tax.familyMemberId}-${tax.year}-${tax.regime}`)!;
+    row.registeredGiftTaxJpy = (row.registeredGiftTaxJpy ?? 0) + tax.taxCreditJpy;
+  }
+  const memberOrder = new Map(familyMembers.map((member,index) => [member.id,index]));
+  const gifts = [...groups.values()].sort((a,b) => (memberOrder.get(a.familyMemberId) ?? Number.MAX_SAFE_INTEGER) - (memberOrder.get(b.familyMemberId) ?? Number.MAX_SAFE_INTEGER) || a.familyMemberId - b.familyMemberId || b.year - a.year || a.regime.localeCompare(b.regime));
   const calculation = snapshot.inheritanceTaxCalculation;
   const registeredGiftAddition = gifts.reduce((sum,row) => sum + row.additionJpy, 0);
   const giftAddition = calculation?.giftAdditionJpy ?? (calculation ? 0 : registeredGiftAddition);
