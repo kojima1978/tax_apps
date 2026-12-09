@@ -55,10 +55,9 @@ function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, h
 
 function FinancialTaxGuide({ financial, taxes, total }: { financial: number; taxes: number; total: number }) {
   const remaining = financial - taxes;
-  return <div className={`bs-financial-tax-guide${remaining < 0 ? " is-shortfall" : ""}`} role="note" aria-label="金融資産・保険資産と税金の差額" style={{ top: areaHeight(Math.min(financial, taxes), total), height: remaining > 0 ? areaHeight(remaining, total) : "0%" }}>
-    {remaining > 0 ? <span className="bs-financial-tax-bar" aria-hidden="true" /> : null}
-    <span className="bs-financial-tax-label"><span>{compactYen(financial)}</span><span>−</span><span>{compactYen(taxes)}</span><span>＝</span><strong>{compactYen(remaining)}</strong></span>
-  </div>;
+  return <><div className="bs-financial-tax-guide" aria-hidden="true" style={{ top: areaHeight(Math.min(financial, taxes), total), height: remaining > 0 ? areaHeight(remaining, total) : "0%" }}>
+    {remaining > 0 ? <span className="bs-financial-tax-bar" /> : null}
+  </div>{remaining > 0 ? <span className="bs-financial-tax-connector" style={{ top: areaHeight((financial + taxes) / 2, total) }} aria-hidden="true" /> : null}</>;
 }
 
 export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, guarantees, deemedBenefitMissingCount, action }: {
@@ -73,6 +72,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   const { taxIncluded, assetAccounts, fundingAccounts, displayedAssetTotal, forecastAdjustments, displayedNetWorth, fundingAreaTotal } = view;
   const reportTitle = `貸借対照表（${taxIncluded ? "相続時／相続税を含む" : "現状／相続税を含まない"}）`;
   const callouts = balanceCallouts(view);
+  const financialRemainder = view.displayedAssets.financial - view.displayedTaxes;
   // 区画・番号の印・内訳ページの行のどれに触れても、対応する組をまとめて強調する。
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const hover: CalloutHover = (key) => ({ onPointerEnter: () => setActiveKey(key), onPointerLeave: () => setActiveKey(null) });
@@ -95,7 +95,11 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
       </section>)}
     </div>
-    <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong><span><br />※ {taxIncluded ? subtitle : "保険は解約返戻金で表示しています。"}</span></p>
+    <div className="bs-bottom-notes">
+      <p className="bs-valuation-note">※ {taxIncluded ? subtitle : "保険は解約返戻金で表示しています。"}</p>
+      {taxIncluded ? <p className="bs-financial-tax-formula" role="note" aria-label="金融資産・保険資産と税金の差額"><span>{compactYen(view.displayedAssets.financial)}</span><span>−</span><span>{compactYen(view.displayedTaxes)}</span><span>＝</span><strong>{compactYen(financialRemainder)}</strong></p> : null}
+      <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong></p>
+    </div>
     <section className="bs-detail-page" aria-label={`${reportTitle}の内訳`}>
         <header className="bs-detail-heading"><h2>{reportTitle}内訳</h2><span>内訳　2 / 2</span></header>
         <p className="bs-detail-guide">全体図と同じ左右の並び・科目名で表示しています。丸数字は全体図の同じ番号に対応しています。</p>

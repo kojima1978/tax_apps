@@ -112,7 +112,11 @@ describe("BalanceSheetPanel", () => {
     const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
     expect(guide.style.top).toBe("10%");
     expect(guide.style.height).toBe("50%");
-    expect(guide.textContent).toContain("9,000万円−1,500万円＝7,500万円");
+    const formula = document.querySelector('.bs-financial-tax-formula') as HTMLElement;
+    expect(formula.textContent).toContain("9,000万円−1,500万円＝7,500万円");
+    expect(document.querySelector('.classified-bs')?.nextElementSibling).toBe(formula.parentElement);
+    expect(formula.parentElement?.firstElementChild?.className).toBe("bs-valuation-note");
+    expect(document.querySelector('.bs-financial-tax-connector')).toBeTruthy();
     expect(guide.querySelector('.bs-financial-tax-bar')).toBeTruthy();
     expect(guide.querySelector('svg')).toBeNull();
     expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
@@ -121,10 +125,11 @@ describe("BalanceSheetPanel", () => {
   it("税金が金融資産を上回る場合は不足額を表示し、負の面積を作らない", () => {
     renderPanel("with-tax", {}, { estimatedInheritanceTax: 100_000_000 });
     const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
-    expect(guide.textContent).toContain("9,000万円−1億300万円＝△1,300万円");
+    expect(document.querySelector('.bs-financial-tax-formula')?.textContent).toContain("9,000万円−1億300万円＝△1,300万円");
     expect(guide.style.height).toBe("0%");
     expect(guide.querySelector('.bs-financial-tax-bar')).toBeNull();
     expect(document.querySelector('.bs-financial-tax-line')).toBeNull();
+    expect(document.querySelector('.bs-financial-tax-connector')).toBeNull();
     expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
   });
   it("死亡給付金が未入力の明細があるときだけ、税金ありB/Sで注意書きを出す", () => {
