@@ -13,11 +13,23 @@ export type TablePrintSectionId = (typeof TABLE_PRINT_SECTIONS)[number]['id'];
 export const ALL_TABLE_PRINT_SECTION_IDS: readonly TablePrintSectionId[] =
   TABLE_PRINT_SECTIONS.map(s => s.id);
 
+/** 必ず印刷する表。相続税早見表はこのページの本体なので選択の対象にしない。 */
+export const REQUIRED_TABLE_PRINT_SECTION_IDS: readonly TablePrintSectionId[] = ['taxTable'];
+
 /**
- * 既定で印刷する表。加重平均適用税率表より下は参考資料なので、
+ * 追加で印刷するかを選べる表。加重平均適用税率表より下は参考資料なので、
  * チェックを入れたときだけ刷る（既定で付けると毎回2〜3枚出てしまう）。
  */
-export const DEFAULT_TABLE_PRINT_SECTION_IDS: readonly TablePrintSectionId[] = ['taxTable'];
+export const OPTIONAL_TABLE_PRINT_SECTIONS = TABLE_PRINT_SECTIONS.filter(
+  ({ id }) => !REQUIRED_TABLE_PRINT_SECTION_IDS.includes(id),
+);
+
+/** 必ず印刷する表と、選ばれた追加の表を合わせた印刷対象。 */
+export function tablePrintSelection(
+  optionalSelection: ReadonlySet<TablePrintSectionId>,
+): ReadonlySet<TablePrintSectionId> {
+  return new Set([...REQUIRED_TABLE_PRINT_SECTION_IDS, ...optionalSelection]);
+}
 
 /**
  * 各表の囲みに付ける印刷用クラス。

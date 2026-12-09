@@ -16,9 +16,9 @@ import { TABLE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateInheritanceTax, calculateBracketAnalysis, getHeirInfo } from '../utils';
 import { buildTableConditionLabel } from '../utils/tableConditionLabel';
 import {
-  TABLE_PRINT_SECTIONS,
   ALL_TABLE_PRINT_SECTION_IDS,
-  DEFAULT_TABLE_PRINT_SECTION_IDS,
+  OPTIONAL_TABLE_PRINT_SECTIONS,
+  tablePrintSelection,
   tablePrintSectionClasses,
   type TablePrintSectionId,
 } from '../utils/tablePrintSections';
@@ -35,12 +35,13 @@ export const TablePage: React.FC = () => {
   const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
   const [maxValue, setMaxValue] = useState<number>(TABLE_CONFIG.DEFAULT_MAX_VALUE);
   const [results, setResults] = useState<TableResults | null>(null);
-  const [printSelection, setPrintSelection] = useState<ReadonlySet<TablePrintSectionId>>(
-    () => new Set(DEFAULT_TABLE_PRINT_SECTION_IDS),
+  // 相続税早見表は必ず刷るので、ここで持つのは追加で刷る表だけ
+  const [optionalPrintSelection, setOptionalPrintSelection] = useState<ReadonlySet<TablePrintSectionId>>(
+    () => new Set<TablePrintSectionId>(),
   );
 
   const togglePrintSection = useCallback((id: TablePrintSectionId) => {
-    setPrintSelection(prev => {
+    setOptionalPrintSelection(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -76,8 +77,8 @@ export const TablePage: React.FC = () => {
     [hasData],
   );
   const effectiveSelection = useMemo<ReadonlySet<TablePrintSectionId>>(
-    () => (printableIds.length > 1 ? printSelection : new Set(printableIds)),
-    [printableIds, printSelection],
+    () => (printableIds.length > 1 ? tablePrintSelection(optionalPrintSelection) : new Set(printableIds)),
+    [printableIds, optionalPrintSelection],
   );
   const printClasses = tablePrintSectionClasses(printableIds, effectiveSelection);
 
@@ -105,23 +106,18 @@ export const TablePage: React.FC = () => {
                     <PrinterIcon className="w-4 h-4 text-green-700" />
                     印刷する表
                   </span>
-                  {TABLE_PRINT_SECTIONS.map(({ id, label }) => {
-                    const checked = printSelection.has(id);
-                    // 最後の1つは外せない（何も刷れなくなる）
-                    const isLastChecked = checked && printSelection.size === 1;
-                    return (
-                      <label key={id} className={`flex items-center gap-1.5 text-sm ${isLastChecked ? 'cursor-not-allowed text-gray-500' : 'cursor-pointer text-gray-800'}`}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={isLastChecked}
-                          onChange={() => togglePrintSection(id)}
-                          className="w-4 h-4 accent-green-600"
-                        />
-                        {label}
-                      </label>
-                    );
-                  })}
+                  <span className="text-sm text-gray-700">相続税早見表（必ず印刷）</span>
+                  {OPTIONAL_TABLE_PRINT_SECTIONS.map(({ id, label }) => (
+                    <label key={id} className="flex items-center gap-1.5 text-sm cursor-pointer text-gray-800">
+                      <input
+                        type="checkbox"
+                        checked={optionalPrintSelection.has(id)}
+                        onChange={() => togglePrintSection(id)}
+                        className="w-4 h-4 accent-green-600"
+                      />
+                      {label}
+                    </label>
+                  ))}
                 </div>
               </fieldset>
               <div className={printClasses.taxTable}>

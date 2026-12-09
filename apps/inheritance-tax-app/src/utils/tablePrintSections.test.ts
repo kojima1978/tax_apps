@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_TABLE_PRINT_SECTION_IDS,
-  DEFAULT_TABLE_PRINT_SECTION_IDS,
+  OPTIONAL_TABLE_PRINT_SECTIONS,
+  tablePrintSelection,
   tablePrintSectionClasses,
   type TablePrintSectionId,
 } from './tablePrintSections';
@@ -33,8 +34,8 @@ describe('tablePrintSectionClasses', () => {
     });
   });
 
-  it('既定では相続税早見表だけを刷り、加重平均適用税率表より下は外す', () => {
-    expect(tablePrintSectionClasses(ALL_TABLE_PRINT_SECTION_IDS, set(...DEFAULT_TABLE_PRINT_SECTION_IDS))).toEqual({
+  it('追加の表を選ばなければ相続税早見表だけを刷る', () => {
+    expect(tablePrintSectionClasses(ALL_TABLE_PRINT_SECTION_IDS, tablePrintSelection(set()))).toEqual({
       taxTable: '',
       bracketRate: 'print-excluded',
       taxBracket: 'print-excluded',
@@ -47,5 +48,16 @@ describe('tablePrintSectionClasses', () => {
       bracketRate: '',
       taxBracket: '',
     });
+  });
+});
+
+describe('tablePrintSelection', () => {
+  it('選択の対象は加重平均適用税率表と相続税の速算表だけ', () => {
+    expect(OPTIONAL_TABLE_PRINT_SECTIONS.map(s => s.id)).toEqual(['bracketRate', 'taxBracket']);
+  });
+
+  it('相続税早見表は選ばなくても必ず印刷対象に入る', () => {
+    expect([...tablePrintSelection(set())]).toEqual(['taxTable']);
+    expect([...tablePrintSelection(set('taxBracket'))]).toEqual(['taxTable', 'taxBracket']);
   });
 });
