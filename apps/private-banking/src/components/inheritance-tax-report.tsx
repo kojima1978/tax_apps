@@ -60,9 +60,6 @@ export function InheritanceTaxReport({
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
   const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
   const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
-  // 受取人へ帰属させた課税対象のみなし相続財産。
-  const deemedAttributed = calculation.heirs.reduce((sum, heir) => sum + heir.deemedTaxableJpy, 0);
-  const actualAcquisitions = calculation.acquisitionAllocationMode === "ACTUAL";
 
   return <section className="inheritance-tax-report" aria-labelledby="inheritance-tax-report-title">
     <header className="inheritance-tax-report-heading">
@@ -109,18 +106,18 @@ export function InheritanceTaxReport({
         <ol>
           <li><strong>{calculation.insuranceDeathBenefitJpy > 0 ? "① " : ""}生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}。<br />実際の非課税額：{compactYen(calculation.insuranceNonTaxableAmountJpy)}（対象となる保険金が上限）。</p></li>
           {calculation.retirementDeathBenefitJpy > 0 ? <li><strong>② 死亡退職金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.retirementNonTaxableLimitJpy)}。<br />実際の非課税額：{compactYen(calculation.retirementNonTaxableAmountJpy)}（対象となる退職金が上限）。<br />生命保険金とは別枠で適用します。</p></li> : null}
-          {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与・贈与税</strong><p>登録済みの加算対象額を受贈者へ帰属させ、暦年課税の贈与税額控除は配偶者軽減前、相続時精算課税の控除・還付は軽減後に反映。</p></li> : null}
+          {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与の加算</strong><p>登録済みの加算対象額を相続税計算上の遺産額に含めています。</p></li> : null}
           <li><strong>③ 基礎控除額</strong><p>3,000万円 ＋ 600万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
           <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
-          <li><strong>納付税額の算出条件</strong><p>{actualAcquisitions ? "「財産目録・分割案」に登録した資産の取得額から負債の負担額を差し引き、その割合で分割対象財産を配分。" : "分割対象財産を法定相続分で按分。"}{deemedAttributed > 0 ? "死亡保険金・死亡退職金の課税対象額は指定受取人へ帰属。" : ""}{(calculation.giftAdditionJpy ?? 0) > 0 ? "贈与加算額は受贈者へ帰属。" : ""}各人の課税価格に応じて相続税の総額を割り振り、2割加算、配偶者の税額軽減、登録済みの贈与税額控除を反映。</p></li>
         </ol>
         <div className="tax-calc-assumptions">
-          <strong>分割内容による変動</strong>
-          <p>納付税額は、財産の分割内容や保険金等の受取人によって変わる概算です。</p>
+          <strong>表示税額の範囲</strong>
+          <p>表示しているのは、2割加算・配偶者の税額軽減・贈与税額控除などを適用する前の相続税の総額です。<br />各人の納付税額は表示していません。</p>
         </div>
         <div className="tax-calc-assumptions">
           <strong>概算に含めていない主な項目</strong>
-          <p>{smallLotReduction > 0 ? "未成年者・障害者控除、相次相続控除、外国税額控除（小規模宅地等の特例は選択宅地に概算適用）" : "小規模宅地等の特例、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
+          <p>{smallLotReduction > 0 ? "未成年者・障害者控除、相次相続控除、外国税額控除" : "小規模宅地等の特例、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
+          {smallLotReduction > 0 ? <p>小規模宅地等の特例は、選択した宅地に概算適用しています。</p> : null}
         </div>
       </article>
     </div>

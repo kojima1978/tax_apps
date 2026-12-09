@@ -127,6 +127,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   action?: ReactNode;
 }) {
   const { taxIncluded, assetAccounts, fundingAccounts, displayedAssetTotal, forecastAdjustments, displayedNetWorth, fundingAreaTotal } = view;
+  const reportTitle = `貸借対照表（${taxIncluded ? "相続時／相続税を含む" : "現状／相続税を含まない"}）`;
   const [bsRef, screenClipped] = useScreenClippedAccounts(view);
   const callouts = useMemo(() => balanceCallouts(view, screenClipped), [view, screenClipped]);
   // 区画・番号の印・表の下の注記のどれに触れても、対応する組をまとめて強調する。
@@ -138,7 +139,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   ] as const).map((entry) => ({ ...entry, callouts: callouts.filter((callout) => callout.side === entry.side) }));
 
   return <article className={`panel balance-panel print-section-balance balance-report-${headingSuffix}`}>
-    <PanelHeader title={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）`} subtitle={<span className="bs-only-screen">{subtitle}</span>} action={<>{action}<span className="bs-page-number bs-only-print">全体図　1 / 2</span></>} />
+    <PanelHeader title={reportTitle} subtitle={<span className="bs-only-screen">{subtitle}</span>} action={<>{action}<span className="bs-page-number bs-only-print">全体図　1 / 2</span></>} />
     {taxIncluded && deemedBenefitMissingCount > 0 ? <p className="insurance-data-note" role="note"><AlertTriangle />死亡保険金・死亡退職金が未入力の明細 {deemedBenefitMissingCount}件は、税金ありB/Sでは0円として計算しています。</p> : null}
     <div ref={bsRef} className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>
@@ -166,9 +167,9 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       return <span key={`link-${callout.key}${media}`} className={`bs-callout-link ${entry.side}-link${media}${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ "--bs-src": anchors.src, "--bs-note": anchors.note, "--bs-mark": anchors.mark, "--bs-lane": place.lane, "--bs-lanes": place.lanes })} aria-hidden="true" />;
     })))}
     <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong><span className="bs-only-print"><br />※ {taxIncluded ? subtitle : "保険は解約返戻金で表示しています。"}</span></p>
-    <section className="bs-detail-page" aria-label={`貸借対照表（${taxIncluded ? "税金あり" : "税金なし"}）の内訳`}>
+    <section className="bs-detail-page" aria-label={`${reportTitle}の内訳`}>
       <div className="bs-only-print">
-        <header className="bs-detail-heading"><h2>貸借対照表（{taxIncluded ? "税金あり" : "税金なし"}）内訳</h2><span>内訳　2 / 2</span></header>
+        <header className="bs-detail-heading"><h2>{reportTitle}内訳</h2><span>内訳　2 / 2</span></header>
         <p className="bs-detail-guide">前ページと同じ左右の並び・科目名・色で表示しています。丸数字が付いた項目は、前ページの小さな区画の補足です。</p>
         <div className="bs-detail-columns">{sides.map(entry => <table key={entry.side} className="bs-detail-table"><caption>{entry.heading}</caption><thead><tr><th>科目・内訳</th><th className="number">金額</th><th className="number">構成比</th></tr></thead><tbody>{entry.accounts.map(account => {
           const mark = callouts.find(callout => callout.key === account.key)?.print;

@@ -67,7 +67,7 @@ export function PersonFamilyPrintView({
           </tr>;
         })}</tbody>
       </table>}
-      {relatives.length === 0 ? null : <p className="print-family-note">2割加算と配偶者税額控除は概算税額に反映しています。未成年者控除・障害者控除は反映していません。</p>}
+      {relatives.length === 0 ? null : <p className="print-family-note">「相続税の概算」の表示税額には、2割加算・配偶者の税額軽減・贈与税額控除を含めていません。<br />未成年者控除・障害者控除も反映していません。</p>}
     </article>
   </section>;
 }

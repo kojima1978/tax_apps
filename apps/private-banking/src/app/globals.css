@@ -147,6 +147,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .panel-header { min-height: 72px; padding: 17px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
 .panel-header h2 { margin: 0; color: var(--navy-950); font-family: inherit; font-size: 16px; font-weight: 700; }
 .panel-header p { margin: 1px 0 0; color: var(--slate-500); font-size: var(--font-note); }
+.position-summary-reference-heading > span { display: block; white-space: nowrap; }
 .text-button.compact { min-height: 42px; font-size: var(--font-note); }
 .balance-panel-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .tax-api-button { padding-inline: 11px; color: #16655d; background: #f0fdfc; border: 1px solid #bbf7f1; border-radius: 7px; }

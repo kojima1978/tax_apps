@@ -70,7 +70,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       "中分類",
       "科目・名称",
       "所在地・金融機関等／参考情報",
-      "評価額・給付額／参考相続税額（加算・控除前）",
+      "評価額／相続税額",
     ]);
     const allocationNumberCell = within(allocationTable).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
     expect(allocationNumberCell.textContent).toBe("1");
@@ -137,12 +137,12 @@ describe("財産目録・分割案と詳細の連携", () => {
       "中分類",
       "科目・名称",
       "所在地・金融機関等／参考情報",
-      "評価額・給付額／参考相続税額（加算・控除前）",
+      "評価額／相続税額",
     ]);
     const numberCell = within(list).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
     expect(numberCell.textContent).toBe("1");
     expect(numberCell.rowSpan).toBe(2);
-    expect(within(list).getByRole("columnheader", { name: /評価額・給付額／参考相続税額/ })).toBeTruthy();
+    expect(within(list).getByRole("columnheader", { name: /評価額／相続税額/ })).toBeTruthy();
     expect(within(list).getByRole("columnheader", { name: /長女/ })).toBeTruthy();
     expect(within(list).getByRole("columnheader", { name: /長男/ })).toBeTruthy();
     const group = list.querySelector(".position-summary-group") as HTMLElement;

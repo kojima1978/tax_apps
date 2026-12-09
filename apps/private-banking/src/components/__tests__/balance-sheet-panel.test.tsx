@@ -59,7 +59,7 @@ describe("BalanceSheetPanel", () => {
   it("税金なしでは税金・承継関連費用の区画を描かない", () => {
     renderPanel("without-tax");
     expect(screen.getByLabelText("貸借対照表・税金なし")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "貸借対照表（税金なし）" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "貸借対照表（現状／相続税を含まない）" })).toBeTruthy();
     expect(screen.queryByText("税金")).toBeNull();
     expect(screen.queryByText("承継関連費用")).toBeNull();
     expect(screen.getByText("資産合計").nextElementSibling?.textContent).toBe("1億1,000万円");
