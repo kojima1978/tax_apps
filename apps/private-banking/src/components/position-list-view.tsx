@@ -1,7 +1,8 @@
 "use client";
 
+import { giftRegimes } from "@/lib/gift-adjustments";
 import { benefitMember } from "@/lib/benefit-recipients";
-import { buildPositionTaxableValue } from "@/lib/position-tax-burden";
+import { buildGiftTaxReferenceRows, buildPositionTaxableValue, type GiftTaxReference } from "@/lib/position-tax-burden";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { List, Save, Scale, Search, UsersRound } from "lucide-react";
@@ -92,8 +93,8 @@ function primaryAmountText(position: Position) {
 type ReferenceInfo = { label: string; value: string; sourceLabels: string[] };
 
 function PositionPeopleInfo({ position, members }: { position: Position; members: FamilyMember[] }) {
-  if (position.category !== "INSURANCE") return <>{positionKeyInfo(position)}</>;
-  return <span className="position-summary-insurance-people"><span>被保険者：{position.assetDetails?.insuredPerson || "未設定"}</span>{deemedAllocations(position).map((allocation, index) => <span key={index}>受取人：{benefitMember(allocation, members)?.name || allocation.recipient || "未設定"}（{allocation.numerator}/{allocation.denominator}）</span>)}</span>;
+  if (!["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category)) return <>{positionKeyInfo(position)}</>;
+  return <span className="position-summary-insurance-people"><span>受取人</span>{deemedAllocations(position).map((allocation, index) => <span key={index}>{benefitMember(allocation, members)?.name || allocation.recipient || "未設定"}（{allocation.numerator}/{allocation.denominator}）</span>)}</span>;
 }
 
 /** 主金額と対比して判断に使う情報。計算根拠ではなく、科目固有の判断材料を優先する。 */
@@ -157,7 +158,7 @@ function positionReferenceInfo(position: Position) {
 
 function PositionPrimaryAmount({ position, taxableAmount }: { position: Position; taxableAmount: number | null }) {
   const received = <strong aria-label={position.category === "INSURANCE" ? `生命保険金の受取金 ${primaryAmountText(position)}` : undefined}>{primaryAmountText(position)}</strong>;
-  if (position.category !== "INSURANCE") return received;
+  if (!["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category)) return received;
   const taxableText = !hasDeemedBenefit(position) ? "未登録" : taxableAmount === null ? "未計算" : yen.format(taxableAmount);
   return <div className="position-summary-benefit-amount">{received}<small aria-label={`生命保険金の課税対象 ${taxableText}`} title="課税対象額（非課税額控除後）">（{taxableText}）</small></div>;
 }
@@ -176,7 +177,7 @@ function PositionReferenceInfo({ position }: { position: Position }) {
 }
 
 function MoneyColumnHeading() {
-  return <><span className="position-summary-heading-main">評価額・給付額</span><span className="position-summary-heading-sub">／相続税額</span></>;
+  return <><span className="position-summary-heading-main">評価額・給付額</span><span className="position-summary-heading-sub">／参考相続税額</span></>;
 }
 
 function allocationSummaries(position: Position, familyMembers: FamilyMember[]) {
@@ -249,7 +250,7 @@ function listAllocationTotals(positions: Snapshot["positions"], familyMembers: F
 }
 
 /** 納付税額とは区別し、表示明細と同じ円単位の配分結果を縦計する。 */
-function listTaxTotals(positions: Position[], familyMembers: FamilyMember[], taxBurden: (position: Position) => number | null) {
+function listTaxTotals(positions: Position[], familyMembers: FamilyMember[], taxBurden: (position: Position) => number | null, gifts: GiftTaxReference[] = []) {
   const byMember = new Map(familyMembers.map((member) => [member.id, 0]));
   let total = 0;
   let unallocatedTotal = 0;
@@ -269,6 +270,12 @@ function listTaxTotals(positions: Position[], familyMembers: FamilyMember[], tax
     for (const member of familyMembers) {
       byMember.set(member.id, (byMember.get(member.id) ?? 0) + (taxes.byMember.get(member.id) ?? 0));
     }
+  }
+  for (const gift of gifts) {
+    if (gift.taxJpy === null) { uncalculatedCount += 1; continue; }
+    calculatedCount += 1; total += gift.taxJpy;
+    if (byMember.has(gift.familyMemberId)) byMember.set(gift.familyMemberId, byMember.get(gift.familyMemberId)! + gift.taxJpy);
+    else unallocatedTotal += gift.taxJpy;
   }
   return { byMember, total, unallocatedTotal, calculatedCount, uncalculatedCount };
 }
@@ -397,7 +404,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             <td rowSpan={2} className="number position-summary-sticky-number" aria-label={`一覧番号 ${index + 1}`}>{index + 1}</td>
             <td rowSpan={2} className="center position-summary-sticky-section"><MiddleClassificationBadge position={position} /></td>
             <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-caption">{positionCaption(position)}</span><strong>{position.name || "名称未登録"}</strong></span></th>
-            <td className="position-summary-info" title={positionKeyInfo(position)}><PositionPeopleInfo position={position} members={familyMembers} /></td>
+            <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category) ? undefined : positionKeyInfo(position)}><PositionPeopleInfo position={position} members={familyMembers} /></td>
             <td rowSpan={2} className="number position-summary-sticky-money"><PositionMoneyLines position={position} burden={burden} taxableAmount={taxableValue(position)} /></td>
             {familyMembers.map((member) => {
               const benefitAllocation = benefitAllocations.get(member.id);
@@ -447,12 +454,14 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
     const filtered = snapshot.positions.filter((p) => (section === "all" || positionSection(p) === section) && (category === "all" || p.category === category) && (!carryoverOnly || carriedOver!.ids.has(p.id)) && matchesSearchTerms([p.name, middleClassification(p), positionKeyInfo(p), positionAllocationLabel(p), positionCaption(p), p.institution, p.assetDetails?.propertyAddress ?? "", p.note], terms));
     return filtered.sort((a, b) => sectionMeta[positionSection(a)].order - sectionMeta[positionSection(b)].order || (sort === "value-desc" ? primaryAmount(b).valueJpy - primaryAmount(a).valueJpy || a.id - b.id : sort === "value-asc" ? primaryAmount(a).valueJpy - primaryAmount(b).valueJpy || a.id - b.id : sort === "registered" ? a.id - b.id : comparePositionClassification(a, b)));
   }, [snapshot.positions, query, section, category, sort, carryoverOnly, carriedOver]);
+  const allGifts = useMemo(() => buildGiftTaxReferenceRows(snapshot, legalHeirNames(familyMembers), familyMembers), [snapshot, familyMembers]);
+  const giftRows = useMemo(() => allGifts.filter(row => !carryoverOnly && (section === "all" || section === "GIFT") && (category === "all" || category === `gift-${row.regime.toLowerCase()}`) && matchesSearchTerms(["生前贈与", giftRegimes[row.regime], "分割対象外", familyMembers.find(member=>member.id===row.familyMemberId)?.name ?? "", ...row.years.map(String)], searchTerms(query))), [allGifts, carryoverOnly, section, category, query, familyMembers]);
   const categories = [...new Set(snapshot.positions.map((p) => p.category))];
   const allocationTotals = useMemo(() => listAllocationTotals(snapshot.positions, familyMembers), [snapshot.positions, familyMembers]);
-  const taxTotals = useMemo(() => listTaxTotals(rows, familyMembers, taxBurden), [rows, familyMembers, taxBurden]);
+  const taxTotals = useMemo(() => listTaxTotals(rows, familyMembers, taxBurden, giftRows), [rows, familyMembers, taxBurden, giftRows]);
   const hasCalculatedTax = taxTotals.calculatedCount > 0;
   const taxTotalNote = !hasCalculatedTax ? "相続税の計算後に表示"
-    : `表示明細の割り振り別合計${taxTotals.uncalculatedCount > 0 ? "（未計算の明細を除く）" : ""}。納付税額とは異なります。`;
+    : `表示明細の割り振り別合計${taxTotals.uncalculatedCount > 0 ? "（未計算の明細を除く）" : ""}。${snapshot.inheritanceTaxCalculation ? "控除・2割加算前の参考按分額" : "手入力の想定相続税の参考按分額"}で、納付税額とは異なります。`;
   function openAllocation(positionId: number, familyMemberId?: number) {
     setAllocationFocusTarget({ positionId, familyMemberId });
     setAllocationMode(true);
@@ -462,16 +471,16 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
     <section className="page-heading"><div><h1>財産目録・分割案</h1><p>{allocationMode ? "一覧の相続人列へ取得額・負担額を直接入力できます。" : "相続人・未割当の列から、取得額・負担額の割り振りを編集できます。"}</p></div><div className="page-heading-actions"><button className="button secondary allocation-mode-button" onClick={() => setAllocationMode((current) => !current)} disabled={saving}>{allocationMode ? <List /> : <UsersRound />}{allocationMode ? "編集を終了" : "割り振りを編集"}</button></div></section>
     <div className="position-list-filters">
       <label className="position-list-search"><span>検索</span><div><Search /><input type="search" aria-label="資産・負債を検索" value={query} onChange={(e) => change("q", e.target.value)} placeholder="名称・所在地・金融機関・受取人" /></div></label>
-      <label>区分<select value={section} onChange={(e) => change("listSection", e.target.value)}><option value="all">すべて</option><option value="ASSET">資産</option><option value="LIABILITY">負債</option><option value="CONTINGENT">偶発債務（B/S外）</option></select></label>
-      <label>科目<select value={category} onChange={(e) => change("listCategory", e.target.value)}><option value="all">すべて</option>{categories.map((c) => <option key={c} value={c}>{categoryLabels[c] ?? c}</option>)}</select></label>
+      <label>区分<select value={section} onChange={(e) => change("listSection", e.target.value)}><option value="all">すべて</option><option value="ASSET">資産</option><option value="LIABILITY">負債</option><option value="CONTINGENT">偶発債務（B/S外）</option>{allGifts.length ? <option value="GIFT">生前贈与（分割対象外）</option> : null}</select></label>
+      <label>科目<select value={category} onChange={(e) => change("listCategory", e.target.value)}><option value="all">すべて</option>{categories.map((c) => <option key={c} value={c}>{categoryLabels[c] ?? c}</option>)}{allGifts.length ? Object.entries(giftRegimes).map(([key,label])=><option key={key} value={`gift-${key.toLowerCase()}`}>生前贈与・{label}</option>) : null}</select></label>
       <label>表示順<select value={sort} onChange={(e) => change("listSort", e.target.value)}><option value="classification">区分・中分類・科目順</option><option value="value-desc">区分内で金額の大きい順</option><option value="value-asc">区分内で金額の小さい順</option><option value="registered">区分内で登録順</option></select></label>
       {carryoverCount > 0 ? <label className="position-list-carryover" title={`${carriedOver!.previous!.fiscalYear}年度と金額が同じ明細だけを表示します`}><input type="checkbox" checked={carryoverOnly} onChange={(e) => change("carryover", e.target.checked ? "1" : "")} />前年のままだけ（{carryoverCount}件）</label> : null}
     </div>
-    <p className="position-result-count" aria-live="polite">{rows.length}件（全{snapshot.positions.length}件中）{carryoverCount > 0 ? `・前年のまま${carryoverCount}件` : ""}</p>
+    <p className="position-result-count" aria-live="polite">{rows.length}件（全{snapshot.positions.length}件中）{giftRows.length ? `・贈与参考 ${giftRows.length}行` : ""}{carryoverCount > 0 ? `・前年のまま${carryoverCount}件` : ""}</p>
     <section className="panel position-summary-panel">
       <div className={allocationMode ? "" : "allocation-editor-hidden"}><AllocationMatrix key={`${snapshot.id}-${familyMembers.map((member) => member.id).join("-")}`} rows={rows} allPositions={snapshot.positions} familyMembers={familyMembers} saving={saving} onSave={onSaveAllocations} taxBurden={taxBurden} taxableValue={taxableValue} focusTarget={allocationFocusTarget} /></div>
       <div className={allocationMode ? "allocation-view-hidden" : ""}><ScrollRegion className="position-summary-scroll" label="財産目録・分割案"><table className="position-summary-table" aria-label="財産目録・分割案" data-print-size={positionPrintSize(familyMembers.length)}>
-      <thead><tr><th className="number position-summary-sticky-number">No.</th><th className="center position-summary-sticky-section">中分類</th><th className="position-summary-sticky-subject">科目・名称</th><th>所在地・金融機関等／参考情報</th><th className="number position-summary-sticky-money"><MoneyColumnHeading /></th>{familyMembers.map((member) => <th key={member.id} className="number position-summary-heir">{member.name}<span className="position-summary-heading-sub">取得・負担／相続税額</span></th>)}<th className="number position-summary-unallocated">未割当</th></tr></thead>
+      <thead><tr><th className="number position-summary-sticky-number">No.</th><th className="center position-summary-sticky-section">中分類</th><th className="position-summary-sticky-subject">科目・名称</th><th>所在地・金融機関等／参考情報</th><th className="number position-summary-sticky-money"><MoneyColumnHeading /></th>{familyMembers.map((member) => <th key={member.id} className="number position-summary-heir">{member.name}<span className="position-summary-heading-sub">取得・負担／参考相続税額</span></th>)}<th className="number position-summary-unallocated">未割当</th></tr></thead>
       {rows.map((p, index) => {
         const burden = taxBurden(p);
         const config = deemedConfig(p);
@@ -488,7 +497,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の割り振りを編集`}>{index + 1}</button>}</td>
             <td rowSpan={2} data-label="中分類" className="center position-summary-sticky-section"><span className="position-summary-cell-link"><MiddleClassificationBadge position={p} /></span></td>
             <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-caption">{positionCaption(p)}</span><span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span></span></th>
-            <td className="position-summary-info" title={positionKeyInfo(p)}><span className="position-summary-cell-link"><PositionPeopleInfo position={p} members={familyMembers} /></span></td>
+            <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(p.category) ? undefined : positionKeyInfo(p)}><span className="position-summary-cell-link"><PositionPeopleInfo position={p} members={familyMembers} /></span></td>
             <td className="number position-summary-sticky-money position-summary-value-amount" aria-label={`${primaryAmount(p).label} ${primaryAmountText(p)}`}><span className="position-summary-cell-link"><PositionPrimaryAmount position={p} taxableAmount={taxableValue(p)} /></span></td>
             {familyMembers.map((member) => {
               const allocation = allocations.get(member.id);
@@ -518,22 +527,43 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
           </tr>
         </tbody></Fragment>;
       })}
+      {giftRows.length ? <tbody className="position-summary-section-heading" data-section="GIFT"><tr><th colSpan={familyMembers.length+6} scope="rowgroup">生前贈与（分割対象外・受贈者固定）</th></tr></tbody> : null}
+      {giftRows.map(gift => <tbody key={gift.key} className="position-summary-group position-summary-gift-reference" data-gift-key={gift.key}>
+        <tr className="position-summary-primary-row">
+          <td rowSpan={2} className="number position-summary-sticky-number">—</td>
+          <td rowSpan={2} className="center position-summary-sticky-section">生前贈与</td>
+          <th scope="rowgroup" className="position-summary-sticky-subject">{giftRegimes[gift.regime]}の加算分</th>
+          <td className="position-summary-info">受贈者：{familyMembers.find(member=>member.id===gift.familyMemberId)?.name ?? "受贈者を確認"}</td>
+          <td className="number position-summary-sticky-money position-summary-value-amount" aria-label="贈与加算対象額">{yen.format(gift.additionJpy)}</td>
+          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-amount">{member.id===gift.familyMemberId ? <span>贈与済み<br />{yen.format(gift.additionJpy)}</span> : "—"}</td>)}
+          <td className="number position-summary-unallocated">—</td>
+        </tr>
+        <tr className="position-summary-secondary-row">
+          <td className="position-summary-sticky-subject">分割対象外・受贈者固定</td>
+          <td>対象年：{gift.years.map(year=>`${year}年`).join("・")}</td>
+          <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label="贈与分の参考相続税額">{gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy)}</td>
+          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-tax">{member.id===gift.familyMemberId ? gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy) : "—"}</td>)}
+          <td className="number position-summary-unallocated">{!familyMembers.some(member=>member.id===gift.familyMemberId) && gift.taxJpy !== null ? triangleYen(gift.taxJpy) : "—"}</td>
+        </tr>
+      </tbody>)}
       <tfoot className="position-summary-totals">
         <tr>
-          <th scope="row" colSpan={4}><span>取得・負担合計</span><small>全明細</small></th>
+          <th scope="row" colSpan={4}><span>取得・負担合計</span><small>全明細・贈与参考行を除く</small></th>
           <td className="number position-summary-total-amount">{triangleYen(allocationTotals.netTotal)}</td>
           {familyMembers.map((member) => <td key={member.id} className="number position-summary-total-amount">{triangleYen(allocationTotals.byMember.get(member.id) ?? 0)}</td>)}
           <td className="number position-summary-unallocated">{allocationTotals.unallocatedTotal === 0 ? "—" : triangleYen(allocationTotals.unallocatedTotal)}</td>
         </tr>
         <tr>
-          <th scope="row" colSpan={4}><span>相続税額（縦計）</span><small>{taxTotalNote}</small></th>
+          <th scope="row" colSpan={4}><span>参考相続税額（縦計）</span><small>{taxTotalNote}</small></th>
           <td className="number position-summary-total-tax">{hasCalculatedTax ? triangleYen(taxTotals.total) : "—"}</td>
           {familyMembers.map((member) => <td key={member.id} className="number position-summary-total-tax">{hasCalculatedTax ? triangleYen(taxTotals.byMember.get(member.id) ?? 0) : "—"}</td>)}
           <td className="number position-summary-unallocated">{hasCalculatedTax ? triangleYen(taxTotals.unallocatedTotal) : "—"}</td>
         </tr>
       </tfoot>
-    </table></ScrollRegion>{rows.length === 0 ? <div className="position-detail-empty"><strong>{snapshot.positions.length ? "条件に一致する明細がありません" : "まだ明細が登録されていません"}</strong>{snapshot.positions.length ? <button className="button secondary" onClick={() => { const next = new URLSearchParams(params.toString()); ["q", "listSection", "listCategory", "carryover"].forEach((k) => next.delete(k)); router.replace(`${pathname}?${next}`, { scroll: false }); }}>絞り込みを解除</button> : <p>「資産・負債詳細」で明細を登録してください。</p>}</div> : null}</div>
+    </table></ScrollRegion>{rows.length === 0 && giftRows.length === 0 ? <div className="position-detail-empty"><strong>{snapshot.positions.length ? "条件に一致する明細がありません" : "まだ明細が登録されていません"}</strong>{snapshot.positions.length ? <button className="button secondary" onClick={() => { const next = new URLSearchParams(params.toString()); ["q", "listSection", "listCategory", "carryover"].forEach((k) => next.delete(k)); router.replace(`${pathname}?${next}`, { scroll: false }); }}>絞り込みを解除</button> : <p>「資産・負債詳細」で明細を登録してください。</p>}</div> : null}</div>
     </section>
+    {snapshot.inheritanceTaxCalculation && snapshot.inheritanceTaxCalculation.totalTaxBeforeDeductionsJpy > 0 && allGifts.some(row => row.additionJpy > 0 && row.taxJpy === null) ? <p className="position-list-note" role="status">贈与記録が計算時と異なるため、相続税を再計算してください。</p> : null}
+    {allGifts.length ? <p className="position-list-note">生前贈与の参考行は取得・負担合計に含めず、参考相続税額の縦計には含めます。受贈者は「資産・負債詳細」の贈与登録で指定します。</p> : null}
     <p className="position-list-note">{allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "一覧では生命保険は死亡保険金、退職金は死亡退職金、それ以外は現在B/Sの評価額を表示します。生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。相続税計算では生命保険・退職金の非課税額控除後の課税対象額を使用します。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。"}</p>
   </>;
 }

@@ -70,7 +70,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       "中分類",
       "科目・名称",
       "所在地・金融機関等／参考情報",
-      "評価額・給付額／相続税額",
+      "評価額・給付額／参考相続税額",
     ]);
     const allocationNumberCell = within(allocationTable).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
     expect(allocationNumberCell.textContent).toBe("1");
@@ -137,12 +137,12 @@ describe("財産目録・分割案と詳細の連携", () => {
       "中分類",
       "科目・名称",
       "所在地・金融機関等／参考情報",
-      "評価額・給付額／相続税額",
+      "評価額・給付額／参考相続税額",
     ]);
     const numberCell = within(list).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
     expect(numberCell.textContent).toBe("1");
     expect(numberCell.rowSpan).toBe(2);
-    expect(within(list).getByRole("columnheader", { name: /評価額・給付額／相続税額/ })).toBeTruthy();
+    expect(within(list).getByRole("columnheader", { name: /評価額・給付額／参考相続税額/ })).toBeTruthy();
     expect(within(list).getByRole("columnheader", { name: /長女/ })).toBeTruthy();
     expect(within(list).getByRole("columnheader", { name: /長男/ })).toBeTruthy();
     const group = list.querySelector(".position-summary-group") as HTMLElement;
@@ -196,7 +196,8 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).queryByText("一覧に出さない長い方針メモ")).toBeNull();
     expect(within(list).getByText("保有比率")).toBeTruthy();
     expect(within(list).getByText("30%")).toBeTruthy();
-    expect(within(list).getByText("被保険者：本人")).toBeTruthy();
+    expect(within(list).queryByText("被保険者：本人")).toBeNull();
+    expect(within(list).getByText("受取人")).toBeTruthy();
     expect(within(list).queryByText("計算根拠")).toBeNull();
   });
 
@@ -440,4 +441,20 @@ it("科目ごとの小計と所属する中分類を画面・印刷に表示す�
   const { container } = render(<PositionDetailsPrintView snapshot={data} taxBurden={() => null} />);
   expect(container.querySelector('table[data-category=DEPOSIT] tfoot [data-column=value]')?.textContent).toBe("300");
   expect(container.querySelector(".position-detail-print-section h3")?.textContent).toContain("金融資産・保険資産");
+});
+
+
+it("贈与の参考行は受贈者固定で編集不可とし、取得合計から除き参考税額の縦計に含める", () => {
+  const deposit=position(1,{valueJpy:100,originalAmount:100});
+  const gifts={assets:[{id:'00000000-0000-4000-8000-000000000001',name:'贈与',giftDate:'2025-01-01',familyMemberId:familyMembers[0].id,regime:'CALENDAR' as const,giftValueJpy:200,additionJpy:200,note:''}],taxes:[]};
+  const current={...snapshot,positions:[deposit],giftAdjustments:gifts,estimatedInheritanceTax:90,inheritanceTaxCalculation:null};
+  const burden=buildPositionTaxBurden(current,new Set(),familyMembers);
+  render(<PositionListView snapshot={current} taxBurden={burden} familyMembers={familyMembers} saving={false}/>);
+  const table=screen.getByRole('table',{name:'財産目録・分割案'});
+  const gift=table.querySelector('.position-summary-gift-reference')!;
+  expect(gift.textContent).toContain('分割対象外・受贈者固定');expect(gift.querySelector('button')).toBeNull();
+  expect(gift.querySelector('.position-summary-tax-amount')?.textContent).toBe(triangleYen(60));
+  expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYen(100));
+  expect(table.querySelector('.position-summary-total-tax')?.textContent).toBe(triangleYen(90));
+  const giftPerson=gift.querySelectorAll('.position-summary-person-tax')[0];expect(giftPerson.textContent).toBe(triangleYen(60));
 });

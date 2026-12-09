@@ -1,3 +1,4 @@
+import { giftAdjustmentsOf, type GiftAsset } from "@/lib/gift-adjustments";
 import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients";
 import {
   type DeemedCategory,
@@ -41,32 +42,62 @@ export function buildPositionTaxableValue(snapshot: Snapshot, legalHeirNames: Re
   return taxableValue;
 }
 
+/** 受贈者・課税方式ごとの、分割対象外の贈与参考行。 */
+export type GiftTaxReference = { key: string; familyMemberId: number; regime: GiftAsset["regime"]; years: number[]; additionJpy: number; taxJpy: number | null };
+
 /**
- * 明細ごとの相続税負担額を返す関数を作る（財産目録・分割案、資産・負債詳細とその印刷で共通）。
- *
- * 相続税負担額は、相続税総額を「按分基準額 ÷ 正味財産」の率で各明細へ按分する。
- * 相続税は正味財産（資産合計 − 控除対象負債）に課されるため、負債は同率のマイナス（軽減）として扱い、
- * 資産の部と負債の部の差引が相続税総額と一致する。偶発債務はB/S外なので対象外（null）。
- * 率は配偶者の税額軽減を反映する前の相続税の総額（＝概算計算の欄に出ている実効税率）で求める。
- * 明細は誰が取得するかを持たないので、納付税額から求めると配偶者の軽減分が全明細へ薄く広がり、
- * 財産そのものの税負担が実際より軽く見えてしまう。連携計算値が無いときは手動の想定相続税を使う。
- * 生命保険・死亡退職金は課税価格に入るのが解約返戻金ではなく「給付金 − 非課税限度額」なので、按分基準も
- * 課税対象の給付金に揃える（分子の相続税総額が同じ基準で計算されているため）。非課税枠は相続人が
- * 受け取る契約にだけ適用されるので、その給付金で按分する。法定相続人数が分かるのは連携計算値が
- * ある場合だけなので、手動の想定相続税だけのときは解約返戻金ベースのままとする。
+ * 控除・2割加算前の基準税額を、保有明細と贈与へ同じ率で参考按分する。
+ * 保険・退職金は非課税枠控除後の死亡給付金、負債は負の金額を基準にする。
+ * 個別の納付税額とは区別し、手入力時は想定相続税を用いる。
  */
-export function buildPositionTaxBurden(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>, familyMembers: BenefitMember[] = []) {
-  const assets = snapshot.positions.filter((p) => p.side === "ASSET");
-  const liabilities = snapshot.positions.filter((p) => p.side === "LIABILITY" && p.includedInNetWorth);
+function taxBurdenLedger(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>, familyMembers: BenefitMember[]) {
+  const giftData = giftAdjustmentsOf(snapshot.giftAdjustments);
+  const groups = new Map<string, GiftTaxReference>();
+  for (const gift of giftData.assets) {
+    const key = `${gift.familyMemberId}-${gift.regime}`;
+    if (!groups.has(key)) groups.set(key, { key, familyMemberId: gift.familyMemberId, regime: gift.regime, years: [], additionJpy: 0, taxJpy: null });
+    const row = groups.get(key)!;
+    row.additionJpy += gift.additionJpy;
+    const year = Number(gift.giftDate.slice(0, 4));
+    if (!row.years.includes(year)) row.years.push(year);
+  }
+  const gifts = [...groups.values()];
+  gifts.forEach(row => row.years.sort((a,b) => b-a));
   const calculation = snapshot.inheritanceTaxCalculation;
+  const registeredGiftAddition = gifts.reduce((sum,row) => sum + row.additionJpy, 0);
+  const giftAddition = calculation?.giftAdditionJpy ?? (calculation ? 0 : registeredGiftAddition);
+  const signature = calculation?.source?.giftAdjustmentsSignature;
+  const staleGifts = Boolean(calculation && (signature !== undefined ? signature !== JSON.stringify(giftData) : giftAddition !== registeredGiftAddition));
   const taxable = buildPositionTaxableValue(snapshot, legalHeirNames, familyMembers);
-  const taxableValue = (position: Position) => taxable(position) ?? position.valueJpy;
-  const netEstate = (calculation?.giftAdditionJpy ?? 0) + assets.reduce((sum, p) => sum + taxableValue(p), 0) - liabilities.reduce((sum, p) => sum + taxableValue(p), 0);
-  const burdenTaxTotal = calculation?.totalTaxBeforeDeductionsJpy ?? snapshot.estimatedInheritanceTax;
-  const burdenRate = netEstate > 0 && burdenTaxTotal > 0 ? burdenTaxTotal / netEstate : 0;
-  return (position: Position) => {
-    if (burdenRate === 0) return null;
-    if (position.side === "ASSET") return Math.round(taxableValue(position) * burdenRate);
-    return position.includedInNetWorth ? -Math.round(taxableValue(position) * burdenRate) : null;
-  };
+  const bases = snapshot.positions.filter(position => position.side === "ASSET" || position.includedInNetWorth).map(position => ({
+    key: `position-${position.id}`,
+    basis: (position.side === "ASSET" ? 1 : -1) * (taxable(position) ?? position.valueJpy),
+  }));
+  const entries = [...bases, ...gifts.map(row => ({key:`gift-${row.key}`,basis:row.additionJpy}))];
+  const netEstate = entries.reduce((sum,row) => sum + row.basis, 0);
+  const total = calculation?.totalTaxBeforeDeductionsJpy ?? snapshot.estimatedInheritanceTax;
+  const taxes = new Map<string, number>();
+  if (!staleGifts && netEstate > 0 && total > 0) {
+    const exact = entries.map((row,index) => ({...row,index,raw:row.basis * total / netEstate}));
+    // 負債も含め符号付きで切り下げ、端数の大きい順に1円ずつ戻す。
+    // 全明細＋贈与の差引が、必ず控除・加算前の基準税額と一致する。
+    exact.forEach(row => taxes.set(row.key, Math.floor(row.raw)));
+    const remainder = Math.round(total - [...taxes.values()].reduce((sum,value) => sum + value,0));
+    const ranked = exact.filter(row => row.basis !== 0).sort((a,b) => (b.raw-Math.floor(b.raw)) - (a.raw-Math.floor(a.raw)) || a.index-b.index);
+    for (let index=0; index<remainder; index+=1) {
+      const key = ranked[index % ranked.length].key;
+      taxes.set(key, taxes.get(key)!+1);
+    }
+    gifts.forEach(row => { row.taxJpy = taxes.get(`gift-${row.key}`) ?? null; });
+  }
+  return {gifts,taxes};
+}
+
+export function buildPositionTaxBurden(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>, familyMembers: BenefitMember[] = []) {
+  const {taxes} = taxBurdenLedger(snapshot,legalHeirNames,familyMembers);
+  return (position: Position) => taxes.get(`position-${position.id}`) ?? null;
+}
+
+export function buildGiftTaxReferenceRows(snapshot: Snapshot, legalHeirNames: ReadonlySet<string>, familyMembers: BenefitMember[] = []) {
+  return taxBurdenLedger(snapshot,legalHeirNames,familyMembers).gifts;
 }

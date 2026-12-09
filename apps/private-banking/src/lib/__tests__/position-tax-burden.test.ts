@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Position, type Snapshot } from "@/lib/portfolio-view";
-import { buildPositionTaxBurden, buildPositionTaxableValue } from "@/lib/position-tax-burden";
+import { buildGiftTaxReferenceRows, buildPositionTaxBurden, buildPositionTaxableValue } from "@/lib/position-tax-burden";
 
 // 名称・受取人はすべて架空のもの
 
@@ -62,4 +62,25 @@ describe("一覧に表示する給付金の課税対象額", () => {
     expect(buildPositionTaxableValue(snapshot([a], calculation({ insuranceNonTaxableAmountJpy: 5_000_000 })), new Set(["相続人"]))(a)).toBe(0);
     expect(buildPositionTaxableValue(snapshot([a], null), new Set(["相続人"]))(a)).toBeNull();
   });
+});
+
+
+it("贈与の参考税額と資産・負債の参考税額を円単位で合計すると基準税額に一致する", () => {
+  const a=position(1,'DEPOSIT',101), b=position(2,'SECURITIES',203), loan=position(3,'LOAN_HOME',51,{side:'LIABILITY'});
+  const gifts={assets:[{id:'00000000-0000-4000-8000-000000000001',name:'贈与1',giftDate:'2024-01-01',familyMemberId:10,regime:'CALENDAR' as const,giftValueJpy:100,additionJpy:99,note:''},{id:'00000000-0000-4000-8000-000000000002',name:'贈与2',giftDate:'2025-01-01',familyMemberId:20,regime:'SETTLEMENT' as const,giftValueJpy:200,additionJpy:103,note:''}],taxes:[]};
+  const current={...snapshot([a,b,loan],calculation({giftAdditionJpy:202,totalTaxBeforeDeductionsJpy:137})),giftAdjustments:gifts};
+  const burden=buildPositionTaxBurden(current,new Set()); const refs=buildGiftTaxReferenceRows(current,new Set());
+  expect(refs.map(row=>row.familyMemberId)).toEqual([10,20]);expect(refs.map(row=>row.additionJpy)).toEqual([99,103]);
+  expect([a,b,loan].reduce((sum,p)=>sum+burden(p)!,0)+refs.reduce((sum,row)=>sum+row.taxJpy!,0)).toBe(137);
+  expect(burden(loan)).toBeLessThan(0);
+  expect(current.positions).toHaveLength(3);
+});
+
+it("同じ受贈者・方式の贈与は年をまとめ、変更後の贈与を古い計算結果で按分しない", () => {
+  const gift={id:'00000000-0000-4000-8000-000000000001',name:'贈与',giftDate:'2024-01-01',familyMemberId:10,regime:'CALENDAR' as const,giftValueJpy:200,additionJpy:100,note:''};
+  const gifts={assets:[gift,{...gift,id:'00000000-0000-4000-8000-000000000002',giftDate:'2025-01-01'}],taxes:[]};
+  const a=position(1,'DEPOSIT',100);const current={...snapshot([a],calculation({giftAdditionJpy:200})),giftAdjustments:gifts};
+  const [reference]=buildGiftTaxReferenceRows(current,new Set());expect(reference).toMatchObject({familyMemberId:10,years:[2025,2024],additionJpy:200});expect(reference.taxJpy).not.toBeNull();
+  const changed={...current,giftAdjustments:{assets:[{...gift,additionJpy:50}],taxes:[]}};
+  expect(buildGiftTaxReferenceRows(changed,new Set())[0].taxJpy).toBeNull();expect(buildPositionTaxBurden(changed,new Set())(a)).toBeNull();
 });
