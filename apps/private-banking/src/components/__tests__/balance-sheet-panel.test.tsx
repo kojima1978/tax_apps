@@ -112,7 +112,7 @@ describe("BalanceSheetPanel", () => {
     const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
     expect(guide.style.top).toBe("10%");
     expect(guide.style.height).toBe("50%");
-    expect(guide.textContent).toContain("納税後7,500万円");
+    expect(guide.textContent).toContain("9,000万円−1,500万円＝7,500万円");
     expect(guide.querySelector('.bs-financial-tax-bar')).toBeTruthy();
     expect(guide.querySelector('svg')).toBeNull();
     expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
@@ -121,7 +121,7 @@ describe("BalanceSheetPanel", () => {
   it("税金が金融資産を上回る場合は不足額を表示し、負の面積を作らない", () => {
     renderPanel("with-tax", {}, { estimatedInheritanceTax: 100_000_000 });
     const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
-    expect(guide.textContent).toContain("不足額1,300万円");
+    expect(guide.textContent).toContain("9,000万円−1億300万円＝△1,300万円");
     expect(guide.style.height).toBe("0%");
     expect(guide.querySelector('.bs-financial-tax-bar')).toBeNull();
     expect(document.querySelector('.bs-financial-tax-line')).toBeNull();

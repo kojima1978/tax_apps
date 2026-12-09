@@ -2755,7 +2755,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .bs-financial-tax-line { position: absolute; left: 0; right: 0; border-top: 1px dashed #7b899d; pointer-events: none; }
 .bs-financial-tax-guide { position: absolute; left: 100%; z-index: 2; width: calc(100% - 20px); pointer-events: none; }
 .bs-financial-tax-bar { position: absolute; inset: 0 auto 0 -4px; width: 4px; height: 100%; background: #2563eb; }
-.bs-financial-tax-label { position: absolute; left: 18px; top: 50%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; padding: 3px 6px; background: #fff; color: var(--navy-950); font-size: 14px; }
+.bs-financial-tax-label { position: absolute; left: 18px; top: 50%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; width: max-content; max-width: calc(100% - 24px); padding: 3px 6px; background: #fff; color: var(--navy-950); font-size: 14px; }
+.bs-financial-tax-label > span { white-space: nowrap; }
 .bs-financial-tax-label strong { font-size: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bs-financial-tax-guide.is-shortfall .bs-financial-tax-label { transform: none; }
 @media screen {
@@ -2788,7 +2789,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 @media screen and (max-width: 640px) {
   .classified-bs { height: auto; }
   .bs-financial-tax-guide { left: auto; right: 0; width: auto; }
-  .bs-financial-tax-label { left: auto; right: 8px; width: max-content; font-size: 12px; }
+  .bs-financial-tax-label { left: auto; right: 8px; width: max-content; max-width: calc(100vw - 70px); font-size: 12px; }
   .bs-financial-tax-label strong { font-size: 16px; }
 }
 @media print {

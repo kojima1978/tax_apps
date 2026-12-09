@@ -57,7 +57,7 @@ function FinancialTaxGuide({ financial, taxes, total }: { financial: number; tax
   const remaining = financial - taxes;
   return <div className={`bs-financial-tax-guide${remaining < 0 ? " is-shortfall" : ""}`} role="note" aria-label="金融資産・保険資産と税金の差額" style={{ top: areaHeight(Math.min(financial, taxes), total), height: remaining > 0 ? areaHeight(remaining, total) : "0%" }}>
     {remaining > 0 ? <span className="bs-financial-tax-bar" aria-hidden="true" /> : null}
-    <span className="bs-financial-tax-label"><span>{remaining < 0 ? "不足額" : "納税後"}</span><strong>{compactYen(Math.abs(remaining))}</strong></span>
+    <span className="bs-financial-tax-label"><span>{compactYen(financial)}</span><span>−</span><span>{compactYen(taxes)}</span><span>＝</span><strong>{compactYen(remaining)}</strong></span>
   </div>;
 }
 
