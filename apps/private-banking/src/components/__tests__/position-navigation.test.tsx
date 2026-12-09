@@ -69,7 +69,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       "No.",
       "中分類",
       "科目・名称",
-      "所在地・金融機関等／参考情報",
+      "所在地・金融機関等",
       "評価額／相続税額",
     ]);
     const allocationNumberCell = within(allocationTable).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
@@ -136,7 +136,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       "No.",
       "中分類",
       "科目・名称",
-      "所在地・金融機関等／参考情報",
+      "所在地・金融機関等",
       "評価額／相続税額",
     ]);
     const numberCell = within(list).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;

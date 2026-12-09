@@ -147,7 +147,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .panel-header { min-height: 72px; padding: 17px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
 .panel-header h2 { margin: 0; color: var(--navy-950); font-family: inherit; font-size: 16px; font-weight: 700; }
 .panel-header p { margin: 1px 0 0; color: var(--slate-500); font-size: var(--font-note); }
-.position-summary-reference-heading > span { display: block; white-space: nowrap; }
+.position-summary-reference-heading { white-space: nowrap; }
 .text-button.compact { min-height: 42px; font-size: var(--font-note); }
 .balance-panel-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .tax-api-button { padding-inline: 11px; color: #16655d; background: #f0fdfc; border: 1px solid #bbf7f1; border-radius: 7px; }
@@ -2413,7 +2413,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
      すぐ下の .page-heading:not(.detail-page-heading) に負けるので display を明示する。 */
   .history-page-heading { display: flex !important; margin: 0 0 8px; padding: 0 2mm; }
   .history-page-heading h1 { margin: 1px 0 2px; font-size: 18px; }
-  .trend-panel .panel-header p, .period-position-label { display: none !important; }
+  .trend-panel .panel-header p, .period-position-label, .position-trend-panel { display: none !important; }
   .history-page-heading .button, .trend-guidance, .period-edit { display: none !important; }
   /* 年度一覧は紙に出さない（推移表と同じ数字が2通りの形で並ぶだけ）。推移表は年度が1つでも
      3期ぶんの列で出るので、年度一覧を代わりに刷る回は無い。 */
@@ -2811,7 +2811,54 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 
 .benefit-recipient-lines > span { display: block; }
 
-@media print { .bs-account[data-print-detail="true"] .bs-subtotals { display: none; } }
+.bs-account[data-print-detail="true"] .bs-subtotals { display: none; }
+.bs-account.bs-financial-comparison { padding: 0; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.bs-financial-comparison-title { position: absolute; inset: 0 0 auto; z-index: 1; padding: 4px 9px; display: flex; justify-content: space-between; gap: 8px; }
+.bs-financial-comparison-title > span { font-size: var(--font-note); font-weight: 700; }
+.bs-financial-comparison-title strong { display: flex; align-items: baseline; gap: 6px; font-size: var(--font-body); }
+.bs-financial-comparison-parts { height: 100%; min-height: 0; }
+.bs-financial-comparison-parts > div { min-height: 0; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: var(--font-note); }
+.bs-financial-tax-part { border-bottom: 1px dashed #7b899d; background: #f4f5f7; }
+.bs-financial-tax-part > * { transform: translateY(10px); }
+.bs-financial-remaining-part strong, .bs-financial-shortfall strong { font-size: 18px; }
+.bs-financial-shortfall { height: 100%; }
+.bs-detail-comparison-row > * { border-top: 1px dashed #7b899d; font-weight: 700; }
+@media screen {
+  .bs-page-number { margin-left: auto; padding-left: 12px; color: var(--slate-600); font-size: var(--font-note); white-space: nowrap; }
+  .classified-bs { height: 600px; }
+  .bs-detail-page { margin-top: 20px; padding: 22px; border-top: 1px solid var(--line); }
+  .bs-detail-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 2px solid var(--line-strong); }
+  .bs-detail-heading h2 { margin: 0; font-size: 16px; }
+  .bs-detail-heading > span { color: var(--slate-600); font-size: var(--font-note); white-space: nowrap; }
+  .bs-detail-guide { margin: 8px 0 14px; color: var(--slate-600); font-size: var(--font-note); }
+  .bs-detail-columns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; align-items: start; }
+  .bs-detail-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .bs-detail-table caption { padding: 8px; border-bottom: 1px solid var(--line-strong); font-size: 14px; font-weight: 700; text-align: center; }
+  .bs-detail-table th, .bs-detail-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
+  .bs-detail-table th { text-align: left; }
+  .bs-detail-table thead th { font-size: var(--font-note); }
+  .bs-detail-table th:first-child { width: 52%; }
+  .bs-detail-table .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bs-detail-account-row > * { border-top: 1px solid var(--line-strong); font-weight: 700; background: #fff; }
+  .bs-detail-account-row th small { display: block; color: var(--slate-600); font-size: var(--font-note); font-weight: 400; }
+  .bs-detail-item-row th { padding-left: 20px; font-weight: 400; background: #fff; }
+  .bs-detail-marker { margin-right: 4px; }
+  .bs-detail-table tfoot > tr > * { border-block: 2px solid var(--line-strong); font-weight: 700; }
+}
+@media screen and (max-width: 900px) {
+  .bs-detail-columns { grid-template-columns: minmax(0,1fr); }
+  .bs-detail-heading { flex-wrap: wrap; }
+  .bs-detail-page { padding: 16px; }
+}
+@media screen and (max-width: 640px) {
+  .classified-bs { height: auto; }
+}
+@media print {
+  .bs-financial-comparison-title > span { font-size: 10px; }
+  .bs-financial-comparison-title strong { font-size: 11px; }
+  .bs-financial-comparison-parts > div { gap: 8px; font-size: 10px; }
+  .bs-financial-remaining-part strong, .bs-financial-shortfall strong { font-size: 15px; }
+}
 
 @media print { body:has(#print-section-balance:not(.print-excluded-document)) .topbar { display: none !important; } }
 

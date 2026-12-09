@@ -68,7 +68,7 @@ describe("BalanceSheetPanel", () => {
   it("税金ありでは保険を死亡保険金に置き換え、税金と承継関連費用を描く", () => {
     renderPanel("with-tax");
     expect(screen.getByLabelText("貸借対照表・税金あり")).toBeTruthy();
-    expect(chart().getByText("生命保険（死亡保険金）")).toBeTruthy();
+    expect(within(document.querySelector(".bs-detail-page") as HTMLElement).getByText("生命保険（死亡保険金）")).toBeTruthy();
     expect(areaOf("税金").area).toBeTruthy();
     expect(areaOf("承継関連費用").area).toBeTruthy();
     expect(screen.getByText("資産合計").nextElementSibling?.textContent).toBe("1億5,000万円");
@@ -90,74 +90,35 @@ describe("BalanceSheetPanel", () => {
     expect(areaOf("純資産").area.className).toMatch(/^(?!.*(micro|compact|dense)-account).*$/);
   });
 
-  it("面積の小さい区画は番号の印を付け、表の真下の同じ側に注記を出す", () => {
-    renderPanel("with-tax", {}, { estimatedInheritanceTax: 2_000_000, otherTaxes: 1_000_000 });
-    const funding = document.querySelector(".funding-side .bs-account-area") as HTMLElement;
-    expect([...funding.querySelectorAll(".bs-callout-marker")].map((marker) => marker.textContent)).toEqual(["①", "②"]);
-    const notes = screen.getByRole("note", { name: "小さい区画・枠内に収まらない内訳の注記" });
-    // 表の下は資産・負債純資産の2列で、注記は区画と同じ側の列に入る。
-    expect(notes.previousElementSibling?.className).toBe("classified-bs");
-    expect(notes.querySelector(".asset-notes")?.textContent).toBe("");
-    const rows = [...notes.querySelectorAll(".funding-notes .bs-callout-note")];
-    expect(rows.map((row) => row.querySelector(".bs-callout-note-head")?.textContent)).toEqual(["①税金300万円2%", "②承継関連費用500万円3.3%"]);
-    // 小分類が枠に収まらない税金は、内訳を字下げして並べる。区画と同じ色の帯を出すため区画の色クラスを付ける。
-    expect(within(rows[0] as HTMLElement).getByText("相続税")).toBeTruthy();
-    expect(rows[0].className).toContain("tax-account");
-  });
-
-  it("注記ごとに区画の印から注記の番号へ矢印を引き、同じ側の注記は通り道をずらす", () => {
-    renderPanel("with-tax", {}, { estimatedInheritanceTax: 2_000_000, otherTaxes: 1_000_000 });
-    const style = (element: Element | null | undefined, name: string) => (element as HTMLElement).style.getPropertyValue(name);
-    const links = [...document.querySelectorAll(".bs-callout-link")];
-    // 負債・純資産側の注記は右の余白を通る（funding-link）。装飾なので読み上げない。
-    expect(links.map((link) => link.className)).toEqual(["bs-callout-link funding-link", "bs-callout-link funding-link"]);
-    expect(links.every((link) => link.getAttribute("aria-hidden") === "true")).toBe(true);
-    expect(links.map((link) => [style(link, "--bs-lane"), style(link, "--bs-lanes")])).toEqual([["0", "2"], ["1", "2"]]);
-    // 線の両端は、区画の印と注記の番号に付けたアンカー名で結ぶ。税金なし・ありの2枚が同じ画面（印刷）に並んでも名前が重ならないよう表の種類を含める。
-    const markers = [...document.querySelectorAll(".funding-side .bs-callout-marker")];
-    const notes = [...document.querySelectorAll(".funding-notes .bs-callout-note")];
-    links.forEach((link, index) => {
-      expect(style(link, "--bs-src")).toBe(style(markers[index], "--bs-src-anchor"));
-      expect(style(link, "--bs-note")).toBe(style(notes[index], "--bs-note-anchor"));
-      expect(style(link, "--bs-mark")).toBe(style(notes[index].querySelector(".bs-callout-note-head b"), "--bs-mark-anchor"));
-      expect(style(link, "--bs-src")).toMatch(/^--bs-with-tax-/);
-    });
-  });
-
-  it("注記が無いときは印も注記も出さない", () => {
-    renderPanel("without-tax");
-    expect(document.querySelector(".bs-callout-marker")).toBeNull();
-    expect(screen.queryByRole("note", { name: "小さい区画・枠内に収まらない内訳の注記" })).toBeNull();
-  });
-
-  it("画面と印刷で注記の要る区画が違えば、番号と矢印を媒体ごとに出し分ける", () => {
-    // 税金1,100万円は印刷では内訳2行が収まらず、画面でははみ出していない（jsdomは高さ0）。
+  it("小さい区画の番号は画面・印刷で共通の内訳表に対応する", () => {
     renderPanel("with-tax", {}, { estimatedInheritanceTax: 8_000_000 });
-    const notes = [...document.querySelectorAll(".funding-notes .bs-callout-note")];
-    expect(notes.map((note) => [note.querySelector("strong")?.textContent, note.className.match(/bs-only-\w+/)?.[0] ?? "both"])).toEqual([["税金", "bs-only-print"], ["承継関連費用", "both"]]);
-    // 承継関連費用は画面では①・1本目、印刷では税金に続く②・2本目。
-    expect([...notes[1].querySelectorAll(".bs-callout-note-head b")].map((mark) => [mark.textContent, mark.className])).toEqual([["①", "bs-only-screen"], ["②", "bs-only-print"]]);
-    const links = [...document.querySelectorAll<HTMLElement>(".bs-callout-link")];
-    expect(links.map((link) => [link.className, link.style.getPropertyValue("--bs-lane"), link.style.getPropertyValue("--bs-lanes")])).toEqual([
-      ["bs-callout-link funding-link bs-only-print", "0", "2"],
-      ["bs-callout-link funding-link bs-only-screen", "0", "1"],
-      ["bs-callout-link funding-link bs-only-print", "1", "2"],
-    ]);
-    expect(document.querySelector(".funding-notes .bs-callout-column-title")?.className).toBe("bs-callout-column-title");
+    const markers = [...document.querySelectorAll(".funding-side .bs-callout-marker")].map((node) => node.textContent);
+    const detailMarkers = [...document.querySelectorAll('.bs-detail-table [data-detail-key] .bs-detail-marker')].map((node) => node.textContent);
+    expect(markers).toEqual(["①", "②"]);
+    expect(detailMarkers).toEqual(markers);
+    expect(document.querySelector(".bs-callout-link")).toBeNull();
+    expect(document.querySelector(".bs-callout-notes")).toBeNull();
+    expect(document.querySelector(".bs-detail-page .bs-only-print")).toBeNull();
+    expect(document.querySelectorAll(".bs-detail-table")).toHaveLength(2);
   });
 
-  it("注記に触れると、対応する区画と番号の印を強調する", () => {
-    renderPanel("with-tax", {}, { estimatedInheritanceTax: 8_000_000 });
-    // 強調が番号どうし対応していることを見るために科目で選ぶ（承継関連費用は画面では①、印刷では②）。
-    const note = [...document.querySelectorAll<HTMLElement>(".bs-callout-note")].find((row) => row.textContent?.includes("承継関連費用"))!;
-    fireEvent.pointerEnter(note);
-    expect(areaOf("承継関連費用").area.className).toContain("is-callout-active");
-    expect([...document.querySelectorAll(".bs-callout-marker.is-active")].map((marker) => marker.textContent)).toEqual(["①", "②"]);
-    expect(note.className).toContain("is-active");
-    fireEvent.pointerLeave(note);
-    expect(areaOf("承継関連費用").area.className).not.toContain("is-callout-active");
+  it("金融資産の面積を維持し、税金相当額と差額を図形内に表示する", () => {
+    renderPanel("with-tax");
+    const financial = document.querySelector('.bs-financial-comparison') as HTMLElement;
+    expect(financial.style.height).toBe("60%");
+    expect(financial.textContent).toContain("9,000万円");
+    expect(financial.querySelector('.bs-financial-tax-part')?.textContent).toContain("1,500万円");
+    expect(financial.querySelector('.bs-financial-remaining-part')?.textContent).toContain("7,500万円");
+    expect(document.querySelector('.bs-detail-comparison-row')?.textContent).toContain("7,500万円");
   });
 
+  it("税金が金融資産を上回る場合は不足額を表示し、負の面積を作らない", () => {
+    renderPanel("with-tax", {}, { estimatedInheritanceTax: 100_000_000 });
+    const financial = document.querySelector('.bs-financial-comparison') as HTMLElement;
+    expect(financial.querySelector('.bs-financial-shortfall')?.textContent).toContain("1,300万円");
+    expect(financial.querySelector('.bs-financial-remaining-part')).toBeNull();
+    expect(document.querySelector('.bs-detail-comparison-row')?.textContent).toContain("△1,300万円");
+  });
   it("死亡給付金が未入力の明細があるときだけ、税金ありB/Sで注意書きを出す", () => {
     renderPanel("with-tax", { deemedBenefitMissingCount: 2 });
     expect(screen.getByText(/未入力の明細/).textContent).toContain("2件");
@@ -223,7 +184,7 @@ it("印刷2ページ目は左右の配置と科目を保ち、小さい区画の
     const mark=row.querySelector('.bs-detail-marker');
     if (!mark) continue;
     const key=row.getAttribute('data-detail-key');
-    const markers=[...document.querySelectorAll<HTMLElement>('.bs-callout-marker')].filter(el=>el.style.getPropertyValue('--bs-src-anchor')===`--bs-with-tax-${key}-src` && !el.classList.contains('bs-only-screen'));
+    const markers=[...document.querySelectorAll<HTMLElement>('.bs-callout-marker')].filter(el=>el.dataset.calloutKey===key);
     expect(markers).toHaveLength(1);expect(markers[0].textContent).toBe(mark.textContent);
   }
   expect(detail.querySelector('[data-detail-key="taxes"]')?.textContent).toContain('①税金');

@@ -1,9 +1,9 @@
 "use client";
 
 import { AlertTriangle, Calculator, LoaderCircle } from "lucide-react";
-import { type CSSProperties, Fragment, ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, ReactNode, useState } from "react";
 import { PanelHeader } from "@/components/panel-header";
-import { DENSE_AREA_RATIO, MICRO_AREA_RATIO, SMALL_AREA_RATIO, balanceCallouts, type BalanceView, type BsAccount, type BsCallout, type BsCalloutPlace } from "@/lib/balance-view";
+import { DENSE_AREA_RATIO, MICRO_AREA_RATIO, SMALL_AREA_RATIO, balanceCallouts, type BalanceView, type BsAccount } from "@/lib/balance-view";
 import { compactYen, percent } from "@/lib/format";
 import { taxCalcLabel, type TaxCalcStatus } from "@/lib/inheritance-tax-calculation";
 
@@ -17,58 +17,9 @@ const accountDensity = (value: number, total: number) => {
   return ratio < DENSE_AREA_RATIO ? "dense-account" : "";
 };
 const percentOf = (value: number, total: number) => percent.format(value / Math.max(total, 1) * 100);
-/** 注記番号は丸数字（①〜⑳）。それを超える件数は現実には無いが、念のため括弧つき数字で出す。 */
 const calloutMark = (no: number) => no <= 20 ? String.fromCharCode(0x2460 + no - 1) : `(${no})`;
 
 type CalloutHover = (key: string) => { onPointerEnter: () => void; onPointerLeave: () => void };
-
-/**
- * 区画の印・注記・注記の番号を CSS のアンカー（anchor-name）として名付ける。矢印（`.bs-callout-link`）は
- * この3点の位置をブラウザに解かせて引くので、画面幅・印刷の寸法が変わっても JS で測り直さずに付いてくる。
- * 税金なし・税金ありの2枚が同じ文書に並ぶ（印刷）ので、名前に B/S の別を入れて衝突させない。
- */
-const calloutAnchors = (scope: string, key: string) => ({ src: `--bs-${scope}-${key}-src`, note: `--bs-${scope}-${key}-note`, mark: `--bs-${scope}-${key}-mark` });
-const cssVars = (vars: Record<string, string | number>) => vars as CSSProperties;
-
-/**
- * 注記は画面と印刷で要る・要らないが別々に決まる（balance-view.ts の balanceCallouts）。片方にしか
- * 要らない要素には `bs-only-screen` / `bs-only-print` を付けて、もう片方では出さない（globals.css）。
- */
-const mediaClass = (screen: boolean, print: boolean) => screen && print ? "" : screen ? " bs-only-screen" : " bs-only-print";
-const samePlace = (a: BsCalloutPlace, b: BsCalloutPlace) => a.no === b.no && a.lane === b.lane && a.lanes === b.lanes;
-/** 番号・通り道が画面と印刷で同じなら要素は1つ、違えば媒体ごとに1つずつ描く。 */
-function calloutVariants(callout: BsCallout): Array<{ media: string; place: BsCalloutPlace }> {
-  const { screen, print } = callout;
-  if (screen && print && samePlace(screen, print)) return [{ media: "", place: screen }];
-  return [...(screen ? [{ media: " bs-only-screen", place: screen }] : []), ...(print ? [{ media: " bs-only-print", place: print }] : [])];
-}
-
-/**
- * 画面で内訳が区画からはみ出している区画の key。区画の高さはウィンドウの高さで変わるので、描いた後に測る
- * （下の余白だけが削れているのは字が読めるので、はみ出しに数えない）。印刷のレイアウト中は測らない
- * （印刷は balance-view.ts が紙の寸法で決める）。注記を出しても表の高さは変わらないので、測り直しが循環しない。
- */
-function useScreenClippedAccounts(view: BalanceView) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [clipped, setClipped] = useState<ReadonlySet<string>>(() => new Set());
-  useLayoutEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const measure = () => {
-      if (window.matchMedia?.("print").matches) return;
-      const keys = [...root.querySelectorAll<HTMLElement>(".bs-account.grouped-account[data-bs-key]")]
-        .filter((account) => account.scrollHeight - parseFloat(getComputedStyle(account).paddingBottom) > account.clientHeight + 1)
-        .map((account) => account.dataset.bsKey!);
-      setClipped((current) => keys.length === current.size && keys.every((key) => current.has(key)) ? current : new Set(keys));
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    root.querySelectorAll(".bs-account").forEach((account) => observer.observe(account));
-    return () => observer.disconnect();
-  }, [view]);
-  return [ref, clipped] as const;
-}
 
 function BsAmount({ value, total }: { value: number; total: number }) {
   return <><span className="bs-money">{compactYen(value)}</span><em className="bs-percent">{percentOf(value, total)}%</em></>;
@@ -78,7 +29,19 @@ function BsSubtotals({ items, total }: { items: ReadonlyArray<{ label: string; v
   return <dl className="bs-subtotals">{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd><BsAmount value={item.value} total={total} /></dd></div>)}</dl>;
 }
 
-/** 区画1つ。小分類つき（items）と補足文つき（caption）の2種類を同じ部品で描く。 */
+function FinancialTaxBlock({ financial, taxes, total }: { financial: number; taxes: number; total: number }) {
+  const remaining = financial - taxes;
+  return <div className="bs-account financial-account bs-financial-comparison" data-bs-key="financial" style={{ height: areaHeight(financial, total) }}>
+    <div className="bs-financial-comparison-title"><span>金融資産・保険資産</span><strong><BsAmount value={financial} total={total} /></strong></div>
+    <div className="bs-financial-comparison-parts">
+      {remaining >= 0 ? <>
+        {taxes > 0 ? <div className="bs-financial-tax-part" style={{ height: areaHeight(taxes, financial) }}><span>税金相当額</span><strong>{compactYen(taxes)}</strong></div> : null}
+        <div className="bs-financial-remaining-part" style={{ height: areaHeight(remaining, financial) }}><span>税金との差額</span><strong>{compactYen(remaining)}</strong></div>
+      </> : <div className="bs-financial-shortfall"><span>税金に対する不足額</span><strong>{compactYen(-remaining)}</strong></div>}
+    </div>
+  </div>;
+}
+
 function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, printDetail, active, hover }: {
   account: BsAccount;
   areaTotal: number;
@@ -102,21 +65,6 @@ function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, printDeta
   </div>;
 }
 
-/** 表の下の注記1件。区画と同じ色の帯・番号で対応を示し、内訳があれば字下げして並べる。 */
-function BsCalloutNote({ callout, amountTotal, active, hover, anchors }: { callout: BsCallout; amountTotal: number; active: boolean; hover: CalloutHover; anchors: ReturnType<typeof calloutAnchors> }) {
-  return <div className={`bs-callout-note ${callout.tone}${mediaClass(Boolean(callout.screen), Boolean(callout.print))}${active ? " is-active" : ""}`} style={cssVars({ "--bs-note-anchor": anchors.note })} {...hover(callout.key)}>
-    <div className="bs-callout-note-head">{calloutVariants(callout).map(({ media, place }) => <b key={media} className={media.trim() || undefined} style={cssVars({ "--bs-mark-anchor": anchors.mark })}>{calloutMark(place.no)}</b>)}<strong>{callout.label}</strong><span className="bs-callout-note-amount"><BsAmount value={callout.value} total={amountTotal} /></span></div>
-    {callout.items.length > 0 ? <BsSubtotals items={callout.items} total={amountTotal} /> : null}
-  </div>;
-}
-
-/**
- * 貸借対照表1枚。区画の高さは金額比そのままなので、表示値の計算は `buildBalanceView` に寄せ、
- * ここは受け取った数値を描くだけにしている（税金なし・税金ありの2枚を同じ部品で出す）。
- * 区画の中で字が読めない区画（面積が小さい・内訳がはみ出す）だけ、区画に番号の印を付け、表の真下の同じ側へ注記を並べて補う。
- * 印から注記へは余白を通る矢印を引いて、どの区画の内訳かをたどれるようにする
- * （資産の部は左の余白、負債・純資産の部は右の余白。印も同じ側の端に置く）。
- */
 export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, guarantees, deemedBenefitMissingCount, action }: {
   view: BalanceView;
   headingSuffix: string;
@@ -128,8 +76,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
 }) {
   const { taxIncluded, assetAccounts, fundingAccounts, displayedAssetTotal, forecastAdjustments, displayedNetWorth, fundingAreaTotal } = view;
   const reportTitle = `貸借対照表（${taxIncluded ? "相続時／相続税を含む" : "現状／相続税を含まない"}）`;
-  const [bsRef, screenClipped] = useScreenClippedAccounts(view);
-  const callouts = useMemo(() => balanceCallouts(view, screenClipped), [view, screenClipped]);
+  const callouts = balanceCallouts(view, new Set()).filter((callout) => callout.print !== null);
   // 区画・番号の印・表の下の注記のどれに触れても、対応する組をまとめて強調する。
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const hover: CalloutHover = (key) => ({ onPointerEnter: () => setActiveKey(key), onPointerLeave: () => setActiveKey(null) });
@@ -139,48 +86,30 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   ] as const).map((entry) => ({ ...entry, callouts: callouts.filter((callout) => callout.side === entry.side) }));
 
   return <article className={`panel balance-panel print-section-balance balance-report-${headingSuffix}`}>
-    <PanelHeader title={reportTitle} subtitle={<span className="bs-only-screen">{subtitle}</span>} action={<>{action}<span className="bs-page-number bs-only-print">全体図　1 / 2</span></>} />
+    <PanelHeader title={reportTitle} action={<>{action}<span className="bs-page-number">全体図　1 / 2</span></>} />
     {taxIncluded && deemedBenefitMissingCount > 0 ? <p className="insurance-data-note" role="note"><AlertTriangle />死亡保険金・死亡退職金が未入力の明細 {deemedBenefitMissingCount}件は、税金ありB/Sでは0円として計算しています。</p> : null}
-    <div ref={bsRef} className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
+    <div className="classified-bs" role="group" aria-label={`貸借対照表・${taxIncluded ? "税金あり" : "税金なし"}`}>
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>
         <h4 id={entry.headingId}><span>{entry.heading}</span></h4>
         <div className="bs-account-area">
-          {entry.accounts.map((account) => <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} printDetail={entry.callouts.some((callout) => callout.key === account.key && callout.print !== null)} active={account.key === activeKey} hover={hover} />)}
-          {entry.callouts.flatMap((callout) => calloutVariants(callout).map(({ media, place }) => <span key={`${callout.key}${media}`} className={`bs-callout-marker${media}${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ top: `${callout.anchor}%`, "--bs-src-anchor": calloutAnchors(headingSuffix, callout.key).src })} aria-hidden="true" {...hover(callout.key)}>{calloutMark(place.no)}</span>))}
+          {entry.accounts.map((account) => taxIncluded && account.key === "financial" ? <FinancialTaxBlock key={account.key} financial={account.value} taxes={view.displayedTaxes} total={displayedAssetTotal} /> : <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} printDetail={entry.callouts.some((callout) => callout.key === account.key && callout.print !== null)} active={account.key === activeKey} hover={hover} />)}
+          {entry.callouts.map((callout) => <span key={callout.key} data-callout-key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%` }} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.print!.no)}</span>)}
         </div>
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
       </section>)}
     </div>
-    {callouts.length > 0 ? <div className={`bs-callout-notes${mediaClass(callouts.some((callout) => callout.screen), callouts.some((callout) => callout.print))}`} role="note" aria-label="小さい区画・枠内に収まらない内訳の注記">
-      {sides.map((entry) => <div key={entry.side} className={`bs-callout-column ${entry.side}-notes`}>
-        {entry.callouts.length > 0 ? <>
-          <span className={`bs-callout-column-title${mediaClass(entry.callouts.some((callout) => callout.screen), entry.callouts.some((callout) => callout.print))}`}>{entry.heading}</span>
-          {entry.callouts.map((callout) => <BsCalloutNote key={callout.key} callout={callout} amountTotal={displayedAssetTotal} active={callout.key === activeKey} hover={hover} anchors={calloutAnchors(headingSuffix, callout.key)} />)}
-        </> : null}
-      </div>)}
-    </div> : null}
-    {/* 矢印は表と注記の両方より後ろに置く（アンカーは先に配置が決まった要素しか参照できない）。
-        何本目か（--bs-lane）で余白の中の通り道をずらし、同じ側に注記が重なっても線が重ならないようにする。
-        何本目かは画面と印刷で注記の数が違えば変わるので、媒体ごとに振ってある。 */}
-    {sides.flatMap((entry) => entry.callouts.flatMap((callout) => calloutVariants(callout).map(({ media, place }) => {
-      const anchors = calloutAnchors(headingSuffix, callout.key);
-      return <span key={`link-${callout.key}${media}`} className={`bs-callout-link ${entry.side}-link${media}${callout.key === activeKey ? " is-active" : ""}`} style={cssVars({ "--bs-src": anchors.src, "--bs-note": anchors.note, "--bs-mark": anchors.mark, "--bs-lane": place.lane, "--bs-lanes": place.lanes })} aria-hidden="true" />;
-    })))}
-    <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong><span className="bs-only-print"><br />※ {taxIncluded ? subtitle : "保険は解約返戻金で表示しています。"}</span></p>
+    <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong><span><br />※ {taxIncluded ? subtitle : "保険は解約返戻金で表示しています。"}</span></p>
     <section className="bs-detail-page" aria-label={`${reportTitle}の内訳`}>
-      <div className="bs-only-print">
         <header className="bs-detail-heading"><h2>{reportTitle}内訳</h2><span>内訳　2 / 2</span></header>
-        <p className="bs-detail-guide">前ページと同じ左右の並び・科目名・色で表示しています。丸数字が付いた項目は、前ページの小さな区画の補足です。</p>
+        <p className="bs-detail-guide">全体図と同じ左右の並び・科目名で表示しています。丸数字は全体図の同じ番号に対応しています。</p>
         <div className="bs-detail-columns">{sides.map(entry => <table key={entry.side} className="bs-detail-table"><caption>{entry.heading}</caption><thead><tr><th>科目・内訳</th><th className="number">金額</th><th className="number">構成比</th></tr></thead><tbody>{entry.accounts.map(account => {
           const mark = callouts.find(callout => callout.key === account.key)?.print;
-          return <Fragment key={account.key}><tr className={`bs-detail-account-row ${account.tone}`} data-detail-key={account.key}><th scope="row">{mark ? <span className="bs-detail-marker">{calloutMark(mark.no)}</span> : null}{account.label}{account.caption ? <small>{account.caption}</small> : null}</th><td className="number">{compactYen(account.value)}</td><td className="number">{percentOf(account.value, displayedAssetTotal)}%</td></tr>{account.items?.map(item => <tr key={item.label} className="bs-detail-item-row"><th scope="row">{item.label}</th><td className="number">{compactYen(item.value)}</td><td className="number">{percentOf(item.value, displayedAssetTotal)}%</td></tr>)}</Fragment>;
-        })}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
-      </div>
+          return <Fragment key={account.key}><tr className={`bs-detail-account-row ${account.tone}`} data-detail-key={account.key} {...hover(account.key)}><th scope="row">{mark ? <span className="bs-detail-marker">{calloutMark(mark.no)}</span> : null}{account.label}{account.caption ? <small>{account.caption}</small> : null}</th><td className="number">{compactYen(account.value)}</td><td className="number">{percentOf(account.value, displayedAssetTotal)}%</td></tr>{account.items?.map(item => <tr key={item.label} className="bs-detail-item-row"><th scope="row">{item.label}</th><td className="number">{compactYen(item.value)}</td><td className="number">{percentOf(item.value, displayedAssetTotal)}%</td></tr>)}</Fragment>;
+        })}{taxIncluded && entry.side === "asset" ? <tr className="bs-detail-comparison-row"><th scope="row">金融資産・保険資産 − 税金</th><td className="number">{compactYen(view.displayedAssets.financial - view.displayedTaxes)}</td><td>参考</td></tr> : null}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
     </section>
   </article>;
 }
 
-/** 貸借対照表パネルのヘッダー右側。シナリオ切替と、税金ありを見ている現在年度だけ出す税金の操作をまとめる。 */
 export function BalanceScenarioActions({ taxIncluded, isCurrent, taxApiStatus, onSelectScenario, onCalculateTax, onOpenForecast }: {
   taxIncluded: boolean;
   isCurrent: boolean;
