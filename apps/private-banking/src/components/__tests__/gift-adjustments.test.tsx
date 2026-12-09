@@ -74,10 +74,10 @@ it("同じ人・年・方式のコピーは3種類の金額を合算して保存
 
 it("印刷は年度から人の順に並べ、同年の複数財産を合計で表示する", () => {
   const rows=[{...asset,giftDate:'2024-04-01'}, {...asset,id:'00000000-0000-4000-8000-000000000002',familyMemberId:20}, {...asset,id:'00000000-0000-4000-8000-000000000003'}, {...asset,id:'00000000-0000-4000-8000-000000000004',giftValueJpy:200}];
-  const {container}=render(<GiftAdjustmentsSection snapshot={{...snapshot,giftAdjustments:{assets:rows,taxes:[]}}} members={[...members,{id:20,name:'受贈者B'} as FamilyMember]}/>);
+  const {container}=render(<GiftAdjustmentsSection snapshot={{...snapshot,giftAdjustments:{assets:rows,taxes:[]}}} members={[...members,{id:20,name:'受贈者B'} as FamilyMember]} printDetail/>);
   const printed=[...container.querySelectorAll('.gift-print-table tbody tr')];
-  expect(printed.map(row=>[row.children[0].textContent,row.children[1].textContent])).toEqual([['2025年','受贈者'],['2025年','受贈者B'],['2024年','受贈者']]);
-  expect(printed[0].children[3].textContent).toBe('300');
+  expect(printed.map(row=>[row.children[1].textContent,row.children[2].textContent])).toEqual([['2025年','受贈者'],['2025年','受贈者B'],['2024年','受贈者']]);
+  expect(printed[0].children[4].textContent).toBe('300');
 });
 
 

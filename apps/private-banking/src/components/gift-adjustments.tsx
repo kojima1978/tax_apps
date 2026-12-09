@@ -10,7 +10,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { useModalDialog } from "@/components/use-modal-dialog";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 type Save = (value: GiftAdjustments) => Promise<string | null>;
-type Props = { snapshot: Snapshot; members: FamilyMember[]; onSave?: Save; detailPage?: boolean; navigation?: ReactNode };
+type Props = { snapshot: Snapshot; members: FamilyMember[]; onSave?: Save; detailPage?: boolean; printDetail?: boolean; navigation?: ReactNode };
 const groupKey = (member: number, year: number, regime: string) => `${member}-${year}-${regime}`;
 const yearOf = (asset: GiftAsset) => Number(asset.giftDate.slice(0, 4));
 const period = (year: number, basis: number) => year === basis ? `当年（${year}年）` : year < basis ? `${basis - year}年前（${year}年）` : `${year}年`;
@@ -26,13 +26,22 @@ function groupData(data: GiftAdjustments) {
   return [...groups.values()];
 }
 
-function GiftPrintTable({ data, members }: { data: GiftAdjustments; members: FamilyMember[] }) {
+function GiftPrintTable({ data, members, standalone = false }: { data: GiftAdjustments; members: FamilyMember[]; standalone?: boolean }) {
   const memberOrder = new Map(members.map((member, index) => [member.id, index]));
   const names = new Map(members.map((member) => [member.id, member.name]));
   const groups = groupData(data).sort((a, b) => b.year - a.year || (memberOrder.get(a.member) ?? 999) - (memberOrder.get(b.member) ?? 999) || a.regime.localeCompare(b.regime));
-  return <div className="gift-print-table" aria-hidden="true"><table className="gift-record-table"><thead><tr><th>贈与年</th><th>受贈者</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th></tr></thead><tbody>{groups.map((group) => <tr key={group.key}><td>{group.year}年</td><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td></tr>)}</tbody><tfoot><tr><th scope="row" colSpan={3}>合計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td></tr></tfoot></table></div>;
+  return <section className="gift-print-table position-detail-print-section" aria-hidden={standalone ? undefined : true}>
+    <header><h3>生前贈与・贈与税</h3><span>{groups.length}件</span></header>
+    <table className="position-detail-print-table">
+      <caption className="sr-only">生前贈与・贈与税の明細</caption>
+      <colgroup>{[3,10,18,17,17,17,18].map((width,index)=><col key={index} style={{width:`${width}%`}} />)}</colgroup>
+      <thead><tr><th scope="col" className="number">No.</th><th scope="col">贈与年</th><th scope="col">受贈者</th><th scope="col">課税方式</th><th scope="col" className="number">贈与額合計（円）</th><th scope="col" className="number">加算対象額（円）</th><th scope="col" className="number">控除対象贈与税額（登録額・円）</th></tr></thead>
+      <tbody>{groups.map((group,index) => <tr key={group.key}><td className="number">{index+1}</td><td>{group.year}年</td><td>{names.get(group.member) ?? "受贈者を確認"}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum,row)=>sum+row.giftValueJpy,0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum,row)=>sum+row.additionJpy,0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td></tr>)}</tbody>
+      <tfoot className="position-detail-subtotal"><tr><th scope="row">小計</th><td /><td /><td /><td className="number">{yenNumber.format(data.assets.reduce((sum,row)=>sum+row.giftValueJpy,0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum,row)=>sum+row.additionJpy,0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum,row)=>sum+row.taxCreditJpy,0))}</td></tr></tfoot>
+    </table>
+  </section>;
 }
-export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, navigation }: Props) {
+export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, printDetail, navigation }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -56,18 +65,18 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
   }
   const editable = Boolean(onSave && detailPage);
   if (!onSave && !data.assets.length && !data.taxes.length) return null;
+  if (printDetail) return <GiftPrintTable data={data} members={members} standalone />;
   return <>
     {detailPage ? <section className="page-heading"><div><h1>資産・負債詳細</h1><p>生前贈与・贈与税を受贈者・贈与年ごとの合計で登録します。</p></div><div className="page-heading-actions"><button className="button primary" disabled={saving} onClick={() => setEditing("new")}><Plus />生前贈与・贈与税を追加</button><button className="button secondary" disabled={saving} onClick={() => setEditing("all")}><Table2 />まとめて入力</button></div></section> : null}
     {navigation}
     <section className="panel gift-adjustments-section" aria-label="生前贈与・贈与税">
-      <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。貸借対照表の資産・分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing("all")}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
+      <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。「税金あり」の貸借対照表に加算対象額を反映します。分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing("all")}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
       {groups.length ? <><ScrollRegion className="gift-table-scroll gift-screen-table" label="生前贈与・贈与税の明細"><table className="gift-record-table"><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th>{editable ? <><th className="gift-actions-column">並び順</th><th className="gift-actions-column">操作</th></> : null}</tr></thead><tbody>
         {groups.map((group, index) => <tr key={group.key}><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{period(group.year, snapshot.fiscalYear)}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td>{editable ? <><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を上へ移動`} disabled={saving || index === 0} onClick={() => moveRow(index,-1)}><ArrowUp /></button><button className="icon-button" aria-label={`${index+1}行目を下へ移動`} disabled={saving || index === groups.length-1} onClick={() => moveRow(index,1)}><ArrowDown /></button></div></td><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を編集`} disabled={saving} onClick={() => setEditing(group.key)}><Pencil /></button><button className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={saving} onClick={() => setDeleting(group.key)}><Trash2 /></button></div></td></> : null}</tr>)}
         </tbody><tfoot><tr><th scope="row" colSpan={3}>小計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td>{editable ? <td colSpan={2} /> : null}</tr></tfoot>
       </table></ScrollRegion><GiftPrintTable data={data} members={members} /></> : <p>贈与は未登録です。</p>}
       {deleting ? <div role="alert" className="gift-delete-confirm"><p>この受贈者・贈与年の贈与額と贈与税額を削除しますか？</p><button className="button secondary" disabled={saving} onClick={() => setDeleting(null)}>キャンセル</button><button className="button danger" disabled={saving} onClick={() => void saveRows(groups.filter(row => row.key !== deleting))}>削除する</button></div> : null}
       {error ? <p role="alert">{error}</p> : null}
-      <p className="position-list-note">人・贈与年・課税方式ごとの合計額です。加算対象額・控除対象贈与税額は確認済みの金額を手入力し、対象期間や金額の自動判定は行いません。保存後は相続税を再計算してください。</p>
     </section>
     {editing && onSave ? <GiftEditor mode={editing} snapshot={snapshot} members={members} data={data} onSave={onSave} onClose={() => setEditing(null)} /> : null}
   </>;
