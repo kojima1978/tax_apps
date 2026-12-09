@@ -70,7 +70,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       "中分類",
       "科目・名称",
       "所在地・金融機関等／参考情報",
-      "評価額・給付額／参考相続税額",
+      "評価額・給付額／参考相続税額（加算・控除前）",
     ]);
     const allocationNumberCell = within(allocationTable).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
     expect(allocationNumberCell.textContent).toBe("1");
@@ -137,7 +137,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       "中分類",
       "科目・名称",
       "所在地・金融機関等／参考情報",
-      "評価額・給付額／参考相続税額",
+      "評価額・給付額／参考相続税額（加算・控除前）",
     ]);
     const numberCell = within(list).getByRole("cell", { name: "一覧番号 1" }) as HTMLTableCellElement;
     expect(numberCell.textContent).toBe("1");
@@ -258,7 +258,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(acquisitionRow.textContent).toContain(yen.format(50));
     expect(acquisitionRow.textContent).toContain(yen.format(30));
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
-    expect(taxRow.textContent).toContain("相続税額（縦計）");
+    expect(taxRow.textContent).toContain("相続税額（加算・控除前・縦計）");
     expect(taxRow.textContent).toContain("表示明細の割り振り別合計");
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
       triangleYen(12), triangleYen(8), triangleYen(4), triangleYen(0),
@@ -279,7 +279,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     const totals = list.querySelector(".position-summary-totals") as HTMLElement;
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
-    expect(taxRow.textContent).toContain("相続税額（縦計）");
+    expect(taxRow.textContent).toContain("相続税額（加算・控除前・縦計）");
     expect(taxRow.textContent).toContain("相続税の計算後に表示");
     expect(taxRow.textContent).not.toContain(yen.format(12));
     expect(taxRow.textContent).not.toContain(yen.format(7));

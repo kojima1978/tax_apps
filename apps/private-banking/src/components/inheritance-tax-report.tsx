@@ -60,7 +60,6 @@ export function InheritanceTaxReport({
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
   const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
   const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
-  const surcharge = calculation.heirs.reduce((sum, heir) => sum + heir.surchargeAmountJpy, 0);
   // 受取人へ帰属させた課税対象のみなし相続財産。
   const deemedAttributed = calculation.heirs.reduce((sum, heir) => sum + heir.deemedTaxableJpy, 0);
   const actualAcquisitions = calculation.acquisitionAllocationMode === "ACTUAL";
@@ -101,9 +100,7 @@ export function InheritanceTaxReport({
           <MoneyRow label="相続税計算上の遺産額" value={calculation.estateValueJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="③ 基礎控除額" value={calculation.basicDeductionJpy} operator="−" />
           <MoneyRow label="課税遺産総額" value={calculation.taxableEstateJpy} operator="＝" emphasis="subtotal" />
-          <MoneyRow label="相続税の総額" value={calculation.totalTaxBeforeDeductionsJpy} rate={calculation.effectiveTaxRateBeforeDeductions} />
-          {surcharge > 0 ? <MoneyRow label="相続税額の2割加算" value={surcharge} operator="＋" /> : null}
-          <MoneyRow label="算出税額（概算）" value={calculation.totalTaxBeforeDeductionsJpy + surcharge} operator="＝" emphasis="total" />
+          <MoneyRow label="相続税の総額（加算・控除前）" value={calculation.totalTaxBeforeDeductionsJpy} rate={calculation.effectiveTaxRateBeforeDeductions} operator="＝" emphasis="total" />
         </div>
       </article>
 
@@ -129,6 +126,7 @@ export function InheritanceTaxReport({
     </div>
 
     <footer className="tax-calc-notes">
+      <p>表示税額に相続税額の2割加算および各種税額控除は含めていません。</p>
       <p>※ B/S登録額を基礎とした概算です。</p>
       <p>適用ルール基準日：{dateJaWithWareki(calculation.taxRuleAsOf)}／本資料は申告税額を確定するものではありません。</p>
     </footer>

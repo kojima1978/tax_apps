@@ -177,7 +177,7 @@ function PositionReferenceInfo({ position }: { position: Position }) {
 }
 
 function MoneyColumnHeading() {
-  return <><span className="position-summary-heading-main">評価額・給付額</span><span className="position-summary-heading-sub">／参考相続税額</span></>;
+  return <><span className="position-summary-heading-main">評価額・給付額</span><span className="position-summary-heading-sub">／参考相続税額（加算・控除前）</span></>;
 }
 
 function allocationSummaries(position: Position, familyMembers: FamilyMember[]) {
@@ -494,6 +494,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
       </tbody>)}
   </>;
   const noteSentences = [
+    "参考相続税額に相続税額の2割加算および各種税額控除は含めていません。",
     ...(allGifts.length ? ["生前贈与の参考行は取得・負担合計と参考相続税額の縦計に含めます。"] : []),
     allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。",
   ].flatMap(text => text.split("。").filter(Boolean).map(sentence => `${sentence}。`));
@@ -567,7 +568,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
           <td className="number position-summary-unallocated">{allocationTotals.unallocatedTotal === 0 ? "—" : triangleYen(allocationTotals.unallocatedTotal)}</td>
         </tr>
         <tr>
-          <th scope="row" colSpan={4}><span>参考相続税額（縦計）</span><small>{taxTotalNote}</small></th>
+          <th scope="row" colSpan={4}><span>参考相続税額（加算・控除前・縦計）</span><small>{taxTotalNote}</small></th>
           <td className="number position-summary-total-tax">{hasCalculatedTax ? triangleYen(taxTotals.total) : "—"}</td>
           {familyMembers.map((member) => <td key={member.id} className="number position-summary-total-tax">{hasCalculatedTax ? triangleYen(taxTotals.byMember.get(member.id) ?? 0) : "—"}</td>)}
           <td className="number position-summary-unallocated">{hasCalculatedTax ? triangleYen(taxTotals.unallocatedTotal) : "—"}</td>
