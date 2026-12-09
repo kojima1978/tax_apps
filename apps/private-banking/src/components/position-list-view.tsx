@@ -488,6 +488,10 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
         </tr>
       </tbody>)}
   </>;
+  const noteSentences = [
+    ...(allGifts.length ? ["生前贈与の参考行は取得・負担合計に含めず、参考相続税額の縦計には含めます。受贈者は「資産・負債詳細」の贈与登録で指定します。"] : []),
+    allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "一覧では生命保険は死亡保険金、退職金は死亡退職金、それ以外は現在B/Sの評価額を表示します。生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。相続税計算では生命保険・退職金の非課税額控除後の課税対象額を使用します。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。",
+  ].flatMap(text => text.split("。").filter(Boolean).map(sentence => `${sentence}。`));
   return <>
     <h2 className="position-list-print-title">財産目録・分割案</h2>
     <section className="page-heading"><div><h1>財産目録・分割案</h1><p>{allocationMode ? "一覧の相続人列へ取得額・負担額を直接入力できます。" : "相続人・未割当の列から、取得額・負担額の割り振りを編集できます。"}</p></div><div className="page-heading-actions"><button className="button secondary allocation-mode-button" onClick={() => setAllocationMode((current) => !current)} disabled={saving}>{allocationMode ? <List /> : <UsersRound />}{allocationMode ? "編集を終了" : "割り振りを編集"}</button></div></section>
@@ -566,8 +570,9 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
       </tfoot>
     </table></ScrollRegion>{rows.length === 0 && giftRows.length === 0 ? <div className="position-detail-empty"><strong>{snapshot.positions.length ? "条件に一致する明細がありません" : "まだ明細が登録されていません"}</strong>{snapshot.positions.length ? <button className="button secondary" onClick={() => { const next = new URLSearchParams(params.toString()); ["q", "listSection", "listCategory", "carryover"].forEach((k) => next.delete(k)); router.replace(`${pathname}?${next}`, { scroll: false }); }}>絞り込みを解除</button> : <p>「資産・負債詳細」で明細を登録してください。</p>}</div> : null}</div>
     </section>
-    {snapshot.inheritanceTaxCalculation && snapshot.inheritanceTaxCalculation.totalTaxBeforeDeductionsJpy > 0 && allGifts.some(row => row.additionJpy > 0 && row.taxJpy === null) ? <p className="position-list-note" role="status">贈与記録が計算時と異なるため、相続税を再計算してください。</p> : null}
-    {allGifts.length ? <p className="position-list-note">生前贈与の参考行は取得・負担合計に含めず、参考相続税額の縦計には含めます。受贈者は「資産・負債詳細」の贈与登録で指定します。</p> : null}
-    <p className="position-list-note">{allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "一覧では生命保険は死亡保険金、退職金は死亡退職金、それ以外は現在B/Sの評価額を表示します。生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。相続税計算では生命保険・退職金の非課税額控除後の課税対象額を使用します。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。"}</p>
+    <div className="position-list-note position-list-notes" role="note" aria-label="財産目録・分割案の注記">
+      {snapshot.inheritanceTaxCalculation && snapshot.inheritanceTaxCalculation.totalTaxBeforeDeductionsJpy > 0 && allGifts.some(row => row.additionJpy > 0 && row.taxJpy === null) ? <span className="position-list-note-sentence" role="status">贈与記録が計算時と異なるため、相続税を再計算してください。</span> : null}
+      {noteSentences.map((sentence,index) => <span key={index} className="position-list-note-sentence">{sentence}</span>)}
+    </div>
   </>;
 }

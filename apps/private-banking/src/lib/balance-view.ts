@@ -240,14 +240,14 @@ export function buildBalanceView({ scenario, summary, successionAssets, loanBrea
     { key: "realEstate", label: "不動産", value: displayedAssets.realEstate, tone: "real-estate-account", items: subtotals.realEstate },
     { key: "business", label: "事業関連資産", value: displayedAssets.business, tone: "business-account", items: subtotals.business },
     { key: "otherAssets", label: "その他資産", value: displayedAssets.otherAssets, tone: "other-account" },
-    { key: "giftAddition", label: "生前贈与加算額（贈与済み）", value: giftAdditionJpy, tone: "gift-account", items: subtotals.gifts, caption: "登録済みの加算対象額・分割対象外" },
+    { key: "giftAddition", label: "生前贈与加算額", value: giftAdditionJpy, tone: "gift-account", items: subtotals.gifts },
   ].filter(nonZeroAccount);
   const fundingAccounts: BsAccount[] = [
     { key: "taxes", label: "税金", value: displayedTaxes, tone: "tax-account", items: subtotals.taxes },
     { key: "loans", label: "借入金", value: loanBreakdown.borrowings, tone: "liability-account", items: subtotals.loans },
     { key: "otherLiabilities", label: "その他負債", value: loanBreakdown.otherLiabilities, tone: "liability-account", items: subtotals.otherLiabilities },
     { key: "successionCosts", label: "承継関連費用", value: displayedSuccessionCosts, tone: "forecast-account", caption: "承継時の諸費用", captionClassName: "bs-subcategories" },
-    { key: "netWorth", label: giftAdditionJpy > 0 ? "純資産（贈与加算後）" : "純資産", value: displayedNetWorth, tone: "net-assets", caption: taxIncluded ? "資産 − 負債 − 税金等" : "資産 − 負債" },
+    { key: "netWorth", label: "純資産", value: displayedNetWorth, tone: "net-assets", caption: taxIncluded ? `${giftAdditionJpy > 0 ? "資産 ＋ 生前贈与" : "資産"} − 負債 − 税金等` : "資産 − 負債" },
   ].filter(nonZeroAccount);
   return { giftTaxAdjustments, giftAdditionJpy, heldAssetTotal, taxIncluded, assetAccounts, fundingAccounts, displayedAssets, displayedAssetTotal, displayedTaxes, displayedSuccessionCosts, forecastAdjustments, displayedNetWorth, fundingAreaTotal, subtotals };
 }

@@ -2831,3 +2831,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   /* 保険・退職金・贈与をすべて載せても、納付税額と末尾の注記を切り落とさない。 */
   .tax-calc-money-list:has(.tax-calc-money-row:nth-child(25)) .tax-calc-money-row { min-height: 4.3mm; padding-block: .35mm; line-height: 1.3; }
 }
+
+.position-list-notes { margin: 12px 0 0; }
+.position-list-note-sentence { display: block; }
+@media print { .position-list-notes { margin-top: 3mm; break-inside: avoid; page-break-inside: avoid; } }

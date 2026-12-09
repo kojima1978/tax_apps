@@ -267,5 +267,5 @@ it("税金ありだけに贈与加算区画を含め、登録贈与額・税額�
   expect(totals(positions).assets).toBe(10_000_000);
   expect(after.displayedNetWorth).toBe(15_900_000);
   expect(after.displayedTaxes).toBe(100_000);
-  expect(after.fundingAccounts.find(account=>account.key === "netWorth")?.label).toBe("純資産（贈与加算後）");
+  expect(after.fundingAccounts.find(account=>account.key === "netWorth")?.label).toBe("純資産");
 });

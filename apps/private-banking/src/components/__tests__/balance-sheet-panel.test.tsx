@@ -235,9 +235,10 @@ it("贈与加算は資産側の独立区画になり、合計・純資産に贈�
   const view=buildBalanceView({scenario:'with-tax',summary,successionAssets,loanBreakdown:loanBreakdownTotals(positions),estimatedInheritanceTax:12_000_000,otherTaxes:3_000_000,successionCosts:5_000_000,giftAdjustments});
   renderPanel('with-tax',{view});
   const gift=document.querySelector('.asset-side [data-bs-key="giftAddition"]')!;
-  expect(gift.textContent).toContain('生前贈与加算額（贈与済み）');expect(gift.textContent).toContain('400万円');
+  expect(gift.textContent).toContain('生前贈与加算額');expect(gift.textContent).toContain('400万円');
   expect(document.querySelector('.asset-side footer')?.textContent).toBe('資産合計（贈与加算含む）1億5,400万円');
-  expect(document.querySelector('[data-bs-key="netWorth"]')?.textContent).toContain('純資産（贈与加算後）');
+  expect(document.querySelector('[data-bs-key="netWorth"]')?.textContent).toContain('純資産');
+  expect(document.querySelector('[data-bs-key="netWorth"]')?.textContent).toContain('資産 ＋ 生前贈与 − 負債 − 税金等');
   expect(document.querySelector('.gift-bs-note')).toBeNull();
   expect(gift.textContent).toContain('暦年課税の加算分');
   expect(gift.textContent).toContain('相続時精算課税の加算分');
