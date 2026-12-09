@@ -170,8 +170,8 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(group).getByText(yen.format(12))).toBeTruthy();
     expect(within(group).queryByText(/税負担目安/)).toBeNull();
     expect(within(group).queryByText("割当済み")).toBeNull();
-    expect(screen.getByText(/一覧では生命保険は死亡保険金、退職金は死亡退職金/)).toBeTruthy();
-    expect(screen.getByText(/非課税額控除後の課税対象額を使用します/)).toBeTruthy();
+    expect(screen.queryByText(/一覧では生命保険は死亡保険金、退職金は死亡退職金/)).toBeNull();
+    expect(screen.queryByText(/非課税額控除後の課税対象額を使用します/)).toBeNull();
     expect(screen.getByText(/生命保険契約に関する権利は解約返戻金相当額で評価します/)).toBeTruthy();
   });
 
@@ -444,7 +444,7 @@ it("科目ごとの小計と所属する中分類を画面・印刷に表示す�
 });
 
 
-it("贈与の参考行は受贈者固定で編集不可とし、取得合計から除き参考税額の縦計に含める", () => {
+it("贈与の参考行は受贈者固定で編集不可とし、取得合計と参考税額の縦計に含める", () => {
   const deposit=position(1,{valueJpy:100,originalAmount:100});
   const gifts={assets:[{id:'00000000-0000-4000-8000-000000000001',name:'贈与',giftDate:'2025-01-01',familyMemberId:familyMembers[0].id,regime:'CALENDAR' as const,giftValueJpy:200,additionJpy:200,note:''}],taxes:[]};
   const current={...snapshot,positions:[deposit],giftAdjustments:gifts,estimatedInheritanceTax:90,inheritanceTaxCalculation:null};
@@ -455,7 +455,8 @@ it("贈与の参考行は受贈者固定で編集不可とし、取得合計か�
   expect(gift.textContent).toContain('分割対象外・受贈者固定');expect(gift.querySelector('button')).toBeNull();
   expect(gift.textContent).toContain('2025年贈与課税の加算分');expect(gift.textContent).toContain('贈与税');expect(gift.textContent).toContain('未登録');expect(gift.textContent).not.toContain('贈与済み');
   expect(gift.querySelector('.position-summary-tax-amount')?.textContent).toBe(triangleYen(60));
-  expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYen(100));
+  expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYen(300));
+  expect(table.querySelectorAll('.position-summary-total-amount')[1].textContent).toBe(triangleYen(200));
   expect(table.querySelector('.position-summary-total-tax')?.textContent).toBe(triangleYen(90));
   const giftPerson=gift.querySelectorAll('.position-summary-person-tax')[0];expect(giftPerson.textContent).toBe(triangleYen(60));
 });

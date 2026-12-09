@@ -229,7 +229,7 @@ function allocationTaxSummaries(burden: number | null, basis: number, allocation
   return { byMember, unallocatedTax };
 }
 
-function listAllocationTotals(positions: Snapshot["positions"], familyMembers: FamilyMember[]) {
+function listAllocationTotals(positions: Snapshot["positions"], familyMembers: FamilyMember[], gifts: GiftTaxReference[] = []) {
   const byMember = new Map(familyMembers.map((member) => [member.id, 0]));
   let netTotal = 0;
   let unallocatedTotal = 0;
@@ -245,6 +245,11 @@ function listAllocationTotals(positions: Snapshot["positions"], familyMembers: F
     for (const member of familyMembers) {
       byMember.set(member.id, (byMember.get(member.id) ?? 0) + sign * (allocations.get(member.id)?.amountJpy ?? 0));
     }
+  }
+  for (const gift of gifts) {
+    netTotal += gift.additionJpy;
+    if (byMember.has(gift.familyMemberId)) byMember.set(gift.familyMemberId, byMember.get(gift.familyMemberId)! + gift.additionJpy);
+    else unallocatedTotal += gift.additionJpy;
   }
   return { byMember, netTotal, unallocatedTotal };
 }
@@ -457,7 +462,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
   const allGifts = useMemo(() => buildGiftTaxReferenceRows(snapshot, legalHeirNames(familyMembers), familyMembers), [snapshot, familyMembers]);
   const giftRows = useMemo(() => allGifts.filter(row => !carryoverOnly && (section === "all" || section === "GIFT") && (category === "all" || category === `gift-${row.regime.toLowerCase()}`) && matchesSearchTerms(["生前贈与", giftRegimes[row.regime], "分割対象外", familyMembers.find(member=>member.id===row.familyMemberId)?.name ?? "", String(row.year)], searchTerms(query))), [allGifts, carryoverOnly, section, category, query, familyMembers]);
   const categories = [...new Set(snapshot.positions.map((p) => p.category))];
-  const allocationTotals = useMemo(() => listAllocationTotals(snapshot.positions, familyMembers), [snapshot.positions, familyMembers]);
+  const allocationTotals = useMemo(() => listAllocationTotals(snapshot.positions, familyMembers, allGifts), [snapshot.positions, familyMembers, allGifts]);
   const taxTotals = useMemo(() => listTaxTotals(rows, familyMembers, taxBurden, giftRows), [rows, familyMembers, taxBurden, giftRows]);
   const hasCalculatedTax = taxTotals.calculatedCount > 0;
   const taxTotalNote = !hasCalculatedTax ? "相続税の計算後に表示"
@@ -489,8 +494,8 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
       </tbody>)}
   </>;
   const noteSentences = [
-    ...(allGifts.length ? ["生前贈与の参考行は取得・負担合計に含めず、参考相続税額の縦計には含めます。受贈者は「資産・負債詳細」の贈与登録で指定します。"] : []),
-    allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "一覧では生命保険は死亡保険金、退職金は死亡退職金、それ以外は現在B/Sの評価額を表示します。生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。相続税計算では生命保険・退職金の非課税額控除後の課税対象額を使用します。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。",
+    ...(allGifts.length ? ["生前贈与の参考行は取得・負担合計と参考相続税額の縦計に含めます。"] : []),
+    allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。",
   ].flatMap(text => text.split("。").filter(Boolean).map(sentence => `${sentence}。`));
   return <>
     <h2 className="position-list-print-title">財産目録・分割案</h2>
@@ -556,7 +561,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
       {giftInsertionIndex < 0 ? giftReferenceRows : null}
       <tfoot className="position-summary-totals">
         <tr>
-          <th scope="row" colSpan={4}><span>取得・負担合計</span><small>全明細・贈与参考行を除く</small></th>
+          <th scope="row" colSpan={4}><span>取得・負担合計</span><small>{allGifts.length ? "全明細・生前贈与加算を含む" : "全明細"}</small></th>
           <td className="number position-summary-total-amount">{triangleYen(allocationTotals.netTotal)}</td>
           {familyMembers.map((member) => <td key={member.id} className="number position-summary-total-amount">{triangleYen(allocationTotals.byMember.get(member.id) ?? 0)}</td>)}
           <td className="number position-summary-unallocated">{allocationTotals.unallocatedTotal === 0 ? "—" : triangleYen(allocationTotals.unallocatedTotal)}</td>
