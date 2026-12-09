@@ -102,22 +102,29 @@ describe("BalanceSheetPanel", () => {
     expect(document.querySelectorAll(".bs-detail-table")).toHaveLength(2);
   });
 
-  it("金融資産の面積を維持し、税金相当額と差額を図形内に表示する", () => {
+  it("金融資産の内訳と面積を保ち、税金の線と右側の納税後表示を対応させる", () => {
     renderPanel("with-tax");
-    const financial = document.querySelector('.bs-financial-comparison') as HTMLElement;
+    const financial = document.querySelector('.asset-side [data-bs-key="financial"]') as HTMLElement;
     expect(financial.style.height).toBe("60%");
     expect(financial.textContent).toContain("9,000万円");
-    expect(financial.querySelector('.bs-financial-tax-part')?.textContent).toContain("1,500万円");
-    expect(financial.querySelector('.bs-financial-remaining-part')?.textContent).toContain("7,500万円");
-    expect(document.querySelector('.bs-detail-comparison-row')?.textContent).toContain("7,500万円");
+    expect(financial.querySelector('.bs-subtotals')?.textContent).toContain("生命保険（死亡保険金）");
+    expect(financial.querySelector('.bs-financial-tax-line')).toBeTruthy();
+    const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
+    expect(guide.style.top).toBe("10%");
+    expect(guide.style.height).toBe("50%");
+    expect(guide.textContent).toContain("納税後7,500万円");
+    expect(guide.querySelector('svg')).toBeTruthy();
+    expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
   });
 
   it("税金が金融資産を上回る場合は不足額を表示し、負の面積を作らない", () => {
     renderPanel("with-tax", {}, { estimatedInheritanceTax: 100_000_000 });
-    const financial = document.querySelector('.bs-financial-comparison') as HTMLElement;
-    expect(financial.querySelector('.bs-financial-shortfall')?.textContent).toContain("1,300万円");
-    expect(financial.querySelector('.bs-financial-remaining-part')).toBeNull();
-    expect(document.querySelector('.bs-detail-comparison-row')?.textContent).toContain("△1,300万円");
+    const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
+    expect(guide.textContent).toContain("不足額1,300万円");
+    expect(guide.style.height).toBe("0%");
+    expect(guide.querySelector('svg')).toBeNull();
+    expect(document.querySelector('.bs-financial-tax-line')).toBeNull();
+    expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
   });
   it("死亡給付金が未入力の明細があるときだけ、税金ありB/Sで注意書きを出す", () => {
     renderPanel("with-tax", { deemedBenefitMissingCount: 2 });

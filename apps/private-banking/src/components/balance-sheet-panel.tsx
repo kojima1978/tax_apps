@@ -29,26 +29,14 @@ function BsSubtotals({ items, total }: { items: ReadonlyArray<{ label: string; v
   return <dl className="bs-subtotals">{items.map((item) => <div key={item.label}><dt>{item.label}</dt><dd><BsAmount value={item.value} total={total} /></dd></div>)}</dl>;
 }
 
-function FinancialTaxBlock({ financial, taxes, total }: { financial: number; taxes: number; total: number }) {
-  const remaining = financial - taxes;
-  return <div className="bs-account financial-account bs-financial-comparison" data-bs-key="financial" style={{ height: areaHeight(financial, total) }}>
-    <div className="bs-financial-comparison-title"><span>金融資産・保険資産</span><strong><BsAmount value={financial} total={total} /></strong></div>
-    <div className="bs-financial-comparison-parts">
-      {remaining >= 0 ? <>
-        {taxes > 0 ? <div className="bs-financial-tax-part" style={{ height: areaHeight(taxes, financial) }}><span>税金相当額</span><strong>{compactYen(taxes)}</strong></div> : null}
-        <div className="bs-financial-remaining-part" style={{ height: areaHeight(remaining, financial) }}><span>税金との差額</span><strong>{compactYen(remaining)}</strong></div>
-      </> : <div className="bs-financial-shortfall"><span>税金に対する不足額</span><strong>{compactYen(-remaining)}</strong></div>}
-    </div>
-  </div>;
-}
-
-function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, hover }: {
+function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, hover, taxLineRatio }: {
   account: BsAccount;
   areaTotal: number;
   amountTotal: number;
   hasCallout: boolean;
   active: boolean;
   hover: CalloutHover;
+  taxLineRatio?: number;
 }) {
   const className = ["bs-account", account.tone, account.items ? "grouped-account" : "", accountDensity(account.value, areaTotal), active ? "is-callout-active" : ""].filter(Boolean).join(" ");
   return <div className={className} data-bs-key={account.key} data-print-detail={hasCallout ? "true" : undefined} style={{ height: areaHeight(account.value, areaTotal) }} {...(hasCallout ? hover(account.key) : {})}>
@@ -61,6 +49,15 @@ function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, h
         <div><span>{account.label}</span>{account.caption ? <small className={account.captionClassName}>{account.caption}</small> : null}</div>
         <strong><BsAmount value={account.value} total={amountTotal} /></strong>
       </>}
+    {taxLineRatio !== undefined ? <span className="bs-financial-tax-line" style={{ top: `${taxLineRatio * 100}%` }} aria-hidden="true" /> : null}
+  </div>;
+}
+
+function FinancialTaxGuide({ financial, taxes, total }: { financial: number; taxes: number; total: number }) {
+  const remaining = financial - taxes;
+  return <div className={`bs-financial-tax-guide${remaining < 0 ? " is-shortfall" : ""}`} role="note" aria-label="金融資産・保険資産と税金の差額" style={{ top: areaHeight(Math.min(financial, taxes), total), height: remaining > 0 ? areaHeight(remaining, total) : "0%" }}>
+    {remaining > 0 ? <svg className="bs-financial-tax-brace" viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1 C17 1 4 46 18 50 C4 54 17 99 1 99" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg> : null}
+    <span className="bs-financial-tax-label"><span>{remaining < 0 ? "不足額" : "納税後"}</span><strong>{compactYen(Math.abs(remaining))}</strong></span>
   </div>;
 }
 
@@ -91,7 +88,8 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       {sides.map((entry) => <section key={entry.side} className={`classified-bs-side ${entry.side}-side`} aria-labelledby={entry.headingId}>
         <h4 id={entry.headingId}><span>{entry.heading}</span></h4>
         <div className="bs-account-area">
-          {entry.accounts.map((account) => taxIncluded && account.key === "financial" ? <FinancialTaxBlock key={account.key} financial={account.value} taxes={view.displayedTaxes} total={displayedAssetTotal} /> : <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} active={account.key === activeKey} hover={hover} />)}
+          {entry.accounts.map((account) => <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} active={account.key === activeKey} hover={hover} taxLineRatio={taxIncluded && account.key === "financial" && account.value > 0 && view.displayedTaxes <= account.value ? view.displayedTaxes / account.value : undefined} />)}
+          {taxIncluded && entry.side === "asset" ? <FinancialTaxGuide financial={view.displayedAssets.financial} taxes={view.displayedTaxes} total={displayedAssetTotal} /> : null}
           {entry.callouts.map((callout) => <span key={callout.key} data-callout-key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%` }} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.no)}</span>)}
         </div>
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
@@ -104,7 +102,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
         <div className="bs-detail-columns">{sides.map(entry => <table key={entry.side} className="bs-detail-table"><caption>{entry.heading}</caption><thead><tr><th>科目・内訳</th><th className="number">金額</th><th className="number">構成比</th></tr></thead><tbody>{entry.accounts.map(account => {
           const mark = callouts.find(callout => callout.key === account.key);
           return <Fragment key={account.key}><tr className={`bs-detail-account-row ${account.tone}`} data-detail-key={account.key} {...hover(account.key)}><th scope="row">{mark ? <span className="bs-detail-marker">{calloutMark(mark.no)}</span> : null}{account.label}{account.caption ? <small>{account.caption}</small> : null}</th><td className="number">{compactYen(account.value)}</td><td className="number">{percentOf(account.value, displayedAssetTotal)}%</td></tr>{account.items?.map(item => <tr key={item.label} className="bs-detail-item-row"><th scope="row">{item.label}</th><td className="number">{compactYen(item.value)}</td><td className="number">{percentOf(item.value, displayedAssetTotal)}%</td></tr>)}</Fragment>;
-        })}{taxIncluded && entry.side === "asset" ? <tr className="bs-detail-comparison-row"><th scope="row">金融資産・保険資産 − 税金</th><td className="number">{compactYen(view.displayedAssets.financial - view.displayedTaxes)}</td><td>参考</td></tr> : null}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
+        })}</tbody><tfoot><tr><th scope="row">{entry.footerLabel}（再掲）</th><td className="number" colSpan={2}>{compactYen(entry.footerValue)}</td></tr></tfoot></table>)}</div>
     </section>
   </article>;
 }

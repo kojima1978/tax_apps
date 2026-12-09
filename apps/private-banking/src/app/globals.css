@@ -2749,17 +2749,15 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .benefit-recipient-lines > span { display: block; }
 
 .bs-account[data-print-detail="true"] .bs-subtotals { display: none; }
-.bs-account.bs-financial-comparison { padding: 0; position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
-.bs-financial-comparison-title { position: absolute; inset: 0 0 auto; z-index: 1; padding: 4px 9px; display: flex; justify-content: space-between; gap: 8px; }
-.bs-financial-comparison-title > span { font-size: var(--font-note); font-weight: 700; }
-.bs-financial-comparison-title strong { display: flex; align-items: baseline; gap: 6px; font-size: var(--font-body); }
-.bs-financial-comparison-parts { height: 100%; min-height: 0; }
-.bs-financial-comparison-parts > div { min-height: 0; box-sizing: border-box; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 12px; font-size: var(--font-note); }
-.bs-financial-tax-part { border-bottom: 1px dashed #7b899d; background: #f4f5f7; }
-.bs-financial-tax-part > * { transform: translateY(10px); }
-.bs-financial-remaining-part strong, .bs-financial-shortfall strong { font-size: 18px; }
-.bs-financial-shortfall { height: 100%; }
-.bs-detail-comparison-row > * { border-top: 1px dashed #7b899d; font-weight: 700; }
+.classified-bs { --bs-column-gap: 14px; }
+.classified-bs-side { overflow: visible; }
+.financial-account { position: relative; }
+.bs-financial-tax-line { position: absolute; left: 0; right: 0; border-top: 1px dashed #7b899d; pointer-events: none; }
+.bs-financial-tax-guide { position: absolute; left: calc(100% + var(--bs-column-gap) / 2); z-index: 2; width: calc(100% - 20px); pointer-events: none; }
+.bs-financial-tax-brace { position: absolute; inset: 0 auto 0 -3px; width: 14px; height: 100%; color: #b91c1c; overflow: visible; }
+.bs-financial-tax-label { position: absolute; left: 18px; top: 50%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; padding: 3px 6px; background: #fff; color: var(--navy-950); font-size: 14px; }
+.bs-financial-tax-label strong { font-size: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bs-financial-tax-guide.is-shortfall .bs-financial-tax-label { transform: none; }
 @media screen {
   .bs-page-number { margin-left: auto; padding-left: 12px; color: var(--slate-600); font-size: var(--font-note); white-space: nowrap; }
   .classified-bs { height: 600px; }
@@ -2789,13 +2787,17 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 }
 @media screen and (max-width: 640px) {
   .classified-bs { height: auto; }
+  .bs-financial-tax-guide { left: auto; right: 0; width: auto; }
+  .bs-financial-tax-brace { display: none; }
+  .bs-financial-tax-label { left: auto; right: 8px; width: max-content; font-size: 12px; }
+  .bs-financial-tax-label strong { font-size: 16px; }
 }
 @media print {
-  .bs-financial-comparison-title > span { font-size: 10px; }
-  .bs-financial-comparison-title strong { font-size: 11px; }
-  .bs-financial-comparison-parts > div { gap: 8px; font-size: 10px; }
-  .bs-financial-remaining-part strong, .bs-financial-shortfall strong { font-size: 15px; }
+  .classified-bs { --bs-column-gap: 9px; }
+  .bs-financial-tax-label { gap: 6px; font-size: 12px; }
+  .bs-financial-tax-label strong { font-size: 16px; }
 }
+
 
 @media print { body:has(#print-section-balance:not(.print-excluded-document)) .topbar { display: none !important; } }
 
