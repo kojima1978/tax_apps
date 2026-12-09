@@ -466,6 +466,28 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
     setAllocationFocusTarget({ positionId, familyMemberId });
     setAllocationMode(true);
   }
+  const giftInsertionIndex = rows.findIndex(position => positionSection(position) !== "ASSET");
+  const giftReferenceRows = <>
+      {giftRows.length ? <tbody className="position-summary-section-heading" data-section="GIFT"><tr><th colSpan={familyMembers.length+6} scope="rowgroup">生前贈与（分割対象外・受贈者固定）</th></tr></tbody> : null}
+      {giftRows.map(gift => <tbody key={gift.key} className="position-summary-group position-summary-gift-reference" data-gift-key={gift.key}>
+        <tr className="position-summary-primary-row">
+          <td rowSpan={2} className="number position-summary-sticky-number">—</td>
+          <td rowSpan={2} className="center position-summary-sticky-section">生前贈与</td>
+          <th scope="rowgroup" className="position-summary-sticky-subject">{giftRegimes[gift.regime]}の加算分</th>
+          <td className="position-summary-info">受贈者：{familyMembers.find(member=>member.id===gift.familyMemberId)?.name ?? "受贈者を確認"}</td>
+          <td className="number position-summary-sticky-money position-summary-value-amount" aria-label="贈与加算対象額">{yen.format(gift.additionJpy)}</td>
+          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-amount">{member.id===gift.familyMemberId ? <span>贈与済み<br />{yen.format(gift.additionJpy)}</span> : "—"}</td>)}
+          <td className="number position-summary-unallocated">—</td>
+        </tr>
+        <tr className="position-summary-secondary-row">
+          <td className="position-summary-sticky-subject">分割対象外・受贈者固定</td>
+          <td>対象年：{gift.years.map(year=>`${year}年`).join("・")}</td>
+          <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label="贈与分の参考相続税額">{gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy)}</td>
+          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-tax">{member.id===gift.familyMemberId ? gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy) : "—"}</td>)}
+          <td className="number position-summary-unallocated">{!familyMembers.some(member=>member.id===gift.familyMemberId) && gift.taxJpy !== null ? triangleYen(gift.taxJpy) : "—"}</td>
+        </tr>
+      </tbody>)}
+  </>;
   return <>
     <h2 className="position-list-print-title">財産目録・分割案</h2>
     <section className="page-heading"><div><h1>財産目録・分割案</h1><p>{allocationMode ? "一覧の相続人列へ取得額・負担額を直接入力できます。" : "相続人・未割当の列から、取得額・負担額の割り振りを編集できます。"}</p></div><div className="page-heading-actions"><button className="button secondary allocation-mode-button" onClick={() => setAllocationMode((current) => !current)} disabled={saving}>{allocationMode ? <List /> : <UsersRound />}{allocationMode ? "編集を終了" : "割り振りを編集"}</button></div></section>
@@ -490,7 +512,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
         const unallocated = Math.max(0, comparisonTotal - allocatedTotal);
         const allocatedTaxes = allocationTaxSummaries(burden, comparisonTotal, allocations);
         const allocationReadOnly = ["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(p.category);
-        return <Fragment key={p.id}><PositionSectionHeading rows={rows} index={index} familyCount={familyMembers.length} /><tbody className="position-summary-group">
+        return <Fragment key={p.id}>{index === giftInsertionIndex ? giftReferenceRows : null}<PositionSectionHeading rows={rows} index={index} familyCount={familyMembers.length} /><tbody className="position-summary-group">
           <tr className="position-summary-primary-row">
             <td rowSpan={2} data-label="No." className={`number position-summary-sticky-number ${allocationReadOnly ? "" : "position-summary-allocation-target"}`} aria-label={`一覧番号 ${index + 1}`}>{allocationReadOnly
               ? <span className="position-summary-cell-link">{index + 1}</span>
@@ -527,25 +549,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
           </tr>
         </tbody></Fragment>;
       })}
-      {giftRows.length ? <tbody className="position-summary-section-heading" data-section="GIFT"><tr><th colSpan={familyMembers.length+6} scope="rowgroup">生前贈与（分割対象外・受贈者固定）</th></tr></tbody> : null}
-      {giftRows.map(gift => <tbody key={gift.key} className="position-summary-group position-summary-gift-reference" data-gift-key={gift.key}>
-        <tr className="position-summary-primary-row">
-          <td rowSpan={2} className="number position-summary-sticky-number">—</td>
-          <td rowSpan={2} className="center position-summary-sticky-section">生前贈与</td>
-          <th scope="rowgroup" className="position-summary-sticky-subject">{giftRegimes[gift.regime]}の加算分</th>
-          <td className="position-summary-info">受贈者：{familyMembers.find(member=>member.id===gift.familyMemberId)?.name ?? "受贈者を確認"}</td>
-          <td className="number position-summary-sticky-money position-summary-value-amount" aria-label="贈与加算対象額">{yen.format(gift.additionJpy)}</td>
-          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-amount">{member.id===gift.familyMemberId ? <span>贈与済み<br />{yen.format(gift.additionJpy)}</span> : "—"}</td>)}
-          <td className="number position-summary-unallocated">—</td>
-        </tr>
-        <tr className="position-summary-secondary-row">
-          <td className="position-summary-sticky-subject">分割対象外・受贈者固定</td>
-          <td>対象年：{gift.years.map(year=>`${year}年`).join("・")}</td>
-          <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label="贈与分の参考相続税額">{gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy)}</td>
-          {familyMembers.map(member=><td key={member.id} className="number position-summary-person-tax">{member.id===gift.familyMemberId ? gift.taxJpy === null ? "—" : triangleYen(gift.taxJpy) : "—"}</td>)}
-          <td className="number position-summary-unallocated">{!familyMembers.some(member=>member.id===gift.familyMemberId) && gift.taxJpy !== null ? triangleYen(gift.taxJpy) : "—"}</td>
-        </tr>
-      </tbody>)}
+      {giftInsertionIndex < 0 ? giftReferenceRows : null}
       <tfoot className="position-summary-totals">
         <tr>
           <th scope="row" colSpan={4}><span>取得・負担合計</span><small>全明細・贈与参考行を除く</small></th>
