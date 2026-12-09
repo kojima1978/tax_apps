@@ -56,7 +56,7 @@ function BsAccountBlock({ account, areaTotal, amountTotal, hasCallout, active, h
 function FinancialTaxGuide({ financial, taxes, total }: { financial: number; taxes: number; total: number }) {
   const remaining = financial - taxes;
   return <div className={`bs-financial-tax-guide${remaining < 0 ? " is-shortfall" : ""}`} role="note" aria-label="金融資産・保険資産と税金の差額" style={{ top: areaHeight(Math.min(financial, taxes), total), height: remaining > 0 ? areaHeight(remaining, total) : "0%" }}>
-    {remaining > 0 ? <svg className="bs-financial-tax-brace" viewBox="0 0 20 100" preserveAspectRatio="none" aria-hidden="true"><path d="M1 1 C17 1 4 46 18 50 C4 54 17 99 1 99" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg> : null}
+    {remaining > 0 ? <span className="bs-financial-tax-bar" aria-hidden="true" /> : null}
     <span className="bs-financial-tax-label"><span>{remaining < 0 ? "不足額" : "納税後"}</span><strong>{compactYen(Math.abs(remaining))}</strong></span>
   </div>;
 }

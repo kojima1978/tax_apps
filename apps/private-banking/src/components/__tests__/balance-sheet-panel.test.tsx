@@ -113,7 +113,8 @@ describe("BalanceSheetPanel", () => {
     expect(guide.style.top).toBe("10%");
     expect(guide.style.height).toBe("50%");
     expect(guide.textContent).toContain("納税後7,500万円");
-    expect(guide.querySelector('svg')).toBeTruthy();
+    expect(guide.querySelector('.bs-financial-tax-bar')).toBeTruthy();
+    expect(guide.querySelector('svg')).toBeNull();
     expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
   });
 
@@ -122,7 +123,7 @@ describe("BalanceSheetPanel", () => {
     const guide = document.querySelector('.bs-financial-tax-guide') as HTMLElement;
     expect(guide.textContent).toContain("不足額1,300万円");
     expect(guide.style.height).toBe("0%");
-    expect(guide.querySelector('svg')).toBeNull();
+    expect(guide.querySelector('.bs-financial-tax-bar')).toBeNull();
     expect(document.querySelector('.bs-financial-tax-line')).toBeNull();
     expect(document.querySelector('.bs-detail-comparison-row')).toBeNull();
   });
