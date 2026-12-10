@@ -58,6 +58,9 @@ export function InheritanceTaxReport({
     || currentTotals.liabilities !== calculation.source.deductibleLiabilitiesJpy;
   const isStale = familyChanged || balanceChanged || (calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== JSON.stringify(giftAdjustmentsOf(snapshot.giftAdjustments)));
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
+  const retirementNonTaxableLimit = calculation.retirementDeathBenefitJpy > 0
+    ? calculation.retirementNonTaxableLimitJpy
+    : 5_000_000 * calculation.legalHeirCount;
   const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
   const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
 
@@ -86,7 +89,6 @@ export function InheritanceTaxReport({
           <MoneyRow label="債務・葬儀費用等" value={calculation.source.deductibleLiabilitiesJpy} operator="−" />
           <MoneyRow label="純資産" value={calculation.source.estimatedNetEstateJpy} operator="＝" emphasis="subtotal" />
           {smallLotReduction > 0 ? <MoneyRow label="小規模宅地等の特例（概算）" value={smallLotReduction} operator="−" /> : null}
-          {inputAdjustment !== 0 ? <MoneyRow label={estateBeforeCalculationUnit < 0 ? "遺産額の下限・端数調整" : "計算単位の端数調整"} value={Math.abs(inputAdjustment)} operator={inputAdjustment > 0 ? "＋" : "−"} /> : null}
           {calculation.insuranceSurrenderValueJpy > 0 ? <MoneyRow label="生命保険の解約返戻金" value={calculation.insuranceSurrenderValueJpy} operator="−" /> : null}
           {calculation.insuranceDeathBenefitJpy > 0 ? <MoneyRow label="死亡保険金" value={calculation.insuranceDeathBenefitJpy} operator="＋" /> : null}
           {calculation.insuranceDeathBenefitJpy > 0 ? <MoneyRow label="① 生命保険金の非課税額" value={calculation.insuranceNonTaxableAmountJpy} operator="−" /> : null}
@@ -94,6 +96,7 @@ export function InheritanceTaxReport({
           {calculation.retirementDeathBenefitJpy > 0 ? <MoneyRow label="死亡退職金" value={calculation.retirementDeathBenefitJpy} operator="＋" /> : null}
           {calculation.retirementDeathBenefitJpy > 0 ? <MoneyRow label="② 死亡退職金の非課税額" value={calculation.retirementNonTaxableAmountJpy} operator="−" /> : null}
           {(calculation.giftAdditionJpy ?? 0) > 0 ? <MoneyRow label="生前贈与の加算対象額" value={calculation.giftAdditionJpy!} operator="＋" /> : null}
+          {inputAdjustment !== 0 ? <MoneyRow label={estateBeforeCalculationUnit < 0 ? "遺産額の下限・端数調整" : "万円単位の四捨五入"} value={Math.abs(inputAdjustment)} operator={inputAdjustment > 0 ? "＋" : "−"} /> : null}
           <MoneyRow label="相続税計算上の遺産額" value={calculation.estateValueJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="③ 基礎控除額" value={calculation.basicDeductionJpy} operator="−" />
           <MoneyRow label="課税遺産総額" value={calculation.taxableEstateJpy} operator="＝" emphasis="subtotal" />
@@ -105,7 +108,7 @@ export function InheritanceTaxReport({
         <h2><ShieldCheck />計算根拠</h2>
         <ol>
           <li><strong>{calculation.insuranceDeathBenefitJpy > 0 ? "① " : ""}生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}。<br />実際の非課税額：{compactYen(calculation.insuranceNonTaxableAmountJpy)}（対象となる保険金が上限）。</p></li>
-          {calculation.retirementDeathBenefitJpy > 0 ? <li><strong>② 死亡退職金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.retirementNonTaxableLimitJpy)}。<br />実際の非課税額：{compactYen(calculation.retirementNonTaxableAmountJpy)}（対象となる退職金が上限）。<br />生命保険金とは別枠で適用します。</p></li> : null}
+          <li><strong>{calculation.retirementDeathBenefitJpy > 0 ? "② " : ""}死亡退職金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(retirementNonTaxableLimit)}。<br />実際の非課税額：{compactYen(calculation.retirementNonTaxableAmountJpy)}（対象となる退職金が上限）。<br />生命保険金とは別枠で適用します。</p></li>
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与の加算</strong><p>登録済みの加算対象額を相続税計算上の遺産額に含めています。</p></li> : null}
           <li><strong>③ 基礎控除額</strong><p>3,000万円 ＋ 600万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
           <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
