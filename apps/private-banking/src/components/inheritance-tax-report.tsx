@@ -111,11 +111,11 @@ export function InheritanceTaxReport({
           <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
         </ol>
         <div className="tax-calc-assumptions">
-          <strong>表示税額の範囲</strong>
-          <p>B/S登録額を基礎とした概算です。<br />2割加算・配偶者の税額軽減・贈与税額控除などの適用前の総額で、各人の納付税額は表示していません。</p>
-          <p><strong>概算に含めていない主な項目</strong><br />{smallLotReduction > 0 ? "未成年者・障害者控除、相次相続控除、外国税額控除" : "小規模宅地等の特例、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
-          {smallLotReduction > 0 ? <p>小規模宅地等の特例は、選択した宅地に概算適用しています。</p> : null}
-          <p>適用ルール基準日：{dateJaWithWareki(calculation.taxRuleAsOf)}<br />本資料は申告税額を確定するものではありません。</p>
+          <strong>概算の前提</strong>
+          <p>B/S登録額に基づく、2割加算・各種税額控除前の総額です。</p>
+          <p>小規模宅地等の特例：{smallLotReduction > 0 ? "選択宅地に概算適用" : "未適用"}</p>
+          <p>ルール基準日：{dateJaWithWareki(calculation.taxRuleAsOf)}</p>
+          <p>※ 申告税額・各人の納付税額ではありません。</p>
         </div>
       </article>
     </div>

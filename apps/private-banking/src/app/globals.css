@@ -2290,23 +2290,24 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .inheritance-tax-report-heading dd { font-size: 9.5px; }
   .tax-calc-stale { margin: 2mm 0 0; padding: 1.5mm 2mm; font-size: 9.5px; }
   .tax-calc-stale svg { width: 10px; height: 10px; }
-  .tax-calc-columns { min-height: 126mm; margin-top: 3mm; gap: 4mm; grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr); }
-  .tax-calc-statement, .tax-calc-basis { border-radius: 2px; }
+  .tax-calc-columns { min-height: 142mm; margin-top: 3mm; gap: 4mm; grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr); }
+  .inheritance-tax-report:has(.tax-calc-stale) .tax-calc-columns { min-height: 132mm; }
+  .tax-calc-statement, .tax-calc-basis { border-radius: 2px; display: flex; flex-direction: column; }
   .tax-calc-statement h2, .tax-calc-basis h2 { min-height: 9mm; padding: 1.5mm 2.5mm; font-size: 9.5px; }
   .tax-calc-statement h2 svg, .tax-calc-basis h2 svg { width: 10px; height: 10px; }
-  .tax-calc-money-list { padding: 1mm 2.5mm 1.5mm; }
-  .tax-calc-money-row { min-height: 5.4mm; padding: .45mm .5mm; grid-template-columns: 4mm minmax(0, 1fr) auto; font-size: 9.5px; line-height: 1.4; }
-  .tax-calc-money-row strong { font-size: 10px; }
+  .tax-calc-money-list { flex: 1; padding: 1mm 2.5mm 1.5mm; display: flex; flex-direction: column; }
+  .tax-calc-money-row { flex: 1; min-height: 5.4mm; padding: .45mm .5mm; grid-template-columns: 4mm minmax(0, 1fr) auto; align-items: center; font-size: 10px; line-height: 1.4; }
+  .tax-calc-money-row strong { font-size: 11px; }
   .tax-calc-money-row.total { margin-top: 1mm; padding: 1.1mm 1mm; font-size: 9.5px; }
   .tax-calc-money-row.total strong { font-size: 14px; }
   .tax-calc-rate-badge { margin-left: 1.5mm; padding: 0 1.5mm; font-size: 8.5px; }
   .tax-calc-rate-badge b { font-size: 10.5px; }
-  .tax-calc-basis ol { padding: 1mm 2.5mm .5mm; }
-  .tax-calc-basis li { padding: .8mm .4mm; font-size: 9.5px; line-height: 1.4; }
-  .tax-calc-basis li p { margin-top: .3mm; font-size: 9px; line-height: 1.45; }
+  .tax-calc-basis ol { flex: 1; padding: 1mm 2.5mm .5mm; display: flex; flex-direction: column; justify-content: space-evenly; }
+  .tax-calc-basis li { padding: 1.2mm .4mm; font-size: 10px; line-height: 1.5; }
+  .tax-calc-basis li p { margin-top: .5mm; font-size: 10px; line-height: 1.6; }
   .tax-calc-assumptions { margin: 1mm 2.5mm 2mm; padding: 1.5mm 2mm; }
-  .tax-calc-assumptions strong { font-size: 9.5px; }
-  .tax-calc-assumptions p { margin-top: .5mm; font-size: 9px; line-height: 1.45; }
+  .tax-calc-assumptions strong { font-size: 10px; }
+  .tax-calc-assumptions p { margin-top: .7mm; font-size: 10px; line-height: 1.6; }
   .birth-date-age { font-size: 9px; }
   .tax-calc-notes { margin-top: 2mm; font-size: 8.5px; line-height: 1.45; }
   .tax-calc-notes p { margin: .5mm 0; }
