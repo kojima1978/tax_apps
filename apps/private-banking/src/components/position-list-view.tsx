@@ -15,6 +15,7 @@ import { matchesSearchTerms, searchTerms } from "@/lib/clients";
 import { yen, triangleYen, valuationNumber } from "@/lib/format";
 import { positionAllocationAmounts, positionAllocationLabel, positionCaption, positionDetailFields, positionKeyInfo } from "@/lib/position-display";
 import { positionPrintSize } from "@/lib/position-print-size";
+import { estimateSmallLotReduction } from "@/lib/small-lot-valuation";
 import { ScrollRegion } from "@/components/scroll-region";
 import { CarryoverBadge } from "@/components/carryover-badge";
 import { type CarriedOverPositions } from "@/lib/position-trend";
@@ -123,7 +124,7 @@ function primaryAmountText(position: Position) {
   return amount.registered ? yen.format(amount.valueJpy) : "未登録";
 }
 
-type ReferenceInfo = { label: string; value: string; sourceLabels: string[] };
+type ReferenceInfo = { label: string; value: string; sourceLabels: string[]; lines?: Array<{ label: string; value: string }> };
 
 function PositionPeopleInfo({ position, members }: { position: Position; members: FamilyMember[] }) {
   if (propertyTypeOf(position) === "BUILDING") {
@@ -156,11 +157,11 @@ function positionReferenceInfo(position: Position) {
   if (propertyType) {
     const shareRegistered = position.ownershipNumerator !== null && position.ownershipDenominator !== null || position.ownershipShare !== null;
     const share = shareRegistered ? ownershipFraction(position) : "";
-    const smallLot = propertyType === "LAND" && details.smallLotType
+    const smallLot = propertyType === "LAND" && details.smallLotType && details.smallLotType !== "NONE"
       ? smallLotTypeOptions.find((option) => option.value === details.smallLotType)?.label ?? details.smallLotType
       : "";
     const parts = [{ label: "小規模宅地等", value: smallLot }, { label: "持分", value: share }].filter((item) => item.value);
-    if (parts.length > 0) return info(parts.map((item) => item.label).join("・"), parts.map((item) => item.value).join("／"), propertyType === "LAND" ? ["小規模宅地等の区分", "持分"] : ["持分"]);
+    if (parts.length > 0) return { ...info(parts.map((item) => item.label).join("・"), parts.map((item) => item.value).join("／"), propertyType === "LAND" ? ["小規模宅地等の区分", "持分"] : ["持分"]), lines: parts };
   }
   if (position.category === "PRIVATE_SHARES") {
     return info("単価", position.valuationUnitPrice === null ? "未登録" : `${valuationNumber.format(position.valuationUnitPrice)}円`, ["単価", "株数・口数"]);
@@ -192,9 +193,10 @@ function positionReferenceInfo(position: Position) {
 
 function PositionPrimaryAmount({ position, taxableAmount }: { position: Position; taxableAmount: number | null }) {
   const received = <strong aria-label={position.category === "INSURANCE" ? `生命保険金の受取金 ${primaryAmountText(position)}` : undefined}>{primaryAmountText(position)}</strong>;
-  if (!["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category)) return received;
-  const taxableText = !hasDeemedBenefit(position) ? "未登録" : taxableAmount === null ? "未計算" : yen.format(taxableAmount);
-  return <div className="position-summary-benefit-amount">{received}<small aria-label={`生命保険金の課税対象 ${taxableText}`} title="課税対象額（非課税額控除後）">（{taxableText}）</small></div>;
+  const smallLot = propertyTypeOf(position) === "LAND" && estimateSmallLotReduction(position) !== null;
+  if (!smallLot && !["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category)) return received;
+  const taxableText = !smallLot && !hasDeemedBenefit(position) ? "未登録" : taxableAmount === null ? "未計算" : yen.format(taxableAmount);
+  return <div className="position-summary-benefit-amount">{received}<small aria-label={`${smallLot ? "小規模宅地等の特例適用後" : "生命保険金の課税対象"} ${taxableText}`} title={smallLot ? "特例適用後の評価額（概算）" : "課税対象額（非課税額控除後）"}>（{taxableText}）</small></div>;
 }
 
 function PositionMoneyLines({ position, burden, taxableAmount }: { position: Position; burden: number | null; taxableAmount: number | null }) {
@@ -207,13 +209,13 @@ function PositionMoneyLines({ position, burden, taxableAmount }: { position: Pos
 
 function PositionReferenceInfo({ position }: { position: Position }) {
   const details = position.assetDetails ?? {};
-  const lines = (position.category === "GUARANTEE"
+  const reference = positionReferenceInfo(position);
+  const lines = (reference.lines ? reference.lines.map(({ label, value }) => [label, value]) : position.category === "GUARANTEE"
     ? [["主債務者", details.principalDebtor], ["保証期限", details.guaranteeExpiryDate]]
     : position.category === "LOAN_RECEIVABLE" || loanCategories.includes(position.category)
       ? [["返済期限", details.repaymentDueDate], ["利率", typeof details.interestRate === "number" ? `年${valuationNumber.format(details.interestRate)}%` : undefined]]
       : []).filter(([, value]) => value);
   if (lines.length > 0) return <span className="position-summary-reference-lines">{lines.map(([label, value]) => <span key={label}><span className="position-summary-secondary-label">{label}</span><span>{value}</span></span>)}</span>;
-  const reference = positionReferenceInfo(position);
   if (reference.value === "—") return <>—</>;
   if (reference.label === "外貨・換算") return <span className="position-summary-fx-conversion">{reference.value}</span>;
   if (reference.label === "株数×単価") return <span className="position-summary-unit-calculation">{reference.value}</span>;
@@ -480,7 +482,14 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
   carriedOver?: CarriedOverPositions | null;
   onSaveAllocations?: (positions: AllocationPayload[]) => Promise<boolean>; familyMembers?: FamilyMember[]; saving: boolean;
 }) {
-  const taxableValue = useMemo(() => buildPositionTaxableValue(snapshot, legalHeirNames(familyMembers), familyMembers), [snapshot, familyMembers]);
+  const taxableValue = useMemo(() => {
+    const benefitTaxableValue = buildPositionTaxableValue(snapshot, legalHeirNames(familyMembers), familyMembers);
+    return (position: Position) => {
+      const reduction = propertyTypeOf(position) === "LAND" ? estimateSmallLotReduction(position) : null;
+      if (reduction !== null) return snapshot.inheritanceTaxCalculation ? Math.round(position.valueJpy - reduction) : null;
+      return benefitTaxableValue(position);
+    };
+  }, [snapshot, familyMembers]);
   const [allocationMode, setAllocationMode] = useState(false);
   const [allocationFocusTarget, setAllocationFocusTarget] = useState<AllocationFocusTarget>();
   const params = useSearchParams();
@@ -540,6 +549,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
   const noteSentences = [
     "参考相続税額に相続税額の2割加算および各種税額控除は含めていません。",
     ...(allGifts.length ? ["生前贈与の参考行は取得・負担合計と参考相続税額の縦計に含めます。"] : []),
+    ...(snapshot.positions.some(position => propertyTypeOf(position) === "LAND" && estimateSmallLotReduction(position) !== null) ? ["小規模宅地等の対象土地は、括弧内に特例適用後の評価額（概算）を表示します。"] : []),
     allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。",
   ].flatMap(text => text.split("。").filter(Boolean).map(sentence => `${sentence}。`));
   return <>

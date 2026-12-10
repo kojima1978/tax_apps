@@ -1,4 +1,5 @@
 import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
+import { estimateSmallLotReduction } from "@/lib/small-lot-valuation";
 import { benefitMember, migrateLegacyBenefitDetails } from "@/lib/benefit-recipients";
 import { legalHeirMemberRoster } from "@/lib/family";
 import { businessCategories, deemedAllocations, deemedBenefit, financialCategories, realEstateCategories, splitBenefit, type Portfolio } from "@/lib/portfolio-view";
@@ -9,12 +10,6 @@ type DeemedRecipient =
   | { kind: "heir"; index: number }
   | { kind: "other" }
   | { kind: "namedOther"; id: string; label: string; specialTaxAddition: boolean };
-// 小規模宅地等の特例（概算）：宅地区分ごとの減額割合と限度面積。限度面積を超える分は面積按分で減額する。
-const smallLotRules: Record<string, { rate: number; capSqm: number }> = {
-  RESIDENTIAL: { rate: 0.8, capSqm: 330 },
-  BUSINESS: { rate: 0.8, capSqm: 400 },
-  RENTAL: { rate: 0.5, capSqm: 200 },
-};
 
 export function createInheritanceTaxRequest(portfolio: Portfolio) {
   const current = portfolio.snapshots.find((snapshot) => snapshot.isCurrent);
@@ -60,14 +55,8 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
       else if (realEstateCategories.includes(position.category)) realEstateJpy += position.valueJpy;
       else if (businessCategories.includes(position.category)) businessAssetsJpy += position.valueJpy;
       else otherAssetsJpy += position.valueJpy;
-      const smallLotRule = smallLotRules[position.assetDetails?.smallLotType ?? ""];
-      let positionSmallLotReduction = 0;
-      if (smallLotRule && realEstateCategories.includes(position.category)) {
-        const area = position.landArea ?? 0;
-        const coveredRatio = area > 0 ? Math.min(1, smallLotRule.capSqm / area) : 1;
-        positionSmallLotReduction = position.valueJpy * smallLotRule.rate * coveredRatio;
-        smallLotReductionRaw += positionSmallLotReduction;
-      }
+      const positionSmallLotReduction = estimateSmallLotReduction(position) ?? 0;
+      smallLotReductionRaw += positionSmallLotReduction;
       // 死亡退職金も生命保険と同じ扱い。B/Sには解約手当金が載り、死亡時はそれが死亡退職金に置き換わる。
       // 受取人が複数なら、給付金を分数で割り振って受取人ごとに契約1件として積む（非課税枠の判定が受取人ごとのため）。
       if (position.category === "INSURANCE" || position.category === "RETIREMENT_ALLOWANCE") {
