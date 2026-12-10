@@ -2758,10 +2758,10 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .balance-panel { position: relative; --bs-summary-font: var(--font-note); --bs-summary-line: calc(var(--font-note) * 1.5); --bs-footer-height: 35px; }
 .balance-panel .classified-bs-side > footer { height: var(--bs-footer-height); min-height: var(--bs-footer-height); flex-shrink: 0; box-sizing: border-box; }
 .bs-bottom-notes { margin: 10px var(--bs-gutter) 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 14px; row-gap: 3px; font-size: var(--bs-summary-font); font-weight: 400; line-height: var(--bs-summary-line); color: var(--slate-500); }
-.bs-financial-tax-formula { grid-column: 1; grid-row: 2; margin: 0; display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; font-size: inherit; font-weight: inherit; }
+.bs-financial-tax-formula { grid-column: 1; grid-row: 1; margin: 0; padding-right: 8px; display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; font-size: inherit; font-weight: inherit; }
 .bs-financial-tax-formula > span { white-space: nowrap; }
 .bs-bottom-notes strong, .bs-bottom-notes .guarantee-note strong { margin: 0; color: inherit; font-size: inherit; font-weight: inherit; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.bs-financial-tax-connector { position: absolute; left: 100%; bottom: calc(0px - var(--bs-footer-height) - 10px - var(--bs-summary-line) * 1.5 - 3px); width: 6px; border-right: 1px solid #2563eb; border-block: 1px solid #2563eb; box-sizing: border-box; pointer-events: none; }
+.bs-financial-tax-connector { position: absolute; left: 100%; bottom: calc(0px - var(--bs-footer-height) - 10px - var(--bs-summary-line) / 2); width: 6px; border-right: 1px solid #2563eb; border-block: 1px solid #2563eb; box-sizing: border-box; pointer-events: none; }
 .bs-bottom-notes .guarantee-note { grid-column: 2; grid-row: 2; margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; text-align: right; white-space: nowrap; }
 .bs-valuation-note { grid-column: 2; grid-row: 1; margin: 0; text-align: right; overflow-wrap: anywhere; }
 @media screen {
@@ -2796,6 +2796,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .bs-financial-tax-guide { left: auto; right: 0; width: auto; }
   .bs-bottom-notes { grid-template-columns: minmax(0,1fr); }
   .bs-valuation-note { grid-column: 1; }
+  .bs-financial-tax-formula { grid-row: 2; }
   .bs-bottom-notes .guarantee-note { grid-column: 1; grid-row: 3; }
   .bs-financial-tax-connector { display: none; }
 }
@@ -2805,6 +2806,14 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .bs-bottom-notes { column-gap: 9px; }
 }
 
+
+.bs-detail-columns { align-items: stretch; }
+.bs-detail-table { display: flex; flex-direction: column; }
+.bs-detail-table > caption { display: block; }
+.bs-detail-table > :is(thead, tbody, tfoot) { display: table; width: 100%; table-layout: fixed; border-collapse: collapse; }
+.bs-detail-table > tfoot { margin-top: auto; }
+.bs-detail-table tfoot tr { height: 36px; }
+@media print { .bs-detail-table tfoot tr { height: 28px; } }
 
 @media print { body:has(#print-section-balance:not(.print-excluded-document)) .topbar { display: none !important; } }
 

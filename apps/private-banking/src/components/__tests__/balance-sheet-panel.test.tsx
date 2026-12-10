@@ -62,7 +62,7 @@ describe("BalanceSheetPanel", () => {
     expect(screen.getByRole("heading", { name: "貸借対照表（現状／相続税を含まない）" })).toBeTruthy();
     expect(screen.queryByText("税金")).toBeNull();
     expect(screen.queryByText("承継関連費用")).toBeNull();
-    expect(screen.getByText("資産合計").nextElementSibling?.textContent).toBe("1億1,000万円");
+    expect(chart().getByText("資産合計").nextElementSibling?.textContent).toBe("1億1,000万円");
   });
 
   it("税金ありでは保険を死亡保険金に置き換え、税金と承継関連費用を描く", () => {
@@ -71,7 +71,7 @@ describe("BalanceSheetPanel", () => {
     expect(within(document.querySelector(".bs-detail-page") as HTMLElement).getByText("生命保険（死亡保険金）")).toBeTruthy();
     expect(areaOf("税金").area).toBeTruthy();
     expect(areaOf("承継関連費用").area).toBeTruthy();
-    expect(screen.getByText("資産合計").nextElementSibling?.textContent).toBe("1億5,000万円");
+    expect(chart().getByText("資産合計").nextElementSibling?.textContent).toBe("1億5,000万円");
   });
 
   it("区画の高さが金額比と一致し、両側の合計が100%になる", () => {
