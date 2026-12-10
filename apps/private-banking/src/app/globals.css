@@ -1882,7 +1882,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-value-label { margin-right: 7px; color: var(--slate-600); font-size: var(--font-note); font-weight: 600; }
 /* 評価方法・計算根拠の見出しは、同じ行に並ぶ金額より控えめにする（数字を読む邪魔をしないため）。 */
 .position-summary-secondary-label { margin-right: 7px; color: var(--slate-600); font-size: var(--font-note); font-weight: 600; }
-.position-summary-fx-conversion { display: inline-block; white-space: nowrap; }
+.position-summary-fx-conversion, .position-summary-unit-calculation { display: inline-block; white-space: nowrap; }
 .position-summary-sticky-subject.position-summary-secondary-row { white-space: normal; }
 .position-summary-secondary-row .position-summary-sticky-subject { white-space: normal; line-height: 1.5; }
 .position-summary-supplement { display: grid; min-width: 0; gap: 1px; }

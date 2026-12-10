@@ -59,6 +59,7 @@ function summaryFieldPriority(position: Position) {
 }
 
 function positionSupplement(position: Position) {
+  if (position.category === "SECURITIES") return position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
   const config = deemedConfig(position);
   const excluded = new Set(summaryExcludedLabels);
   if (propertyTypeOf(position) === "BUILDING") excluded.add("構造");
@@ -111,6 +112,9 @@ function positionReferenceInfo(position: Position) {
   const details = position.assetDetails ?? {};
   const info = (label: string, value: string, sourceLabels: string[] = [label]): ReferenceInfo => ({ label, value, sourceLabels });
   if (config) return info(config.surrenderLabel, yen.format(position.valueJpy));
+  if (position.category === "SECURITIES" && position.valuationUnitPrice !== null && position.valuationQuantity !== null) {
+    return info("単価×株数", `${valuationNumber.format(position.valuationUnitPrice)} ${position.currency === "JPY" ? "円" : position.currency}×${valuationNumber.format(position.valuationQuantity)}株`, ["単価", "株数・口数"]);
+  }
   if (position.currency !== "JPY") {
     return info("外貨・換算", `${valuationNumber.format(position.originalAmount)} ${position.currency} × ${valuationNumber.format(position.fxRate)}円`, ["外貨金額", "円換算レート"]);
   }
@@ -177,6 +181,7 @@ function PositionReferenceInfo({ position }: { position: Position }) {
   const reference = positionReferenceInfo(position);
   if (reference.value === "—") return <>—</>;
   if (reference.label === "外貨・換算") return <span className="position-summary-fx-conversion">{reference.value}</span>;
+  if (reference.label === "単価×株数") return <span className="position-summary-unit-calculation">{reference.value}</span>;
   return <><span className="position-summary-secondary-label">{reference.label}</span>{reference.value}</>;
 }
 

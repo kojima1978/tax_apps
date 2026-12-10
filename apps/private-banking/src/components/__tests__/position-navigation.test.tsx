@@ -178,7 +178,7 @@ describe("財産目録・分割案と詳細の連携", () => {
   it("明細名と同じ預金・証券種類と各科目のメモを省き、識別情報を残す", () => {
     const positions = [
       position(91, { name: "ダミー・当座預金", assetDetails: { accountType: "当座預金", branchName: "事業支店", accountSuffix: "1002" } }),
-      ...([['LISTED_STOCK', '上場株式'], ['BOND', '債券'], ['FUND', '投資信託']] as const).map(([securityType, name], index) => position(92 + index, { category: "SECURITIES", name: `ダミー・${name}`, assetDetails: { securityType, securityCode: `TEST-${index}` }, valuationQuantity: 1000 })),
+      ...([['LISTED_STOCK', '上場株式'], ['BOND', '債券'], ['FUND', '投資信託']] as const).map(([securityType, name], index) => position(92 + index, { category: "SECURITIES", name: `ダミー・${name}`, assetDetails: { securityType, securityCode: `TEST-${index}` }, valuationQuantity: 1000, valuationUnitPrice: 10 })),
       position(95, { category: "RETIREMENT_ALLOWANCE", name: "ダミー退職金制度" }),
       position(96, { name: "生活費口座", assetDetails: { accountType: "普通預金" } }),
       position(97, { category: "BUSINESS_ASSETS", name: "ダミー・機械設備", assetDetails: { businessAssetType: "EQUIPMENT", businessName: "製造事業" } }),
@@ -191,7 +191,9 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).getByText("支店：事業支店")).toBeTruthy();
     expect(within(list).queryByText("資産種類：機械・設備")).toBeNull();
     expect(within(list).getByText("事業名：製造事業")).toBeTruthy();
-    for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).getByText(`銘柄コード：${code}`)).toBeTruthy();
+    for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).getByText(code)).toBeTruthy();
+    expect(within(list).getAllByText("10 円×1,000株")).toHaveLength(3);
+    expect(within(list).queryByText("保有数量")).toBeNull();
     expect(list.textContent).not.toContain("一覧には表示しない確認用メモ");
   });
 
