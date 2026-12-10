@@ -60,7 +60,7 @@ function summaryFieldPriority(position: Position) {
 
 function positionSupplement(position: Position) {
   if (position.category === "SECURITIES") return position.currency === "JPY" && position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
-  if (position.category === "INSURANCE") return positionDetailFields(position)
+  if (["INSURANCE", "INSURANCE_RIGHTS"].includes(position.category)) return positionDetailFields(position)
     .filter(([label]) => ["保険種類", "証券番号"].includes(label))
     .map(([label, value]) => `${label}：${value}`);
   const config = deemedConfig(position);
@@ -91,7 +91,7 @@ function PositionSupplement({ position }: { position: Position }) {
 }
 
 function PositionSubjectHeading({ position }: { position: Position }) {
-  return <>{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}{(position.category === "INSURANCE" || propertyTypeOf(position)) ? <span className="position-summary-title"><strong>{position.name || "名称未登録"}</strong></span> : null}</>;
+  return <>{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}{(["INSURANCE", "INSURANCE_RIGHTS"].includes(position.category) || propertyTypeOf(position)) ? <span className="position-summary-title"><strong>{position.name || "名称未登録"}</strong></span> : null}</>;
 }
 
 /** 一覧で比較する主金額。保険・退職金は相続時に受け取る給付額、それ以外は現在の評価額。 */
@@ -438,7 +438,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             <td rowSpan={2} className="allocation-inline-actions">{readOnly ? "—" : <><button type="button" className="button secondary compact" onClick={() => splitEvenly(position)}>均等割り</button><button type="button" className="button ghost compact" onClick={() => clearRow(position.id)}>クリア</button></>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title">{position.category !== "INSURANCE" && !propertyTypeOf(position) ? <strong>{position.name || "名称未登録"}</strong> : null}</span><PositionSupplement position={position} /></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title">{!["INSURANCE", "INSURANCE_RIGHTS"].includes(position.category) && !propertyTypeOf(position) ? <strong>{position.name || "名称未登録"}</strong> : null}</span><PositionSupplement position={position} /></span></td>
             <td><PositionReferenceInfo position={position} /></td>
             {familyMembers.map((member) => <td key={member.id} className="number position-summary-person-share">{readOnly ? null : <div className="allocation-quick-actions"><button type="button" className="allocation-full-button" onClick={() => assignFullAmount(position, member.id)} disabled={saving} aria-label={`${position.name}の全額を${member.name}へ割り振る`}>全額</button><button type="button" className="allocation-full-button" onClick={() => assignRemaining(position, member.id)} disabled={saving || remaining <= 0} aria-label={`${position.name}の残額すべてを${member.name}へ割り振る`}>残額すべて</button></div>}</td>)}
             <td className="number position-summary-unallocated" />
@@ -562,7 +562,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の未割当額を編集`}>{unallocated > 0 ? yen.format(unallocated) : "—"}</button>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title">{p.category !== "INSURANCE" && !propertyTypeOf(p) ? <strong>{p.name || "名称未登録"}</strong> : null}<CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title">{!["INSURANCE", "INSURANCE_RIGHTS"].includes(p.category) && !propertyTypeOf(p) ? <strong>{p.name || "名称未登録"}</strong> : null}<CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
             <td ><span className="position-summary-cell-link"><PositionReferenceInfo position={p} /></span></td>
             <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label={`相続税額 ${burden === null ? "未計算" : triangleYen(burden)}`}><span className="position-summary-cell-link"><strong>{burden === null ? "—" : triangleYen(burden)}</strong></span></td>
             {familyMembers.map((member) => {

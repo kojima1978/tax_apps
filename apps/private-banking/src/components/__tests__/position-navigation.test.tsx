@@ -45,14 +45,19 @@ beforeEach(() => { navigation.query = ""; navigation.path = "/customers/1/positi
 afterEach(cleanup);
 
 describe("財産目録・分割案と詳細の連携", () => {
-  it.each([false, true])("生命保険の会社名は上段、保険種類と証券番号は下段に表示する（編集=%s）", (editing) => {
-    const policy = { ...insurance, name: "日本生命", assetDetails: { insuranceType: "WHOLE_LIFE", policyNumber: "TEST-123" } };
+  it.each([
+    { category: "INSURANCE", caption: "生命保険", editing: false },
+    { category: "INSURANCE", caption: "生命保険", editing: true },
+    { category: "INSURANCE_RIGHTS", caption: "生命保険契約に関する権利", editing: false },
+    { category: "INSURANCE_RIGHTS", caption: "生命保険契約に関する権利", editing: true },
+  ] as const)("$caption の会社名は上段、保険種類と証券番号は下段に表示する（編集=$editing）", ({ category, caption, editing }) => {
+    const policy = { ...insurance, category, name: "日本生命", assetDetails: { insuranceType: "WHOLE_LIFE", policyNumber: "TEST-123" } };
     render(<PositionListView snapshot={{ ...snapshot, positions: [policy] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
     const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
     const upper = table.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
     const lower = table.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
-    expect(within(upper).getByText("生命保険")).toBeTruthy();
+    expect(within(upper).getByText(caption)).toBeTruthy();
     expect(within(upper).getByText("日本生命")).toBeTruthy();
     expect(lower.textContent).not.toContain("日本生命");
     expect(within(lower).getByText("保険種類：終身保険")).toBeTruthy();
