@@ -83,7 +83,7 @@ function positionSupplement(position: Position) {
 
 function PositionSupplement({ position }: { position: Position }) {
   const lines = positionSupplement(position);
-  if (lines.length === 0) return <>—</>;
+  if (lines.length === 0) return null;
   return <div className="position-summary-supplement" title={lines.join(" / ")}>{lines.map((line) => <span key={line}>{line}</span>)}</div>;
 }
 
@@ -417,7 +417,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
           <tr className="position-summary-primary-row">
             <td rowSpan={2} className="number position-summary-sticky-number" aria-label={`一覧番号 ${index + 1}`}>{index + 1}</td>
             <td rowSpan={2} className="center position-summary-sticky-section"><MiddleClassificationBadge position={position} /></td>
-            <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name">{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}<strong>{position.name || "名称未登録"}</strong></span></th>
+            <th scope="rowgroup" className="position-summary-sticky-subject">{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}</th>
             <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category) ? undefined : positionKeyInfo(position)}><PositionPeopleInfo position={position} members={familyMembers} /></td>
             <td rowSpan={2} className="number position-summary-sticky-money"><PositionMoneyLines position={position} burden={burden} taxableAmount={taxableValue(position)} /></td>
             {familyMembers.map((member) => {
@@ -428,7 +428,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             <td rowSpan={2} className="allocation-inline-actions">{readOnly ? "—" : <><button type="button" className="button secondary compact" onClick={() => splitEvenly(position)}>均等割り</button><button type="button" className="button ghost compact" onClick={() => clearRow(position.id)}>クリア</button></>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><PositionSupplement position={position} /></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title"><strong>{position.name || "名称未登録"}</strong></span><PositionSupplement position={position} /></span></td>
             <td><PositionReferenceInfo position={position} /></td>
             {familyMembers.map((member) => <td key={member.id} className="number position-summary-person-share">{readOnly ? null : <div className="allocation-quick-actions"><button type="button" className="allocation-full-button" onClick={() => assignFullAmount(position, member.id)} disabled={saving} aria-label={`${position.name}の全額を${member.name}へ割り振る`}>全額</button><button type="button" className="allocation-full-button" onClick={() => assignRemaining(position, member.id)} disabled={saving || remaining <= 0} aria-label={`${position.name}の残額すべてを${member.name}へ割り振る`}>残額すべて</button></div>}</td>)}
             <td className="number position-summary-unallocated" />
@@ -537,7 +537,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               ? <span className="position-summary-cell-link">{index + 1}</span>
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の割り振りを編集`}>{index + 1}</button>}</td>
             <td rowSpan={2} data-label="中分類" className="center position-summary-sticky-section"><span className="position-summary-cell-link"><MiddleClassificationBadge position={p} /></span></td>
-            <th scope="rowgroup" className="position-summary-sticky-subject"><span className="position-summary-name">{p.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(p)}</span> : null}<span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span></span></th>
+            <th scope="rowgroup" className="position-summary-sticky-subject">{p.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(p)}</span> : null}</th>
             <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(p.category) ? undefined : positionKeyInfo(p)}><span className="position-summary-cell-link"><PositionPeopleInfo position={p} members={familyMembers} /></span></td>
             <td className="number position-summary-sticky-money position-summary-value-amount" aria-label={`${primaryAmount(p).label} ${primaryAmountText(p)}`}><span className="position-summary-cell-link"><PositionPrimaryAmount position={p} taxableAmount={taxableValue(p)} /></span></td>
             {familyMembers.map((member) => {
@@ -552,7 +552,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の未割当額を編集`}>{unallocated > 0 ? yen.format(unallocated) : "—"}</button>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><PositionSupplement position={p} /></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
             <td ><span className="position-summary-cell-link"><PositionReferenceInfo position={p} /></span></td>
             <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label={`相続税額 ${burden === null ? "未計算" : triangleYen(burden)}`}><span className="position-summary-cell-link"><strong>{burden === null ? "—" : triangleYen(burden)}</strong></span></td>
             {familyMembers.map((member) => {
