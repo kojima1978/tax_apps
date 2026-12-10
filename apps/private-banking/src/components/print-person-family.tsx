@@ -5,7 +5,9 @@ import {
   ageOnDate,
   relationshipLabels,
   taxAdjustmentsFor,
+  taxCreditAmountsFor,
 } from "@/lib/family";
+import { compactYen } from "@/lib/format";
 import type { Portfolio } from "@/lib/portfolio-view";
 
 const fraction = (numerator: number | null, denominator: number | null) =>
@@ -14,6 +16,7 @@ const fraction = (numerator: number | null, denominator: number | null) =>
 /** 税額の加算・控除は該当の有無だけを出す。生年月日が未登録で判定できないときは「－」。 */
 const applicability = (applicable: boolean | null) =>
   applicable === null ? "－" : applicable ? "該当あり" : "該当なし";
+const creditAmount = (amount: number | null) => amount === null || amount <= 0 ? "－" : compactYen(amount);
 
 export function PersonFamilyPrintView({
   household,
@@ -48,11 +51,12 @@ export function PersonFamilyPrintView({
           <th>氏名</th><th>続柄</th>
           <th className="numeric">民法上の<br />法定相続分</th><th className="numeric">税法上の<br />法定相続分</th>
           <th className="center">生年月日</th><th className="numeric">年齢</th>
-          <th className="applicability">2割加算</th><th className="applicability">配偶者<br />税額控除</th><th className="applicability">未成年者<br />控除</th><th className="applicability">障害者<br />控除</th>
+          <th className="applicability">2割加算</th><th className="applicability">配偶者<br />税額控除</th><th className="applicability">未成年者<br />控除（目安）</th><th className="applicability">障害者<br />控除（目安）</th>
         </tr></thead>
         <tbody>{relatives.map((member) => {
           const age = ageOnDate(member.birthDate, referenceDate);
           const adjustments = taxAdjustmentsFor(member, members, referenceDate);
+          const credits = taxCreditAmountsFor(member, members, referenceDate);
           return <tr key={member.id}>
             <td><strong><PersonName name={member.name} /></strong></td>
             <td>{relationshipLabels[member.relationship]}</td>
@@ -62,8 +66,8 @@ export function PersonFamilyPrintView({
             <td className="numeric">{age === null ? "－" : `${age}歳`}</td>
             <td className="applicability">{applicability(adjustments.specialTaxAddition)}</td>
             <td className="applicability">{applicability(adjustments.spouseCredit)}</td>
-            <td className="applicability">{applicability(adjustments.minorCredit)}</td>
-            <td className="applicability">{applicability(adjustments.disabilityCredit)}</td>
+            <td className="applicability">{creditAmount(credits.minorJpy)}</td>
+            <td className="applicability">{creditAmount(credits.disabilityJpy)}</td>
           </tr>;
         })}</tbody>
       </table>}

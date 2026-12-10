@@ -197,6 +197,27 @@ export function taxAdjustmentsFor(
   };
 }
 
+/**
+ * 基準日時点の満年齢による控除額の目安（円）。年数の端数は切り上げ。
+ * 過去の控除利用、居住要件、実際の取得額・納付税額は判定せず、税額計算には反映しない。
+ * 生年月日などが不明な対象者は、0円と区別するため null を返す。
+ */
+export function taxCreditAmountsFor(
+  member: Parameters<typeof taxAdjustmentsFor>[0],
+  members: Parameters<typeof taxAdjustmentsFor>[1],
+  referenceDate: string,
+) {
+  const adjustments = taxAdjustmentsFor(member, members, referenceDate);
+  const age = ageOnDate(member.birthDate, referenceDate);
+  const acquires = member.acquisitionReason === "INHERITANCE" || member.acquisitionReason === "BEQUEST";
+  return {
+    minorJpy: !acquires || adjustments.minorCredit === false ? 0
+      : age === null ? null : Math.max(0, MINOR_CREDIT_AGE - age) * 100_000,
+    disabilityJpy: !acquires || !adjustments.disabilityCredit ? 0
+      : age === null ? null : Math.max(0, 85 - age) * (member.disabilityCategory === "SPECIAL" ? 200_000 : 100_000),
+  };
+}
+
 export type ShareValue = { numerator: number; denominator: number };
 
 /** 法定相続分の入力欄に出す文字。未入力は空欄。 */

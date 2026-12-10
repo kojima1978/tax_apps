@@ -112,20 +112,13 @@ export function InheritanceTaxReport({
         </ol>
         <div className="tax-calc-assumptions">
           <strong>表示税額の範囲</strong>
-          <p>表示しているのは、2割加算・配偶者の税額軽減・贈与税額控除などを適用する前の相続税の総額です。<br />各人の納付税額は表示していません。</p>
-        </div>
-        <div className="tax-calc-assumptions">
-          <strong>概算に含めていない主な項目</strong>
-          <p>{smallLotReduction > 0 ? "未成年者・障害者控除、相次相続控除、外国税額控除" : "小規模宅地等の特例、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
+          <p>B/S登録額を基礎とした概算です。<br />2割加算・配偶者の税額軽減・贈与税額控除などの適用前の総額で、各人の納付税額は表示していません。</p>
+          <p><strong>概算に含めていない主な項目</strong><br />{smallLotReduction > 0 ? "未成年者・障害者控除、相次相続控除、外国税額控除" : "小規模宅地等の特例、未成年者・障害者控除、相次相続控除、外国税額控除"}</p>
           {smallLotReduction > 0 ? <p>小規模宅地等の特例は、選択した宅地に概算適用しています。</p> : null}
+          <p>適用ルール基準日：{dateJaWithWareki(calculation.taxRuleAsOf)}<br />本資料は申告税額を確定するものではありません。</p>
         </div>
       </article>
     </div>
 
-    <footer className="tax-calc-notes">
-      <p>表示税額に相続税額の2割加算および各種税額控除は含めていません。</p>
-      <p>※ B/S登録額を基礎とした概算です。</p>
-      <p>適用ルール基準日：{dateJaWithWareki(calculation.taxRuleAsOf)}／本資料は申告税額を確定するものではありません。</p>
-    </footer>
   </section>;
 }
