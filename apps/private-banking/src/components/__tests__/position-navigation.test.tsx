@@ -7,7 +7,7 @@ import { PositionDetailsPrintView } from "@/components/position-details-print-vi
 import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
 import { type Position, type Snapshot } from "@/lib/portfolio-view";
 import { type FamilyMember } from "@/lib/family";
-import { yen, triangleYen } from "@/lib/format";
+import { yenNumber, triangleYenNumber } from "@/lib/format";
 import { DETAIL_PAGES } from "@/lib/position-detail-pages";
 
 it.each(DETAIL_PAGES)("$label は名称クリックでは編集せず、変更アイコンからだけ編集する", (page) => {
@@ -59,8 +59,8 @@ describe("財産目録・分割案と詳細の連携", () => {
       if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
       const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
       const pair = table.querySelector(".position-summary-benefit-amount") as HTMLElement;
-      expect(pair.querySelector("strong")?.textContent).toBe(yen.format(100_000_000));
-      expect(pair.querySelector("small")?.textContent).toBe(`（${amount === null ? "未計算" : yen.format(amount)}）`);
+      expect(pair.querySelector("strong")?.textContent).toBe(yenNumber.format(100_000_000));
+      expect(pair.querySelector("small")?.textContent).toBe(`（${amount === null ? "未計算" : yenNumber.format(amount)}）`);
     });
   });
 
@@ -180,10 +180,10 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(screen.queryByRole("button", { name: "明細を追加" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "詳細" })).toBeNull();
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
-    const moneyCell = within(list).getByRole("cell", { name: `死亡保険金 ${yen.format(50_000_000)}` });
-    expect(moneyCell.textContent).toBe(`${yen.format(50_000_000)}（未計算）`);
+    const moneyCell = within(list).getByRole("cell", { name: `死亡保険金 ${yenNumber.format(50_000_000)}` });
+    expect(moneyCell.textContent).toBe(`${yenNumber.format(50_000_000)}（未計算）`);
     expect(within(list).getByText("解約返戻金")).toBeTruthy();
-    expect(within(list).getByText(yen.format(5_000_000))).toBeTruthy();
+    expect(within(list).getByText(yenNumber.format(5_000_000))).toBeTruthy();
   });
 
   it("一覧で相続人ごとの評価額を均等割りし保存できる", async () => {
@@ -279,11 +279,11 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(secondaryLastCell.classList.contains("position-summary-action-column")).toBe(false);
     const moneyCells = [...group.querySelectorAll(".position-summary-sticky-money")];
     expect(moneyCells).toHaveLength(2);
-    expect(moneyCells.map((cell) => cell.textContent)).toEqual([yen.format(100), yen.format(12)]);
-    expect(within(group).getByText(yen.format(60))).toBeTruthy();
-    expect(within(group).getByText(yen.format(40))).toBeTruthy();
+    expect(moneyCells.map((cell) => cell.textContent)).toEqual([yenNumber.format(100), yenNumber.format(12)]);
+    expect(within(group).getByText(yenNumber.format(60))).toBeTruthy();
+    expect(within(group).getByText(yenNumber.format(40))).toBeTruthy();
     const personTaxes = [...group.querySelectorAll(".position-summary-person-tax")].map((cell) => cell.textContent);
-    expect(personTaxes).toEqual([yen.format(7), yen.format(5), "—"]);
+    expect(personTaxes).toEqual([yenNumber.format(7), yenNumber.format(5), "—"]);
     expect(within(group).queryByText("預金種類：普通預金")).toBeNull();
     expect(within(group).getByText("支店：本店")).toBeTruthy();
     expect(within(group).getByText("口座番号（末尾）")).toBeTruthy();
@@ -293,7 +293,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(group).queryByText("口座番号（末尾）：1234")).toBeNull();
     expect(group.querySelectorAll(".position-summary-supplement span")).toHaveLength(2);
     expect(within(group).queryByText(/割り振り \d/)).toBeNull();
-    expect(within(group).getByText(yen.format(12))).toBeTruthy();
+    expect(within(group).getByText(yenNumber.format(12))).toBeTruthy();
     expect(within(group).queryByText(/税負担目安/)).toBeNull();
     expect(within(group).queryByText("割当済み")).toBeNull();
     expect(screen.queryByText(/一覧では生命保険は死亡保険金、退職金は死亡退職金/)).toBeNull();
@@ -477,14 +477,14 @@ describe("財産目録・分割案と詳細の連携", () => {
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     const totals = list.querySelector(".position-summary-totals") as HTMLElement;
     const acquisitionRow = within(totals).getByRole("row", { name: /取得・負担合計/ });
-    expect(acquisitionRow.textContent).toContain(yen.format(80));
-    expect(acquisitionRow.textContent).toContain(yen.format(50));
-    expect(acquisitionRow.textContent).toContain(yen.format(30));
+    expect(acquisitionRow.textContent).toContain(yenNumber.format(80));
+    expect(acquisitionRow.textContent).toContain(yenNumber.format(50));
+    expect(acquisitionRow.textContent).toContain(yenNumber.format(30));
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(taxRow.textContent).toContain("相続税額（加算・控除前・縦計）");
     expect(taxRow.textContent).toContain("表示明細の割り振り別合計");
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      triangleYen(12), triangleYen(8), triangleYen(4), triangleYen(0),
+      triangleYenNumber(12), triangleYenNumber(8), triangleYenNumber(4), triangleYenNumber(0),
     ]);
   });
 
@@ -504,9 +504,9 @@ describe("財産目録・分割案と詳細の連携", () => {
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(taxRow.textContent).toContain("相続税額（加算・控除前・縦計）");
     expect(taxRow.textContent).toContain("相続税の計算後に表示");
-    expect(taxRow.textContent).not.toContain(yen.format(12));
-    expect(taxRow.textContent).not.toContain(yen.format(7));
-    expect(taxRow.textContent).not.toContain(yen.format(5));
+    expect(taxRow.textContent).not.toContain(yenNumber.format(12));
+    expect(taxRow.textContent).not.toContain(yenNumber.format(7));
+    expect(taxRow.textContent).not.toContain(yenNumber.format(5));
   });
 
   it("未割当税額も円単位で縦計し、負債の軽減額と端数を含め全体と一致する", () => {
@@ -520,7 +520,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     const totals = document.querySelector(".position-summary-totals") as HTMLElement;
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      triangleYen(90), triangleYen(27), triangleYen(0), triangleYen(63),
+      triangleYenNumber(90), triangleYenNumber(27), triangleYenNumber(0), triangleYenNumber(63),
     ]);
   });
 
@@ -531,7 +531,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     const taxRow = within(totals).getByRole("row", { name: /相続税額/ });
     expect(taxRow.textContent).toContain("未計算の明細を除く");
     expect(within(taxRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      triangleYen(10), triangleYen(0), triangleYen(0), triangleYen(10),
+      triangleYenNumber(10), triangleYenNumber(0), triangleYenNumber(0), triangleYenNumber(10),
     ]);
   });
 
@@ -648,9 +648,9 @@ it("生命保険は受取金と非課税控除後の課税対象を括弧付き�
   render(<PositionListView snapshot={{ ...snapshot, positions: [insured], inheritanceTaxCalculation: calculation }} taxBurden={() => 1_000_000} familyMembers={familyMembers} saving={false} />);
   const list = screen.getByRole("table", { name: "財産目録・分割案" });
   const amount = list.querySelector(".position-summary-benefit-amount")!;
-  expect(amount.querySelector("strong")?.textContent).toBe(yen.format(50_000_000));
-  expect(amount.querySelector("small")?.textContent).toBe(`（${yen.format(40_000_000)}）`);
-  expect(list.querySelector(".position-summary-tax-amount")?.textContent).toBe(yen.format(1_000_000));
+  expect(amount.querySelector("strong")?.textContent).toBe(yenNumber.format(50_000_000));
+  expect(amount.querySelector("small")?.textContent).toBe(`（${yenNumber.format(40_000_000)}）`);
+  expect(list.querySelector(".position-summary-tax-amount")?.textContent).toBe(yenNumber.format(1_000_000));
 });
 
 it("科目ごとの小計と所属する中分類を画面・印刷に表示する", () => {
@@ -679,9 +679,9 @@ it("贈与の参考行は受贈者固定で編集不可とし、取得合計と�
   expect(gift.querySelector('.position-summary-primary-row .position-summary-sticky-subject')?.textContent).toBe('贈与課税の加算分');
   expect(gift.querySelector('.position-summary-secondary-row .position-summary-sticky-subject')?.textContent).toBe('2025年（R07年）');
   expect(gift.textContent).toContain('贈与税');expect(gift.textContent).toContain('未登録');expect(gift.textContent).not.toContain('贈与済み');
-  expect(gift.querySelector('.position-summary-tax-amount')?.textContent).toBe(triangleYen(60));
-  expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYen(300));
-  expect(table.querySelectorAll('.position-summary-total-amount')[1].textContent).toBe(triangleYen(200));
-  expect(table.querySelector('.position-summary-total-tax')?.textContent).toBe(triangleYen(90));
-  const giftPerson=gift.querySelectorAll('.position-summary-person-tax')[0];expect(giftPerson.textContent).toBe(triangleYen(60));
+  expect(gift.querySelector('.position-summary-tax-amount')?.textContent).toBe(triangleYenNumber(60));
+  expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYenNumber(300));
+  expect(table.querySelectorAll('.position-summary-total-amount')[1].textContent).toBe(triangleYenNumber(200));
+  expect(table.querySelector('.position-summary-total-tax')?.textContent).toBe(triangleYenNumber(90));
+  const giftPerson=gift.querySelectorAll('.position-summary-person-tax')[0];expect(giftPerson.textContent).toBe(triangleYenNumber(60));
 });
