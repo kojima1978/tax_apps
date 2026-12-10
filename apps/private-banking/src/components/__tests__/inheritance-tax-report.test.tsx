@@ -28,30 +28,30 @@ function show(value = calculation) {
 }
 
 describe("概算計算の金額と説明", () => {
-  it("万円未満を切り捨て、非ゼロの端数は1万円未満とし、遺産額の直前に調整を置く", () => {
+  it("万円未満を切り捨てて表示し、端数調整行は表示しない", () => {
     show();
     const rows = [...document.querySelectorAll(".tax-calc-money-row")];
     expect(rows.find(row => row.textContent?.includes("金融資産・保険資産"))?.querySelector("strong")?.textContent).toBe("10,000万円");
     expect(rows.at(-1)?.querySelector("strong")?.textContent).toBe("612万円");
-    const index = rows.findIndex(row => row.textContent?.includes("概算用の端数切捨て"));
-    expect(rows[index].querySelector(".tax-calc-operator")?.textContent).toBe("−");
-    expect(rows[index].querySelector("strong")?.textContent).toBe("1万円未満");
-    expect(rows[index + 1].textContent).toContain("相続税計算上の遺産額");
+    expect(screen.queryByText(/概算用の端数切捨て/)).toBeNull();
+    expect(screen.queryByText(/旧計算の丸め調整/)).toBeNull();
     expect(screen.getByText("単位：万円（1万円未満切捨て）")).toBeTruthy();
     expect(screen.getByText(/表示端数の切捨て/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/ルール基準日/)).toBeNull();
   });
 
   it("支給なしでも死亡退職金の説明と理論上の非課税限度額を表示する", () => {
     show();
-    const explanation = screen.getByText("死亡退職金の非課税額").closest("li");
+    const explanation = screen.getByText("② 死亡退職金の非課税額（生命保険金とは別枠）").closest("li");
     expect(explanation?.textContent).toContain("法定相続人 3人 ＝ 1,500万円");
     expect(explanation?.textContent).toContain("実際の非課税額：0万円");
+    expect(explanation?.textContent).not.toContain("生命保険金とは別枠で適用します。");
   });
 
-  it("旧四捨五入で切り上げた保存結果には旧計算と再計算案内を明示する", () => {
+  it("旧四捨五入で切り上げた保存結果は端数調整行を省き、再計算を案内する", () => {
     show({ ...calculation, inputEstateValueJpy: 98_890_000 });
     expect(screen.getByRole("alert").textContent).toContain("端数処理を切捨てに変更");
-    expect(screen.getByText("旧計算の丸め調整（要再計算）")).toBeTruthy();
+    expect(screen.queryByText(/旧計算の丸め調整/)).toBeNull();
   });
 });
