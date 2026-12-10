@@ -1915,6 +1915,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-name strong { overflow: hidden; text-overflow: ellipsis; }
 .position-summary-table .position-summary-detail-target, .position-summary-table .position-summary-allocation-target { padding: 0; transition: background-color .2s; }
 .position-summary-cell-link, .position-summary-allocation-button, .position-summary-detail-target > .position-summary-name { width: 100%; min-width: 44px; min-height: 44px; padding: 9px 11px; color: inherit; background: transparent; border: 0; border-radius: 0; display: flex; align-items: center; font: inherit; text-align: inherit; text-decoration: none; }
+.position-summary-sticky-subject > .position-summary-cell-link { padding-inline: 0; }
 .position-summary-table .number > .position-summary-cell-link, .position-summary-table .number > .position-summary-allocation-button { justify-content: flex-end; }
 .position-summary-table .center > .position-summary-cell-link, .position-summary-table .center > .position-summary-allocation-button { justify-content: center; }
 /* No. 列の右余白は 16px（本文のセルは余白をリンク／ボタンへ移しているのでそちらに付ける）。

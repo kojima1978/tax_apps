@@ -94,7 +94,7 @@ function PositionSupplement({ position }: { position: Position }) {
 }
 
 function subjectNameInHeading(position: Position) {
-  return ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"].includes(position.category) || !!propertyTypeOf(position);
+  return ["DEPOSIT", "SECURITIES", "PRIVATE_SHARES", "BUSINESS_ASSETS", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"].includes(position.category) || !!propertyTypeOf(position);
 }
 
 function PositionSubjectHeading({ position }: { position: Position }) {
