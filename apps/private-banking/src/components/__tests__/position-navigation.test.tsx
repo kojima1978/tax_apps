@@ -45,6 +45,35 @@ beforeEach(() => { navigation.query = ""; navigation.path = "/customers/1/positi
 afterEach(cleanup);
 
 describe("財産目録・分割案と詳細の連携", () => {
+  it.each([
+    { category: "COLLECTIBLES", caption: "その他資産", editing: false },
+    { category: "COLLECTIBLES", caption: "その他資産", editing: true },
+    { category: "LOAN_OTHER", caption: "その他借入金", editing: false },
+    { category: "LOAN_OTHER", caption: "その他借入金", editing: true },
+    { category: "GUARANTEE", caption: "個人保証", editing: false },
+    { category: "GUARANTEE", caption: "個人保証", editing: true },
+  ] as const)("$caption も上段に科目・名称を表示し、下段には名称を重複させない（編集=$editing）", ({ category, caption, editing }) => {
+    const target = position(91, { category, side: category === "COLLECTIBLES" ? "ASSET" : "LIABILITY", includedInNetWorth: category !== "GUARANTEE", name: "表示確認用の名称", valuationUnitPrice: 500, assetDetails: { collateral: "担保物件", principalDebtor: "テスト主債務者", guaranteeExpiryDate: "2030-12-31" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [target] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    const upper = table.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
+    const lower = table.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
+    expect(within(upper).getByText(caption)).toBeTruthy();
+    expect(within(upper).getByText("表示確認用の名称")).toBeTruthy();
+    expect(lower.textContent).not.toContain("表示確認用の名称");
+    if (category === "COLLECTIBLES") expect(within(lower).getByText("単価：500 円")).toBeTruthy();
+    if (category === "GUARANTEE") expect(within(table).getByText("テスト主債務者／2030-12-31")).toBeTruthy();
+  });
+
+  it.each([false, true])("建物の住所と家屋番号を別々の行に表示する（編集=%s）", (editing) => {
+    const building = position(91, { category: "HOME_REAL_ESTATE", assetDetails: { propertyType: "BUILDING", prefectureName: "東京都", municipalityName: "千代田区", townName: "ダミー町", aza: "4丁目", lotNumber: "103-1(架空)", houseNumber: "103番1" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [building] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    expect([...table.querySelectorAll(".position-summary-property-location > span")].map(node => node.textContent)).toEqual(["東京都千代田区ダミー町4丁目103-1(架空)", "家屋番号 103番1"]);
+  });
+
   it.each([false, true])("建物の床面積が未入力でも未登録と表示する（編集=%s）", (editing) => {
     const building = position(91, { category: "HOME_REAL_ESTATE", name: "床面積未入力の建物", fixedAssetTaxValue: 1000000, assetDetails: { propertyType: "BUILDING" } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [building] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);

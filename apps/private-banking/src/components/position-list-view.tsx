@@ -97,14 +97,10 @@ function PositionSupplement({ position }: { position: Position }) {
   return <div className={`position-summary-supplement${propertyTypeOf(position) ? " position-summary-property-supplement" : ""}`} title={lines.join(" / ")}>{lines.map((line) => <span key={line}>{line}</span>)}</div>;
 }
 
-function subjectNameInHeading(position: Position) {
-  return ["DEPOSIT", "SECURITIES", "PRIVATE_SHARES", "BUSINESS_ASSETS", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"].includes(position.category) || !!propertyTypeOf(position);
-}
-
 function PositionSubjectHeading({ position }: { position: Position }) {
   const retirement = position.category === "RETIREMENT_ALLOWANCE";
   const name = retirement ? position.institution : position.name;
-  return <>{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}{subjectNameInHeading(position) ? <span className="position-summary-title"><strong>{name || (retirement ? "勤務先未登録" : "名称未登録")}</strong></span> : null}</>;
+  return <><span className="position-summary-caption">{positionCaption(position)}</span><span className="position-summary-title"><strong>{name || (retirement ? "勤務先未登録" : "名称未登録")}</strong></span></>;
 }
 
 /** 一覧で比較する主金額。保険・退職金は相続時に受け取る給付額、それ以外は現在の評価額。 */
@@ -122,6 +118,10 @@ function primaryAmountText(position: Position) {
 type ReferenceInfo = { label: string; value: string; sourceLabels: string[] };
 
 function PositionPeopleInfo({ position, members }: { position: Position; members: FamilyMember[] }) {
+  if (propertyTypeOf(position) === "BUILDING") {
+    const location = positionKeyInfo(position).match(/^([\s\S]*?)\s+(家屋番号[\s\S]*)$/);
+    if (location) return <span className="position-summary-property-location"><span>{location[1]}</span><span>{location[2]}</span></span>;
+  }
   if (!["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category)) return <>{positionKeyInfo(position)}</>;
   return <span className="position-summary-insurance-people"><span>受取人</span>{deemedAllocations(position).map((allocation, index) => <span key={index}>{benefitMember(allocation, members)?.name || allocation.recipient || "未設定"}（{allocation.numerator}/{allocation.denominator}）</span>)}</span>;
 }
@@ -451,7 +451,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             <td rowSpan={2} className="allocation-inline-actions">{readOnly ? "—" : <><button type="button" className="button secondary compact" onClick={() => splitEvenly(position)}>均等割り</button><button type="button" className="button ghost compact" onClick={() => clearRow(position.id)}>クリア</button></>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title">{(!subjectNameInHeading(position) || (position.category === "RETIREMENT_ALLOWANCE" && position.name)) ? <strong>{position.name || "名称未登録"}</strong> : null}</span><PositionSupplement position={position} /></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title">{(position.category === "RETIREMENT_ALLOWANCE" && position.name) ? <strong>{position.name || "名称未登録"}</strong> : null}</span><PositionSupplement position={position} /></span></td>
             <td><PositionReferenceInfo position={position} /></td>
             {familyMembers.map((member) => <td key={member.id} className="number position-summary-person-share">{readOnly ? null : <div className="allocation-quick-actions"><button type="button" className="allocation-full-button" onClick={() => assignFullAmount(position, member.id)} disabled={saving} aria-label={`${position.name}の全額を${member.name}へ割り振る`}>全額</button><button type="button" className="allocation-full-button" onClick={() => assignRemaining(position, member.id)} disabled={saving || remaining <= 0} aria-label={`${position.name}の残額すべてを${member.name}へ割り振る`}>残額すべて</button></div>}</td>)}
             <td className="number position-summary-unallocated" />
@@ -575,7 +575,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の未割当額を編集`}>{unallocated > 0 ? yen.format(unallocated) : "—"}</button>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title">{(!subjectNameInHeading(p) || (p.category === "RETIREMENT_ALLOWANCE" && p.name)) ? <strong>{p.name || "名称未登録"}</strong> : null}<CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title">{(p.category === "RETIREMENT_ALLOWANCE" && p.name) ? <strong>{p.name || "名称未登録"}</strong> : null}<CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
             <td ><span className="position-summary-cell-link"><PositionReferenceInfo position={p} /></span></td>
             <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label={`相続税額 ${burden === null ? "未計算" : triangleYen(burden)}`}><span className="position-summary-cell-link"><strong>{burden === null ? "—" : triangleYen(burden)}</strong></span></td>
             {familyMembers.map((member) => {
