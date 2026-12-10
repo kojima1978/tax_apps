@@ -249,14 +249,14 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).queryByText("計算根拠")).toBeNull();
   });
 
-  it("建物の構造・固定資産税評価額・倍率を外し、名称・床面積・持分は残す", () => {
-    const building = position(90, { category: "HOME_REAL_ESTATE", name: "貸家（居宅）", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, fixedAssetTaxValue: 14868.92, valuationMultiplier: 1, assetDetails: { propertyType: "BUILDING", buildingStructure: "木造", floorArea: 123.45 } });
+  it("建物の下段に床面積と固定資産税評価額を表示し、構造・倍率・調整率は外す", () => {
+    const building = position(90, { category: "HOME_REAL_ESTATE", name: "貸家（居宅）", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, fixedAssetTaxValue: 14868.92, valuationMultiplier: 1, adjustmentRate: 0.7, assetDetails: { propertyType: "BUILDING", buildingStructure: "木造", floorArea: 123.45 } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [building] }} taxBurden={() => null} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(list.textContent).not.toContain("構造");
     expect(list.textContent).not.toContain("木造");
-    expect(list.textContent).not.toContain("固定資産税評価額");
-    expect(list.textContent).not.toContain("14,868.92");
+    expect(within(list).getByText("固定資産税評価額：14,868.92 円")).toBeTruthy();
+    expect(list.textContent).not.toContain("調整率");
     expect(list.textContent).not.toContain("倍率");
     expect(within(list).getByText("貸家（居宅）")).toBeTruthy();
     const upper = list.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
@@ -264,12 +264,37 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(upper).getByText("貸家（居宅）")).toBeTruthy();
     expect(lower.textContent).not.toContain("貸家（居宅）");
     expect(within(list).getByText("床面積：123.45㎡")).toBeTruthy();
+    expect(lower.querySelector(".position-summary-property-supplement")).toBeTruthy();
+    expect(lower.querySelectorAll(".position-summary-supplement span")).toHaveLength(2);
     expect(within(list).getByText("持分")).toBeTruthy();
     expect(within(list).getByText("1/2")).toBeTruthy();
   });
 
+  it.each([false, true])("退職金は上段に科目と勤務先、下段に制度契約名を表示する（編集=%s）", (editing) => {
+    const retirement = position(91, { category: "RETIREMENT_ALLOWANCE", institution: "テスト勤務先", name: "テスト制度契約名", assetDetails: { retirementType: "CORPORATE" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [retirement] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    const upper = table.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
+    const lower = table.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
+    expect(within(upper).getByText("退職金")).toBeTruthy();
+    expect(within(upper).getByText("テスト勤務先")).toBeTruthy();
+    expect(upper.textContent).not.toContain("テスト制度契約名");
+    expect(within(lower).getByText("テスト制度契約名")).toBeTruthy();
+    expect(lower.textContent).not.toContain("テスト勤務先");
+    expect(lower.textContent).not.toContain("退職金制度");
+  });
+
+  it("任意の制度契約名が空でも退職金の勤務先を上段に表示し、名称未登録は出さない", () => {
+    const retirement = position(91, { category: "RETIREMENT_ALLOWANCE", institution: "テスト勤務先", name: "" });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [retirement] }} taxBurden={() => null} saving={false} />);
+    const table = screen.getByRole("table", { name: "財産目録・分割案" });
+    expect(within(table).getByText("テスト勤務先")).toBeTruthy();
+    expect(table.textContent).not.toContain("名称未登録");
+  });
+
   it.each([false, true])("土地の名称を科目の下に表示し下段には重複させない（編集=%s）", (editing) => {
-    const land = position(90, { category: "HOME_REAL_ESTATE", name: "貸家（居宅）", landArea: 120, assetDetails: { propertyType: "LAND" } });
+    const land = position(90, { category: "HOME_REAL_ESTATE", name: "貸家（居宅）", landArea: 120, assetDetails: { propertyType: "LAND", landCategory: "宅地" } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [land] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
     const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
@@ -279,6 +304,8 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(upper).getByText("貸家（居宅）")).toBeTruthy();
     expect(lower.textContent).not.toContain("貸家（居宅）");
     expect(within(lower).getByText("土地面積：120㎡")).toBeTruthy();
+    expect(within(lower).getByText("地目：宅地")).toBeTruthy();
+    expect(lower.querySelector(".position-summary-property-supplement")).toBeTruthy();
   });
 
   it("貸付金・負債・保証の参考情報は返済や契約の判断材料を表示する", () => {
