@@ -59,7 +59,7 @@ function summaryFieldPriority(position: Position) {
 }
 
 function positionSupplement(position: Position) {
-  if (position.category === "SECURITIES") return position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
+  if (position.category === "SECURITIES") return position.currency === "JPY" && position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
   const config = deemedConfig(position);
   const excluded = new Set(summaryExcludedLabels);
   if (propertyTypeOf(position) === "BUILDING") excluded.add("構造");

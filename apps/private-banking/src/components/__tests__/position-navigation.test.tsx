@@ -182,6 +182,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       position(95, { category: "RETIREMENT_ALLOWANCE", name: "ダミー退職金制度" }),
       position(96, { name: "生活費口座", assetDetails: { accountType: "普通預金" } }),
       position(97, { category: "BUSINESS_ASSETS", name: "ダミー・機械設備", assetDetails: { businessAssetType: "EQUIPMENT", businessName: "製造事業" } }),
+      position(98, { category: "SECURITIES", name: "外貨証券", currency: "USD", originalAmount: 1000, fxRate: 150, valueJpy: 150_000, assetDetails: { securityType: "LISTED_STOCK", securityCode: "HIDE-FX" } }),
     ].map(item => ({ ...item, note: "一覧には表示しない確認用メモ" }));
     render(<PositionListView snapshot={{ ...snapshot, positions }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
@@ -194,6 +195,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).getByText(code)).toBeTruthy();
     expect(within(list).getAllByText("10 円×1,000株")).toHaveLength(3);
     expect(within(list).queryByText("保有数量")).toBeNull();
+    expect(within(list).queryByText("HIDE-FX")).toBeNull();
     expect(list.textContent).not.toContain("一覧には表示しない確認用メモ");
   });
 
