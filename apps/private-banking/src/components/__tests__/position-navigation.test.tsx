@@ -63,7 +63,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(upper).getByText("表示確認用の名称")).toBeTruthy();
     expect(lower.textContent).not.toContain("表示確認用の名称");
     if (category === "COLLECTIBLES") expect(within(lower).getByText("単価：500 円")).toBeTruthy();
-    if (category === "GUARANTEE") expect(within(table).getByText("テスト主債務者／2030-12-31")).toBeTruthy();
+    if (category === "GUARANTEE") expect([...table.querySelectorAll(".position-summary-reference-lines > span")].map(node => node.textContent)).toEqual(["主債務者テスト主債務者", "保証期限2030-12-31"]);
   });
 
   it.each([false, true])("建物の住所と家屋番号を別々の行に表示する（編集=%s）", (editing) => {
@@ -281,7 +281,7 @@ describe("財産目録・分割案と詳細の連携", () => {
       position(95, { category: "RETIREMENT_ALLOWANCE", name: "ダミー退職金制度" }),
       position(96, { name: "生活費口座", assetDetails: { accountType: "普通預金" } }),
       position(97, { category: "BUSINESS_ASSETS", name: "ダミー・機械設備", assetDetails: { businessAssetType: "EQUIPMENT", businessName: "製造事業" } }),
-      position(98, { category: "SECURITIES", name: "外貨証券", currency: "USD", originalAmount: 1000, fxRate: 150, valueJpy: 150_000, assetDetails: { securityType: "LISTED_STOCK", securityCode: "HIDE-FX" } }),
+      position(98, { category: "SECURITIES", name: "外貨証券", currency: "USD", originalAmount: 1000, fxRate: 150, valueJpy: 150_000, valuationQuantity: 80, valuationUnitPrice: 12.5, assetDetails: { securityType: "LISTED_STOCK", securityCode: "HIDE-FX" } }),
     ].map(item => ({ ...item, note: "一覧には表示しない確認用メモ" }));
     render(<PositionListView snapshot={{ ...snapshot, positions }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
@@ -292,7 +292,8 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).queryByText("資産種類：機械・設備")).toBeNull();
     expect(within(list).getByText("事業名：製造事業")).toBeTruthy();
     for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).getByText(code)).toBeTruthy();
-    expect(within(list).getAllByText("10 円×1,000株")).toHaveLength(3);
+    expect(within(list).getAllByText("1,000株×10円")).toHaveLength(3);
+    expect(within(list).getByText("80株×12.5USD")).toBeTruthy();
     expect(within(list).queryByText("保有数量")).toBeNull();
     expect(within(list).queryByText("HIDE-FX")).toBeNull();
     expect(list.textContent).not.toContain("一覧には表示しない確認用メモ");
@@ -396,16 +397,20 @@ describe("財産目録・分割案と詳細の連携", () => {
     const guaranteed = position(13, { side: "LIABILITY", category: "GUARANTEE", name: "債務保証", includedInNetWorth: false, assetDetails: { principalDebtor: "株式会社A", guaranteeExpiryDate: "2031-03-31" } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [loan, lease, payable, deposit, guaranteed] }} taxBurden={() => null} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
-    expect(within(list).getByText("返済期限・利率")).toBeTruthy();
-    expect(within(list).getByText("2030-03-31／年1.5%")).toBeTruthy();
+    expect(within(list).getByText("返済期限")).toBeTruthy();
+    expect(within(list).getByText("利率")).toBeTruthy();
+    expect(within(list).getByText("2030-03-31")).toBeTruthy();
+    expect(within(list).getByText("年1.5%")).toBeTruthy();
     expect(within(list).getByText("契約終了日")).toBeTruthy();
     expect(within(list).getByText("2029-12-31")).toBeTruthy();
     expect(within(list).getByText("支払期限")).toBeTruthy();
     expect(within(list).getByText("2027-01-31")).toBeTruthy();
     expect(within(list).getByText("対象物件")).toBeTruthy();
     expect(within(list).getByText("本社ビル")).toBeTruthy();
-    expect(within(list).getByText("主債務者・保証期限")).toBeTruthy();
-    expect(within(list).getByText("株式会社A／2031-03-31")).toBeTruthy();
+    expect(within(list).getByText("主債務者")).toBeTruthy();
+    expect(within(list).getByText("保証期限")).toBeTruthy();
+    const guaranteeRow = within(list).getByText("債務保証").closest(".position-summary-group") as HTMLElement;
+    expect([...guaranteeRow.querySelectorAll(".position-summary-reference-lines > span")].map(node => node.textContent)).toEqual(["主債務者株式会社A", "保証期限2031-03-31"]);
     expect(within(list).queryByText("計算根拠")).toBeNull();
   });
 
@@ -639,8 +644,10 @@ it("贈与の参考行は受贈者固定で編集不可とし、取得合計と�
   render(<PositionListView snapshot={current} taxBurden={burden} familyMembers={familyMembers} saving={false}/>);
   const table=screen.getByRole('table',{name:'財産目録・分割案'});
   const gift=table.querySelector('.position-summary-gift-reference')!;
-  expect(gift.textContent).toContain('分割対象外・受贈者固定');expect(gift.querySelector('button')).toBeNull();
-  expect(gift.textContent).toContain('2025年贈与課税の加算分');expect(gift.textContent).toContain('贈与税');expect(gift.textContent).toContain('未登録');expect(gift.textContent).not.toContain('贈与済み');
+  expect(gift.textContent).not.toContain('分割対象外・受贈者固定');expect(gift.querySelector('button')).toBeNull();
+  expect(gift.querySelector('.position-summary-primary-row .position-summary-sticky-subject')?.textContent).toBe('贈与課税の加算分');
+  expect(gift.querySelector('.position-summary-secondary-row .position-summary-sticky-subject')?.textContent).toBe('2025年（R07年）');
+  expect(gift.textContent).toContain('贈与税');expect(gift.textContent).toContain('未登録');expect(gift.textContent).not.toContain('贈与済み');
   expect(gift.querySelector('.position-summary-tax-amount')?.textContent).toBe(triangleYen(60));
   expect(table.querySelector('.position-summary-total-amount')?.textContent).toBe(triangleYen(300));
   expect(table.querySelectorAll('.position-summary-total-amount')[1].textContent).toBe(triangleYen(200));

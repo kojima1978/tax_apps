@@ -1889,6 +1889,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-supplement span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .position-summary-property-supplement { flex-direction: column; align-items: flex-start; }
 .position-summary-property-location { display: grid; gap: 2px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.position-summary-reference-lines { display: grid; gap: 2px; min-width: 0; white-space: normal; }
+.position-summary-reference-lines > span { display: flex; align-items: baseline; }
 .position-summary-table tbody .position-summary-sticky-subject { text-align: left; }
 .position-summary-sticky-subject .position-summary-name { width: 100%; text-align: left; }
 .position-summary-money-lines { display: grid; gap: 4px; }
@@ -1916,7 +1918,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-name strong { overflow: hidden; text-overflow: ellipsis; }
 .position-summary-table .position-summary-detail-target, .position-summary-table .position-summary-allocation-target { padding: 0; transition: background-color .2s; }
 .position-summary-cell-link, .position-summary-allocation-button, .position-summary-detail-target > .position-summary-name { width: 100%; min-width: 44px; min-height: 44px; padding: 9px 11px; color: inherit; background: transparent; border: 0; border-radius: 0; display: flex; align-items: center; font: inherit; text-align: inherit; text-decoration: none; }
-.position-summary-sticky-subject > .position-summary-cell-link { padding-inline: 0; }
+.position-summary-sticky-subject > .position-summary-cell-link, .position-summary-info > .position-summary-cell-link { padding-inline: 0; }
 .position-summary-table .number > .position-summary-cell-link, .position-summary-table .number > .position-summary-allocation-button { justify-content: flex-end; }
 .position-summary-table .center > .position-summary-cell-link, .position-summary-table .center > .position-summary-allocation-button { justify-content: center; }
 /* No. 列の右余白は 16px（本文のセルは余白をリンク／ボタンへ移しているのでそちらに付ける）。
@@ -2151,9 +2153,12 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-summary-table .position-summary-sticky-number, .position-summary-table .position-summary-sticky-section, .position-summary-table .position-summary-sticky-subject, .position-summary-table .position-summary-sticky-money { position: static; box-shadow: none; }
   .position-summary-table .position-summary-sticky-number { width: 3% !important; }
   .position-summary-table .position-summary-sticky-section { width: 5% !important; }
-  .position-summary-table .position-summary-sticky-subject { width: 15% !important; }
+  .position-summary-table .position-summary-sticky-subject { width: 17% !important; }
   .position-summary-table .position-summary-sticky-money { width: 13% !important; }
-  .position-summary-table .position-summary-info { width: 14% !important; }
+  .position-summary-table .position-summary-info, .position-summary-table .position-summary-reference-heading { width: 18% !important; }
+  .position-summary-table[data-print-layout="wide"] .position-summary-sticky-section { width: 6% !important; }
+  .position-summary-table[data-print-layout="wide"] .position-summary-sticky-subject { width: 19% !important; }
+  .position-summary-table[data-print-layout="wide"] .position-summary-info, .position-summary-table[data-print-layout="wide"] .position-summary-reference-heading { width: 24% !important; }
   .position-summary-table thead .position-summary-heading-main { line-height: 1.3; }
   .position-summary-table thead .position-summary-heading-sub { margin-top: .4mm; font-size: 6.5px; line-height: 1.25; }
   .position-summary-secondary-row > * { font-size: 6.5px; }
@@ -2173,6 +2178,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-summary-cell-link, .position-summary-allocation-button, .position-summary-detail-target > .position-summary-name { min-width: 0; min-height: 0; padding: 0; }
   .position-summary-name { display: block; }
   .position-summary-caption, .position-summary-title { display: block; }
+  .position-summary-table .position-summary-caption { font-size: inherit; }
+  .position-summary-supplement span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
   .position-summary-table tbody { break-inside: avoid; page-break-inside: avoid; }
   .position-summary-totals { break-inside: avoid; page-break-inside: avoid; }
   .position-summary-totals th small { font-size: 6px; }
@@ -2185,6 +2192,12 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-summary-table[data-print-size="large"] .position-summary-secondary-row > .position-summary-person-tax { font-size: 8px; }
   .position-summary-table[data-print-size="large"] .position-summary-secondary-label,
   .position-summary-table[data-print-size="large"] .position-summary-totals th small { font-size: 7px; }
+  .position-summary-table[data-print-layout="wide"] td, .position-summary-table[data-print-layout="wide"] th { font-size: 9px; }
+  .position-summary-table[data-print-layout="wide"] thead th { font-size: 8px; }
+  .position-summary-table[data-print-layout="wide"] .position-summary-secondary-row > * { font-size: 8px; }
+  .position-summary-table[data-print-layout="wide"] .position-summary-secondary-row > .position-summary-tax-amount,
+  .position-summary-table[data-print-layout="wide"] .position-summary-secondary-row > .position-summary-person-tax { font-size: 9px; }
+  .position-summary-table[data-print-layout="wide"] .position-summary-secondary-label { font-size: 7.5px; }
 }
 .print-front-matter, .print-empty-notice { display: none; }
 @page {
@@ -2608,7 +2621,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-stale { color: var(--rpt-ink); background: var(--rpt-fill); border-color: var(--line); }
 
 /* 資産・負債一覧 */
-.position-section-badge, .position-section-badge.section-LIABILITY, .position-section-badge.section-CONTINGENT { color: var(--rpt-ink); background: var(--rpt-fill-strong); }
+.position-section-badge, .position-section-badge.section-LIABILITY, .position-section-badge.section-CONTINGENT { color: var(--rpt-ink); background: transparent; }
 .position-summary-table thead th,
 .position-summary-table thead .position-summary-sticky-number, .position-summary-table thead .position-summary-sticky-section,
 .position-summary-table thead .position-summary-sticky-subject, .position-summary-table thead .position-summary-sticky-money { background: var(--rpt-fill); }
