@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { List, Save, Scale, Search, UsersRound } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { CommaNumberInput } from "@/components/form-fields";
-import { type Position, type PositionSection, type Snapshot, positionSection, middleClassification, propertyTypeOf, deemedConfig, deemedAllocations, deemedBenefitJpy, hasDeemedBenefit, splitBenefit, categoryLabels, fractionTotal, ownershipFraction, smallLotTypeOptions, loanCategories } from "@/lib/portfolio-view";
+import { type Position, type PositionSection, type Snapshot, positionSection, middleClassification, propertyTypeOf, deemedConfig, deemedAllocations, deemedBenefitJpy, hasDeemedBenefit, splitBenefit, categoryLabels, fractionTotal, ownershipFraction, smallLotTypeOptions, loanCategories, sectionLabels } from "@/lib/portfolio-view";
 import { comparePositionClassification } from "@/lib/position-order";
 import { legalHeirNames, type FamilyMember } from "@/lib/family";
 import { matchesSearchTerms, searchTerms } from "@/lib/clients";
@@ -628,7 +628,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
           <td className="number position-summary-unallocated">{hasCalculatedTax ? triangleYenNumber(taxTotals.unallocatedTotal) : "—"}</td>
         </tr>
       </tfoot>
-    </table></ScrollRegion>{rows.length === 0 && giftRows.length === 0 ? <div className="position-detail-empty"><strong>{snapshot.positions.length ? "条件に一致する明細がありません" : "まだ明細が登録されていません"}</strong>{snapshot.positions.length ? <button className="button secondary" onClick={() => { const next = new URLSearchParams(params.toString()); ["q", "listSection", "listCategory", "carryover"].forEach((k) => next.delete(k)); router.replace(`${pathname}?${next}`, { scroll: false }); }}>絞り込みを解除</button> : <p>「資産・負債詳細」で明細を登録してください。</p>}</div> : null}</div>
+    </table></ScrollRegion>{rows.length === 0 && giftRows.length === 0 ? <div className="position-detail-empty"><strong>{snapshot.positions.length ? "条件に一致する明細がありません" : "まだ明細が登録されていません"}</strong>{snapshot.positions.length ? <button className="button secondary" onClick={() => { const next = new URLSearchParams(params.toString()); ["q", "listSection", "listCategory", "carryover"].forEach((k) => next.delete(k)); router.replace(`${pathname}?${next}`, { scroll: false }); }}>絞り込みを解除</button> : <p>「{sectionLabels.positions}」で明細を登録してください。</p>}</div> : null}</div>
     </section>
     <div className="position-list-note position-list-notes" role="note" aria-label="財産目録・分割案の注記">
       {snapshot.inheritanceTaxCalculation && snapshot.inheritanceTaxCalculation.totalTaxBeforeDeductionsJpy > 0 && allGifts.some(row => row.additionJpy > 0 && row.taxJpy === null) ? <span className="position-list-note-sentence" role="status">贈与記録が計算時と異なるため、相続税を再計算してください。</span> : null}

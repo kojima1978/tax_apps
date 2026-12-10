@@ -136,7 +136,7 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
     },
     request: {
       ...(giftByMember.size ? { giftAdjustments: [...giftByMember.values()] } : {}),
-      estateValueJpy: Math.round(estateAfterSmallLot / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
+      estateValueJpy: Math.floor(estateAfterSmallLot / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
       familyComposition: {
         hasSpouse: portfolio.planning.hasSpouse,
         selectedRank: portfolio.planning.heirRank,

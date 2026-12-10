@@ -15,7 +15,7 @@ import { API_BASE } from "@/lib/api";
 import { CLIENT_SORT_DEFAULT, CLIENT_SORT_MODES, type ClientSortMode, ClientSummary, clientStaffOptions, filterClients, searchTerms, sharedFiscalYear, showsUnassignedStaff, sortClients } from "@/lib/clients";
 import { PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
 import { defaultAsOfDate } from "@/lib/snapshot-date";
-import { type Portfolio } from "@/lib/portfolio-view";
+import { sectionLabels, type Portfolio } from "@/lib/portfolio-view";
 import { compactYen } from "@/lib/format";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { useModalDialog } from "@/components/use-modal-dialog";
@@ -386,7 +386,7 @@ const CLIENT_MENU_LINKS = [
   { section: "profile", label: "本人情報", icon: CircleUserRound },
   { section: "balance", label: "貸借対照表", icon: LayoutDashboard },
   { section: "position-list", label: "財産目録・分割案", icon: WalletCards },
-  { section: "positions", label: "資産・負債詳細", icon: WalletCards },
+  { section: "positions", label: sectionLabels.positions, icon: WalletCards },
 ] as const;
 
 function ClientRowActions({ client, busy, loading, onDelete }: { client: ClientSummary; busy: boolean; loading: boolean; onDelete: () => void }) {

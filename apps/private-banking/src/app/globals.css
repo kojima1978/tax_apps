@@ -1214,6 +1214,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-statement, .tax-calc-basis { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .tax-calc-statement h2, .tax-calc-basis h2 { min-height: 39px; margin: 0; padding: 8px 12px; color: #fff; background: #183f3b; display: flex; align-items: center; gap: 7px; font-size: 16px; }
 .tax-calc-statement h2 svg, .tax-calc-basis h2 svg { width: 15px; height: 15px; }
+.tax-calc-unit { margin-left: auto; font-size: var(--font-note); font-weight: 400; }
+.tax-calc-display-note { margin: 0; padding: 0 12px 10px; color: var(--slate-600); font-size: var(--font-note); line-height: 1.5; }
 .tax-calc-money-list { padding: 6px 12px 10px; }
 .tax-calc-money-row { min-height: 28px; padding: 4px 2px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: baseline; gap: 4px; font-size: var(--font-body); }
 .tax-calc-money-row strong { color: #323e4e; font-size: var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2319,6 +2321,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-calc-statement, .tax-calc-basis { border-radius: 2px; display: flex; flex-direction: column; }
   .tax-calc-statement h2, .tax-calc-basis h2 { min-height: 9mm; padding: 1.5mm 2.5mm; font-size: 9.5px; }
   .tax-calc-statement h2 svg, .tax-calc-basis h2 svg { width: 10px; height: 10px; }
+  .tax-calc-unit { font-size: 8px; }
+  .tax-calc-display-note { padding: 0 2.5mm 1.5mm; font-size: 8px; }
   .tax-calc-money-list { flex: 1; padding: 1mm 2.5mm 1.5mm; display: flex; flex-direction: column; }
   .tax-calc-money-row { flex: 1; min-height: 5.4mm; padding: .45mm .5mm; grid-template-columns: 4mm minmax(0, 1fr) auto; align-items: center; font-size: 10px; line-height: 1.4; }
   .tax-calc-money-row strong { font-size: 11px; }

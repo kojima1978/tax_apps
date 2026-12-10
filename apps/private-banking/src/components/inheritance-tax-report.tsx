@@ -5,13 +5,12 @@ import { compactYen, dateJaWithWareki, yenNumber } from "@/lib/format";
 import { taxCalcLabel, type InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import { fiscalYearLabel, totals, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 
-// 計算の途中式を追えるよう、万円未満の端数も省略しない。
-function exactMoney(value: number) {
+// 概算の読みやすさを優先し、表示は万円未満を切り捨てる。0円と正の端数は区別する。
+function displayMoney(value: number) {
   const absolute = Math.abs(value);
-  const whole = Math.trunc(absolute / 10_000) * 10_000;
-  const remainder = absolute - whole;
-  if (remainder === 0) return value === 0 ? "0円" : compactYen(value);
-  return `${value < 0 ? "△" : ""}${whole ? compactYen(whole).slice(0, -1) : ""}${yenNumber.format(remainder)}円`;
+  const sign = value < 0 ? "△" : "";
+  if (absolute > 0 && absolute < 10_000) return `${sign}1万円未満`;
+  return `${sign}${yenNumber.format(Math.floor(absolute / 10_000))}万円`;
 }
 
 function MoneyRow({
@@ -31,7 +30,7 @@ function MoneyRow({
   return <div className={`tax-calc-money-row ${emphasis ?? ""}`}>
     <span className="tax-calc-operator">{operator ?? ""}</span>
     <span>{label}{rate === undefined ? null : <small className="tax-calc-rate-badge">実効税率 <b>{rate.toFixed(1)}%</b></small>}</span>
-    <strong>{exactMoney(value)}</strong>
+    <strong>{displayMoney(value)}</strong>
   </div>;
 }
 
@@ -56,13 +55,14 @@ export function InheritanceTaxReport({
     || calculation.familyComposition.heirCount !== (planning.heirRank === "none" ? 0 : planning.heirCount);
   const balanceChanged = currentTotals.assets !== calculation.source.totalAssetsJpy
     || currentTotals.liabilities !== calculation.source.deductibleLiabilitiesJpy;
-  const isStale = familyChanged || balanceChanged || (calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== JSON.stringify(giftAdjustmentsOf(snapshot.giftAdjustments)));
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
   const retirementNonTaxableLimit = calculation.retirementDeathBenefitJpy > 0
     ? calculation.retirementNonTaxableLimitJpy
     : 5_000_000 * calculation.legalHeirCount;
   const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
   const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
+  const roundingChanged = estateBeforeCalculationUnit >= 0 && inputAdjustment > 0;
+  const isStale = roundingChanged || familyChanged || balanceChanged || (calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== JSON.stringify(giftAdjustmentsOf(snapshot.giftAdjustments)));
 
   return <section className="inheritance-tax-report" aria-labelledby="inheritance-tax-report-title">
     <header className="inheritance-tax-report-heading">
@@ -75,11 +75,11 @@ export function InheritanceTaxReport({
       </dl>
     </header>
 
-    {isStale ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
+    {isStale ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>{roundingChanged ? "概算用の端数処理を切捨てに変更しました。再計算すると新しい結果に更新されます。" : "計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。"}</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
 
     <div className="tax-calc-columns">
       <article className="tax-calc-statement">
-        <h2><Calculator />概算計算</h2>
+        <h2><Calculator />概算計算<small className="tax-calc-unit">単位：万円（1万円未満切捨て）</small></h2>
         <div className="tax-calc-money-list">
           <MoneyRow label="金融資産・保険資産" value={calculation.source.financialAssetsJpy} />
           <MoneyRow label="不動産" value={calculation.source.realEstateJpy} />
@@ -96,12 +96,13 @@ export function InheritanceTaxReport({
           {calculation.retirementDeathBenefitJpy > 0 ? <MoneyRow label="死亡退職金" value={calculation.retirementDeathBenefitJpy} operator="＋" /> : null}
           {calculation.retirementDeathBenefitJpy > 0 ? <MoneyRow label="② 死亡退職金の非課税額" value={calculation.retirementNonTaxableAmountJpy} operator="−" /> : null}
           {(calculation.giftAdditionJpy ?? 0) > 0 ? <MoneyRow label="生前贈与の加算対象額" value={calculation.giftAdditionJpy!} operator="＋" /> : null}
-          {inputAdjustment !== 0 ? <MoneyRow label={estateBeforeCalculationUnit < 0 ? "遺産額の下限・端数調整" : "万円単位の四捨五入"} value={Math.abs(inputAdjustment)} operator={inputAdjustment > 0 ? "＋" : "−"} /> : null}
+          {inputAdjustment !== 0 ? <MoneyRow label={estateBeforeCalculationUnit < 0 ? "遺産額の下限調整" : roundingChanged ? "旧計算の丸め調整（要再計算）" : "概算用の端数切捨て（万円未満）"} value={Math.abs(inputAdjustment)} operator={inputAdjustment > 0 ? "＋" : "−"} /> : null}
           <MoneyRow label="相続税計算上の遺産額" value={calculation.estateValueJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="③ 基礎控除額" value={calculation.basicDeductionJpy} operator="−" />
           <MoneyRow label="課税遺産総額" value={calculation.taxableEstateJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="相続税の総額（加算・控除前）" value={calculation.totalTaxBeforeDeductionsJpy} rate={calculation.effectiveTaxRateBeforeDeductions} operator="＝" emphasis="total" />
         </div>
+        <p className="tax-calc-display-note">表示端数の切捨てにより、内訳と合計が一致しない場合があります。</p>
       </article>
 
       <article className="tax-calc-basis">

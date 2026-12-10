@@ -76,7 +76,7 @@ export const sectionLabels = {
   tax: "相続税の概算",
   balance: "貸借対照表",
   "position-list": "財産目録・分割案",
-  positions: "資産・負債詳細",
+  positions: "資産・負債の登録・編集",
   "property-plan": "不動産の今後の方針",
   history: "年度比較",
   activity: "操作履歴",

@@ -34,6 +34,12 @@ const portfolio = {
 } as unknown as Portfolio;
 
 describe("createInheritanceTaxRequest", () => {
+  it.each([0, 1034, 4999, 5000, 8966, 9999])("調整用の1万円未満は四捨五入せず切り捨てる（端数=%s円）", (fraction) => {
+    const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], positions: [{ side: "ASSET", category: "DEPOSIT", valueJpy: 80_000_000 + fraction }] }] } as Portfolio);
+    expect(result.source.estimatedNetEstateJpy).toBe(80_000_000 + fraction);
+    expect(result.request.estateValueJpy).toBe(80_000_000);
+  });
+
   it("葬儀関連費用を負債として一度だけ反映する", () => {
     const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], positions: [...portfolio.snapshots[0].positions, { side: "LIABILITY", category: "FUNERAL_EXPENSES", valueJpy: 1200000, includedInNetWorth: true }] }] } as Portfolio);
     expect(result.source.deductibleLiabilitiesJpy).toBe(21200000);
@@ -44,7 +50,7 @@ describe("createInheritanceTaxRequest", () => {
     expect(result.request.lifeInsurance?.surrenderValueJpy).toBe(1500000);
     expect(result.request.lifeInsurance?.contracts.map((item) => item.deathBenefitJpy)).toEqual([10000000, 5000000]);
   });
-  it("現在年度の純資産を1万円単位へ丸めてAPIリクエストを作る", () => {
+  it("現在年度の純資産の1万円未満を切り捨ててAPIリクエストを作る", () => {
     const result = createInheritanceTaxRequest(portfolio);
 
     expect(result.snapshotId).toBe(18);
@@ -58,7 +64,7 @@ describe("createInheritanceTaxRequest", () => {
       estimatedNetEstateJpy: 80_005_000,
     });
     expect(result.request).toEqual({
-      estateValueJpy: 80_010_000,
+      estateValueJpy: 80_000_000,
       familyComposition: { hasSpouse: true, selectedRank: "rank1", heirCount: 2 },
       spouseAcquisition: { mode: "legal" },
     });
@@ -167,7 +173,7 @@ describe("createInheritanceTaxRequest", () => {
     expect(result.source.otherAssetsJpy).toBe(100_005_000);
     expect(result.request.lifeInsurance).toBeUndefined();
     // 解約返戻金が差し引かれず、そのまま課税価格へ乗る（8,000万5,000円 + 1,000万円）。
-    expect(result.request.estateValueJpy).toBe(90_010_000);
+    expect(result.request.estateValueJpy).toBe(90_000_000);
   });
 
   it("退職金の解約手当金・死亡退職金・非課税枠対象をAPIへ渡す", () => {
@@ -347,7 +353,7 @@ it("贈与加算と年別税額をIDで集計し、B/S財産とは分けて受�
   const data = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 102, regime: "CALENDAR" as const, giftValueJpy: 5_000_000, additionJpy: 4_000_000, note: "" }, { id: "00000000-0000-4000-8000-000000000003", name: "贈与株式", giftDate: "2025-02-01", familyMemberId: 102, regime: "CALENDAR" as const, giftValueJpy: 2_000_000, additionJpy: 1_000_000, note: "" }], taxes: [{ id: "00000000-0000-4000-8000-000000000002", familyMemberId: 102, year: 2025, regime: "CALENDAR" as const, taxCreditJpy: 400_000, note: "" }] };
   const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], giftAdjustments: data }] });
   expect(result.source.totalAssetsJpy).toBe(100_005_000);
-  expect(result.request.estateValueJpy).toBe(80_010_000);
+  expect(result.request.estateValueJpy).toBe(80_000_000);
   expect(result.request.giftAdjustments).toEqual([{ recipient: { kind: "heir", index: 0 }, additionJpy: 5_000_000, calendarTaxCreditJpy: 400_000, settlementTaxCreditJpy: 0 }]);
   expect(() => createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], giftAdjustments: { ...data, assets: data.assets.map(row=>({...row,familyMemberId:999})), taxes: [] } }] })).toThrow();
 });

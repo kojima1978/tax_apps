@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus, Pencil, Trash2, X, Undo2, ArrowUp, ArrowDown, Copy, Table2 } from "lucide-react";
 import { giftAdjustmentsOf, giftAdjustmentsSchema, giftAssetSchema, giftTaxSchema, giftRegimes, type GiftAdjustments, type GiftAsset, type GiftTax } from "@/lib/gift-adjustments";
 import type { FamilyMember } from "@/lib/family";
-import type { Snapshot } from "@/lib/portfolio-view";
+import { sectionLabels, type Snapshot } from "@/lib/portfolio-view";
 import { yenNumber } from "@/lib/format";
 import { CommaNumberInput } from "@/components/form-fields";
 import { ScrollRegion } from "@/components/scroll-region";
@@ -67,7 +67,7 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
   if (!onSave && !data.assets.length && !data.taxes.length) return null;
   if (printDetail) return <GiftPrintTable data={data} members={members} standalone />;
   return <>
-    {detailPage ? <section className="page-heading"><div><h1>資産・負債詳細</h1><p>生前贈与・贈与税を受贈者・贈与年ごとの合計で登録します。</p></div><div className="page-heading-actions"><button className="button primary" disabled={saving} onClick={() => setEditing("new")}><Plus />生前贈与・贈与税を追加</button><button className="button secondary" disabled={saving} onClick={() => setEditing("all")}><Table2 />まとめて入力</button></div></section> : null}
+    {detailPage ? <section className="page-heading"><div><h1>{sectionLabels.positions}</h1><p>生前贈与・贈与税を受贈者・贈与年ごとの合計で登録します。</p></div><div className="page-heading-actions"><button className="button primary" disabled={saving} onClick={() => setEditing("new")}><Plus />生前贈与・贈与税を追加</button><button className="button secondary" disabled={saving} onClick={() => setEditing("all")}><Table2 />まとめて入力</button></div></section> : null}
     {navigation}
     <section className="panel gift-adjustments-section" aria-label="生前贈与・贈与税">
       <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。「税金あり」の貸借対照表に加算対象額を反映します。分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing("all")}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
