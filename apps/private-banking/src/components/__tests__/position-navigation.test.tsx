@@ -45,6 +45,16 @@ beforeEach(() => { navigation.query = ""; navigation.path = "/customers/1/positi
 afterEach(cleanup);
 
 describe("財産目録・分割案と詳細の連携", () => {
+  it.each([false, true])("建物の床面積が未入力でも未登録と表示する（編集=%s）", (editing) => {
+    const building = position(91, { category: "HOME_REAL_ESTATE", name: "床面積未入力の建物", fixedAssetTaxValue: 1000000, assetDetails: { propertyType: "BUILDING" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [building] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    expect(within(table).getByText("床面積：未登録")).toBeTruthy();
+    expect(within(table).getByText("固定資産税評価額：1,000,000 円")).toBeTruthy();
+    expect(table.textContent).not.toContain("床面積：0㎡");
+  });
+
   it.each([
     { category: "PRIVATE_SHARES", caption: "自社株", editing: false },
     { category: "PRIVATE_SHARES", caption: "自社株", editing: true },

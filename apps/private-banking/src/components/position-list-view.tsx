@@ -61,9 +61,13 @@ function summaryFieldPriority(position: Position) {
 function positionSupplement(position: Position) {
   if (position.category === "SECURITIES") return position.currency === "JPY" && position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
   if (position.category === "RETIREMENT_ALLOWANCE") return [];
-  if (propertyTypeOf(position) === "BUILDING") return positionDetailFields(position)
-    .filter(([label]) => ["床面積", "固定資産税評価額"].includes(label))
-    .map(([label, value]) => `${label}：${value}`);
+  if (propertyTypeOf(position) === "BUILDING") {
+    const fields = positionDetailFields(position);
+    const floorArea = fields.find(([label]) => label === "床面積")?.[1];
+    return [`床面積：${floorArea ?? "未登録"}`, ...fields
+      .filter(([label]) => label === "固定資産税評価額")
+      .map(([label, value]) => `${label}：${value}`)];
+  }
   if (["INSURANCE", "INSURANCE_RIGHTS"].includes(position.category)) return positionDetailFields(position)
     .filter(([label]) => ["保険種類", "証券番号"].includes(label))
     .map(([label, value]) => `${label}：${value}`);
