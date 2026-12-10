@@ -40,18 +40,20 @@ function PositionSectionHeading({ rows, index, familyCount, withActions = false 
   return <tbody className="position-summary-section-heading" data-section={section}><tr><th colSpan={familyCount + 6} scope="rowgroup"><span>{sectionMeta[section].label}</span></th>{withActions ? <td className="position-summary-action-column" aria-hidden="true" /> : null}</tr></tbody>;
 }
 
-const summaryExcludedLabels = new Set(["科目", "土地・建物", "取得者", "負担者", "負担予定者", "所在地・金融機関等", "保管・所在場所", "受取人・取り分"]);
+const summaryExcludedLabels = new Set(["科目", "土地・建物", "取得者", "負担者", "負担予定者", "所在地・金融機関等", "保管・所在場所", "受取人・取り分", "メモ"]);
+const summaryTypeLabels = new Set(["預金種類", "証券種類", "資産種類", "事業名", "保険種類", "退職金制度", "建物種類", "地目"]);
+const comparableSummaryText = (text: string) => text.normalize("NFKC").replace(/[\s・/():,、-]/g, "").toLowerCase();
 
 function summaryFieldPriority(position: Position) {
   if (position.category === "DEPOSIT") return ["預金種類", "支店", "口座番号（末尾）", "満期日"];
   if (position.category === "SECURITIES") return ["証券種類", "銘柄コード", "株数・口数", "単価"];
-  if (position.category === "PRIVATE_SHARES") return ["株式種類", "発行済株式数", "評価方式", "銘柄コード"];
+  if (position.category === "PRIVATE_SHARES") return ["株数・口数", "単価"];
   if (["INSURANCE", "INSURANCE_RIGHTS"].includes(position.category)) return ["保険種類", "証券番号", "被保険者"];
   if (position.category === "RETIREMENT_ALLOWANCE") return ["退職金制度"];
   if (position.category === "BUSINESS_ASSETS") return ["資産種類", "事業名", "単価"];
   if (position.category === "COLLECTIBLES") return ["資産種類", "単価"];
   const propertyType = propertyTypeOf(position);
-  if (propertyType === "BUILDING") return ["建物種類", "床面積", "構造", "持分"];
+  if (propertyType === "BUILDING") return ["建物種類", "床面積", "持分"];
   if (propertyType === "LAND") return ["地目", "土地面積", "持分", "小規模宅地等の区分"];
   return ["資産種類", "事業名", "外貨金額", "円換算レート", "メモ"];
 }
@@ -59,17 +61,23 @@ function summaryFieldPriority(position: Position) {
 function positionSupplement(position: Position) {
   const config = deemedConfig(position);
   const excluded = new Set(summaryExcludedLabels);
+  if (propertyTypeOf(position) === "BUILDING") excluded.add("構造");
   const reference = positionReferenceInfo(position);
   reference.sourceLabels.forEach((label) => excluded.add(label));
   if (config) { excluded.add(config.surrenderLabel); excluded.add(config.label); excluded.add("被保険者"); }
-  const fields = positionDetailFields(position).filter(([label]) => !excluded.has(label));
+  const displayedValues = new Set([position.name, positionKeyInfo(position), positionCaption(position)]
+    .flatMap(text => [text, ...text.split(/[・\s/:\-]+/)])
+    .map(comparableSummaryText));
+  const fields = positionDetailFields(position).filter(([label, value]) => !excluded.has(label)
+    && (position.category !== "PRIVATE_SHARES" || ["株数・口数", "単価"].includes(label))
+    && !(summaryTypeLabels.has(label) && displayedValues.has(comparableSummaryText(value))));
   const priorities = summaryFieldPriority(position);
   const rank = new Map(priorities.map((label, index) => [label, index]));
   return fields
     .map(([label, value], index) => ({ label, value, index, rank: rank.get(label) ?? priorities.length + index }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, 2)
-    .map(({ label, value }) => `${label}：${value}`);
+    .map(({ label, value }) => position.category === "PRIVATE_SHARES" && label === "株数・口数" ? `株数：${value}株` : `${label}：${value}`);
 }
 
 function PositionSupplement({ position }: { position: Position }) {
@@ -119,16 +127,11 @@ function positionReferenceInfo(position: Position) {
     const smallLot = propertyType === "LAND" && details.smallLotType
       ? smallLotTypeOptions.find((option) => option.value === details.smallLotType)?.label ?? details.smallLotType
       : "";
-    const structure = propertyType === "BUILDING" ? details.buildingStructure ?? "" : "";
-    const parts = [{ label: propertyType === "LAND" ? "小規模宅地等" : "構造", value: smallLot || structure }, { label: "持分", value: share }].filter((item) => item.value);
-    if (parts.length > 0) return info(parts.map((item) => item.label).join("・"), parts.map((item) => item.value).join("／"), propertyType === "LAND" ? ["小規模宅地等の区分", "持分"] : ["構造", "持分"]);
+    const parts = [{ label: "小規模宅地等", value: smallLot }, { label: "持分", value: share }].filter((item) => item.value);
+    if (parts.length > 0) return info(parts.map((item) => item.label).join("・"), parts.map((item) => item.value).join("／"), propertyType === "LAND" ? ["小規模宅地等の区分", "持分"] : ["持分"]);
   }
   if (position.category === "PRIVATE_SHARES") {
-    if (position.valuationQuantity !== null && details.totalIssuedShares && details.totalIssuedShares > 0) {
-      const holdingRate = position.valuationQuantity / details.totalIssuedShares * 100;
-      return info("保有比率", `${holdingRate.toLocaleString("ja-JP", { maximumFractionDigits: 2 })}%`, ["株数・口数", "発行済株式数"]);
-    }
-    if (details.valuationApproach) return info("評価方式", details.valuationApproach);
+    return info("単価", position.valuationUnitPrice === null ? "未登録" : `${valuationNumber.format(position.valuationUnitPrice)}円`, ["単価"]);
   }
   if (["BUSINESS_ASSETS", "COLLECTIBLES"].includes(position.category) && details.storageLocation) return info("保管・所在場所", details.storageLocation);
   if (position.category === "LOAN_RECEIVABLE" || loanCategories.includes(position.category)) {
@@ -152,7 +155,6 @@ function positionReferenceInfo(position: Position) {
     ].filter((item): item is { label: string; value: string } => item !== null);
     if (guarantee.length > 0) return info(guarantee.map((item) => item.label).join("・"), guarantee.map((item) => item.value).join("／"), ["主債務者", "保証期限"]);
   }
-  if (position.note) return info("メモ", position.note);
   return info("参考情報", "—", []);
 }
 
@@ -173,6 +175,8 @@ function PositionMoneyLines({ position, burden, taxableAmount }: { position: Pos
 
 function PositionReferenceInfo({ position }: { position: Position }) {
   const reference = positionReferenceInfo(position);
+  if (reference.value === "—") return <>—</>;
+  if (reference.label === "外貨・換算") return <span className="position-summary-fx-conversion">{reference.value}</span>;
   return <><span className="position-summary-secondary-label">{reference.label}</span>{reference.value}</>;
 }
 

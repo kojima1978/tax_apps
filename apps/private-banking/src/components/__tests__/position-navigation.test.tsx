@@ -158,7 +158,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(group).getByText(yen.format(40))).toBeTruthy();
     const personTaxes = [...group.querySelectorAll(".position-summary-person-tax")].map((cell) => cell.textContent);
     expect(personTaxes).toEqual([yen.format(7), yen.format(5), "—"]);
-    expect(within(group).getByText("預金種類：普通預金")).toBeTruthy();
+    expect(within(group).queryByText("預金種類：普通預金")).toBeNull();
     expect(within(group).getByText("支店：本店")).toBeTruthy();
     expect(within(group).getByText("口座番号（末尾）")).toBeTruthy();
     expect(within(group).getByText("1234")).toBeTruthy();
@@ -175,18 +175,38 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(screen.getByText(/生命保険契約に関する権利は解約返戻金相当額で評価します/)).toBeTruthy();
   });
 
+  it("明細名と同じ預金・証券種類と各科目のメモを省き、識別情報を残す", () => {
+    const positions = [
+      position(91, { name: "ダミー・当座預金", assetDetails: { accountType: "当座預金", branchName: "事業支店", accountSuffix: "1002" } }),
+      ...([['LISTED_STOCK', '上場株式'], ['BOND', '債券'], ['FUND', '投資信託']] as const).map(([securityType, name], index) => position(92 + index, { category: "SECURITIES", name: `ダミー・${name}`, assetDetails: { securityType, securityCode: `TEST-${index}` }, valuationQuantity: 1000 })),
+      position(95, { category: "RETIREMENT_ALLOWANCE", name: "ダミー退職金制度" }),
+      position(96, { name: "生活費口座", assetDetails: { accountType: "普通預金" } }),
+      position(97, { category: "BUSINESS_ASSETS", name: "ダミー・機械設備", assetDetails: { businessAssetType: "EQUIPMENT", businessName: "製造事業" } }),
+    ].map(item => ({ ...item, note: "一覧には表示しない確認用メモ" }));
+    render(<PositionListView snapshot={{ ...snapshot, positions }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
+    expect(within(list).queryByText("預金種類：当座預金")).toBeNull();
+    for (const kind of ["上場株式", "債券", "投資信託"]) expect(within(list).queryByText(`証券種類：${kind}`)).toBeNull();
+    expect(within(list).getByText("預金種類：普通預金")).toBeTruthy();
+    expect(within(list).getByText("支店：事業支店")).toBeTruthy();
+    expect(within(list).queryByText("資産種類：機械・設備")).toBeNull();
+    expect(within(list).getByText("事業名：製造事業")).toBeTruthy();
+    for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).getByText(`銘柄コード：${code}`)).toBeTruthy();
+    expect(list.textContent).not.toContain("一覧には表示しない確認用メモ");
+  });
+
   it("参考情報は計算根拠を避け、科目ごとの判断材料を重複なく優先する", () => {
     const termDeposit = position(4, { name: "定期預金", assetDetails: { maturityDate: "2027-03-31" } });
     const foreignDeposit = position(5, { name: "ドル預金", currency: "USD", originalAmount: 10_000, fxRate: 150, valueJpy: 1_500_000 });
     const insuranceRights = position(6, { category: "INSURANCE_RIGHTS", name: "契約者権利", valueJpy: 2_000_000, assetDetails: { insuranceType: "終身", policyNumber: "R-1", insuredPerson: "配偶者" } });
     const land = position(7, { category: "HOME_REAL_ESTATE", name: "自宅土地", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, assetDetails: { propertyType: "LAND", propertyAddress: "東京都", landCategory: "RESIDENTIAL", smallLotType: "RESIDENTIAL", propertyPlan: "KEEP", propertyPlanNote: "一覧に出さない長い方針メモ", propertyPlanTiming: "相続後" } });
-    const privateShares = position(8, { category: "PRIVATE_SHARES", name: "自社株", valuationQuantity: 300, assetDetails: { shareClass: "普通株式", totalIssuedShares: 1_000, valuationApproach: "類似業種比準方式" } });
+    const privateShares = position(8, { category: "PRIVATE_SHARES", name: "自社株", valueJpy: 30_000_000, valuationQuantity: 300, valuationUnitPrice: 100_000, adjustmentRate: 1, assetDetails: { shareClass: "普通株式", totalIssuedShares: 1_000, valuationApproach: "類似業種比準方式" } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [insurance, termDeposit, foreignDeposit, insuranceRights, land, privateShares] }} taxBurden={() => null} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).getByText("解約返戻金")).toBeTruthy();
     expect(within(list).getByText("満期日")).toBeTruthy();
     expect(within(list).getByText("2027-03-31")).toBeTruthy();
-    expect(within(list).getByText("外貨・換算")).toBeTruthy();
+    expect(within(list).queryByText("外貨・換算")).toBeNull();
     expect(within(list).getByText("10,000 USD × 150円")).toBeTruthy();
     expect(within(list).getByText("被保険者")).toBeTruthy();
     expect(within(list).getByText("配偶者")).toBeTruthy();
@@ -194,11 +214,26 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).getByText("特定居住用宅地／1/2")).toBeTruthy();
     expect(within(list).queryByText("保有・承継")).toBeNull();
     expect(within(list).queryByText("一覧に出さない長い方針メモ")).toBeNull();
-    expect(within(list).getByText("保有比率")).toBeTruthy();
-    expect(within(list).getByText("30%")).toBeTruthy();
+    expect(within(list).queryByText("保有比率")).toBeNull();
+    expect(within(list).queryByText("株式種類：普通株式")).toBeNull();
+    expect(within(list).queryByText("評価方式：類似業種比準方式")).toBeNull();
+    expect(within(list).queryByText("調整率：1")).toBeNull();
+    expect(within(list).getByText("株数：300株")).toBeTruthy();
+    expect(within(list).getByText("単価")).toBeTruthy();
+    expect(within(list).getByText("100,000円")).toBeTruthy();
     expect(within(list).queryByText("被保険者：本人")).toBeNull();
     expect(within(list).getByText("受取人")).toBeTruthy();
     expect(within(list).queryByText("計算根拠")).toBeNull();
+  });
+
+  it("建物の構造を参考欄・補足欄から外し、持分は残す", () => {
+    const building = position(90, { category: "HOME_REAL_ESTATE", name: "建物", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, assetDetails: { propertyType: "BUILDING", buildingStructure: "木造" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [building] }} taxBurden={() => null} saving={false} />);
+    const list = screen.getByRole("table", { name: "財産目録・分割案" });
+    expect(list.textContent).not.toContain("構造");
+    expect(list.textContent).not.toContain("木造");
+    expect(within(list).getByText("持分")).toBeTruthy();
+    expect(within(list).getByText("1/2")).toBeTruthy();
   });
 
   it("貸付金・負債・保証の参考情報は返済や契約の判断材料を表示する", () => {
