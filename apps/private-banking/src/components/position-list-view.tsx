@@ -60,9 +60,12 @@ function summaryFieldPriority(position: Position) {
 
 function positionSupplement(position: Position) {
   if (position.category === "SECURITIES") return position.currency === "JPY" && position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
+  if (position.category === "INSURANCE") return positionDetailFields(position)
+    .filter(([label]) => ["保険種類", "証券番号"].includes(label))
+    .map(([label, value]) => `${label}：${value}`);
   const config = deemedConfig(position);
   const excluded = new Set(summaryExcludedLabels);
-  if (propertyTypeOf(position) === "BUILDING") excluded.add("構造");
+  if (propertyTypeOf(position) === "BUILDING") ["構造", "固定資産税評価額", "倍率"].forEach(label => excluded.add(label));
   const reference = positionReferenceInfo(position);
   reference.sourceLabels.forEach((label) => excluded.add(label));
   if (config) { excluded.add(config.surrenderLabel); excluded.add(config.label); excluded.add("被保険者"); }
@@ -85,6 +88,10 @@ function PositionSupplement({ position }: { position: Position }) {
   const lines = positionSupplement(position);
   if (lines.length === 0) return null;
   return <div className="position-summary-supplement" title={lines.join(" / ")}>{lines.map((line) => <span key={line}>{line}</span>)}</div>;
+}
+
+function PositionSubjectHeading({ position }: { position: Position }) {
+  return <>{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}{(position.category === "INSURANCE" || propertyTypeOf(position)) ? <span className="position-summary-title"><strong>{position.name || "名称未登録"}</strong></span> : null}</>;
 }
 
 /** 一覧で比較する主金額。保険・退職金は相続時に受け取る給付額、それ以外は現在の評価額。 */
@@ -112,6 +119,9 @@ function positionReferenceInfo(position: Position) {
   const details = position.assetDetails ?? {};
   const info = (label: string, value: string, sourceLabels: string[] = [label]): ReferenceInfo => ({ label, value, sourceLabels });
   if (config) return info(config.surrenderLabel, yen.format(position.valueJpy));
+  if (position.category === "PRIVATE_SHARES" && position.valuationQuantity !== null && position.valuationUnitPrice !== null) {
+    return info("株数×単価", `${valuationNumber.format(position.valuationQuantity)}株×${valuationNumber.format(position.valuationUnitPrice)}${position.currency === "JPY" ? "円" : position.currency}`, ["株数・口数", "単価"]);
+  }
   if (position.category === "SECURITIES" && position.valuationUnitPrice !== null && position.valuationQuantity !== null) {
     return info("単価×株数", `${valuationNumber.format(position.valuationUnitPrice)} ${position.currency === "JPY" ? "円" : position.currency}×${valuationNumber.format(position.valuationQuantity)}株`, ["単価", "株数・口数"]);
   }
@@ -135,7 +145,7 @@ function positionReferenceInfo(position: Position) {
     if (parts.length > 0) return info(parts.map((item) => item.label).join("・"), parts.map((item) => item.value).join("／"), propertyType === "LAND" ? ["小規模宅地等の区分", "持分"] : ["持分"]);
   }
   if (position.category === "PRIVATE_SHARES") {
-    return info("単価", position.valuationUnitPrice === null ? "未登録" : `${valuationNumber.format(position.valuationUnitPrice)}円`, ["単価"]);
+    return info("単価", position.valuationUnitPrice === null ? "未登録" : `${valuationNumber.format(position.valuationUnitPrice)}円`, ["単価", "株数・口数"]);
   }
   if (["BUSINESS_ASSETS", "COLLECTIBLES"].includes(position.category) && details.storageLocation) return info("保管・所在場所", details.storageLocation);
   if (position.category === "LOAN_RECEIVABLE" || loanCategories.includes(position.category)) {
@@ -181,7 +191,7 @@ function PositionReferenceInfo({ position }: { position: Position }) {
   const reference = positionReferenceInfo(position);
   if (reference.value === "—") return <>—</>;
   if (reference.label === "外貨・換算") return <span className="position-summary-fx-conversion">{reference.value}</span>;
-  if (reference.label === "単価×株数") return <span className="position-summary-unit-calculation">{reference.value}</span>;
+  if (["単価×株数", "株数×単価"].includes(reference.label)) return <span className="position-summary-unit-calculation">{reference.value}</span>;
   return <><span className="position-summary-secondary-label">{reference.label}</span>{reference.value}</>;
 }
 
@@ -417,7 +427,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
           <tr className="position-summary-primary-row">
             <td rowSpan={2} className="number position-summary-sticky-number" aria-label={`一覧番号 ${index + 1}`}>{index + 1}</td>
             <td rowSpan={2} className="center position-summary-sticky-section"><MiddleClassificationBadge position={position} /></td>
-            <th scope="rowgroup" className="position-summary-sticky-subject">{position.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(position)}</span> : null}</th>
+            <th scope="rowgroup" className="position-summary-sticky-subject"><PositionSubjectHeading position={position} /></th>
             <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category) ? undefined : positionKeyInfo(position)}><PositionPeopleInfo position={position} members={familyMembers} /></td>
             <td rowSpan={2} className="number position-summary-sticky-money"><PositionMoneyLines position={position} burden={burden} taxableAmount={taxableValue(position)} /></td>
             {familyMembers.map((member) => {
@@ -428,7 +438,7 @@ function AllocationMatrix({ rows, allPositions, familyMembers, saving, onSave, t
             <td rowSpan={2} className="allocation-inline-actions">{readOnly ? "—" : <><button type="button" className="button secondary compact" onClick={() => splitEvenly(position)}>均等割り</button><button type="button" className="button ghost compact" onClick={() => clearRow(position.id)}>クリア</button></>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title"><strong>{position.name || "名称未登録"}</strong></span><PositionSupplement position={position} /></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-name"><span className="position-summary-title">{position.category !== "INSURANCE" && !propertyTypeOf(position) ? <strong>{position.name || "名称未登録"}</strong> : null}</span><PositionSupplement position={position} /></span></td>
             <td><PositionReferenceInfo position={position} /></td>
             {familyMembers.map((member) => <td key={member.id} className="number position-summary-person-share">{readOnly ? null : <div className="allocation-quick-actions"><button type="button" className="allocation-full-button" onClick={() => assignFullAmount(position, member.id)} disabled={saving} aria-label={`${position.name}の全額を${member.name}へ割り振る`}>全額</button><button type="button" className="allocation-full-button" onClick={() => assignRemaining(position, member.id)} disabled={saving || remaining <= 0} aria-label={`${position.name}の残額すべてを${member.name}へ割り振る`}>残額すべて</button></div>}</td>)}
             <td className="number position-summary-unallocated" />
@@ -537,7 +547,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               ? <span className="position-summary-cell-link">{index + 1}</span>
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の割り振りを編集`}>{index + 1}</button>}</td>
             <td rowSpan={2} data-label="中分類" className="center position-summary-sticky-section"><span className="position-summary-cell-link"><MiddleClassificationBadge position={p} /></span></td>
-            <th scope="rowgroup" className="position-summary-sticky-subject">{p.category !== "COLLECTIBLES" ? <span className="position-summary-caption">{positionCaption(p)}</span> : null}</th>
+            <th scope="rowgroup" className="position-summary-sticky-subject"><PositionSubjectHeading position={p} /></th>
             <td className="position-summary-info" title={["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(p.category) ? undefined : positionKeyInfo(p)}><span className="position-summary-cell-link"><PositionPeopleInfo position={p} members={familyMembers} /></span></td>
             <td className="number position-summary-sticky-money position-summary-value-amount" aria-label={`${primaryAmount(p).label} ${primaryAmountText(p)}`}><span className="position-summary-cell-link"><PositionPrimaryAmount position={p} taxableAmount={taxableValue(p)} /></span></td>
             {familyMembers.map((member) => {
@@ -552,7 +562,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
               : <button type="button" className="position-summary-allocation-button" onClick={() => openAllocation(p.id)} aria-label={`${p.name}の未割当額を編集`}>{unallocated > 0 ? yen.format(unallocated) : "—"}</button>}</td>
           </tr>
           <tr className="position-summary-secondary-row">
-            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title"><strong>{p.name || "名称未登録"}</strong><CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
+            <td className="position-summary-sticky-subject"><span className="position-summary-cell-link"><span className="position-summary-name"><span className="position-summary-title">{p.category !== "INSURANCE" && !propertyTypeOf(p) ? <strong>{p.name || "名称未登録"}</strong> : null}<CarryoverBadge carriedOver={carriedOver} positionId={p.id} /></span><PositionSupplement position={p} /></span></span></td>
             <td ><span className="position-summary-cell-link"><PositionReferenceInfo position={p} /></span></td>
             <td className="number position-summary-sticky-money position-summary-tax-amount" aria-label={`相続税額 ${burden === null ? "未計算" : triangleYen(burden)}`}><span className="position-summary-cell-link"><strong>{burden === null ? "—" : triangleYen(burden)}</strong></span></td>
             {familyMembers.map((member) => {

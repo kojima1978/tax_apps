@@ -45,6 +45,20 @@ beforeEach(() => { navigation.query = ""; navigation.path = "/customers/1/positi
 afterEach(cleanup);
 
 describe("財産目録・分割案と詳細の連携", () => {
+  it.each([false, true])("生命保険の会社名は上段、保険種類と証券番号は下段に表示する（編集=%s）", (editing) => {
+    const policy = { ...insurance, name: "日本生命", assetDetails: { insuranceType: "WHOLE_LIFE", policyNumber: "TEST-123" } };
+    render(<PositionListView snapshot={{ ...snapshot, positions: [policy] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    const upper = table.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
+    const lower = table.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
+    expect(within(upper).getByText("生命保険")).toBeTruthy();
+    expect(within(upper).getByText("日本生命")).toBeTruthy();
+    expect(lower.textContent).not.toContain("日本生命");
+    expect(within(lower).getByText("保険種類：終身保険")).toBeTruthy();
+    expect(within(lower).getByText("証券番号：TEST-123")).toBeTruthy();
+  });
+
   it("受取人でも検索でき、財産目録・分割案画面では明細の登録・修正へ進まない", () => {
     navigation.query = "snapshot=7&q=子&listSection=ASSET";
     render(<PositionListView snapshot={snapshot} taxBurden={() => null} saving={false} />);
@@ -222,22 +236,44 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(list).queryByText("株式種類：普通株式")).toBeNull();
     expect(within(list).queryByText("評価方式：類似業種比準方式")).toBeNull();
     expect(within(list).queryByText("調整率：1")).toBeNull();
-    expect(within(list).getByText("株数：300株")).toBeTruthy();
-    expect(within(list).getByText("単価")).toBeTruthy();
-    expect(within(list).getByText("100,000円")).toBeTruthy();
+    expect(within(list).queryByText("株数：300株")).toBeNull();
+    expect(within(list).queryByText("単価")).toBeNull();
+    expect(within(list).getByText("300株×100,000円")).toBeTruthy();
     expect(within(list).queryByText("被保険者：本人")).toBeNull();
     expect(within(list).getByText("受取人")).toBeTruthy();
     expect(within(list).queryByText("計算根拠")).toBeNull();
   });
 
-  it("建物の構造を参考欄・補足欄から外し、持分は残す", () => {
-    const building = position(90, { category: "HOME_REAL_ESTATE", name: "建物", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, assetDetails: { propertyType: "BUILDING", buildingStructure: "木造" } });
+  it("建物の構造・固定資産税評価額・倍率を外し、名称・床面積・持分は残す", () => {
+    const building = position(90, { category: "HOME_REAL_ESTATE", name: "貸家（居宅）", ownershipNumerator: 1, ownershipDenominator: 2, ownershipShare: 0.5, fixedAssetTaxValue: 14868.92, valuationMultiplier: 1, assetDetails: { propertyType: "BUILDING", buildingStructure: "木造", floorArea: 123.45 } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [building] }} taxBurden={() => null} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(list.textContent).not.toContain("構造");
     expect(list.textContent).not.toContain("木造");
+    expect(list.textContent).not.toContain("固定資産税評価額");
+    expect(list.textContent).not.toContain("14,868.92");
+    expect(list.textContent).not.toContain("倍率");
+    expect(within(list).getByText("貸家（居宅）")).toBeTruthy();
+    const upper = list.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
+    const lower = list.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
+    expect(within(upper).getByText("貸家（居宅）")).toBeTruthy();
+    expect(lower.textContent).not.toContain("貸家（居宅）");
+    expect(within(list).getByText("床面積：123.45㎡")).toBeTruthy();
     expect(within(list).getByText("持分")).toBeTruthy();
     expect(within(list).getByText("1/2")).toBeTruthy();
+  });
+
+  it.each([false, true])("土地の名称を科目の下に表示し下段には重複させない（編集=%s）", (editing) => {
+    const land = position(90, { category: "HOME_REAL_ESTATE", name: "貸家（居宅）", landArea: 120, assetDetails: { propertyType: "LAND" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [land] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    const upper = table.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
+    const lower = table.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
+    expect(within(upper).getByText("居宅・土地")).toBeTruthy();
+    expect(within(upper).getByText("貸家（居宅）")).toBeTruthy();
+    expect(lower.textContent).not.toContain("貸家（居宅）");
+    expect(within(lower).getByText("土地面積：120㎡")).toBeTruthy();
   });
 
   it("貸付金・負債・保証の参考情報は返済や契約の判断材料を表示する", () => {
@@ -265,7 +301,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     navigation.query = "listSort=value-desc";
     const deposit = position(7, { name: "大口預金", valueJpy: 40_000_000, originalAmount: 40_000_000 });
     render(<PositionListView snapshot={{ ...snapshot, positions: [deposit, insurance] }} taxBurden={() => null} saving={false} />);
-    const names = [...document.querySelectorAll(".position-summary-name strong")].map((node) => node.textContent);
+    const names = [...document.querySelectorAll(".position-summary-title strong")].map((node) => node.textContent);
     expect(names).toEqual(["あおば生命", "大口預金"]);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).getAllByRole("cell", { name: /一覧番号/ }).map((cell) => cell.textContent)).toEqual(["1", "2"]);
