@@ -46,6 +46,25 @@ afterEach(cleanup);
 
 describe("財産目録・分割案と詳細の連携", () => {
   it.each([
+    { category: "DEPOSIT", caption: "預金・現金", supplement: "預金種類：普通預金", editing: false },
+    { category: "DEPOSIT", caption: "預金・現金", supplement: "預金種類：普通預金", editing: true },
+    { category: "SECURITIES", caption: "有価証券", supplement: "TEST-CODE", editing: false },
+    { category: "SECURITIES", caption: "有価証券", supplement: "TEST-CODE", editing: true },
+  ] as const)("$caption は上段に科目と名称、下段に補足を表示する（編集=$editing）", ({ category, caption, supplement, editing }) => {
+    const target = position(91, { category, name: "表示確認用の名称", assetDetails: { accountType: "普通預金", securityCode: "TEST-CODE" } });
+    render(<PositionListView snapshot={{ ...snapshot, positions: [target] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
+    if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
+    const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
+    const upper = table.querySelector(".position-summary-primary-row .position-summary-sticky-subject") as HTMLElement;
+    const lower = table.querySelector(".position-summary-secondary-row .position-summary-sticky-subject") as HTMLElement;
+    expect(within(upper).getByText(caption)).toBeTruthy();
+    expect(within(upper).getByText("表示確認用の名称")).toBeTruthy();
+    expect(upper.textContent).not.toContain(supplement);
+    expect(lower.textContent).not.toContain("表示確認用の名称");
+    expect(within(lower).getByText(supplement)).toBeTruthy();
+  });
+
+  it.each([
     { category: "INSURANCE", caption: "生命保険", editing: false },
     { category: "INSURANCE", caption: "生命保険", editing: true },
     { category: "INSURANCE_RIGHTS", caption: "生命保険契約に関する権利", editing: false },
