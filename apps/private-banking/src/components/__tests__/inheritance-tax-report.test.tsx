@@ -41,8 +41,9 @@ describe("概算計算の金額と説明", () => {
     expect(screen.queryByText(/ルール基準日/)).toBeNull();
   });
 
-  it("支給なしでも死亡退職金の説明と理論上の非課税限度額を表示する", () => {
+  it("支給なしでも保険金・死亡退職金の説明に①②を付け、非課税限度額を表示する", () => {
     show();
+    expect(screen.getByText("① 生命保険金の非課税額")).toBeTruthy();
     const explanation = screen.getByText("② 死亡退職金の非課税額（生命保険金とは別枠）").closest("li");
     expect(explanation?.textContent).toContain("法定相続人 3人 ＝ 1,500万円");
     expect(explanation?.textContent).toContain("実際の非課税額：0万円");
