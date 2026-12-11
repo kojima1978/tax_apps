@@ -57,10 +57,11 @@ describe('相続税申告用の資料取得案内', () => {
     ]);
   });
 
-  it('預金の取引履歴は亡くなった日までの10年分を口座ごとに頼む', () => {
+  it('預金の取引履歴は申込日から取得可能な日までを口座ごとに頼む', () => {
     const guide = ACQUISITION_GUIDES.find((item) => item.id === 'bank-transaction-history');
     expect(formatAcquisitionGuideRequest(guide!, '山田 太郎')).toContain('山田 太郎 様 名義のすべての口座');
-    expect(guide?.requestText).toContain('過去10年分の取引履歴');
-    expect(guide?.requestOptions?.find((option) => option.label === '期間')?.value).toBe('亡くなった日までの10年分');
+    const period = '申込日から取得可能な日（過去10年間目安）まで';
+    expect(guide?.requestText).toContain(`${period}の取引履歴`);
+    expect(guide?.requestOptions?.find((option) => option.label === '期間')?.value).toBe(period);
   });
 });
