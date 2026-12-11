@@ -38,7 +38,7 @@ const VISUAL_ICONS: Record<AcquisitionGuideVisual, LucideIcon> = {
 };
 
 /** 情報が多く、余白を詰めて注意書きを右列へ回さないと A4 横1枚に収まらない案内 */
-const DENSE_GUIDE_IDS = new Set<AcquisitionGuideId>(['bank-balance', 'bank-transaction-history']);
+const DENSE_GUIDE_IDS = new Set<AcquisitionGuideId>(['bank-balance', 'bank-transaction-history', 'bank-account-closure']);
 
 const GuideSample = ({ guide, imageUrl }: { guide: AcquisitionGuideDefinition; imageUrl?: string }) => {
   const Icon = VISUAL_ICONS[guide.visual];
@@ -106,7 +106,7 @@ export const SelectedAcquisitionGuidePrint = ({
         <section key={guide.id} className="guide-selection-page" data-guide-id={guide.id} data-dense={DENSE_GUIDE_IDS.has(guide.id) || undefined}>
           <header className="guide-selection-header">
             <div>
-              <p className="text-xs font-bold tracking-[0.16em] text-slate-950">相続税申告用・資料取得のご案内</p>
+              <p className="text-xs font-bold tracking-[0.16em] text-slate-950">{guide.kind === 'procedure' ? '相続手続きのご案内' : '相続税申告用・資料取得のご案内'}</p>
               <h1 className="mt-1 text-3xl font-bold text-slate-950">{guide.title}</h1>
               <p className="mt-1 text-sm text-slate-600">{guide.shortDescription}</p>
             </div>
@@ -124,9 +124,9 @@ export const SelectedAcquisitionGuidePrint = ({
             <div className="min-w-0">
               <div className="guide-selection-counter-box">
                 <p className="guide-selection-counter-label">窓口・ご担当者の方へ</p>
-                <p className="mt-3 text-sm font-bold text-slate-950">
+                {guide.kind !== 'procedure' && <p className="mt-3 text-sm font-bold text-slate-950">
                   必要な枚数: {guide.requiredCopiesLabel ?? `${guide.requiredCopies}枚`}
-                </p>
+                </p>}
                 <p className="mt-3 border-y border-slate-400 py-3 text-base font-bold leading-relaxed text-slate-950">
                   {renderGuideRequest(guide, deceasedName)}
                 </p>
@@ -148,7 +148,7 @@ export const SelectedAcquisitionGuidePrint = ({
 
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="guide-selection-info-box">
-                  <h2><MapPin className="h-4 w-4" aria-hidden="true" />どこで取るか</h2>
+                  <h2><MapPin className="h-4 w-4" aria-hidden="true" />{guide.kind === 'procedure' ? '手続き先' : 'どこで取るか'}</h2>
                   <p>{guide.destination}</p>
                 </div>
                 <div className="guide-selection-info-box">

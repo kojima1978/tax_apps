@@ -7,10 +7,10 @@ import {
 } from './acquisitionGuides';
 
 describe('相続税申告用の資料取得案内', () => {
-  it('選択対象を11種類だけ定義する', () => {
-    expect(ACQUISITION_GUIDES).toHaveLength(11);
+  it('選択対象を12種類だけ定義する', () => {
+    expect(ACQUISITION_GUIDES).toHaveLength(12);
     expect(ACQUISITION_GUIDES.map((guide) => guide.id)).toEqual(ACQUISITION_GUIDE_IDS);
-    expect(new Set(ACQUISITION_GUIDES.map((guide) => guide.id)).size).toBe(11);
+    expect(new Set(ACQUISITION_GUIDES.map((guide) => guide.id)).size).toBe(12);
     expect(ACQUISITION_GUIDES[2].id).toBe('family-register-broad-issuance');
   });
 

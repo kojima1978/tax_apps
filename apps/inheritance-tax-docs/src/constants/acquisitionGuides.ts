@@ -7,6 +7,7 @@ export const ACQUISITION_GUIDE_IDS = [
   'resident-record',
   'bank-balance',
   'bank-transaction-history',
+  'bank-account-closure',
   'securities-balance',
   'insurance-payment',
   'legal-heir-information',
@@ -19,6 +20,7 @@ export type AcquisitionGuideVisual = 'registry' | 'certificate' | 'bank' | 'insu
 export type AcquisitionGuideDefinition = {
   id: AcquisitionGuideId;
   title: string;
+  kind?: 'procedure';
   shortDescription: string;
   destination: string;
   requestText: string;
@@ -169,6 +171,22 @@ export const ACQUISITION_GUIDES: AcquisitionGuideDefinition[] = [
     steps: ['銀行の相続手続き窓口へ、口座の名義人が亡くなったことと、取引履歴が必要なことを連絡します。', '期間を「申込日から取得可能な日（過去10年間目安）まで」と伝え、口座ごとに発行してもらいます。', '残高証明書と一緒に申し込むと、戸籍などの提出を1回で済ませられます。', 'お手続きの際に、口座の解約に必要な書類もあわせてご依頼ください。'],
     cautions: ['銀行へ連絡した後は、預金を引き出せなくなる場合があります。'],
     sampleTitle: '取引履歴（入出金明細）',
+    visual: 'bank',
+    requiredCopies: 1,
+  },
+  {
+    id: 'bank-account-closure',
+    kind: 'procedure',
+    customerNote: '手続きの方法、用意するもの、手数料は、金融機関によって違います。\n訪問前に公式サイトまたは電話でご確認ください。',
+    title: '亡くなった方の預貯金の解約',
+    shortDescription: '亡くなった方の預貯金を解約し、相続する方が指定する口座で払い戻しを受ける手続きです。',
+    destination: '亡くなった方が利用していた銀行・信用金庫・JA・ゆうちょ銀行などの相続手続き窓口',
+    requestText: '亡くなった方 {deceased} 名義の預貯金の解約・払戻しを希望します。普通預金・定期預金・定期積金などの取引を確認し、相続の内容に応じた必要書類と手続きの方法をご案内ください。',
+    bring: ['亡くなった方の出生から死亡までの戸籍謄本等（法定相続情報一覧図で代用できるか要確認）', '亡くなった方の通帳・証書・キャッシュカードなど、口座情報を確認できるもの', '相続人の戸籍謄本（必要な方の範囲と法定相続情報一覧図での代用可否は要確認）', '手続きする方の本人確認書類（マイナンバーカードなど）', '金融機関が指定する方の実印・印鑑登録証明書', '遺言書・遺産分割協議書など、相続の内容を確認できる書類（該当する場合）', '金融機関所定の相続手続き書類と、払戻金の振込先口座が分かるもの'],
+    requester: '預貯金を相続する方・代表相続人・遺言執行者など（必要な権限・同意は金融機関へ確認）',
+    steps: ['金融機関の相続手続き窓口へ、名義人が亡くなったことと、解約を希望することを連絡します。', '遺言書・遺産分割協議書の有無などを伝え、必要書類と署名・押印する方を確認します。', '案内された書類をそろえ、相続手続き書類に記入・押印して提出します。', '払戻金の入金を確認し、計算書や手続きの控えを保管してください。'],
+    cautions: ['代表相続人1人の来店でも、手続きの内容により他の相続人の署名・押印や書類が必要です。', '解約前に、相続税申告に必要な残高証明書・取引履歴の請求と、口座振替等の変更を確認してください。'],
+    sampleTitle: '相続手続き書類（解約・払戻し）',
     visual: 'bank',
     requiredCopies: 1,
   },

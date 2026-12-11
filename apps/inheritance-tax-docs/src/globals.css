@@ -349,7 +349,8 @@ label:has(input[type="file"]:focus-visible) {
     page-break-inside: avoid;
   }
 
-  /* 銀行の残高証明書と取引履歴の持ち物は1列に並べる。 */
+  /* 銀行の取得・解約案内の持ち物は1列に並べる。 */
+  .guide-selection-page[data-guide-id="bank-account-closure"] .guide-selection-bring-list,
   .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-bring-list,
   .guide-selection-page[data-guide-id="bank-transaction-history"] .guide-selection-bring-list {
     grid-template-columns: minmax(0, 1fr);
