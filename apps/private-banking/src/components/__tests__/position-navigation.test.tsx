@@ -60,7 +60,10 @@ describe("財産目録・分割案と詳細の連携", () => {
       const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
       const pair = table.querySelector(".position-summary-benefit-amount") as HTMLElement;
       expect(pair.querySelector("strong")?.textContent).toBe(yenNumber.format(100_000_000));
-      expect(pair.querySelector("small")?.textContent).toBe(`（${amount === null ? "未計算" : yenNumber.format(amount)}）`);
+      expect(pair.querySelector("small")?.textContent).toBe(`（${amount === null ? "未計算" : yenNumber.format(amount)}）※`);
+      const printNotes = screen.getByRole("note", { name: "財産目録・分割案の注記" });
+      expect(printNotes.textContent).toContain("明細ごとの特例適用後の概算額");
+      expect(printNotes.textContent).toContain("共通の限度面積は反映していません");
     });
   });
 
@@ -69,6 +72,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     render(<PositionListView snapshot={{ ...snapshot, positions: [land] }} taxBurden={() => null} saving={false} />);
     const table = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(table.querySelector(".position-summary-benefit-amount")).toBeNull();
+    expect(screen.queryByText(/共通の限度面積は反映していません/)).toBeNull();
     expect(within(table).queryByText("小規模宅地等")).toBeNull();
   });
 

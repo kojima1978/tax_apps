@@ -1,5 +1,7 @@
 import { realEstateCategories, type Position } from "@/lib/portfolio-view";
 
+export const smallLotSharedLimitNote = "複数の宅地を選択した場合の共通の限度面積は反映していません。選択する宅地と適用面積は相続税申告書の第11・11の2表の付表1で確認してください。";
+
 const smallLotRules: Record<string, { rate: number; capSqm: number }> = {
   RESIDENTIAL: { rate: 0.8, capSqm: 330 },
   BUSINESS: { rate: 0.8, capSqm: 400 },

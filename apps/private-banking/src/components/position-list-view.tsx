@@ -15,7 +15,7 @@ import { matchesSearchTerms, searchTerms } from "@/lib/clients";
 import { yenNumber, triangleYenNumber, valuationNumber } from "@/lib/format";
 import { positionAllocationAmounts, positionAllocationLabel, positionCaption, positionDetailFields, positionKeyInfo } from "@/lib/position-display";
 import { positionPrintSize } from "@/lib/position-print-size";
-import { estimateSmallLotReduction } from "@/lib/small-lot-valuation";
+import { estimateSmallLotReduction, smallLotSharedLimitNote } from "@/lib/small-lot-valuation";
 import { ScrollRegion } from "@/components/scroll-region";
 import { CarryoverBadge } from "@/components/carryover-badge";
 import { type CarriedOverPositions } from "@/lib/position-trend";
@@ -196,7 +196,7 @@ function PositionPrimaryAmount({ position, taxableAmount }: { position: Position
   const smallLot = propertyTypeOf(position) === "LAND" && estimateSmallLotReduction(position) !== null;
   if (!smallLot && !["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(position.category)) return received;
   const taxableText = !smallLot && !hasDeemedBenefit(position) ? "未登録" : taxableAmount === null ? "未計算" : yenNumber.format(taxableAmount);
-  return <div className="position-summary-benefit-amount">{received}<small aria-label={`${smallLot ? "小規模宅地等の特例適用後" : "生命保険金の課税対象"} ${taxableText}`} title={smallLot ? "特例適用後の評価額（概算）" : "課税対象額（非課税額控除後）"}>（{taxableText}）</small></div>;
+  return <div className="position-summary-benefit-amount">{received}<small aria-label={`${smallLot ? "小規模宅地等の特例適用後" : "生命保険金の課税対象"} ${taxableText}`} title={smallLot ? "明細ごとの特例適用後の評価額（概算）" : "課税対象額（非課税額控除後）"}>（{taxableText}）{smallLot ? "※" : null}</small></div>;
 }
 
 function PositionMoneyLines({ position, burden, taxableAmount }: { position: Position; burden: number | null; taxableAmount: number | null }) {
@@ -549,7 +549,7 @@ export function PositionListView({ snapshot, taxBurden, carriedOver, onSaveAlloc
   const noteSentences = [
     "参考相続税額に相続税額の2割加算および各種税額控除は含めていません。",
     ...(allGifts.length ? ["生前贈与の参考行は取得・負担合計と参考相続税額の縦計に含めます。"] : []),
-    ...(snapshot.positions.some(position => propertyTypeOf(position) === "LAND" && estimateSmallLotReduction(position) !== null) ? ["小規模宅地等の対象土地は、括弧内に特例適用後の評価額（概算）を表示します。"] : []),
+    ...(snapshot.positions.some(position => propertyTypeOf(position) === "LAND" && estimateSmallLotReduction(position) !== null) ? [`※ 小規模宅地等の括弧内は、明細ごとの特例適用後の概算額です。${smallLotSharedLimitNote}`] : []),
     allocationMode ? "生命保険・退職金は詳細画面の受取人情報を相続税計算に使用します。" : "生命保険金の括弧内は非課税額控除後の課税対象額です（相続税が未計算の場合は未計算）。貸借対照表では生命保険・退職金を解約返戻金・解約手当金で表示し、生命保険契約に関する権利は解約返戻金相当額で評価します。",
   ].flatMap(text => text.split("。").filter(Boolean).map(sentence => `${sentence}。`));
   return <>

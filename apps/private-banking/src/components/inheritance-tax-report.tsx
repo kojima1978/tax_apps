@@ -3,6 +3,7 @@ import { AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from 
 import { PersonName } from "@/components/person-name";
 import { compactYen, yenNumber } from "@/lib/format";
 import { taxCalcLabel, type InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
+import { smallLotSharedLimitNote } from "@/lib/small-lot-valuation";
 import { fiscalYearLabel, totals, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 
 // 概算の読みやすさを優先し、表示は万円未満を切り捨てる。0円と正の端数は区別する。
@@ -80,6 +81,7 @@ export function InheritanceTaxReport({
     <div className="tax-calc-columns">
       <article className="tax-calc-statement">
         <h2><Calculator />概算計算<small className="tax-calc-unit">単位：万円（1万円未満切捨て）</small></h2>
+        {smallLotReduction > 0 ? <p className="tax-calc-display-note" role="note"><strong>小規模宅地等の特例：明細ごとの減額を合計した概算です。</strong>{smallLotSharedLimitNote}共通の限度面積を超えると、相続税が過少に表示される場合があります。</p> : null}
         <div className="tax-calc-money-list">
           <MoneyRow label="金融資産・保険資産" value={calculation.source.financialAssetsJpy} />
           <MoneyRow label="不動産" value={calculation.source.realEstateJpy} />

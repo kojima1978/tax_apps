@@ -38,7 +38,19 @@ describe("概算計算の金額と説明", () => {
     expect(screen.getByText("単位：万円（1万円未満切捨て）")).toBeTruthy();
     expect(screen.getByText(/表示端数の切捨て/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/共通の限度面積は反映していません/)).toBeNull();
     expect(screen.queryByText(/ルール基準日/)).toBeNull();
+  });
+
+  it("小規模宅地の減額がある保存済み試算には、共通限度面積を未反映と表示する", () => {
+    show({
+      ...calculation,
+      source: { ...calculation.source, smallLotReductionJpy: 30_000_000 },
+      inputEstateValueJpy: 68_880_000,
+    });
+    expect(screen.getByRole("note").textContent).toContain("共通の限度面積は反映していません");
+    expect(screen.getByRole("note").textContent).toContain("相続税が過少に表示される場合があります");
+    expect(screen.getByText("小規模宅地等の特例（概算）").parentElement?.querySelector("strong")?.textContent).toBe("3,000万円");
   });
 
   it("支給なしでも保険金・死亡退職金の説明に①②を付け、非課税限度額を表示する", () => {
