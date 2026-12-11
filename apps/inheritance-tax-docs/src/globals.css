@@ -355,7 +355,9 @@ label:has(input[type="file"]:focus-visible) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* 取引履歴の相続確認の戸籍と印鑑の説明は1行表示する。 */
+  /* 銀行の取得案内の相続確認の戸籍と印鑑の説明は1行表示する。 */
+  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-bring-list > li:nth-child(3),
+  .guide-selection-page[data-guide-id="bank-balance"] .guide-selection-bring-list > li:last-child,
   .guide-selection-page[data-guide-id="bank-transaction-history"] .guide-selection-bring-list > li:nth-child(3),
   .guide-selection-page[data-guide-id="bank-transaction-history"] .guide-selection-bring-list > li:last-child {
     grid-column: 1 / -1;
