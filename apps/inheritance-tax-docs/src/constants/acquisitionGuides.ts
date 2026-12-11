@@ -134,6 +134,7 @@ export const ACQUISITION_GUIDES: AcquisitionGuideDefinition[] = [
   },
   {
     id: 'bank-balance',
+    customerNote: '手続きの方法、用意するもの、手数料は、金融機関によって違います。\n訪問前に公式サイトまたは電話でご確認ください。',
     title: '亡くなった方の銀行等の残高証明書',
     shortDescription: '亡くなった日の預貯金額と、その日までについた定期預金などの利息を確認します。',
     destination: '亡くなった方が利用していた銀行・信用金庫・JA・ゆうちょ銀行など',
