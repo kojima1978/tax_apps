@@ -44,20 +44,20 @@ const GuideSample = ({ guide, imageUrl }: { guide: AcquisitionGuideDefinition; i
   const Icon = VISUAL_ICONS[guide.visual];
   const placeholder = (
     <div className="guide-selection-sample-placeholder" role="img" aria-label={`${guide.sampleTitle}の簡易図解`}>
-      <Icon className="h-12 w-12 text-slate-900" aria-hidden="true" />
-      <p className="mt-4 text-xs font-bold tracking-widest text-slate-900">書類の見分け方</p>
-      <p className="mt-2 text-lg font-bold text-slate-900">{guide.sampleTitle}</p>
-      <div className="mt-5 w-full space-y-2">
-        <div className="h-2 w-3/4 rounded bg-slate-300" />
-        <div className="h-2 w-full rounded bg-slate-200" />
-        <div className="h-2 w-5/6 rounded bg-slate-200" />
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="h-12 rounded border border-slate-300" />
-          <div className="h-12 rounded border border-slate-300" />
-          <div className="h-12 rounded border border-slate-300" />
+      <Icon className="guide-selection-sample-icon text-slate-900" aria-hidden="true" />
+      <p className="guide-selection-sample-label font-bold tracking-widest text-slate-900">書類の見分け方</p>
+      <p className="guide-selection-sample-title font-bold text-slate-900">{guide.sampleTitle}</p>
+      <div className="guide-selection-sample-diagram w-full" aria-hidden="true">
+        <div className="w-3/4 rounded bg-slate-300" />
+        <div className="w-full rounded bg-slate-200" />
+        <div className="w-5/6 rounded bg-slate-200" />
+        <div className="guide-selection-sample-cells grid grid-cols-3 gap-2">
+          <div className="rounded border border-slate-300" />
+          <div className="rounded border border-slate-300" />
+          <div className="rounded border border-slate-300" />
         </div>
       </div>
-      <p className="mt-5 text-[10px] leading-relaxed text-slate-500">実際の様式は発行元によって異なります。</p>
+      <p className="guide-selection-sample-note text-slate-500">実際の様式は発行元によって異なります。</p>
     </div>
   );
   if (!imageUrl) return placeholder;
