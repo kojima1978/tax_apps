@@ -159,7 +159,7 @@ export const SelectedAcquisitionGuidePrint = ({
 
               <div className="mt-3 guide-selection-info-box">
                 <h2><FileCheck2 className="h-4 w-4" aria-hidden="true" />持っていくもの・用意するもの</h2>
-                <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
+                <ul className="guide-selection-bring-list mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
                   {guide.bring.map((item) => <li key={item}>□ {item}</li>)}
                 </ul>
               </div>
@@ -181,12 +181,12 @@ export const SelectedAcquisitionGuidePrint = ({
               <GuideSample guide={guide} imageUrl={imageUrls[guide.id]} />
               <div className="mt-3 rounded-lg border border-slate-400 p-3 text-[10px] leading-relaxed text-slate-700">
                 <p className="font-bold text-slate-800">お客様へ</p>
-                <p className="mt-1">手続きの方法、用意するもの、手数料は、役所や会社によって違います。訪問前に公式サイトまたは電話でご確認ください。</p>
+                <p className="mt-1 whitespace-pre-line">{guide.customerNote ?? '手続きの方法、用意するもの、手数料は、役所や会社によって違います。訪問前に公式サイトまたは電話でご確認ください。'}</p>
               </div>
-              <div className="mt-3 flex gap-2 rounded-lg border border-slate-400 bg-white p-3 text-[10px] leading-relaxed text-slate-950">
+              {guide.myNumberCard && guide.myNumberCard.length > 0 && <div className="mt-3 flex gap-2 rounded-lg border border-slate-400 bg-white p-3 text-[10px] leading-relaxed text-slate-950">
                 <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-slate-900" aria-hidden="true" />
                 <div><p className="font-bold">マイナンバーカードでの取得</p><ul className="mt-1 space-y-1">{guide.myNumberCard.map((item) => <li key={item}>・{item}</li>)}</ul></div>
-              </div>
+              </div>}
               {DENSE_GUIDE_IDS.has(guide.id) ? <GuideCautions cautions={guide.cautions} /> : null}
             </aside>
           </div>

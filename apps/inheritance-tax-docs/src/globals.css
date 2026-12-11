@@ -349,6 +349,12 @@ label:has(input[type="file"]:focus-visible) {
     page-break-inside: avoid;
   }
 
+  /* 取引履歴の持ち物は印鑑の説明を最終行の2列分で表示する。 */
+  .guide-selection-page[data-guide-id="bank-transaction-history"] .guide-selection-bring-list > li:last-child {
+    grid-column: 1 / -1;
+    white-space: nowrap;
+  }
+
   .guide-selection-info-box h2 {
     display: flex;
     align-items: center;

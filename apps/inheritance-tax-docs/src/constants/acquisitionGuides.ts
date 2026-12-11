@@ -29,7 +29,8 @@ export type AcquisitionGuideDefinition = {
   cautions: string[];
   sampleTitle: string;
   visual: AcquisitionGuideVisual;
-  myNumberCard: string[];
+  myNumberCard?: string[];
+  customerNote?: string;
   requiredCopies: number;
   requiredCopiesLabel?: string;
 };
@@ -153,6 +154,7 @@ export const ACQUISITION_GUIDES: AcquisitionGuideDefinition[] = [
   },
   {
     id: 'bank-transaction-history',
+    customerNote: '手続きの方法、用意するもの、手数料は、金融機関によって違います。\n訪問前に公式サイトまたは電話でご確認ください。',
     title: '亡くなった方の預金の取引履歴（入出金明細）の取得',
     shortDescription: '通帳が見当たらない期間の入出金を確認します。亡くなった日までの10年分を目安に、口座ごとに取り寄せます。',
     destination: '亡くなった方が利用していた銀行・信用金庫・JA・ゆうちょ銀行などの相続手続き窓口',
@@ -162,13 +164,12 @@ export const ACQUISITION_GUIDES: AcquisitionGuideDefinition[] = [
       { label: '期間', value: '亡くなった日までの10年分' },
       { label: '発行対象', value: '取引がある口座すべて' },
     ],
-    bring: ['亡くなった方の戸籍謄本（法定相続情報一覧図でも可）', '手続きする方が相続人だと分かる資料（戸籍謄本）', '手続きする方の本人確認書類（運転免許証など）', '手続きする方の印鑑（実印と印鑑登録証明書を求められる場合があります）', '通帳・キャッシュカードなど、口座が分かるもの'],
+    bring: ['亡くなった方の戸籍謄本（法定相続情報一覧図でも可）', '手続きする方が相続人だと分かる資料（戸籍謄本）', '手続きする方の本人確認書類（運転免許証など）', '通帳・キャッシュカードなど、口座が分かるもの', '手続きする方の印鑑（実印と印鑑登録証明書を求められる場合があります）'],
     requester: '代表相続人１人',
     steps: ['銀行の相続手続き窓口へ、口座の名義人が亡くなったことと、取引履歴が必要なことを連絡します。', '期間を「亡くなった日までの10年分」と伝え、口座ごとに発行してもらいます。', '残高証明書と一緒に申し込むと、戸籍などの提出を1回で済ませられます。'],
-    cautions: ['銀行に残っている期間より前の取引履歴は、取れないことがあります。', '期間が長いほど手数料が高くなり、届くまで数週間かかることがあります。手数料と日数は銀行ごとに違います。', '銀行へ連絡した後は、預金を引き出せなくなる場合があります。'],
+    cautions: ['銀行へ連絡した後は、預金を引き出せなくなる場合があります。'],
     sampleTitle: '取引履歴（入出金明細）',
     visual: 'bank',
-    myNumberCard: ['マイナンバーカードだけでは、取引履歴を取れません。', 'インターネットバンキングで見られる明細は期間が短いことが多いため、銀行の相続手続き窓口へ請求してください。'],
     requiredCopies: 1,
   },
   {
