@@ -149,7 +149,6 @@ export const ACQUISITION_GUIDES: AcquisitionGuideDefinition[] = [
     cautions: ['銀行へ連絡した後は、預金を引き出せなくなる場合があります。', '必要なもの、手数料、受け取れるまでの日数、郵送できるかどうかは銀行ごとに違います。訪問前に確認してください。'],
     sampleTitle: '預貯金残高証明書',
     visual: 'bank',
-    myNumberCard: ['マイナンバーカードだけでは、残高証明書を取れません。', '銀行が指定する相続の手続きと本人確認が必要です。インターネットで手続きできるかは、銀行へ確認してください。'],
     requiredCopies: 1,
   },
   {
