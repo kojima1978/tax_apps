@@ -16,9 +16,9 @@ describe("customerPageTitle", () => {
 
   it("科目別の詳細は開いている科目を添え、知らない科目は添えない", () => {
     const [first] = DETAIL_PAGES;
-    expect(customerPageTitle("0012", "positions", first.key)).toBe(`0012 資産・負債詳細（${first.label}）`);
-    expect(customerPageTitle("0012", "positions", "no-such-page")).toBe("0012 資産・負債詳細");
-    expect(customerPageTitle("0012", "positions")).toBe("0012 資産・負債詳細");
+    expect(customerPageTitle("0012", "positions", first.key)).toBe(`0012 資産・負債の登録・編集（${first.label}）`);
+    expect(customerPageTitle("0012", "positions", "no-such-page")).toBe("0012 資産・負債の登録・編集");
+    expect(customerPageTitle("0012", "positions")).toBe("0012 資産・負債の登録・編集");
   });
 
   it("アプリ名はテンプレートで後ろに付く", () => {
