@@ -1,9 +1,9 @@
-import { Prisma, type FamilyMember, type Position as PositionRecord, type PositionAllocation as PositionAllocationRecord } from "@prisma/client";
+import { Prisma, type BenefitRecipient, type FamilyMember, type Position as PositionRecord, type PositionAllocation as PositionAllocationRecord } from "@prisma/client";
 import { familyComposition, type AcquisitionReason, type Relationship } from "@/lib/family";
 import { parseFxRates, positionCurrencies } from "@/lib/fx-rates";
 import { parseInheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
-import type { AssetDetails, Position, ValuationFormula } from "@/lib/portfolio-view";
-import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
+import type { Position, ValuationFormula } from "@/lib/portfolio-view";
+import { assetDetailsWithRecipients, giftRecordsInclude, giftRecordsOf, recipientInclude } from "@/lib/normalized-estate-records";
 import { prisma } from "@/lib/prisma";
 import { migrateLegacyBenefitDetails, resolveBenefitDetails } from "@/lib/benefit-recipients";
 
@@ -15,13 +15,14 @@ const toOptionalNumber = (value: Prisma.Decimal | null) => value === null ? null
  * 顧客1件のポートフォリオと不動産一覧の両方がこの変換を通るので、
  * 片方だけ Decimal のままになって金額の計算が文字列連結になる事故を防ぐ。
  */
-type PositionWithAllocations = PositionRecord & { allocations?: Array<PositionAllocationRecord & { familyMember: Pick<FamilyMember, "name"> }> };
+type PositionWithAllocations = PositionRecord & { benefitRecipients?: BenefitRecipient[]; allocations?: Array<PositionAllocationRecord & { familyMember: Pick<FamilyMember, "name"> }> };
 export function toPositionView(position: PositionWithAllocations): Position & { snapshotId: number; sortOrder: number; createdAt: string; updatedAt: string } {
+  const { benefitRecipients, ...record } = position;
   return {
-    ...position,
+    ...record,
     side: position.side as Position["side"],
     valuationFormula: position.valuationFormula as ValuationFormula,
-    assetDetails: (position.assetDetails ?? null) as AssetDetails | null,
+    assetDetails: assetDetailsWithRecipients({ assetDetails: position.assetDetails, benefitRecipients }),
     originalAmount: toNumber(position.originalAmount),
     fxRate: toNumber(position.fxRate),
     valueJpy: toNumber(position.valueJpy),
@@ -57,7 +58,7 @@ export async function getPortfolio(householdId?: number) {
   if (!household) throw new Error("HOUSEHOLD_NOT_FOUND");
   const snapshots = await prisma.snapshot.findMany({
     where: { householdId: household.id },
-    include: { positions: { include: { allocations: { include: { familyMember: { select: { name: true } } }, orderBy: { id: "asc" } } }, orderBy: [{ side: "asc" }, { sortOrder: "asc" }] } },
+    include: { ...giftRecordsInclude, positions: { include: { ...recipientInclude, allocations: { include: { familyMember: { select: { name: true } } }, orderBy: { id: "asc" } } }, orderBy: [{ side: "asc" }, { sortOrder: "asc" }] } },
     orderBy: [{ isCurrent: "desc" }, { fiscalYear: "desc" }],
   });
   const familyMembers = await prisma.familyMember.findMany({
@@ -121,7 +122,7 @@ export async function getPortfolio(householdId?: number) {
       otherTaxes: toNumber(snapshot.otherTaxes),
       successionCosts: toNumber(snapshot.successionCosts),
       inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,
-      giftAdjustments: giftAdjustmentsOf(snapshot.giftAdjustments),
+      giftAdjustments: giftRecordsOf(snapshot),
       fxRates: parseFxRates(snapshot.fxRates),
       updatedAt: snapshot.updatedAt.toISOString(),
       positions: snapshot.positions.map((position) => {

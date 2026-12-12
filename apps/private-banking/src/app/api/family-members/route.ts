@@ -5,9 +5,9 @@ import { prisma } from "@/lib/prisma";
 import { parseDateOnlyUtc } from "@/lib/snapshot-date";
 import { writeActivityLog } from "@/lib/activity-log";
 import { normalizePersonNameSpacing } from "@/shared/person-name/personName";
+import { assetDetailsWithRecipients, giftRecordsInclude, giftRecordsOf, recipientInclude } from "@/lib/normalized-estate-records";
 import { giftMemberIds } from "@/lib/gift-adjustments";
 import { benefitRows, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
-import type { AssetDetails } from "@/lib/portfolio-view";
 
 const optionalFractionPart = z.union([z.number(), z.string()]).transform((value) => {
   if (value === "") return null;
@@ -77,16 +77,16 @@ export async function PUT(request: Request) {
   const saved = await prisma.$transaction(async (tx) => {
     if (removedIds.length) {
       await tx.$executeRaw`UPDATE "Household" SET "updatedAt" = "updatedAt" WHERE id = ${household.id}`;
-      const giftSnapshots = await tx.snapshot.findMany({ where: { householdId: household.id }, select: { giftAdjustments: true } });
-      if (giftSnapshots.some((snapshot) => removedIds.some((id) => giftMemberIds(snapshot.giftAdjustments).has(id)))) return false;
+      const giftSnapshots = await tx.snapshot.findMany({ where: { householdId: household.id }, include: giftRecordsInclude });
+      if (giftSnapshots.some((snapshot) => removedIds.some((id) => giftMemberIds(giftRecordsOf(snapshot)).has(id)))) return false;
     }
     // 改名前の氏名で旧データをIDへ結び付ける。全年度が対象。名前の置換はしない。
     const membersBefore = await tx.familyMember.findMany({ where: { householdId: household.id }, select: { id: true, name: true } });
-    const benefits = await tx.position.findMany({ where: { snapshot: { householdId: household.id }, category: { in: ["INSURANCE", "RETIREMENT_ALLOWANCE"] } }, select: { id: true, category: true, assetDetails: true } });
-    const bound = benefits.map((position) => ({ ...position, details: migrateLegacyBenefitDetails((position.assetDetails ?? {}) as AssetDetails, position.category, membersBefore) }));
+    const benefits = await tx.position.findMany({ where: { snapshot: { householdId: household.id }, category: { in: ["INSURANCE", "RETIREMENT_ALLOWANCE"] } }, select: { id: true, category: true, assetDetails: true, ...recipientInclude } });
+    const bound = benefits.map((position) => ({ ...position, details: migrateLegacyBenefitDetails(assetDetailsWithRecipients(position) ?? {}, position.category, membersBefore) }));
     if (bound.some((position) => benefitRows(position.details, position.category).some((row) => row.familyMemberId !== undefined && removedIds.includes(row.familyMemberId)))) return false;
     for (const position of bound) {
-      if (JSON.stringify(storedBenefitDetails(position.details)) !== JSON.stringify(position.assetDetails ?? {})) {
+      if (JSON.stringify(storedBenefitDetails(position.details)) !== JSON.stringify(storedBenefitDetails(assetDetailsWithRecipients(position) ?? {}))) {
         await tx.position.update({ where: { id: position.id }, data: { assetDetails: storedBenefitDetails(position.details) } });
       }
     }

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { assetDetailsWithRecipients, giftRecordsInclude, giftRecordsOf, recipientInclude } from "@/lib/normalized-estate-records";
 import { parseFxRates } from "@/lib/fx-rates";
 import { prisma } from "@/lib/prisma";
 import { defaultAsOfDate, isAsOfDateForFiscalYear, parseDateOnlyUtc } from "@/lib/snapshot-date";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
 
   const source = await prisma.snapshot.findUnique({
     where: { id: sourceSnapshotId },
-    include: { positions: { include: { allocations: true } }, household: { select: { id: true, name: true, clientCode: true } } },
+    include: { ...giftRecordsInclude, positions: { include: { ...recipientInclude, allocations: true } }, household: { select: { id: true, name: true, clientCode: true } } },
   });
   if (!source) {
     return NextResponse.json({ error: "コピー元のB/Sが見つかりません。" }, { status: 404 });
@@ -87,15 +88,15 @@ export async function POST(request: Request) {
           otherTaxes: creationMode === "COPY" ? source.otherTaxes : new Prisma.Decimal(0),
           successionCosts: creationMode === "COPY" ? source.successionCosts : new Prisma.Decimal(0),
           // 明細を引き継ぐときは、その明細に焼き込まれたレートと年度設定がずれないよう円換算レートも一緒に引き継ぐ。
-          giftAdjustments: creationMode === "COPY" ? source.giftAdjustments ?? Prisma.DbNull : Prisma.DbNull,
+          giftAdjustments: creationMode === "COPY" ? giftRecordsOf(source) as Prisma.InputJsonValue : Prisma.DbNull,
           fxRates: creationMode === "COPY" ? parseFxRates(source.fxRates) : Prisma.DbNull,
           ...(creationMode === "COPY" ? { positions: {
             create: source.positions.map(
               // ID と日時は作り直す。系統キー（lineageKey）は残りの項目と一緒に写し、前年の明細とつなぐ。
               // eslint-disable-next-line @typescript-eslint/no-unused-vars
-              ({ id: _id, snapshotId: _snapshotId, createdAt: _createdAt, updatedAt: _updatedAt, assetDetails, allocations, ...position }) => ({
+              ({ id: _id, snapshotId: _snapshotId, createdAt: _createdAt, updatedAt: _updatedAt, assetDetails, allocations, benefitRecipients, ...position }) => ({
                 ...position,
-                assetDetails: assetDetails === null ? Prisma.DbNull : assetDetails as Prisma.InputJsonValue,
+                assetDetails: (assetDetailsWithRecipients({ assetDetails, benefitRecipients }) as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
                 allocations: allocations.length > 0 ? { create: allocations.map((allocation) => ({
                   familyMemberId: allocation.familyMemberId,
                   role: allocation.role,

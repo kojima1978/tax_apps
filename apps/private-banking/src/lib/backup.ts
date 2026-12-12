@@ -1,3 +1,4 @@
+import { assetDetailsWithRecipients, giftRecordsInclude, giftRecordsOf, recipientInclude } from "@/lib/normalized-estate-records";
 import { giftAdjustmentsOf, giftMemberIds, exportGiftReferences, importGiftReferences } from "@/lib/gift-adjustments";
 import { exportBenefitReferences, importBenefitReferences, invalidBenefitMember, migrateLegacyBenefitDetails, storedBenefitDetails } from "@/lib/benefit-recipients";
 import type { AssetDetails } from "@/lib/portfolio-view";
@@ -60,7 +61,7 @@ function serializeHousehold(household: Household & { staff: { name: string; staf
   };
 }
 
-function serializeSnapshot(snapshot: Snapshot) {
+function serializeSnapshot(snapshot: Snapshot & Parameters<typeof giftRecordsOf>[0]) {
   return {
     id: snapshot.id,
     householdId: snapshot.householdId,
@@ -73,14 +74,14 @@ function serializeSnapshot(snapshot: Snapshot) {
     otherTaxes: decimalText(snapshot.otherTaxes),
     successionCosts: decimalText(snapshot.successionCosts),
     inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,
-    giftAdjustments: giftAdjustmentsOf(snapshot.giftAdjustments),
+    giftAdjustments: giftRecordsOf(snapshot),
     fxRates: parseFxRates(snapshot.fxRates),
     createdAt: snapshot.createdAt.toISOString(),
     updatedAt: snapshot.updatedAt.toISOString(),
   };
 }
 
-function serializePosition(position: Position) {
+function serializePosition(position: Position & Parameters<typeof assetDetailsWithRecipients>[0]) {
   return {
     id: position.id,
     snapshotId: position.snapshotId,
@@ -106,7 +107,7 @@ function serializePosition(position: Position) {
     ownershipShare: decimalTextOrNull(position.ownershipShare),
     ownershipNumerator: position.ownershipNumerator,
     ownershipDenominator: position.ownershipDenominator,
-    assetDetails: position.assetDetails ?? null,
+    assetDetails: assetDetailsWithRecipients(position),
     note: position.note,
     sortOrder: position.sortOrder,
     lineageKey: position.lineageKey,
@@ -170,8 +171,8 @@ function serializeActivityLog(log: ActivityLog) {
 export async function exportAll() {
   const [households, snapshots, positions, familyMembers, positionAllocations, activityLogs, staff, staffAssignments, appCurrencies] = await Promise.all([
     prisma.household.findMany({ orderBy: { id: "asc" }, include: { staff: { select: backupStaffSelect } } }),
-    prisma.snapshot.findMany({ orderBy: { id: "asc" } }),
-    prisma.position.findMany({ orderBy: { id: "asc" } }),
+    prisma.snapshot.findMany({ orderBy: { id: "asc" }, include: giftRecordsInclude }),
+    prisma.position.findMany({ orderBy: { id: "asc" }, include: recipientInclude }),
     prisma.familyMember.findMany({ orderBy: { id: "asc" } }),
     prisma.positionAllocation.findMany({ orderBy: { id: "asc" } }),
     prisma.activityLog.findMany({ orderBy: { id: "asc" } }),
@@ -210,7 +211,7 @@ export async function exportHousehold(householdId: number) {
       activityLogs: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
       snapshots: {
         orderBy: { fiscalYear: "asc" },
-        include: { positions: { include: { allocations: { orderBy: { id: "asc" } } }, orderBy: [{ side: "asc" }, { sortOrder: "asc" }] } },
+        include: { ...giftRecordsInclude, positions: { include: { ...recipientInclude, allocations: { orderBy: { id: "asc" } } }, orderBy: [{ side: "asc" }, { sortOrder: "asc" }] } },
       },
     },
   });
@@ -232,10 +233,10 @@ export async function exportHousehold(householdId: number) {
     activityLogs: household.activityLogs.map((log) => omit(serializeActivityLog(log), ["id", "householdId", "householdName", "clientCode"])),
     snapshots: household.snapshots.map((snapshot) => ({
       ...omit(serializeSnapshot(snapshot), ["id", "householdId", "createdAt", "updatedAt"]),
-      giftAdjustments: exportGiftReferences(snapshot.giftAdjustments, familyMemberIndex),
+      giftAdjustments: exportGiftReferences(giftRecordsOf(snapshot), familyMemberIndex),
       positions: snapshot.positions.map(({ allocations, ...position }) => ({
         ...omit(serializePosition(position), ["id", "snapshotId", "createdAt", "updatedAt"]),
-        assetDetails: position.assetDetails === null ? null : exportBenefitReferences(storedBenefitDetails(migrateLegacyBenefitDetails(position.assetDetails as AssetDetails, position.category, household.familyMembers)), familyMemberIndex),
+        assetDetails: position.assetDetails === null && !position.benefitRecipients?.length ? null : exportBenefitReferences(storedBenefitDetails(migrateLegacyBenefitDetails(assetDetailsWithRecipients(position) ?? {}, position.category, household.familyMembers)), familyMemberIndex),
         allocations: allocations.map((allocation) => ({
           familyMemberIndex: familyMemberIndex.get(allocation.familyMemberId),
           role: allocation.role,

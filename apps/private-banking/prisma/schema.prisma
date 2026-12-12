@@ -118,8 +118,12 @@ model FamilyMember {
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
   positionAllocations   PositionAllocation[]
+  benefitRecipients     BenefitRecipient[]
+  giftAssets            GiftAssetRecord[]
+  giftTaxes             GiftTaxRecord[]
 
   @@index([householdId, sortOrder])
+  @@unique([id, householdId])
 }
 
 model Snapshot {
@@ -137,14 +141,19 @@ model Snapshot {
   /// 相続税を計算（または手で入力）した時刻。年度ごとに持つ。
   inheritanceTaxUpdatedAt DateTime?
   /// 通貨→円換算レート。明細ではなく年度で持つ（例: {"USD": 150.25}）。
+  /// 旧形式の書き込み口。DBで明細へ移し、列には保存しない。
   giftAdjustments         Json?
   fxRates                 Json?
   positions               Position[]
+  benefitRecipients       BenefitRecipient[]
+  giftAssets              GiftAssetRecord[]
+  giftTaxes               GiftTaxRecord[]
   createdAt               DateTime   @default(now())
   updatedAt               DateTime   @updatedAt
 
   @@index([householdId, asOfDate])
   @@unique([householdId, fiscalYear])
+  @@unique([id, householdId])
   /// 現在年度は顧客ごとに1つ。部分ユニーク索引は schema で書けないので
   /// 20261027000000_snapshot_owns_taxes の migration.sql に置いてある
   /// （Snapshot_householdId_isCurrent_key）。`@@index([isCurrent])` はその索引で足りる。
@@ -185,9 +194,66 @@ model Position {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
   allocations        PositionAllocation[]
+  benefitRecipients  BenefitRecipient[]
 
   @@index([snapshotId, side, category])
   @@unique([snapshotId, lineageKey])
+  @@unique([id, snapshotId])
+}
+
+model BenefitRecipient {
+  positionId     Int
+  snapshotId     Int
+  householdId    Int
+  sortOrder      Int
+  familyMemberId Int?
+  legacyName     String?
+  numerator      Int
+  denominator    Int
+  position       Position @relation(fields: [positionId, snapshotId], references: [id, snapshotId], onDelete: Cascade, onUpdate: NoAction)
+  snapshot       Snapshot @relation(fields: [snapshotId, householdId], references: [id, householdId], onDelete: Cascade, onUpdate: NoAction)
+  familyMember   FamilyMember? @relation(fields: [familyMemberId, householdId], references: [id, householdId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([positionId, sortOrder])
+  @@index([familyMemberId, householdId])
+  @@index([snapshotId, householdId])
+}
+
+model GiftAssetRecord {
+  snapshotId     Int
+  householdId    Int
+  id             String @db.Uuid
+  sortOrder      Int
+  familyMemberId Int
+  name           String
+  giftDate       DateTime @db.Date
+  regime         String
+  giftValueJpy   Decimal @db.Decimal(24, 0)
+  additionJpy    Decimal @db.Decimal(24, 0)
+  note           String
+  snapshot       Snapshot @relation(fields: [snapshotId, householdId], references: [id, householdId], onDelete: Cascade, onUpdate: NoAction)
+  familyMember   FamilyMember @relation(fields: [familyMemberId, householdId], references: [id, householdId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([snapshotId, id])
+  @@index([familyMemberId, householdId])
+}
+
+model GiftTaxRecord {
+  snapshotId     Int
+  householdId    Int
+  id             String @db.Uuid
+  sortOrder      Int
+  familyMemberId Int
+  year           Int
+  regime         String
+  taxCreditJpy   Decimal @db.Decimal(24, 0)
+  note           String
+  snapshot       Snapshot @relation(fields: [snapshotId, householdId], references: [id, householdId], onDelete: Cascade, onUpdate: NoAction)
+  familyMember   FamilyMember @relation(fields: [familyMemberId, householdId], references: [id, householdId], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([snapshotId, id])
+  @@unique([snapshotId, familyMemberId, year, regime])
+  @@index([familyMemberId, householdId])
 }
 
 /// 資産の取得者、または負債・偶発債務の負担者。分数で複数人へ按分する。
