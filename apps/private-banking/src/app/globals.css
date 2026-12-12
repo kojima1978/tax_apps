@@ -585,6 +585,9 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-entry-table thead th > span { display: block; overflow-wrap: anywhere; }
 .bulk-entry-table thead th em { display: inline-block; max-width: 100%; margin: 3px 0 0; padding: 2px 4px; overflow: hidden; border-radius: 3px; color: #16655d; background: #dcfcf9; font-size: var(--font-note); font-style: normal; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
 .bulk-entry-table thead th em.conditional { color: #576375; background: #e8ebee; }
+.bulk-entry-table thead th:has(> em:not(.conditional)) { white-space: nowrap; }
+.bulk-entry-table thead th:has(> em:not(.conditional)) > span { display: inline; white-space: nowrap; overflow-wrap: normal; }
+.bulk-entry-table thead th > em:not(.conditional) { margin: 0 0 0 5px; vertical-align: middle; }
 .bulk-entry-table tr:last-child th, .bulk-entry-table tr:last-child td { border-bottom: 0; }
 .bulk-entry-table th:last-child, .bulk-entry-table td:last-child { border-right: 0; }
 /* 入力欄はセルの中に枠つきで置き、入力できる場所だと一目で分かるようにする（以前は枠も背景も無く、ただの表に見えた）。 */
@@ -634,6 +637,7 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-property-table .bulk-row-actions { vertical-align: middle; }
 .bulk-property-field-label { display: block; margin-bottom: 5px; color: var(--slate-600); font-size: var(--font-note); font-weight: 600; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 .bulk-property-field-label em { margin-left: 3px; color: #b42318; font-size: var(--font-note); font-style: normal; }
+.bulk-property-field-label:has(> em) { white-space: nowrap; overflow-wrap: normal; }
 .bulk-property-top-row:not(:first-child) > th, .bulk-property-top-row:not(:first-child) > td { border-top: 2px solid #94a3b8; }
 .bulk-property-bottom-row > td { background: #f8fafc; }
 @media (max-width: 900px) {

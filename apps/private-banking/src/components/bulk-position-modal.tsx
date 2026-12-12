@@ -77,7 +77,7 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
       { key: "policyNumber", label: "証券番号", width: "130px" },
       { key: "insuredPerson", label: "被保険者", kind: "person", width: "130px" },
       { key: "currency", label: "通貨", width: "90px" },
-      { key: "originalAmount", label: "解約返戻金（円）", numeric: true, required: true, width: "140px" },
+      { key: "originalAmount", label: "解約返戻金（円）", numeric: true, required: true, width: "170px" },
       { key: "benefit", label: "死亡保険金（円）", numeric: true, width: "140px" },
       { key: "recipient", label: "受取人", kind: "person", legalHeirMark: true, width: "150px" },
       { key: "note", label: "メモ", width: "150px" },
