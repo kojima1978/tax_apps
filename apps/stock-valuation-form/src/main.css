@@ -2590,6 +2590,29 @@
   font-size: 12px;
 }
 
+.admin-reference-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.admin-reference-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1d4ed8;
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+
+.admin-reference-actions .app-tool-btn {
+  box-sizing: border-box;
+  height: auto;
+  padding: 6px 12px;
+  text-decoration: none;
+  white-space: normal;
+}
+
 .admin-panel-body {
   display: flex;
   flex-direction: column;

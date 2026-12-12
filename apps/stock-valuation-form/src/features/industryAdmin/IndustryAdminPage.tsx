@@ -6,7 +6,9 @@ import { YearListPanel } from './YearListPanel';
 import { YearTransferPanel } from './YearTransferPanel';
 import { ExtractionPromptPanel } from './ExtractionPromptPanel';
 
-type PanelId = 'list' | 'newYear' | 'prompt' | 'transfer';
+type PanelId = 'list' | 'newYear' | 'prompt' | 'transfer' | 'references';
+
+const COMPARISON_PDF_URL = `${import.meta.env.BASE_URL}industry-classification-comparison-2025.pdf`;
 
 const PANELS: ReadonlyArray<{ id: PanelId; label: string; description: string }> = [
   {
@@ -25,6 +27,11 @@ const PANELS: ReadonlyArray<{ id: PanelId; label: string; description: string }>
     id: 'transfer',
     label: 'JSONで入出力',
     description: 'JSONの取込・書き出しを行います。登録前に、対象の年分と変更内容を確認できます。',
+  },
+  {
+    id: 'references',
+    label: '参考資料',
+    description: '業種目の対比表と、日本標準産業分類の検索ページを開けます。',
   },
 ];
 
@@ -74,6 +81,7 @@ export function IndustryAdminPage({ onClose, backLabel = '← 帳票に戻る' }
               key={item.id}
               type="button"
               className={`admin-tab${item.id === panel ? ' admin-tab-active' : ''}`}
+              aria-current={item.id === panel ? 'true' : undefined}
               onClick={() => selectPanel(item.id)}
             >
               {item.label}
@@ -95,6 +103,24 @@ export function IndustryAdminPage({ onClose, backLabel = '← 帳票に戻る' }
         )}
         {panel === 'transfer' && <YearTransferPanel years={years} onImported={reload} />}
         {panel === 'prompt' && <ExtractionPromptPanel onOpenTransfer={() => selectPanel('transfer')} />}
+        {panel === 'references' && (
+          <div className="admin-panel-body">
+            <section className="admin-detail" aria-labelledby="industry-comparison-pdf-title">
+              <h2 className="admin-detail-title" id="industry-comparison-pdf-title">類似業種の対比表（国税庁・令和7年分）</h2>
+              <div className="admin-reference-actions">
+                <a className="app-tool-btn app-tool-btn-primary" href={COMPARISON_PDF_URL} target="_blank" rel="noopener">PDFを開く・印刷（別タブ）</a>
+                <a className="app-tool-btn" href={COMPARISON_PDF_URL} download="類似業種の対比表_令和7年分.pdf">PDFをダウンロード</a>
+              </div>
+              <p className="admin-description">印刷するには、PDFを開いてビューアーの印刷ボタンを押してください。</p>
+            </section>
+            <section className="admin-detail" aria-labelledby="industry-estat-title">
+              <h2 className="admin-detail-title" id="industry-estat-title">日本標準産業分類</h2>
+              <div className="admin-reference-actions">
+                <a href="https://www.e-stat.go.jp/classifications/terms/10" target="_blank" rel="noopener noreferrer">e-Statで分類を検索（別タブ）</a>
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );
