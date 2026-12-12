@@ -24,14 +24,14 @@ type Mocked = { findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeo
 const model = (name: string) => tx[name] as Mocked;
 
 /** schema.prisma からモデルごとのスカラー列（リレーション列を除く）を読む */
-function readSchemaModels(): Map<string, { name: string; type: string }[]> {
+function readSchemaModels(): Map<string, { name: string; type: string; generated: boolean }[]> {
   const schema = readFileSync(path.resolve(process.cwd(), 'prisma/schema.prisma'), 'utf8');
   const blocks = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)];
   const modelNames = new Set(blocks.map(m => m[1]));
   return new Map(blocks.map(([, name, body]) => [name, body.split('\n')
-    .map(line => line.trim().match(/^(\w+)\s+(\w+)(\[\])?\??/))
+    .map(line => line.trim().match(/^(\w+)\s+(\w+)(\[\])?\??(.*)/))
     .filter((m): m is RegExpMatchArray => !!m && !modelNames.has(m[2]) && !m[3])
-    .map(m => ({ name: m[1], type: m[2] }))]));
+    .map(m => ({ name: m[1], type: m[2], generated: m[4].includes('@default(dbgenerated())') }))]));
 }
 
 function sampleValue(type: string): unknown {
@@ -59,7 +59,14 @@ describe('JSON バックアップの対象テーブル', () => {
   it.each(TABLE_DEFS.map(def => [def.seqTable, def] as const))('%s の列がすべて復元される', (name, def) => {
     const fields = models.get(name) ?? [];
     const row = Object.fromEntries(fields.map(f => [f.name, sampleValue(f.type)]));
-    expect(Object.keys(def.map(row)).sort()).toEqual(fields.map(f => f.name).sort());
+    expect(Object.keys(def.map(row)).sort()).toEqual(fields.filter(f => !f.generated).map(f => f.name).sort());
+  });
+
+  it.each(['HeirPerson', 'RelatedPartyPerson'])('%s は旧住所を住所補足へ移し、検索用カナを作り直す', (name) => {
+    const def = TABLE_DEFS.find(table => table.seqTable === name)!;
+    const row = def.map({ nameKana: 'ヤマダ　タロウ', nameKanaNormalized: '古い値', address: '東京都千代田区1-2' });
+    expect(row).toMatchObject({ addressFromPostalCode: '', addressManual: '東京都千代田区1-2', nameKanaNormalized: 'ヤマダタロウ' });
+    expect(row).not.toHaveProperty('address');
   });
 });
 

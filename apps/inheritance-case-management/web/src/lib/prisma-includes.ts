@@ -4,10 +4,7 @@ import { relationshipSortFor } from '@/lib/constants/heir-relationships';
 export const CASE_INCLUDE = {
   heirs: {
     include: { person: true },
-    orderBy: [
-      { sortOrder: 'asc' },
-      { relationshipSortOrder: 'asc' },
-    ],
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
   },
   relatedParties: { include: { person: true }, orderBy: { sortOrder: 'asc' } },
   progress: { orderBy: { sortOrder: 'asc' } },
@@ -55,7 +52,6 @@ export function toHeirCreateData(heirs: { personId: number; relationship?: strin
     return {
       personId: h.personId,
       relationship,
-      relationshipSortOrder: relationshipSortFor(relationship),
       memo: h.memo ?? '',
       sortOrder: i,
     };
@@ -142,7 +138,7 @@ export function serializeCase<T extends {
   paidDate?: Date | string | null;
   progress?: { date: Date | string | null }[];
   expenses?: { date: Date | string }[];
-  heirs?: { person?: { dateOfBirth?: Date | string | null } | null }[];
+  heirs?: { sortOrder: number; relationship: string; person?: { dateOfBirth?: Date | string | null } | null }[];
 }>(c: T): T {
   return {
     ...c,
@@ -159,9 +155,12 @@ export function serializeCase<T extends {
       ...e,
       date: toDateStr(e.date as Date) ?? '',
     })),
-    heirs: c.heirs?.map(h => h.person ? {
+    heirs: c.heirs?.slice().sort((a, b) =>
+      a.sortOrder - b.sortOrder || relationshipSortFor(a.relationship) - relationshipSortFor(b.relationship),
+    ).map(h => ({
       ...h,
-      person: { ...h.person, dateOfBirth: toDateStr(h.person.dateOfBirth ?? null) },
-    } : h),
+      relationshipSortOrder: relationshipSortFor(h.relationship),
+      ...(h.person ? { person: { ...h.person, dateOfBirth: toDateStr(h.person.dateOfBirth ?? null) } } : {}),
+    })),
   };
 }

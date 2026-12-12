@@ -70,7 +70,6 @@ export async function resolveHeirs(tx: TxClient, heirs: unknown[]): Promise<Heir
           dateOfBirth,
           phone: heir.phone ?? '',
           postalCode: heir.postalCode ?? '',
-          address: addressParts.address,
           addressFromPostalCode: addressParts.addressFromPostalCode,
           addressManual: addressParts.addressManual,
           memo: heir.memo ?? '',

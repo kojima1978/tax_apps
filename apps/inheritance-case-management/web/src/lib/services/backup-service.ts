@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { migrateLegacyPersonAddress } from '@/lib/person-address';
+import { relationshipSortFor } from '@/lib/constants/heir-relationships';
 import { toDateStr } from '@/lib/prisma-includes';
 import { normalizeNameKanaForStorage, normalizePersonNameForStorage, normalizePersonSearchText } from '@/lib/person-search';
 import type { BackupTableCounts } from '@/types/backup';
@@ -134,9 +135,7 @@ export const TABLE_DEFS = [
     model: (tx: TxClient) => tx.inheritanceCase,
     map: (c: Rec) => {
       const deceasedNameKana = normalizeNameKanaForStorage((c.deceasedNameKana as string) ?? '');
-      const deceasedNameKanaNormalized = typeof c.deceasedNameKanaNormalized === 'string' && c.deceasedNameKanaNormalized
-        ? c.deceasedNameKanaNormalized
-        : normalizePersonSearchText(deceasedNameKana);
+      const deceasedNameKanaNormalized = normalizePersonSearchText(deceasedNameKana);
       const statusData = normalizeBackupStatus(c);
       const fallbackDate = toDateOnly((c.updatedAt ?? c.createdAt) as string);
       const caseAddedDate = statusData.status === '受託' || ['手続中', '最終確認', '申告済', '請求済', '入金済'].includes(statusData.status)
@@ -198,9 +197,7 @@ export const TABLE_DEFS = [
     model: (tx: TxClient) => tx.heirPerson,
     map: (p: Rec) => {
       const nameKana = normalizeNameKanaForStorage((p.nameKana as string) ?? '');
-      const nameKanaNormalized = typeof p.nameKanaNormalized === 'string' && p.nameKanaNormalized
-        ? p.nameKanaNormalized
-        : normalizePersonSearchText(nameKana);
+      const nameKanaNormalized = normalizePersonSearchText(nameKana);
       const addressParts = migrateLegacyPersonAddress({
         address: (p.address as string) ?? '',
         addressFromPostalCode: (p.addressFromPostalCode as string) ?? '',
@@ -214,7 +211,6 @@ export const TABLE_DEFS = [
         dateOfBirth: p.dateOfBirth ? toDateOnly(p.dateOfBirth as string) : null,
         phone: (p.phone as string) ?? '',
         postalCode: (p.postalCode as string) ?? '',
-        address: addressParts.address,
         addressFromPostalCode: addressParts.addressFromPostalCode,
         addressManual: addressParts.addressManual,
         memo: (p.memo as string) ?? '',
@@ -230,9 +226,7 @@ export const TABLE_DEFS = [
     model: (tx: TxClient) => tx.relatedPartyPerson,
     map: (p: Rec) => {
       const nameKana = normalizeNameKanaForStorage((p.nameKana as string) ?? '');
-      const nameKanaNormalized = typeof p.nameKanaNormalized === 'string' && p.nameKanaNormalized
-        ? p.nameKanaNormalized
-        : normalizePersonSearchText(nameKana);
+      const nameKanaNormalized = normalizePersonSearchText(nameKana);
       const addressParts = migrateLegacyPersonAddress({
         address: (p.address as string) ?? '',
         addressFromPostalCode: (p.addressFromPostalCode as string) ?? '',
@@ -246,7 +240,6 @@ export const TABLE_DEFS = [
         profession: (p.profession as string) ?? '',
         phone: (p.phone as string) ?? '',
         postalCode: (p.postalCode as string) ?? '',
-        address: addressParts.address,
         addressFromPostalCode: addressParts.addressFromPostalCode,
         addressManual: addressParts.addressManual,
         memo: (p.memo as string) ?? '',
@@ -265,7 +258,6 @@ export const TABLE_DEFS = [
       caseId: c.caseId as number,
       personId: c.personId as number,
       relationship: (c.relationship as string) ?? '',
-      relationshipSortOrder: (c.relationshipSortOrder as number) ?? 999,
       sortOrder: (c.sortOrder as number) ?? 0,
       memo: (c.memo as string) ?? '',
     }),
@@ -415,7 +407,10 @@ export async function exportBackup() {
         billedDate: toDateStr(c.billedDate),
         paidDate: toDateStr(c.paidDate),
       })),
-      caseHeirs,
+      caseHeirs: caseHeirs.map(heir => ({
+        ...heir,
+        relationshipSortOrder: relationshipSortFor(heir.relationship),
+      })),
       caseRelatedParties,
       caseProgress: caseProgress.map(p => ({
         ...p,

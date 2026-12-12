@@ -26,7 +26,7 @@ function mapPersonData(data: Record<string, unknown>): Record<string, unknown> {
       addressFromPostalCode: next.addressFromPostalCode as string | undefined,
       addressManual: next.addressManual as string | undefined,
     });
-    next.address = addressParts.address;
+    delete next.address;
     next.addressFromPostalCode = addressParts.addressFromPostalCode;
     next.addressManual = addressParts.addressManual;
   }
