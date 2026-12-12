@@ -2,7 +2,7 @@ import type { CasesQueryParams } from "@/lib/api/cases"
 import { calcGrossAmount } from "@/lib/case-amount-utils"
 import { COMPLETED_STATUSES, FILTER_KEYS, ONGOING_STATUSES } from "@/types/constants"
 import type { CaseListItem } from "@/types/shared"
-import type { KPICardFilterKey } from "@/components/cases/KPICards"
+import type { KPICardFilterKey } from "@/lib/kpi-utils"
 
 export const CASE_LIST_PAGE_SIZE = 100
 export const DATE_FILTER_KEYS = ["caseAddedFrom", "caseAddedTo", "caseCompletedFrom", "caseCompletedTo", "billedFrom", "billedTo", "paidFrom", "paidTo"] as const

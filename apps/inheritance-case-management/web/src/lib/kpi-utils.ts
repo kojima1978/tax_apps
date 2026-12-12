@@ -12,3 +12,6 @@ export interface KPIData {
 
 /** KPI のうち件数の項目 */
 export type KPICountKey = Exclude<keyof KPIData, 'fiscalYears'>
+
+/** 一覧の件数カードで絞り込める項目（件数の項目と同じ。total はカードではなく hideClosed=false の状態） */
+export type KPICardFilterKey = KPICountKey
