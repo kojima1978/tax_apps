@@ -68,6 +68,40 @@ function Rows({ items }: { items: { label: ReactNode; value: ReactNode; hint?: R
   );
 }
 
+function CategoryBreakdown({ summary, unclassifiedLink }: { summary: ImportSummary; unclassifiedLink: string }) {
+  const { categories, imported } = summary;
+  const classified = imported - categories.uncategorized;
+  const sources = [
+    { label: 'AI・CSVの分類を採用', count: categories.csv },
+    { label: 'アプリが自動分類', count: categories.auto },
+    { label: '手動で分類', count: categories.manual },
+    { label: '分類名を読み替え', count: categories.remap },
+  ].filter(source => source.count > 0);
+
+  return (
+    <Breakdown title={<>
+      <span className="flex flex-wrap justify-between gap-1">
+        <span>分類の内訳</span>
+        <span className="text-sm text-slate-600">取込時点の{num(imported)}件</span>
+      </span>
+      <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+        <span className="text-emerald-800">分類済み {num(classified)}件</span>
+        <span className={categories.uncategorized ? 'text-amber-900' : 'text-slate-600'}>未分類 {num(categories.uncategorized)}件</span>
+      </span>
+      <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-amber-300 print:hidden">
+        <span className="block h-full bg-emerald-600" style={{ width: `${classified / imported * 100}%` }} />
+      </span>
+    </>}>
+      <Rows items={sources.map(({ label, count }) => ({ label, value: <strong className="tabular-nums">{num(count)}件</strong> }))} />
+      {categories.uncategorized > 0 && (
+        <Link to={unclassifiedLink} className="my-1 flex min-h-11 items-center justify-between gap-2 rounded-md bg-blue-50 px-3 text-sm font-medium text-blue-800 hover:bg-blue-100 print:hidden">
+          今回の未分類を確認する<ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      )}
+    </Breakdown>
+  );
+}
+
 export function ImportResultPage() {
   const { caseId = '' } = useParams();
   const { data } = useApiData(`case-${caseId}`, () => api.get<{ case: CaseDetail }>(`/cases/${caseId}`));
@@ -251,15 +285,7 @@ export function ImportResultPage() {
         ))}
       </section>}
 
-      {s.imported > 0 && <Breakdown title="分類の内訳">
-        <Rows items={[
-          { label: 'CSVの分類', value: `${num(s.categories.csv)}件` },
-          { label: '手動で選択', value: `${num(s.categories.manual)}件` },
-          { label: '分類名を読み替え', value: `${num(s.categories.remap)}件` },
-          { label: '自動判定', value: `${num(s.categories.auto)}件` },
-          { label: UNCATEGORIZED, value: <CountLink to={list({ category: UNCATEGORIZED })} count={s.categories.uncategorized} /> },
-        ]} />
-      </Breakdown>}
+      {s.imported > 0 && <CategoryBreakdown summary={s} unclassifiedLink={list({ category: UNCATEGORIZED })} />}
 
       <PatternLearningCandidates caseId={caseId} candidates={learningCandidates} dismissed={last.dismissedLearningCandidates ?? []} onSaved={candidateSaved} onDismiss={dismissCandidates} onRestore={restoreCandidate} />
 
