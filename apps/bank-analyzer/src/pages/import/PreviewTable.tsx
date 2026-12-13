@@ -93,6 +93,8 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
           <thead><tr>{reviewMode && <th>取込</th>}<th>状態</th><th>日付</th><th>摘要</th><th className="text-right">出金</th><th className="text-right">入金</th>{file.hasBalance && <th className="text-right">残高</th>}{categories && <th>分類</th>}<th>操作</th></tr></thead>
           <tbody>
             {shown.map(({ row, rowNumber }) => {
+              const restoreCategory = !row.category && [row.previousCategory, row.sourceCategory]
+                .find(name => name && categories?.includes(name));
               const needsReview = matchesPreview(row, 'review', skipDuplicates);
               return <tr key={row.key} className={needsReview ? 'bg-red-50' : row.excluded || (skipDuplicates && row.dup) ? 'bg-slate-50 text-slate-500' : row.isBalanceError ? 'bg-amber-50' : undefined}>
                 {reviewMode && <td>
@@ -120,15 +122,18 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amount(row.amountIn)}</td>
                 {file.hasBalance && <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}><span className="mr-2 text-xs text-slate-600 lg:hidden">残高</span>{amount(row.balance)}</td>}
                 {categories && <td>
-                  <div className="truncate text-xs" title={`現在: ${row.category || '未分類'}${row.sourceCategory && row.sourceCategory !== row.category ? ` / 元のAI・CSV分類: ${row.sourceCategory}` : ''}`}>
+                  <div className="text-xs font-medium [overflow-wrap:anywhere]">
                     {row.category || '未分類'}
-                    {row.sourceCategory && row.sourceCategory !== row.category && <span className="ml-1 text-slate-600">（元: {row.sourceCategory}）</span>}
+                    {row.sourceCategory && row.sourceCategory !== row.category && row.sourceCategory !== restoreCategory &&
+                      <span className="ml-1 font-normal text-slate-600">（元：{row.sourceCategory}）</span>}
                   </div>
-                  {row.category ? (
-                    <button type="button" className="mt-1 text-xs text-blue-800 underline underline-offset-2" onClick={() => actions.updateRow(file.key, row.key, { category: '' })} aria-label={`${rowNumber}行目を未分類にする`}>未分類にする</button>
-                  ) : row.sourceCategory && categories.includes(row.sourceCategory) ? (
-                    <button type="button" className="mt-1 text-xs text-blue-800 underline underline-offset-2" onClick={() => actions.updateRow(file.key, row.key, { category: row.sourceCategory! })} aria-label={`${rowNumber}行目を元のAI・CSV分類「${row.sourceCategory}」に戻す`}>分類を戻す</button>
-                  ) : null}
+                  {(row.category || restoreCategory) && (
+                    <button type="button"
+                      className={`btn btn-secondary btn-sm mt-1 w-full whitespace-normal [overflow-wrap:anywhere] max-lg:min-h-10 ${restoreCategory ? 'border-blue-300 text-blue-800 hover:bg-blue-50' : ''}`}
+                      onClick={() => actions.updateRow(file.key, row.key, { category: restoreCategory || '' })}
+                      aria-label={`${rowNumber}行目を${restoreCategory ? '「' + restoreCategory + '」に戻す' : '未分類にする'}`}
+                    >{restoreCategory ? `「${restoreCategory}」に戻す` : '未分類にする'}</button>
+                  )}
                 </td>}
                 <td className="col-span-2">
                   <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">

@@ -29,6 +29,17 @@ const row = (day: number, dup: EditRow['dup']): EditRow => ({
 });
 
 describe('取込確認の編集', () => {
+  it('未分類にする直前の手動分類を保持し、CSVの元分類と区別する', () => {
+    const original = { ...row(1, 'high'), sourceCategory: '給与', category: '給与' };
+    const manual = patchRow(original, { category: '生活費' });
+    const cleared = patchRow(manual, { category: '' });
+    expect(cleared).toMatchObject({ category: '', previousCategory: '生活費', sourceCategory: '給与', dup: 'high' });
+    const restored = patchRow(cleared, { category: cleared.previousCategory! });
+    expect(restored).toMatchObject({ category: '生活費', categoryOrigin: 'manual' });
+    expect(restored.previousCategory).toBeUndefined();
+    expect(patchRow(cleared, { category: '給与' }).categoryOrigin).toBe('csv');
+  });
+
   it('下書きのエラーを欄ごとに表示し、元の取引は変更しない', () => {
     const source = row(1, 'high');
     const draft = patchRow(source, { date: '', amountIn: 'abc' });

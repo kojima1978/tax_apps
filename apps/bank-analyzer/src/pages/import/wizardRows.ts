@@ -59,6 +59,8 @@ export type EditRow = {
   categoryOrigin: CategoryOrigin;
   // AI・CSV が最初に返した分類。未分類や別分類に直しても参照できるように残す
   sourceCategory: string | null;
+  // 未分類にする直前の分類。確認画面だけで使う。
+  previousCategory?: string;
   // アプリが摘要から判断した分類候補。AI・CSVの分類との比較にも使う
   autoCategory: string | null;
   // CSV に書かれていた知らない分類名（読み替え先を選ぶまで未分類）

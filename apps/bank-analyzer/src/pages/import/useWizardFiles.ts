@@ -20,7 +20,11 @@ export function patchRow(r: EditRow, patch: RowPatch): EditRow {
   // 摘要を直したら、読み込み時に計算したアプリ候補は使えない
   if ('description' in patch) next.autoCategory = null;
   // 元のAI・CSV分類に戻した場合は、分類の出どころも元に戻す
-  if ('category' in patch) next.categoryOrigin = !patch.category ? 'auto' : patch.category === r.sourceCategory && r.unknownCategory === null ? 'csv' : 'manual';
+  if ('category' in patch) {
+    if (!patch.category && r.category) next.previousCategory = r.category;
+    if (patch.category) delete next.previousCategory;
+    next.categoryOrigin = !patch.category ? 'auto' : patch.category === r.sourceCategory && r.unknownCategory === null ? 'csv' : 'manual';
+  }
   // 問題の行は、取引の欄を直したら「直した」として疑いを消す（分類・メモ・付箋だけでは消さない）
   if (DEDUP_FIELDS.some((k) => k in patch) && r.issues.length > 0) {
     next.issues = [];
