@@ -155,7 +155,7 @@ export function ImportWizardPage() {
   } | null>(null);
   const unknowns = useMemo(() => unknownCategories(wizard.files), [wizard.files]);
   const unreadableFlags = useMemo(() => unreadableFlagCount(wizard.files), [wizard.files]);
-  const learningCandidates = useMemo(() => patternLearningCandidates(wizard.files), [wizard.files]);
+  const learningCandidates = useMemo(() => patternLearningCandidates(wizard.files, skipDuplicates), [wizard.files, skipDuplicates]);
 
   const showGuide = () => {
     if (method === 'ai') setParseError(null);
@@ -524,16 +524,33 @@ export function ImportWizardPage() {
           )}
 
           {learningCandidates.length > 0 && (
-            <section className="card border-blue-200 bg-blue-50/40 p-4" aria-label="分類パターンの学習候補">
-              <div className="flex items-start gap-2">
-                <Sparkles size={18} className="mt-0.5 shrink-0 text-blue-700" aria-hidden />
-                <div>
-                  <h3 className="font-semibold">分類パターンの学習候補が{num(learningCandidates.length)}件あります</h3>
-                  <p className="mt-0.5 text-sm text-slate-600">
-                    ここでは設定を変更しません。取引を取り込んだ後の結果画面で、登録する候補と適用範囲を確認できます。
-                  </p>
-                </div>
+            <section className="card p-3 sm:p-4" aria-label="分類パターンの学習候補">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles size={18} className="text-blue-700" aria-hidden />
+                <h3 className="font-semibold">分類パターンの学習候補</h3>
+                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-sm font-medium text-blue-900">{num(learningCandidates.length)}件</span>
               </div>
+              <p className="mt-1 text-sm text-slate-600">自動では登録されません。取込完了後に、次回から使う分類ルールを選べます。</p>
+              <details className="group mt-1 text-sm">
+                <summary className="w-fit cursor-pointer py-2 font-medium text-blue-800">
+                  <span className="group-open:hidden">候補を見る</span><span className="hidden group-open:inline">候補を閉じる</span>
+                </summary>
+                <p className="mb-2 text-slate-600">アプリの予測とAI・CSVの分類が異なる取引を、摘要と分類ごとにまとめています。</p>
+                <ul className="max-h-72 divide-y divide-slate-200 overflow-y-auto rounded-lg bg-slate-50 px-3" aria-label="取込予定の学習候補">
+                  {learningCandidates.map(candidate => (
+                    <li key={candidate.key} className="flex items-start justify-between gap-2 py-2">
+                      <div className="min-w-0 [overflow-wrap:anywhere]">
+                        <p className="font-medium">{candidate.description}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          <span className="text-slate-600">アプリの予測　{candidate.autoCategory || '予測なし'}</span>
+                          <span className="rounded bg-blue-100 px-2 py-1 text-blue-950">AI・CSVの分類　<strong>{candidate.category}</strong></span>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-slate-600">{num(candidate.count)}行</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </section>
           )}
 

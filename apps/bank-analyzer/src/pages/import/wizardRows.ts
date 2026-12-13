@@ -275,12 +275,12 @@ export type PatternLearningCandidate = {
 const normalizedDescription = (value: string) => value.trim().replace(/\s+/g, ' ');
 
 // AI・CSVの確定分類とアプリ候補が違う摘要だけを、人が登録を判断する学習候補にする。
-export function patternLearningCandidates(files: readonly EditFile[]): PatternLearningCandidate[] {
+export function patternLearningCandidates(files: readonly EditFile[], skipDuplicates = false): PatternLearningCandidate[] {
   const grouped = new Map<string, PatternLearningCandidate>();
   for (const file of files) {
     for (const row of file.rows) {
       const description = normalizedDescription(row.description);
-      if (row.excluded || row.categoryOrigin !== 'csv' || !row.category || !description || row.autoCategory === row.category || isBlankRow(row)) continue;
+      if (row.excluded || (skipDuplicates && row.dup) || row.categoryOrigin !== 'csv' || !row.category || !description || row.autoCategory === row.category || isBlankRow(row)) continue;
       const key = `${row.category}\u0000${description}`;
       const found = grouped.get(key);
       if (found) found.count += 1;

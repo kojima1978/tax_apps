@@ -194,6 +194,15 @@ describe('分類・メモ・付箋（依頼24）', () => {
     ]);
   });
 
+  it('重複の取込設定に合わせて学習候補の行数を変える', () => {
+    const original = { ...row(1, null), category: '生活費', categoryOrigin: 'csv' as const };
+    const duplicate = { ...original, key: 99, dup: 'high' as const };
+    const files = [file([original, duplicate])];
+    expect(patternLearningCandidates(files, true)[0]?.count).toBe(1);
+    expect(patternLearningCandidates(files, false)[0]?.count).toBe(2);
+    expect(patternLearningCandidates([file([duplicate])], true)).toEqual([]);
+  });
+
   it('対象外にした行は一覧に残しても取込・学習候補には送らない', () => {
     const included = { ...row(1, null), category: '生活費', categoryOrigin: 'csv' as const };
     const excluded = { ...row(2, null), excluded: true, category: '税金', categoryOrigin: 'csv' as const, autoCategory: '生活費' };
