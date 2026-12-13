@@ -21,10 +21,10 @@ import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api, errorMessage } from '../../lib/api';
-import { num, warekiShort } from '../../lib/format';
+import { num } from '../../lib/format';
 import { QUESTION_SHEET_TITLE, hasQuestion } from '../../../server/lib/questions';
 import { PatternAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
-import { RefDateBadge } from './txParts';
+import { TransactionDate } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
 import { CaseQuestionTemplates } from './CaseQuestionTemplates';
 
@@ -160,8 +160,7 @@ export function FlaggedTab({ dash, reload }: Props) {
                 <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-center gap-x-2">
                     <span className="text-slate-600">
-                      {t.date ? warekiShort(t.date) : '日付なし'}
-                      <RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} />
+                      <TransactionDate date={t.date} referenceDate={dash.case.referenceDate} empty="日付なし" />
                     </span>
                     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{t.category || '未分類'}</span>
                   </div>

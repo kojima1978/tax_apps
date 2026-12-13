@@ -3,12 +3,24 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bookmark, BookmarkX, CalendarDays, ChevronRight, Coins, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
-import { num } from '../../lib/format';
+import { num, warekiShort } from '../../lib/format';
 import type { SameKey } from './FilterPanel';
 import type { TxRow } from './types';
 
 // 基準日（相続開始日）より前・当日・後
-export function RefDateBadge({ date, referenceDate }: { date: string | null; referenceDate: string | null }) {
+type DateProps = { date: string | null; referenceDate: string | null };
+
+// 印がない行も同じ幅を確保し、日付の先頭を揃える。
+export function TransactionDate({ date, referenceDate, empty = '－' }: DateProps & { empty?: string }) {
+  return (
+    <span className="inline-grid grid-cols-[1.5rem_auto] items-center gap-1 whitespace-nowrap tabular-nums">
+      <span><RefDateBadge date={date} referenceDate={referenceDate} /></span>
+      <span>{date ? warekiShort(date) : empty}</span>
+    </span>
+  );
+}
+
+function RefDateBadge({ date, referenceDate }: DateProps) {
   if (!date || !referenceDate) return null;
   const [label, tone, title] =
     date < referenceDate

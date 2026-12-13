@@ -35,7 +35,7 @@ import { num, warekiShort } from '../../lib/format';
 import { FilterPanel, filterOnly, hasFilter, useClearFilters, useShowSame } from './FilterPanel';
 import { CategoryCell, Pagination, SaveState, SortHeader, UNCATEGORIZED } from './tableParts';
 import { PatternAddDialog, TxAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
-import { AccountCell, RefDateBadge, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
+import { AccountCell, TransactionDate, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
 
 type Props = { dash: DashboardSummary & TabData['all']; reload: () => void };
@@ -394,11 +394,8 @@ export function AllTab({ dash, reload }: Props) {
                     <td>
                       <input type="checkbox" aria-label={`${t.description || '取引'} を選択`} checked={selected.has(t.id)} onChange={() => toggleSelect(t.id)} />
                     </td>
-                    <td className="whitespace-nowrap tabular-nums">
-                      <span className="inline-grid grid-cols-[1.5rem_auto] items-center gap-1">
-                        <span><RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} /></span>
-                        <span>{t.date ? warekiShort(t.date) : '－'}</span>
-                      </span>
+                    <td>
+                      <TransactionDate date={t.date} referenceDate={dash.case.referenceDate} />
                     </td>
                     <td>
                       <AccountCell t={t} compact={compact} />

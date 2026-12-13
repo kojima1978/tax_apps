@@ -34,11 +34,11 @@ import { ConfirmDialog, Dialog } from '../../components/Dialog';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api, errorMessage } from '../../lib/api';
-import { num, warekiShort } from '../../lib/format';
+import { num } from '../../lib/format';
 import { descFilterLabel, useShowSame } from './FilterPanel';
 import { CategoryCell, Pagination, SaveState, SortHeader, UNCATEGORIZED } from './tableParts';
 import { PatternAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
-import { AccountCell, RefDateBadge, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
+import { AccountCell, TransactionDate, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
 import type { UnclassifiedGroup } from '../../../server/lib/aggregate';
 
@@ -572,6 +572,7 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                     <GroupRow
                       key={g.description}
                       g={g}
+                      referenceDate={dash.case.referenceDate}
                       focused={i === focusIdx}
                       onFocus={() => setFocusIdx(i)}
                       max={dash.maxGroupCount}
@@ -668,9 +669,8 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                       <td>
                         <input type="checkbox" aria-label={`${t.description || '取引'} を選択`} checked={selected.has(t.id)} onChange={() => toggleSelect(t.id)} />
                       </td>
-                      <td className="whitespace-nowrap tabular-nums">
-                        {t.date ? warekiShort(t.date) : '－'}
-                        <RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} />
+                      <td>
+                        <TransactionDate date={t.date} referenceDate={dash.case.referenceDate} />
                       </td>
                       <td>
                         <AccountCell t={t} />
@@ -770,6 +770,7 @@ export function UnclassifiedTab({ dash, reload }: Props) {
 
 function GroupRow({
   g,
+  referenceDate,
   focused,
   onFocus,
   max,
@@ -779,6 +780,7 @@ function GroupRow({
   onClassify,
 }: {
   g: Group;
+  referenceDate: string | null;
   focused: boolean;
   onFocus: () => void;
   max: number;
@@ -800,7 +802,7 @@ function GroupRow({
             <ul className="mt-1 space-y-0.5 text-slate-600">
               {g.samples.map((s, i) => (
                 <li key={i} className="tabular-nums">
-                  {s.date ? warekiShort(s.date) : '日付なし'}・{s.bankName || '口座不明'}・
+                  <TransactionDate date={s.date} referenceDate={referenceDate} empty="日付なし" />・{s.bankName || '口座不明'}・
                   {s.amountOut > 0 ? `出金 ${num(s.amountOut)}円` : `入金 ${num(s.amountIn)}円`}
                 </li>
               ))}
