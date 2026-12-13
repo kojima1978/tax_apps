@@ -19,7 +19,8 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api, errorMessage } from '../../lib/api';
-import { num, warekiShort } from '../../lib/format';
+import { num } from '../../lib/format';
+import { TransactionDate } from './txParts';
 import type { DashboardSummary, TabData } from './types';
 
 type Props = { dash: DashboardSummary & TabData['cleanup']; reload: () => void };
@@ -47,9 +48,9 @@ export function CleanupTab({ dash, reload }: Props) {
           </button>
         )}
       </div>
-      {tool === 'duplicates' && <Duplicates caseId={dash.case.id} rows={dash.duplicateTxs} reload={reload} />}
+      {tool === 'duplicates' && <Duplicates caseInfo={dash.case} rows={dash.duplicateTxs} reload={reload} />}
       {tool === 'replace' && <BulkReplace caseId={dash.case.id} reload={reload} />}
-      {tool === 'range' && <RangeDelete caseId={dash.case.id} backup={dash.latestDeletionBackup} reload={reload} />}
+      {tool === 'range' && <RangeDelete caseInfo={dash.case} backup={dash.latestDeletionBackup} reload={reload} />}
     </div>
   );
 }
@@ -70,7 +71,8 @@ type RangePreview = {
 const PREVIEW_DELAY_MS = 300;
 const CONFIRM_WORD = '削除';
 
-function RangeDelete({ caseId, backup, reload }: { caseId: number; backup: DashboardSummary['latestDeletionBackup']; reload: () => void }) {
+function RangeDelete({ caseInfo, backup, reload }: { caseInfo: DashboardSummary['case']; backup: DashboardSummary['latestDeletionBackup']; reload: () => void }) {
+  const { id: caseId, referenceDate } = caseInfo;
   const notice = useNotice();
   const { busy, run } = useAction();
   // 取込の結果の「範囲削除を開く」は ?start_id=&end_id= で今回の取込の範囲を入れて開く（消すのは確認の後）
@@ -204,7 +206,7 @@ function RangeDelete({ caseId, backup, reload }: { caseId: number; backup: Dashb
                     {shown.sample.map((s) => (
                       <tr key={s.id}>
                         <td className="tabular-nums">{s.id}</td>
-                        <td className="whitespace-nowrap">{warekiShort(s.date)}</td>
+                        <td><TransactionDate date={s.date} referenceDate={referenceDate} /></td>
                         <td className="max-w-64 truncate">{s.description || '-'}</td>
                         <td className="text-right tabular-nums">{s.amountOut ? num(s.amountOut) : ''}</td>
                         <td className="text-right tabular-nums">{s.amountIn ? num(s.amountIn) : ''}</td>
@@ -418,7 +420,8 @@ type DupRow = TabData['cleanup']['duplicateTxs'][number];
 // サーバーの duplicateTransactions と同じ組の鍵
 const dupKey = (t: DupRow) => JSON.stringify([t.date, t.amountOut, t.amountIn, t.description, t.accountId]);
 
-function Duplicates({ caseId, rows, reload }: { caseId: number; rows: DupRow[]; reload: () => void }) {
+function Duplicates({ caseInfo, rows, reload }: { caseInfo: DashboardSummary['case']; rows: DupRow[]; reload: () => void }) {
+  const { id: caseId, referenceDate } = caseInfo;
   const notice = useNotice();
   const { busy, run } = useAction();
   const [checked, setChecked] = useState<Set<number>>(new Set());
@@ -507,7 +510,7 @@ function Duplicates({ caseId, rows, reload }: { caseId: number; rows: DupRow[]; 
                 <section key={first.id} className="overflow-hidden rounded-lg border border-slate-200">
                   <div className="bg-slate-50 px-3 py-2 text-sm">
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-semibold">
-                      <span>{first.date ? warekiShort(first.date) : '日付なし'}</span>
+                      <TransactionDate date={first.date} referenceDate={referenceDate} empty="日付なし" />
                       <h3 className="min-w-0 [overflow-wrap:anywhere]">{first.description || '摘要なし'}</h3>
                       {!!first.amountOut && <span className="text-red-700">出金 {num(first.amountOut)}円</span>}
                       {!!first.amountIn && <span className="text-emerald-700">入金 {num(first.amountIn)}円</span>}
