@@ -7,15 +7,16 @@
 
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, FileUp, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, FileUp } from 'lucide-react';
 import { Breadcrumb } from '../components/Layout';
 import { useApiData } from '../hooks/useApiData';
+import { UndoImport } from './import/UndoImport';
 import { api } from '../lib/api';
 import { num, signedNum, warekiShort, warekiYearAbbr } from '../lib/format';
 import type { CaseDetail } from '../types';
 import { GIFT_CATEGORY, UNCATEGORIZED } from '../../server/lib/categories';
 import { GAP_DAYS } from '../../server/lib/import/summary';
-import { loadLastImport, saveLastImport, txListLink, type ImportSummary } from './import/lastImport';
+import { clearLastImport, loadLastImport, saveLastImport, txListLink, type ImportSummary } from './import/lastImport';
 import { PatternLearningCandidates } from './import/PatternLearningCandidates';
 
 type Account = ImportSummary['accounts'][number];
@@ -105,6 +106,7 @@ function CategoryBreakdown({ summary, unclassifiedLink }: { summary: ImportSumma
 export function ImportResultPage() {
   const { caseId = '' } = useParams();
   const { data } = useApiData(`case-${caseId}`, () => api.get<{ case: CaseDetail }>(`/cases/${caseId}`));
+  const [removed, setRemoved] = useState(0);
   const [last, setLast] = useState(() => loadLastImport(caseId));
   useEffect(() => { window.scrollTo(0, 0); }, [caseId]);
   const caseName = data?.case.name ?? '案件';
@@ -116,7 +118,10 @@ export function ImportResultPage() {
         <Breadcrumb items={crumbs} />
         <h1 className="mb-3 text-xl font-bold">取込の結果</h1>
         <div className="card space-y-3 p-4 text-sm text-slate-600">
-          <p>このタブに直前の取込結果はありません。登録済みの取引は取引一覧で確認できます。</p>
+          {removed > 0 ? <>
+            <p role="status" className="font-semibold">今回取り込んだ取引{num(removed)}件を削除しました。</p>
+            <Link className="block text-blue-800 underline" to={`/cases/${caseId}?tab=cleanup&tool=range`}>削除した取引の復元画面を開く</Link>
+          </> : <p>このタブに直前の取込結果はありません。登録済みの取引は取引一覧で確認できます。</p>}
           <Link to={`/cases/${caseId}?tab=all`} className="btn btn-primary">取引一覧を見る</Link>
         </div>
       </div>
@@ -296,14 +301,13 @@ export function ImportResultPage() {
         <Link to={`/cases/${caseId}?tab=unclassified`} className="text-blue-800 underline">未分類</Link>
         <Link to={`/cases/${caseId}?tab=transfers`} className="text-blue-800 underline">資金移動フロー</Link>
       </nav>
-      {s.idFrom !== null && s.idTo !== null && (
-        <details className="border-t border-slate-200 pt-3 text-sm text-slate-600 print:hidden">
-          <summary className="cursor-pointer py-1">間違えて取り込んだ場合</summary>
-          <p className="my-2">データクレンジングで今回の取引（ID {s.idFrom}〜{s.idTo}）を指定します。削除前に対象を確認してください。</p>
-          <Link to={`/cases/${caseId}?tab=cleanup&start_id=${s.idFrom}&end_id=${s.idTo}`} className="inline-flex items-center gap-1 text-blue-800 underline">
-            <Undo2 size={14} aria-hidden="true" />範囲削除を開く
-          </Link>
-        </details>
+      {s.imported > 0 && s.idFrom !== null && s.idTo !== null && (
+        <UndoImport key={caseId} caseId={caseId} at={atLabel} count={s.imported} startId={s.idFrom} endId={s.idTo}
+          referenceDate={data?.case.referenceDate ?? null} onRemoved={(count) => {
+            clearLastImport(caseId);
+            setRemoved(count);
+            setLast(null);
+          }} />
       )}
     </div>
   );

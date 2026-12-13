@@ -27,7 +27,7 @@ type Props = { dash: DashboardSummary & TabData['cleanup']; reload: () => void }
 
 export function CleanupTab({ dash, reload }: Props) {
   const [params] = useSearchParams();
-  const [tool, setTool] = useState(params.has('start_id') || params.has('end_id') ? 'range' : 'duplicates');
+  const [tool, setTool] = useState(params.get('tool') === 'range' || params.has('start_id') || params.has('end_id') ? 'range' : 'duplicates');
   const tools = [
     ['duplicates', '重複の確認', Layers],
     ['replace', '一括置換', Replace],
@@ -75,7 +75,7 @@ function RangeDelete({ caseInfo, backup, reload }: { caseInfo: DashboardSummary[
   const { id: caseId, referenceDate } = caseInfo;
   const notice = useNotice();
   const { busy, run } = useAction();
-  // 取込の結果の「範囲削除を開く」は ?start_id=&end_id= で今回の取込の範囲を入れて開く（消すのは確認の後）
+  // 既存の範囲指定リンクも使えるようにする
   const [searchParams] = useSearchParams();
   const [startId, setStartId] = useState(() => searchParams.get('start_id') ?? '');
   const [endId, setEndId] = useState(() => searchParams.get('end_id') ?? '');
