@@ -2,8 +2,8 @@
 // 中身は server/lib/import の columns.ts（列）と format.ts（決まり・ひな形・指示文）から作り、
 // 分類名・キーワード・贈与の閾値は案件のいまの設定をサーバから取る（画面で分類名を持たない）
 
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ArrowRight, ClipboardCopy, ClipboardPaste, Download, History, Save, Sparkles, Tags } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ClipboardCopy, Download, History, Save } from 'lucide-react';
 import { IMPORT_COLUMNS } from '../../../server/lib/import/columns';
 import { ERA_CHOICES, type EraChoice } from '../../../server/lib/import/eralessDates';
 import { aiInstruction, classificationInstruction, extractGeminiResponse, extractImprovementResponse, IMPORT_RULES, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
@@ -18,16 +18,17 @@ function downloadTemplate() {
   saveBlob(new Blob(['﻿', templateCsv()], { type: 'text/csv;charset=utf-8' }), exportFileName('取込のひな形', 'csv'));
 }
 
-type Props = { caseId: string; open: boolean; onToggle: (open: boolean) => void; variant: 'ai' | 'file'; onPaste?: (csv: string) => void };
+type Props = { caseId: string; open: boolean; onToggle: (open: boolean) => void; variant: 'ai' | 'file'; stage: ImproveKind; onStage: (stage: ImproveKind) => void; onPaste: (csv: string) => void };
 type ImproveKind = 'ocr' | 'classification';
 
-export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props) {
+export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, onPaste }: Props) {
   const [format, setFormat] = useState<ImportFormat | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [copyStatus, setCopyStatus] = useState<{ kind: ImproveKind; ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const ocrInstructionRef = useRef<HTMLTextAreaElement>(null);
-  const classificationInstructionRef = useRef<HTMLTextAreaElement>(null);
+  const instructionRef = useRef<HTMLTextAreaElement>(null);
+  const [preview, setPreview] = useState(false);
   // 指示文に足す、分かっていること（任意。依頼27）
   const [era, setEra] = useState<EraChoice | ''>('');
   const [period, setPeriod] = useState('');
@@ -35,17 +36,18 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
   const [historyVersion, setHistoryVersion] = useState('');
   const [improveOpen, setImproveOpen] = useState(false);
   const [geminiResponse, setGeminiResponse] = useState('');
-  const [classificationResponse, setClassificationResponse] = useState('');
+  const [classificationResponse, setClassificationResponse] = useState({ raw: '', csv: '' });
   const [improveKind, setImproveKind] = useState<ImproveKind>('ocr');
 
   const loadFormat = async () => {
     const next = await api.get<ImportFormat>(`/cases/${caseId}/import/format`);
     setFormat(next);
+    setLoadError('');
     return next;
   };
   useEffect(() => {
     setFormat(null);
-    void loadFormat().catch((e) => setStatus({ ok: false, text: errorMessage(e) }));
+    void loadFormat().catch((e) => setLoadError(errorMessage(e)));
   }, [caseId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fullInstruction = (f: ImportFormat) =>
@@ -54,9 +56,20 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
   const ocrInstruction = useMemo(() => format ? fullInstruction(format) : '', [format, era, period]);
   const categoryInstruction = useMemo(() => format ? fullClassificationInstruction(format) : '', [format]);
 
+  const instruction = stage === 'ocr' ? ocrInstruction : categoryInstruction;
+  const instructionId = stage === 'ocr' ? 'ocrInstruction' : 'classificationInstruction';
+  const responseId = stage === 'ocr' ? 'ocrResponse' : 'classificationResponse';
+  const response = stage === 'ocr' ? geminiResponse : classificationResponse.raw;
+  const stageName = stage === 'ocr' ? '文字認識' : '分類';
+  const version = (stage === 'ocr' ? format?.ocrPrompt : format?.classificationPrompt)?.currentVersion;
+  const ocrCsv = useMemo(() => extractGeminiResponse(geminiResponse).csv, [geminiResponse]);
+  const csv = stage === 'ocr' ? ocrCsv : classificationResponse.csv;
+  const hasCsv = !!csv;
+  useEffect(() => { setPreview(false); setCopyStatus(null); setStatus(null); }, [stage]);
+
   const copyInstruction = async (kind: ImproveKind) => {
-    const text = kind === 'ocr' ? ocrInstruction : categoryInstruction;
-    const field = kind === 'ocr' ? ocrInstructionRef.current : classificationInstructionRef.current;
+    const text = instruction;
+    const field = instructionRef.current;
     if (!text || !field) return;
     setCopyStatus(null);
     try {
@@ -64,6 +77,8 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
       await navigator.clipboard.writeText(text);
       setCopyStatus({ kind, ok: true, text: 'コピーしました。AIの入力欄へ貼り付けてください。' });
     } catch {
+      setPreview(true);
+      field.hidden = false;
       field.focus();
       field.select();
       let copied = false;
@@ -74,30 +89,9 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
     }
   };
 
-  const useAiResponse = (kind: ImproveKind) => {
-    setStatus(null);
-    const raw = kind === 'ocr' ? geminiResponse : classificationResponse;
-    const parts = extractGeminiResponse(raw);
-    if (!parts.csv) {
-      setStatus({ ok: false, text: '取引データを見つけられませんでした。AIの回答全体、またはスプレッドシートでコピーした表を見出し行ごと貼り付けてください。' });
-      return;
-    }
-    if (kind === 'classification') onPaste?.(parts.csv);
-    setStatus({
-      ok: true,
-      text: kind === 'ocr'
-        ? '文字認識データを確認しました。スプレッドシートへコピーして内容を修正し、次の分類工程へ進んでください。'
-        : '分類済みデータを読み込みました。「口座の確認へ」で取込を進めてください。',
-    });
-  };
-
   const saveForExcel = () => {
-    const parts = extractGeminiResponse(geminiResponse);
-    if (!parts.csv) {
-      setStatus({ ok: false, text: '保存できる取引データが見つかりませんでした。' });
-      return;
-    }
-    saveBlob(new Blob(['\ufeff', parts.csv, '\r\n'], { type: 'text/csv;charset=utf-8' }), exportFileName('AI文字認識_修正用', 'csv'));
+    if (!csv) return;
+    saveBlob(new Blob(['\ufeff', csv, '\r\n'], { type: 'text/csv;charset=utf-8' }), exportFileName('AI文字認識_修正用', 'csv'));
     setStatus({ ok: true, text: 'Excelで列ごとに開けるCSVを保存しました。内容を確認・修正してから分類工程へ進んでください。' });
   };
 
@@ -111,6 +105,7 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
       const res = await api.post<{ version: number; message: string }>(`/cases/${caseId}/import/${endpoint}`, { rules: improved.rules, note });
       setStatus({ ok: true, text: res.message });
       await loadFormat();
+      setCopyStatus(null);
       setNewRules('');
       setImproveOpen(false);
     } catch (e) { setStatus({ ok: false, text: errorMessage(e) }); }
@@ -125,7 +120,7 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
   };
 
   const openImprovement = (kind: ImproveKind) => {
-    const raw = kind === 'ocr' ? geminiResponse : classificationResponse;
+    const raw = kind === 'ocr' ? geminiResponse : classificationResponse.raw;
     const hasImprovedRules = /^#{1,6}\s*改善後のルール全文\s*$/m.test(raw);
     setImproveKind(kind); setNewRules(hasImprovedRules ? raw : ''); setHistoryVersion(''); setStatus(null); setImproveOpen(true);
   };
@@ -135,68 +130,79 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
   const improvementDiff = ruleLineDiff(currentImprovementRules, parsedImprovement.rules);
 
   return (
-    <div id={FORMAT_GUIDE_ID} className="mt-4 space-y-3">
-      {variant === 'ai' && <section className="space-y-3" aria-labelledby="aiImportTitle">
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
-          <h3 id="aiImportTitle" className="font-semibold text-blue-950">AIで2段階処理</h3>
-          <p className="mt-1 text-sm text-blue-900">文字認識と分類を分けることで、結果を確認しながら精度を改善できます。Gemini・ChatGPT・Claudeなどで利用できます。</p>
-          <ol className="mt-3 flex flex-col gap-2 text-sm text-blue-950 sm:flex-row sm:items-center">
-            <li className="flex items-center gap-2"><StepNumber n={1} /><strong>PDFを文字認識</strong></li>
-            <ArrowRight size={15} className="hidden text-blue-400 sm:block" aria-hidden="true" />
-            <li className="flex items-center gap-2"><StepNumber n={2} /><strong>表を確認・修正</strong></li>
-            <ArrowRight size={15} className="hidden text-blue-400 sm:block" aria-hidden="true" />
-            <li className="flex items-center gap-2"><StepNumber n={3} /><strong>項目分類</strong></li>
-          </ol>
+    <div id={FORMAT_GUIDE_ID} tabIndex={-1} className="mt-4 scroll-mt-20 space-y-3 outline-none">
+      {variant === 'ai' && <section className="space-y-4" aria-label="PDFをAIで処理">
+        <p className="text-sm text-slate-600">Gemini・ChatGPT・Claudeなどの外部AIを使います。通帳の情報を送信してよいか、事前に確認してください。</p>
+        <div role="group" aria-label="AIの作業手順" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+          {([['ocr', '1. 文字認識'], ['classification', '2. 分類']] as const).map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={stage === key} onClick={() => onStage(key)}
+              className={`min-h-11 rounded-md text-sm font-semibold ${stage === key ? 'bg-white text-blue-800 shadow-sm' : 'text-slate-600 hover:bg-slate-200'}`}>
+              {label}
+            </button>
+          ))}
         </div>
-
-        <details className="rounded-lg border border-slate-200 bg-white text-sm">
-          <summary className="cursor-pointer rounded-lg px-4 py-3 font-semibold text-blue-900 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">使い方（PDFから取込まで）</summary>
-          <ol className="list-decimal space-y-3 border-t border-slate-200 px-5 py-4 pl-9 text-slate-700">
-            <li><strong className="text-slate-900">文字認識を依頼：</strong>通帳の日付に元号が書かれていなければ、分かる場合だけ下で元号を選びます。「依頼文をコピー」して、通帳PDFと一緒にAIへ送ります。平成30年の「30－03－21」は <code className="font-mono">H30.3.21</code> と出す指示になります。</li>
-            <li><strong className="text-slate-900">結果を確認・修正：</strong>AIが返した取引CSVを1つ目の入力欄に貼り、「Excelで開けるCSVを保存」。PDFと照合し、日付・摘要・金額・残高を確認します。誤りは同じAIの会話で修正を依頼するか、Excelで直します。</li>
-            <li><strong className="text-slate-900">分類を依頼：</strong>「分類の依頼文をコピー」し、修正済みの表と一緒にAIへ送ります。返された分類済みCSVを2つ目の入力欄に貼り、「分類済みデータを取り込む」を押します。</li>
-            <li><strong className="text-slate-900">アプリで最終確認</strong>　画面下の「口座の確認へ」で口座を確認し、「取込内容の確認へ」に進みます。元号が不明だった日付を確認し、内容を確かめて取込を確定します。</li>
-          </ol>
-          <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600">元号が不明・混在する場合は選ばず、AIには印字の数字を残させてください。推測で平成や令和へ変換しません。</p>
-        </details>
-
-        <AiStageCard icon={<Sparkles size={18} />} number="1" title="PDFを文字認識" version={format?.ocrPrompt?.currentVersion} tone="blue">
-          <p className="text-sm text-slate-600">文字認識用の依頼文と通帳PDFをAIへ渡し、返されたCSVを貼り付けます。この工程では分類しません。</p>
-          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <p className="text-sm font-semibold text-amber-950">日付の元号を確認</p>
-            <p className="mt-1 text-xs text-amber-900">通帳の「30－03－21」が平成30年なら「平成」を選択してください。元号が不明・混在する場合は、数字のまま残して取込時に確認します。</p>
-            <div className="mt-3 flex flex-wrap gap-3">
-              <label htmlFor="ocrEra" className="text-sm text-slate-800">元号
-                <select id="ocrEra" className="input mt-1 block w-44" value={era} onChange={(e) => setEra(e.target.value as EraChoice | '')}>
+        {stage === 'ocr' ? <div>
+            <h2 className="font-semibold">通帳PDFと依頼文をAIに送る</h2>
+            <p className="mt-1 text-sm text-slate-600">元号が分かる場合はコピー前に選んでください。不明な場合や複数の元号が混在するときは、取込時に確認できます。</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[10rem_1fr]">
+              <label className="text-sm">元号（任意）
+                <select id="ocrEra" className="input mt-1" value={era} onChange={(e) => { setEra(e.target.value as EraChoice | ''); setCopyStatus(null); }}>
                   <option value="">不明・混在</option>
                   {ERA_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
               </label>
-              <label htmlFor="ocrPeriod" className="text-sm text-slate-800">通帳の期間（任意）
-                <input id="ocrPeriod" className="input mt-1 block w-56 max-w-full" value={period} placeholder="例: 平成30年3月〜31年4月" onChange={(e) => setPeriod(e.target.value)} />
+              <label className="text-sm">通帳の期間（任意）
+                <input id="ocrPeriod" className="input mt-1" value={period} placeholder="例：平成30年3月〜31年4月" onChange={(e) => { setPeriod(e.target.value); setCopyStatus(null); }} />
               </label>
             </div>
-            {era === 'H' && <p className="mt-2 text-xs font-medium text-amber-950">依頼文に「30－03－21 → H30.3.21」を反映します。</p>}
+        </div> : <div>
+          <h2 className="font-semibold">確認済みの表と依頼文をAIに送る</h2>
+          <p className="mt-1 text-sm text-slate-600">案件の分類項目と判定基準は依頼文に入っています。Excelで修正した場合は、修正後の表をAIに渡してください。</p>
+        </div>}
+
+        <div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" className="btn btn-primary min-h-11" onClick={() => void copyInstruction(stage)} disabled={!instruction}>
+              <ClipboardCopy size={16} aria-hidden="true" />{stageName}の依頼文をコピー
+            </button>
+            <button type="button" className="py-2 text-sm text-blue-800 underline" aria-expanded={preview}
+              aria-controls={instructionId} onClick={() => setPreview(!preview)}>{preview ? '依頼文を閉じる' : '依頼文を見る'}</button>
           </div>
-          <PromptPreview id="ocrInstruction" title="文字認識の依頼文" value={ocrInstruction} fieldRef={ocrInstructionRef} onCopy={() => void copyInstruction('ocr')} feedback={copyStatus?.kind === 'ocr' ? copyStatus : null} />
-          <button type="button" className="btn btn-secondary mt-3" onClick={() => openImprovement('ocr')}><History size={16} />文字認識の精度を改善</button>
-          <label htmlFor="ocrResponse" className="mt-4 block font-medium text-slate-800">AIの文字認識結果を貼り付け</label>
-          <textarea id="ocrResponse" className="input mt-2 min-h-28 w-full font-mono text-xs" value={geminiResponse} onChange={(e) => setGeminiResponse(e.target.value)} placeholder={'# 取引CSV\n```csv\n日付,摘要,払戻額,お預り額,…\n```'} />
-          <button type="button" className="btn btn-secondary mt-2" disabled={!geminiResponse.trim()} onClick={saveForExcel}><Download size={16} />Excelで開けるCSVを保存</button>
-          <p className="mt-2 text-xs text-slate-500">説明文やMarkdownを除いてCSV部分だけを保存します。ExcelでPDFと照合し、間違いがあれば同じAIの会話で直接指摘してください。</p>
-        </AiStageCard>
+          {loadError && <p role="alert" className="mt-2 text-sm text-red-800">{loadError} <button type="button" className="underline" onClick={() => void loadFormat().catch((e) => setLoadError(errorMessage(e)))}>依頼文を再読み込み</button></p>}
+          {copyStatus?.kind === stage && <p role="status" className={`mt-2 text-sm ${copyStatus.ok ? 'text-emerald-800' : 'text-amber-900'}`}>{copyStatus.text}</p>}
+          <textarea id={instructionId} aria-label={stageName + 'の依頼文'} ref={instructionRef} hidden={!preview}
+            className="input mt-2 h-60 resize-y font-mono text-xs" readOnly value={instruction} placeholder="依頼文を読み込んでいます…" />
+        </div>
 
-        <AiStageCard icon={<Tags size={18} />} number="2" title="取引を項目別に分類" version={format?.classificationPrompt?.currentVersion} tone="indigo">
-          <p className="text-sm text-slate-600">分類用の依頼文と、修正済みの表をAIへ渡します。案件の分類項目・キーワード・基準は依頼文へ自動で入ります。</p>
-          <PromptPreview id="classificationInstruction" title="分類の依頼文" value={categoryInstruction} fieldRef={classificationInstructionRef} onCopy={() => void copyInstruction('classification')} feedback={copyStatus?.kind === 'classification' ? copyStatus : null} />
-          <button type="button" className="btn btn-secondary mt-3" onClick={() => openImprovement('classification')}><History size={16} />分類精度を改善</button>
-          <label htmlFor="classificationResponse" className="mt-4 block font-medium text-slate-800">AIの分類結果を貼り付け</label>
-          <textarea id="classificationResponse" className="input mt-2 min-h-28 w-full font-mono text-xs" value={classificationResponse} onChange={(e) => setClassificationResponse(e.target.value)} placeholder={'# 分類済みCSV\n```csv\n日付,摘要,払戻額,お預り額,…,分類\n```'} />
-          <button type="button" className="btn btn-primary mt-2" disabled={!classificationResponse.trim()} onClick={() => useAiResponse('classification')}><ClipboardPaste size={16} />分類済みデータを取り込む</button>
-          <p className="mt-2 text-xs text-slate-500">分類間違いも同じAIの会話で直接指摘します。AIには分類列だけを変更し、日付・摘要・金額・行順を変えないよう指示します。</p>
-        </AiStageCard>
-
-        {status && <p role="status" className={`rounded px-3 py-2 text-sm ${status.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>{status.text}</p>}
+        <div className="border-t border-slate-200 pt-4">
+          <label htmlFor={responseId} className="font-semibold">{stage === 'ocr' ? '文字認識の結果を確認する' : 'AIの分類結果を貼り付ける'}</label>
+          <p className="mt-1 text-sm text-slate-600">{stage === 'ocr'
+            ? 'PDFと照合し、日付・摘要・金額・残高を確認します。Excelで修正する場合は、ここにAIの回答を貼り付けてください。'
+            : 'AIの回答全体、または見出しを含む表を貼り付けてください。口座の確認後に取引を修正できます。'}</p>
+          <textarea id={responseId} className="input mt-2 min-h-28 resize-y font-mono text-sm" value={response}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setStatus(null);
+              if (stage === 'ocr') setGeminiResponse(raw);
+              else {
+                const nextCsv = extractGeminiResponse(raw).csv;
+                setClassificationResponse({ raw, csv: nextCsv });
+                onPaste(nextCsv);
+              }
+            }}
+            placeholder={stage === 'ocr' ? '文字認識の回答を貼り付け（任意）' : '分類済みCSVを含む回答を貼り付け'} />
+          {response.trim() && <p role="status" className={`mt-1 text-sm ${hasCsv ? 'text-emerald-800' : 'text-red-800'}`}>
+            {hasCsv ? (stage === 'ocr' ? '取引データを抽出しました。' : '取引データを抽出しました。次に口座を確認してください。')
+              : '取引データが見つかりません。日付・摘要・払戻額・お預り額を含む見出し行から貼り付けてください。'}
+          </p>}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            {stage === 'ocr' && <button type="button" className="btn btn-secondary" disabled={!hasCsv} onClick={saveForExcel}><Download size={16} aria-hidden="true" />Excelで開けるCSVを保存</button>}
+            <button type="button" className="inline-flex items-center gap-1 py-2 text-sm text-blue-800 hover:underline" onClick={() => openImprovement(stage)}>
+              <History size={15} aria-hidden="true" />{stage === 'ocr' ? '文字認識の精度を改善' : '分類精度を改善'}{version && <span className="text-xs text-slate-500">Ver.{version}</span>}
+            </button>
+          </div>
+        </div>
+        {status && !improveOpen && <p role="status" className={`rounded px-3 py-2 text-sm ${status.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>{status.text}</p>}
       </section>}
 
       {variant === 'file' && <div className="flex flex-wrap items-start justify-between gap-2">
@@ -271,46 +277,6 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
       </Dialog>}
     </div>
   );
-}
-
-function PromptPreview({ id, title, value, fieldRef, onCopy, feedback }: {
-  id: string;
-  title: string;
-  value: string;
-  fieldRef: RefObject<HTMLTextAreaElement | null>;
-  onCopy: () => void;
-  feedback: { ok: boolean; text: string } | null;
-}) {
-  return <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <label htmlFor={id} className="font-semibold text-slate-800">{title}</label>
-      <button type="button" className="btn btn-primary btn-sm" onClick={onCopy} disabled={!value}><ClipboardCopy size={15} />依頼文をコピー</button>
-    </div>
-    <p className="mt-1 text-xs text-slate-600">内容を確認してからAIへ貼り付けてください。コピーできない場合は、下の文章を選んでコピーできます。</p>
-    <textarea id={id} ref={fieldRef} className="input mt-3 h-64 w-full resize-y whitespace-pre-wrap bg-white font-mono text-sm leading-relaxed text-slate-800 sm:h-72" readOnly value={value} placeholder="依頼文を読み込んでいます…" />
-    {feedback && <p role="status" className={`mt-2 text-sm ${feedback.ok ? 'text-emerald-800' : 'text-amber-900'}`}>{feedback.text}</p>}
-  </div>;
-}
-
-function StepNumber({ n }: { n: number }) {
-  return <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-700 text-xs font-bold text-white" aria-hidden="true">{n}</span>;
-}
-
-function AiStageCard({ icon, number, title, version, tone, children }: { icon: ReactNode; number: string; title: string; version?: number; tone: 'blue' | 'indigo'; children: ReactNode }) {
-  const colors = tone === 'blue' ? 'border-blue-200 bg-blue-50/40 text-blue-700' : 'border-indigo-200 bg-indigo-50/40 text-indigo-700';
-  const iconColor = tone === 'blue' ? 'bg-blue-700' : 'bg-indigo-700';
-  return <section className={`rounded-lg border bg-white p-4 ${colors}`} aria-labelledby={`aiStage${number}`}>
-    <div className="flex items-center gap-3">
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${iconColor}`} aria-hidden="true">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h4 id={`aiStage${number}`} className="font-semibold text-slate-900">{number}. {title}</h4>
-          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium">依頼文 Ver.{version ?? '－'}</span>
-        </div>
-      </div>
-    </div>
-    <div className="mt-3 text-slate-800">{children}</div>
-  </section>;
 }
 
 function ruleLineDiff(current: string, next: string) {

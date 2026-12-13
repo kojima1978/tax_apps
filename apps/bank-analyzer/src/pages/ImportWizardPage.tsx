@@ -164,7 +164,16 @@ export function ImportWizardPage() {
 
   const [step, setStep] = useState<Step>(1);
   const [uploads, setUploads] = useState<File[]>([]);
-  const [aiFiles, setAiFiles] = useState<File[]>([]);
+  const [aiStage, setAiStage] = useState<'ocr' | 'classification'>('ocr');
+  const [aiCsv, setAiCsv] = useState('');
+  const aiFiles = useMemo(() => aiCsv
+    ? [new File([`\ufeff${aiCsv}\r\n`], 'AI分類済み.csv', { type: 'text/csv;charset=utf-8' })]
+    : [], [aiCsv]);
+  const changeStage = (stage: typeof aiStage) => {
+    setAiStage(stage);
+    setParseError(null);
+    requestAnimationFrame(() => document.getElementById(FORMAT_GUIDE_ID)?.focus());
+  };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -188,7 +197,7 @@ export function ImportWizardPage() {
   const [categories, setCategories] = useState<string[]>([]);
   // 口座ごとの取込済みの取引の期間（元号の無い日付の候補の目印）
   const [accountPeriods, setAccountPeriods] = useState<AccountPeriod[]>([]);
-  const picked = method === 'file' ? uploads : aiFiles;
+  const picked = method === 'file' ? uploads : aiStage === 'classification' ? aiFiles : [];
   const fileError = picked.length > MAX_FILES ? `${MAX_FILES}ファイルまで選べます。あと${picked.length - MAX_FILES}件外してください。`
     : method === 'ai' && picked[0] ? fileIssue(picked[0]) : null;
   const invalidFiles = !!fileError || picked.some(fileIssue);
@@ -336,7 +345,7 @@ export function ImportWizardPage() {
   };
 
   return (
-    <div className={`mx-auto px-4 py-5 [overflow-wrap:anywhere] ${step === 2 || (step === 1 && method === 'file') ? 'max-w-4xl' : 'max-w-7xl'}`}>
+    <div className={`mx-auto px-4 py-5 [overflow-wrap:anywhere] ${step !== 3 ? 'max-w-4xl' : 'max-w-7xl'}`}>
       <Breadcrumb
         items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '追加取込' }]}
       />
@@ -345,8 +354,8 @@ export function ImportWizardPage() {
       {loadError && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{loadError}</p>}
       <AccountTypeOptions />
 
-      {step === 1 && (
-        <div className="card p-3 sm:p-5">
+      {/* 口座確認から戻ったときに依頼文の設定と回答を保持する。 */}
+        <div hidden={step !== 1} className="card p-3 sm:p-5">
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="取り込み方法">
             {([
               ['file', 'CSV・Excel', FileUp],
@@ -383,35 +392,36 @@ export function ImportWizardPage() {
               </p>}
             </div>
           )}
-          <FormatGuide
-            caseId={caseId!}
-            open={guideOpen}
-            onToggle={setGuideOpen}
-            variant={method}
-            onPaste={(csv) => {
-              setAiFiles([new File([`\ufeff${csv}\r\n`], 'AI分類済み.csv', { type: 'text/csv;charset=utf-8' })]);
-              setParseError(null);
-            }}
-          />
-          {method === 'ai' && aiFiles.length > 0 && (
-            <p role="status" className="mt-3 text-sm text-blue-800">取込対象は最後に選択した「AI分類済み.csv」です。貼り付けた内容を変更した場合は、再度「分類済みデータを取り込む」を押してください。</p>
-          )}
+          <div inert={busy}>
+            <FormatGuide
+              caseId={caseId!}
+              open={guideOpen}
+              onToggle={setGuideOpen}
+              variant={method}
+              stage={aiStage}
+              onStage={changeStage}
+              onPaste={(csv) => { setAiCsv(csv); setParseError(null); }}
+            />
+          </div>
           {fileError && <p role="alert" className="mt-3 rounded bg-red-50 p-3 text-sm text-red-800">{fileError}</p>}
           {parsedFrom && picked.length > 0 && !sameFiles(picked, parsedFrom) && (
-            <p className="mt-3 text-sm text-amber-800">ファイルを選び直したので、口座と内容の修正は最初からやり直しになります。</p>
+            <p className="mt-3 text-sm text-amber-800">取込データが変わりました。次へ進むと口座や取引の修正内容がリセットされます。</p>
           )}
           {parseError && <ParseErrorBox {...parseError} onShowGuide={showGuide} />}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
             <button type="button" className="btn btn-secondary" onClick={() => navigate(`/cases/${caseId}`)}>
               キャンセル
             </button>
-            <button type="button" className="btn btn-primary" onClick={parse} disabled={busy || picked.length === 0 || invalidFiles}>
+            {method === 'ai' && aiStage === 'ocr' ? (
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => changeStage('classification')}>
+                分類へ進む<ArrowRight size={16} aria-hidden="true" />
+              </button>
+            ) : <button type="button" className="btn btn-primary" onClick={parse} disabled={busy || picked.length === 0 || invalidFiles}>
               {busy ? '読み込み中…' : '口座の確認へ'}
               <ArrowRight size={16} />
-            </button>
+            </button>}
           </div>
         </div>
-      )}
 
       {step === 2 && (
         <div className="space-y-4">
