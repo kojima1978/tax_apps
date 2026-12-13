@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { applyPreviewEdit, patchRow } from './useWizardFiles';
 import {
   applyEra,
   blankRow,
@@ -12,6 +13,7 @@ import {
   reviewCounts,
   toCommitFile,
   toEditFiles,
+  validateEdit,
   unknownCategories,
   unreadableFlagCount,
   type EditFile,
@@ -24,6 +26,34 @@ const row = (day: number, dup: EditRow['dup']): EditRow => ({
   description: `摘要${day}`,
   amountOut: '1000',
   dup,
+});
+
+describe('取込確認の編集', () => {
+  it('下書きのエラーを欄ごとに表示し、元の取引は変更しない', () => {
+    const source = row(1, 'high');
+    const draft = patchRow(source, { date: '', amountIn: 'abc' });
+    const { errors } = validateEdit(draft);
+    expect(errors.date).toBeTruthy();
+    expect(errors.amountIn).toBeTruthy();
+    expect(errors.amountOut).toBeNull();
+    expect(source).toMatchObject({ date: '2024-04-01', amountIn: '', dup: 'high' });
+  });
+
+  it('修正と移動を反映し、追加行には修正した日付を引き継ぐ', () => {
+    const a = row(1, null);
+    const b = row(2, 'high');
+    const rows = applyPreviewEdit([a, b], b.key, { patch: { date: '2024-04-03' }, position: 0, insert: 1, accept: false });
+    expect(rows[0]).toMatchObject({ key: b.key, date: '2024-04-03', dup: null });
+    expect(rows[1]).toMatchObject({ date: '2024-04-03', description: '' });
+    expect(rows[2]).toBe(a);
+  });
+
+  it('要確認の承認と分類だけの修正では重複判定を維持する', () => {
+    const a = { ...row(1, 'low'), issues: ['要確認'] };
+    const rows = applyPreviewEdit([a], a.key, { patch: { category: '年金' }, position: 0, insert: 0, accept: true });
+    expect(rows[0]).toMatchObject({ issues: [], accepted: true, dup: 'low', categoryOrigin: 'manual' });
+    expect(a.issues).toEqual(['要確認']);
+  });
 });
 
 describe('取込確認の絞り込み', () => {

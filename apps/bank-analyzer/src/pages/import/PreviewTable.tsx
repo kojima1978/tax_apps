@@ -1,11 +1,12 @@
 // 取込確認: AI・CSVの分類を既定で採用し、取り込まない行だけを選ぶ。
 // 一覧は1取引1行。細かな修正は行の編集画面で行う。
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { ConfirmDialog, Dialog } from '../../components/Dialog';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ConfirmDialog } from '../../components/Dialog';
 import { num } from '../../lib/format';
 import { TransactionDate } from '../analysis/txParts';
 import { useScrollToListStart } from '../../hooks/useScrollToListStart';
+import { EditRowDialog } from './EditRowDialog';
 import { accountLabel } from './AccountForm';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
 import type { WizardFiles } from './useWizardFiles';
@@ -13,7 +14,6 @@ import { duplicateWarning, hasOpenIssues, matchesPreview, type PreviewFilter, ty
 
 const PAGE_SIZE = 100;
 const BADGE = 'inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
-const ORIGIN_LABEL = { csv: 'AI・CSV', auto: '未分類', manual: '手直し' } as const;
 const amount = (value: string) => {
   if (!value.trim()) return '－';
   const parsed = Number(value.replace(/,/g, ''));
@@ -35,7 +35,7 @@ function RowStatus({ row, skipDuplicates }: { row: CheckedRow; skipDuplicates: b
 type Props = {
   file: EditFile;
   rows: CheckedRow[];
-  actions: Pick<WizardFiles, 'updateRow' | 'acceptRow' | 'deleteRows' | 'setExcluded' | 'insertBelow' | 'move'>;
+  actions: Pick<WizardFiles, 'updateRow' | 'applyEdit' | 'deleteRows' | 'setExcluded'>;
   categories?: string[];
   era?: EraPanelContext;
   filter: PreviewFilter;
@@ -61,7 +61,6 @@ export function PreviewTable({ file, rows, actions, categories, era, filter, ski
   const reviewMode = categories !== undefined;
   const excluded = rows.filter((row) => row.excluded && !row.blank).length;
   const duplicateKeys = useMemo(() => rows.filter((row) => row.dup && !row.excluded && !row.blank).map((row) => row.key), [rows]);
-  const categoryChoices = editing?.category && !categories?.includes(editing.category) ? [editing.category, ...(categories ?? [])] : categories ?? [];
 
   const planned = rows.filter((row) => !row.blank && !row.excluded && !(skipDuplicates && row.dup)).length;
   // 修正で最後の該当行が消えても、編集中のダイアログは閉じない。
@@ -135,32 +134,20 @@ export function PreviewTable({ file, rows, actions, categories, era, filter, ski
         </table>
       </div>
       {pageCount > 1 && <nav className="mt-3 flex items-center justify-end gap-2 text-sm" aria-label={`${file.filename}のページ切り替え`}><span>{num(currentPage)} / {num(pageCount)}ページ</span><button type="button" className="btn btn-secondary btn-sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={14} aria-hidden="true" />前へ</button><button type="button" className="btn btn-secondary btn-sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>次へ<ChevronRight size={14} aria-hidden="true" /></button></nav>}
-      <Dialog open={!!editing} onClose={() => setEditingKey(null)} title={`${editingIndex + 1}行目を編集`} size="lg" footer={<button type="button" className="btn btn-primary" onClick={() => setEditingKey(null)}>閉じる</button>}>
-        {editing && <div className="space-y-4 text-sm">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>日付<input type="date" className="input mt-1" value={editing.date} onChange={(event) => actions.updateRow(file.key, editing.key, { date: event.target.value })} /></label>
-            <label>摘要<input className="input mt-1" value={editing.description} onChange={(event) => actions.updateRow(file.key, editing.key, { description: event.target.value })} /></label>
-            <label>出金<input className="input mt-1" inputMode="numeric" value={editing.amountOut} onChange={(event) => actions.updateRow(file.key, editing.key, { amountOut: event.target.value })} /></label>
-            <label>入金<input className="input mt-1" inputMode="numeric" value={editing.amountIn} onChange={(event) => actions.updateRow(file.key, editing.key, { amountIn: event.target.value })} /></label>
-            {file.hasBalance && <label>残高<input className="input mt-1" inputMode="numeric" value={editing.balance} onChange={(event) => actions.updateRow(file.key, editing.key, { balance: event.target.value })} /></label>}
-            {categories && <label>分類<select className="input mt-1" value={editing.category} onChange={(event) => actions.updateRow(file.key, editing.key, { category: event.target.value })}><option value="">未分類</option>{categoryChoices.map((category) => <option key={category} value={category}>{category}</option>)}</select><span className="mt-1 block text-xs text-slate-500">現在: {ORIGIN_LABEL[editing.categoryOrigin]}{editing.sourceCategory && `・元のAI・CSV分類: ${editing.sourceCategory}`}{editing.autoCategory && editing.autoCategory !== editing.category ? `・アプリ候補: ${editing.autoCategory}` : ''}</span></label>}
-            {file.hasMemo && <label>メモ<input className="input mt-1" value={editing.memo} onChange={(event) => actions.updateRow(file.key, editing.key, { memo: event.target.value })} /></label>}
-            {file.hasFlag && <label className="flex items-center gap-2"><input type="checkbox" checked={editing.flagged} onChange={(event) => actions.updateRow(file.key, editing.key, { flagged: event.target.checked })} />付箋を付ける</label>}
-          </div>
-          {editing.rawDate && !editing.date && <p className="text-red-700">ファイルの日付: {editing.rawDate}</p>}
-          {editing.flagUnreadable && <p className="text-amber-800">「要確認」の読めない値: {editing.flagUnreadable}</p>}
-          {editing.error && <p role="alert" className="text-red-700">{editing.error}</p>}
-          {hasOpenIssues(editing) && <div className="rounded bg-red-50 p-3 text-red-800"><p>{editing.issues.join(' / ')}</p><button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => actions.acceptRow(file.key, editing.key)}><Check size={14} aria-hidden="true" />このままでよい</button></div>}
-          {editing.isBalanceError && <p className="text-amber-800">計算上の残高: {num(editing.calcBalance)}</p>}
-          <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
-            {filter === 'all' ? <>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={editingIndex === 0} onClick={() => actions.move(file.key, editing.key, -1)}><ArrowUp size={14} aria-hidden="true" />上へ</button>
-            <button type="button" className="btn btn-secondary btn-sm" disabled={editingIndex === rows.length - 1} onClick={() => actions.move(file.key, editing.key, 1)}><ArrowDown size={14} aria-hidden="true" />下へ</button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => actions.insertBelow(file.key, editing.key)}><Plus size={14} aria-hidden="true" />下に行を追加</button>
-            </> : <span className="text-xs text-slate-600">行の移動・追加は「すべて」で行えます。</span>}
-          </div>
-        </div>}
-      </Dialog>
+      {editing && <EditRowDialog
+        key={editing.key}
+        file={file}
+        index={editingIndex}
+        categories={categories}
+        referenceDate={era?.referenceDate ?? null}
+        canMove={filter === 'all'}
+        onClose={() => setEditingKey(null)}
+        onApply={(edit) => {
+          actions.applyEdit(file.key, editing.key, edit);
+          if (filter === 'all') setPage(Math.floor((edit.position + (edit.insert ? 1 : 0)) / PAGE_SIZE) + 1);
+          setEditingKey(null);
+        }}
+      />}
       <ConfirmDialog
         open={!!deleting}
         onClose={() => setDeleteKey(null)}

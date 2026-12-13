@@ -188,28 +188,22 @@ export function toEditFiles(previews: ParsedPreviewFile[]): EditFile[] {
   }));
 }
 
-function rowError(r: EditRow): { error: string | null; amountOut: number; amountIn: number; balance: number | null } {
+export function validateEdit(r: EditRow) {
   const date = parseDateValue(r.date);
   const amountOut = parseAmountValue(r.amountOut.trim(), '出金額', 0);
   const amountIn = parseAmountValue(r.amountIn.trim(), '入金額', 0);
   const balance = parseAmountValue(r.balance.trim(), '残高', null);
-  const error = !date.ok
-    ? date.error
-    : !date.value
-      ? r.rawDate !== null && r.rawDate.trim() !== ''
-        ? `日付「${r.rawDate}」を読めません。日付を入力してください`
-        : '日付を入力してください'
-      : r.description.length > MAX_DESCRIPTION
-        ? `摘要は${MAX_DESCRIPTION}文字以内にしてください`
-        : !amountOut.ok
-          ? amountOut.error
-          : !amountIn.ok
-            ? amountIn.error
-            : !balance.ok
-              ? balance.error
-              : null;
+  const errors = {
+    date: !date.ok ? date.error : date.value ? null : r.rawDate?.trim()
+      ? `日付「${r.rawDate}」を読めません。日付を入力してください` : '日付を入力してください',
+    description: r.description.length > MAX_DESCRIPTION ? `摘要は${MAX_DESCRIPTION}文字以内にしてください` : null,
+    amountOut: amountOut.ok ? null : amountOut.error,
+    amountIn: amountIn.ok ? null : amountIn.error,
+    balance: balance.ok ? null : balance.error,
+  };
   return {
-    error,
+    errors,
+    error: Object.values(errors).find(Boolean) ?? null,
     amountOut: amountOut.ok ? amountOut.value : 0,
     amountIn: amountIn.ok ? amountIn.value : 0,
     balance: balance.ok ? balance.value : null,
@@ -220,7 +214,7 @@ function rowError(r: EditRow): { error: string | null; amountOut: number; amount
 // opening は繰越の残高（あれば先頭の行もこれから計算して突き合わせる）
 export function checkRows(rows: EditRow[], hasBalance: boolean, opening: number | null = null): CheckedRow[] {
   const filled = rows.filter((r) => !isBlankRow(r));
-  const parsed = filled.map(rowError);
+  const parsed = filled.map(validateEdit);
   const chained = hasBalance
     ? chainBalance(parsed, opening)
     : parsed.map((p) => ({ ...p, calcBalance: null, isBalanceError: false }));

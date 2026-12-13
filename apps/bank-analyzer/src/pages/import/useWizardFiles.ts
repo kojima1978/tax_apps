@@ -7,12 +7,12 @@ import { blankRow, isBlankRow, type AccountFields, type EditFile, type EditRow }
 
 export type DuplicateCheck = { marks: DuplicateMark[]; warning: DuplicateWarning | null };
 
-type RowPatch = Partial<Pick<EditRow, 'date' | 'description' | 'amountOut' | 'amountIn' | 'balance' | 'category' | 'memo' | 'flagged'>>;
+export type RowPatch = Partial<Pick<EditRow, 'date' | 'description' | 'amountOut' | 'amountIn' | 'balance' | 'category' | 'memo' | 'flagged'>>;
 
 // 重複の判定に効く欄。分類・メモ・付箋を直しても重複の印は消さない
 const DEDUP_FIELDS = ['date', 'description', 'amountOut', 'amountIn', 'balance'] as const;
 
-function patchRow(r: EditRow, patch: RowPatch): EditRow {
+export function patchRow(r: EditRow, patch: RowPatch): EditRow {
   const next: EditRow = { ...r, ...patch };
   if (DEDUP_FIELDS.some((k) => k in patch)) next.dup = null;
   // 日付を手で直したら、まとめて当てた元号の行ではなくなる（まとめて当て直しても上書きしない）
@@ -27,6 +27,23 @@ function patchRow(r: EditRow, patch: RowPatch): EditRow {
     next.accepted = false;
   }
   return next;
+}
+
+export type PreviewEdit = { patch: RowPatch; position: number; accept: boolean; insert: number };
+
+// キーで対象を特定し、修正・移動・空行追加をまとめて反映する。
+export function applyPreviewEdit(rows: EditRow[], key: number, edit: PreviewEdit): EditRow[] {
+  const index = rows.findIndex((row) => row.key === key);
+  if (index < 0) return rows;
+  const result = [...rows];
+  const row = patchRow(rows[index]!, edit.patch);
+  if (edit.accept && row.issues.length) {
+    row.issues = [];
+    row.accepted = true;
+  }
+  result.splice(index, 1);
+  result.splice(edit.position, 0, row, ...Array.from({ length: edit.insert }, () => blankRow(row.date)));
+  return result;
 }
 
 export function useWizardFiles() {
@@ -54,13 +71,9 @@ export function useWizardFiles() {
     [updateFile],
   );
 
-  // 問題の行を直さずにそのまま取り込む（疑いを見たうえで人が決めた）
-  const acceptRow = useCallback(
-    (fileKey: number, rowKey: number) =>
-      updateFile(fileKey, (f) => ({
-        ...f,
-        rows: f.rows.map((r) => (r.key === rowKey ? { ...r, issues: [], accepted: true } : r)),
-      })),
+  const applyEdit = useCallback(
+    (fileKey: number, rowKey: number, edit: PreviewEdit) =>
+      updateFile(fileKey, (f) => ({ ...f, rows: applyPreviewEdit(f.rows, rowKey, edit) })),
     [updateFile],
   );
 
@@ -138,7 +151,7 @@ export function useWizardFiles() {
     [updateFile],
   );
 
-  return { files, setFiles, setAccount, updateRow, acceptRow, mapUnknownCategory, deleteRows, setExcluded, insertBelow, move, applyDuplicateCheck, appendRows };
+  return { files, setFiles, setAccount, updateRow, applyEdit, mapUnknownCategory, deleteRows, setExcluded, insertBelow, move, applyDuplicateCheck, appendRows };
 }
 
 export type WizardFiles = ReturnType<typeof useWizardFiles>;
