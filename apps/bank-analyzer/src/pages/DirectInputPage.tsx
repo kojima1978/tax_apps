@@ -22,6 +22,7 @@ import { useApiData } from '../hooks/useApiData';
 import { api, errorMessage } from '../lib/api';
 import { num } from '../lib/format';
 import type { CaseDetail } from '../types';
+import { RefDateBadge } from './analysis/txParts';
 import { AccountForm, AccountTypeOptions } from './import/AccountForm';
 import { saveLastImport, type LastImport } from './import/lastImport';
 import { ConfirmDialog } from '../components/Dialog';
@@ -37,7 +38,7 @@ const FIELDS = [
   ['amountIn', '入金'],
   ['balance', '残高'],
 ] as const;
-const columns = 'grid grid-cols-2 items-center gap-2 lg:grid-cols-[2rem_10rem_minmax(10rem,2fr)_repeat(3,minmax(7rem,1fr))_2.5rem]';
+const columns = 'grid grid-cols-2 items-center gap-2 lg:grid-cols-[2rem_12rem_minmax(10rem,2fr)_repeat(3,minmax(7rem,1fr))_2.5rem]';
 const cellId = (row: number, column: number) => `direct-cell-${row}-${column}`;
 const ADD_ROWS = 5;
 
@@ -185,7 +186,7 @@ export function DirectInputPage() {
             </div>
             <div aria-hidden="true" className={`${columns} max-lg:hidden bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600 lg:grid`}>
               <span>行</span>
-              {FIELDS.map(([key, label]) => <span key={key}>{label}</span>)}
+              {FIELDS.map(([key, label]) => <span key={key} className={key === 'date' ? 'pl-7' : undefined}>{label}</span>)}
             </div>
             <ol className="divide-y divide-slate-200">
               {rows.map((row, index) => {
@@ -198,8 +199,11 @@ export function DirectInputPage() {
                       {FIELDS.map(([key, label], column) => {
                         const money = column >= 2;
                         return (
-                          <label key={key} className={`min-w-0 ${key === 'date' || key === 'description' || key === 'balance' ? 'max-lg:col-span-2' : ''}`}>
-                            <span className="mb-1 block text-xs text-slate-600 lg:sr-only">{label}</span>
+                          <label key={key} className={`min-w-0 ${key === 'date' ? 'grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-1 max-lg:col-span-2' : key === 'description' || key === 'balance' ? 'max-lg:col-span-2' : ''}`}>
+                            <span className="col-span-full mb-1 block text-xs text-slate-600 lg:sr-only">{label}</span>
+                            {key === 'date' && (
+                              <span><RefDateBadge date={row.date} referenceDate={caseData?.referenceDate ?? null} /></span>
+                            )}
                             <input
                               id={cellId(index, column)}
                               aria-label={`${line}行目の${label}`}

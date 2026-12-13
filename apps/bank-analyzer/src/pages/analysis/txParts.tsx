@@ -20,7 +20,7 @@ export function TransactionDate({ date, referenceDate, empty = '－' }: DateProp
   );
 }
 
-function RefDateBadge({ date, referenceDate }: DateProps) {
+export function RefDateBadge({ date, referenceDate }: DateProps) {
   if (!date || !referenceDate) return null;
   const [label, tone, title] =
     date < referenceDate
