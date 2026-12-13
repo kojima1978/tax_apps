@@ -229,27 +229,31 @@ export function ImportResultPage() {
         </div>
       </section>}
 
-      {s.accounts.length > 0 && <section className="space-y-2" aria-label="口座別の取込結果">
+      {s.accounts.length > 0 && <section className="space-y-2" aria-label="口座別の内訳">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">口座別の取込結果</h2>
+          <h2 className="font-semibold">口座別の内訳 <span className="text-sm font-normal text-slate-600">{num(s.accounts.length)}口座</span></h2>
           <Link to={`/cases/${caseId}/passbooks`} className="text-sm text-blue-800 underline print:hidden">通帳有無一覧表</Link>
         </div>
         {s.accounts.map((a) => (
           <Breakdown key={a.id} title={<>
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <span>{accountName(a)}</span><strong>{num(a.count)}件</strong>
+            <span className="flex items-start justify-between gap-2">
+              <span className="min-w-0 break-words">{accountName(a)}</span>
+              <strong className="shrink-0 tabular-nums">{num(a.count)}件</strong>
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal text-slate-600">
               <span>{period(a.period)}</span>
               {!a.before && <span className="text-emerald-800">新規口座</span>}
-              {a.balanceErrors > 0 && <span className="text-amber-900">残高差 {num(a.balanceErrors)}件</span>}
-              {a.overlap && <span>既存の取引と期間が重複</span>}
-              {(a.gaps.length > 0 || a.emptyYears.length > 0) && <span className="text-amber-900">取引の空白期間あり</span>}
             </span>
+            {(a.balanceErrors > 0 || a.overlap || a.gaps.length > 0 || a.emptyYears.length > 0) && (
+              <span className="mt-2 flex flex-wrap gap-2 text-xs">
+                {a.balanceErrors > 0 && <span className="rounded bg-amber-50 px-2 py-1 text-amber-900">残高差 {num(a.balanceErrors)}件</span>}
+                {(a.gaps.length > 0 || a.emptyYears.length > 0) && <span className="rounded bg-amber-50 px-2 py-1 text-amber-900">取引の空白期間あり</span>}
+                {a.overlap && <span className="rounded bg-slate-100 px-2 py-1 text-slate-700">取込済み期間と重複</span>}
+              </span>
+            )}
           </>}>
             <Rows
               items={[
-                { label: '今回の取引', value: <CountLink to={list(byAccount(a))} count={a.count} /> },
                 { label: '出金計', value: <span className="tabular-nums">{num(a.totalOut)}円</span> },
                 { label: '入金計', value: <span className="tabular-nums">{num(a.totalIn)}円</span> },
                 {
@@ -257,21 +261,18 @@ export function ImportResultPage() {
                   value: a.lastBalance ? <span className="tabular-nums">{signedNum(a.lastBalance.amount)}円</span> : <span className="text-slate-500">残高の記載なし</span>,
                   hint: a.lastBalance ? `${warekiShort(a.lastBalance.date)} 時点` : undefined,
                 },
-                {
-                  label: '残高差',
-                  value:
-                    a.balanceErrors === 0 ? (
-                      <span className="text-slate-500">なし</span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-amber-800">
-                        <AlertTriangle size={14} aria-hidden="true" />
-                        <CountLink to={list({ id: a.balanceErrorIds })} count={a.balanceErrors} />
-                      </span>
-                    ),
-                  hint: a.balanceErrors > a.balanceErrorIds.length ? `一覧で開けるのは先頭の${num(a.balanceErrorIds.length)}件まで` : undefined,
-                },
               ]}
             />
+            {a.count > 0 && <Link to={list(byAccount(a))} className="my-1 flex min-h-11 items-center justify-between gap-2 rounded-md bg-blue-50 px-3 text-sm font-medium text-blue-800 hover:bg-blue-100 print:hidden">
+              今回の取引を見る（{num(a.count)}件）<ArrowRight size={16} aria-hidden="true" />
+            </Link>}
+            {a.balanceErrors > 0 && <div className="my-2 rounded-lg bg-amber-50 px-3 text-amber-900">
+              <Rows items={[{
+                label: '残高差のある取引',
+                value: <CountLink to={list({ id: a.balanceErrorIds })} count={a.balanceErrors} />,
+                hint: a.balanceErrors > a.balanceErrorIds.length ? `一覧で開けるのは先頭の${num(a.balanceErrorIds.length)}件まで` : undefined,
+              }]} />
+            </div>}
             {a.before && <Rows items={[
               { label: `取込前の期間（${num(a.before.count)}件）`, value: period(a.before) },
               ...(a.overlap ? [{ label: '重複する期間', value: period(a.overlap) }] : []),
