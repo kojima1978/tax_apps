@@ -36,14 +36,15 @@ function RowStatus({ row, skipDuplicates }: { row: CheckedRow; skipDuplicates: b
 type Props = {
   file: EditFile;
   rows: CheckedRow[];
-  actions: Pick<WizardFiles, 'updateRow' | 'applyEdit' | 'deleteRows' | 'setExcluded'>;
+  actions: Pick<WizardFiles, 'updateRow' | 'applyEdit' | 'deleteRows'>;
+  onExclude: (keys: Set<number>, excluded: boolean, label: string) => void;
   categories?: string[];
   era?: EraPanelContext;
   filter: PreviewFilter;
   skipDuplicates: boolean;
 };
 
-export function PreviewTable({ file, rows, actions, categories, era, filter, skipDuplicates }: Props) {
+export function PreviewTable({ file, rows, actions, onExclude, categories, era, filter, skipDuplicates }: Props) {
   const [page, setPage] = useState(1);
   const listStart = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState<number | null>(null);
@@ -79,22 +80,29 @@ export function PreviewTable({ file, rows, actions, categories, era, filter, ski
       {warning && <p className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">{warning}</p>}
       {era && <EraDatePanel file={file} era={era} />}
       {!file.hasBalance && <p className="mb-2 rounded bg-slate-100 px-3 py-2 text-sm text-slate-700">このファイルには残高の列がありません。残高の突き合わせはできません。</p>}
-      {reviewMode && duplicateKeys.length > 0 && (filter === 'all' || filter === 'duplicate') && <button type="button" className="btn btn-secondary btn-sm mb-2" onClick={() => actions.setExcluded(file.key, new Set(duplicateKeys), true)}>この表の重複{duplicateKeys.length}行を対象外にする</button>}
+      {reviewMode && duplicateKeys.length > 0 && (filter === 'all' || filter === 'duplicate') && <button type="button" className="btn btn-secondary btn-sm mb-2" onClick={() => onExclude(new Set(duplicateKeys), true, `重複${num(duplicateKeys.length)}行`)}>この表の重複{duplicateKeys.length}行を対象外にする</button>}
       <div className="overflow-x-auto rounded border border-slate-200">
         <table className="table-base mx-auto max-w-[1100px] table-fixed max-lg:block max-lg:[&_colgroup]:hidden max-lg:[&_thead]:sr-only max-lg:[&_tbody]:block max-lg:[&_tr]:grid max-lg:[&_tr]:grid-cols-2 max-lg:[&_tr]:items-center max-lg:[&_tr]:border-b max-lg:[&_tr]:border-slate-300 max-lg:[&_tr]:p-1 max-lg:[&_td]:border-0 lg:min-w-[920px]" aria-label={`${file.filename}の取引`}>
           <colgroup>
-            {reviewMode && <col className="w-16" />}<col className="w-20" /><col className="w-28" /><col />
+            {reviewMode && <col className="w-24" />}<col className="w-20" /><col className="w-28" /><col />
             <col className="w-24" /><col className="w-24" />
             {file.hasBalance && <col className="w-24" />}
             {categories && <col className="w-40" />}
-            <col className={reviewMode ? 'w-44' : 'w-24'} />
+            <col className="w-28" />
           </colgroup>
-          <thead><tr>{reviewMode && <th>対象外</th>}<th>状態</th><th>日付</th><th>摘要</th><th className="text-right">出金</th><th className="text-right">入金</th>{file.hasBalance && <th className="text-right">残高</th>}{categories && <th>分類</th>}<th>操作</th></tr></thead>
+          <thead><tr>{reviewMode && <th>取込</th>}<th>状態</th><th>日付</th><th>摘要</th><th className="text-right">出金</th><th className="text-right">入金</th>{file.hasBalance && <th className="text-right">残高</th>}{categories && <th>分類</th>}<th>操作</th></tr></thead>
           <tbody>
             {shown.map(({ row, rowNumber }) => {
               const needsReview = matchesPreview(row, 'review', skipDuplicates);
               return <tr key={row.key} className={needsReview ? 'bg-red-50' : row.excluded || (skipDuplicates && row.dup) ? 'bg-slate-50 text-slate-500' : row.isBalanceError ? 'bg-amber-50' : undefined}>
-                {reviewMode && <td><label className="flex items-center gap-2"><input type="checkbox" aria-label={`${rowNumber}行目を取込対象から外す`} checked={row.excluded} disabled={row.blank} onChange={(event) => actions.setExcluded(file.key, new Set([row.key]), event.target.checked)} /><span className="text-xs lg:hidden">対象外</span></label></td>}
+                {reviewMode && <td>
+                  {!row.blank && <button
+                    type="button"
+                    className={`btn btn-sm w-full max-w-28 max-lg:min-h-10 ${row.excluded ? 'btn-secondary border-blue-300 text-blue-800 hover:bg-blue-50' : 'btn-secondary'}`}
+                    aria-label={`${rowNumber}行目を${row.excluded ? '元に戻す' : '対象外にする'}`}
+                    onClick={() => onExclude(new Set([row.key]), !row.excluded, `${num(rowNumber)}行目`)}
+                  >{row.excluded ? '元に戻す' : '対象外'}</button>}
+                </td>}
                 <td>
                   <span className="mr-1 text-xs text-slate-600 tabular-nums lg:block">{num(rowNumber)}行目</span>
                   <RowStatus row={row} skipDuplicates={skipDuplicates} />
@@ -116,15 +124,15 @@ export function PreviewTable({ file, rows, actions, categories, era, filter, ski
                     {row.category || '未分類'}
                     {row.sourceCategory && row.sourceCategory !== row.category && <span className="ml-1 text-slate-600">（元: {row.sourceCategory}）</span>}
                   </div>
+                  {row.category ? (
+                    <button type="button" className="mt-1 text-xs text-blue-800 underline underline-offset-2" onClick={() => actions.updateRow(file.key, row.key, { category: '' })} aria-label={`${rowNumber}行目を未分類にする`}>未分類にする</button>
+                  ) : row.sourceCategory && categories.includes(row.sourceCategory) ? (
+                    <button type="button" className="mt-1 text-xs text-blue-800 underline underline-offset-2" onClick={() => actions.updateRow(file.key, row.key, { category: row.sourceCategory! })} aria-label={`${rowNumber}行目を元のAI・CSV分類「${row.sourceCategory}」に戻す`}>分類を戻す</button>
+                  ) : null}
                 </td>}
                 <td className="col-span-2">
                   <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingKey(row.key)} aria-label={`${rowNumber}行目を編集`}>編集</button>
-                    {reviewMode && (row.category ? (
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => actions.updateRow(file.key, row.key, { category: '' })} aria-label={`${rowNumber}行目を未分類にする`}>未分類</button>
-                    ) : row.sourceCategory && categories?.includes(row.sourceCategory) ? (
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => actions.updateRow(file.key, row.key, { category: row.sourceCategory! })} aria-label={`${rowNumber}行目を元のAI・CSV分類「${row.sourceCategory}」に戻す`}>元に戻す</button>
-                    ) : null)}
                     <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setDeleteKey(row.key)} aria-label={`${rowNumber}行目を削除`}>削除</button>
                   </div>
                 </td>
@@ -187,7 +195,7 @@ export function PreviewTable({ file, rows, actions, categories, era, filter, ski
           {reviewMode && !deleting.blank && !deleting.excluded && <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-slate-600">対象外なら後で戻せます。</span>
             <button type="button" className="btn btn-secondary min-h-11" onClick={() => {
-              actions.setExcluded(file.key, new Set([deleting.key]), true);
+              onExclude(new Set([deleting.key]), true, `${num(rows.indexOf(deleting) + 1)}行目`);
               setDeleteKey(null);
             }}>対象外にする</button>
           </div>}

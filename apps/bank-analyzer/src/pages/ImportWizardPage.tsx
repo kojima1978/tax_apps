@@ -147,6 +147,12 @@ export function ImportWizardPage() {
   const repeated = uploads.filter((f, i) => uploads.findIndex((other) =>
     other.name === f.name && other.size === f.size && other.lastModified === f.lastModified) !== i);
   const wizard = useWizardFiles();
+  const [lastChange, setLastChange] = useState<{
+    fileKey: number;
+    keys: Set<number>;
+    excluded: boolean;
+    message: string;
+  } | null>(null);
   const unknowns = useMemo(() => unknownCategories(wizard.files), [wizard.files]);
   const unreadableFlags = useMemo(() => unreadableFlagCount(wizard.files), [wizard.files]);
   const learningCandidates = useMemo(() => patternLearningCandidates(wizard.files), [wizard.files]);
@@ -251,6 +257,7 @@ export function ImportWizardPage() {
     } finally {
       setBusy(false);
     }
+    setLastChange(null);
     setFilter('all');
     setStep(3);
   };
@@ -430,13 +437,14 @@ export function ImportWizardPage() {
               {filters.map(([key, label, count]) => (key === 'all' || count > 0 || key === filter) && (
                 <button type="button" key={key} aria-pressed={filter === key}
                   className={`btn btn-sm ${filter === key ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setFilter(key)}>
+                  onClick={() => { setLastChange(null); setFilter(key); }}>
                   {label} {num(count)}行
                 </button>
               ))}
             </div>
             <p className="text-sm text-slate-600">
-              {filter === 'all' ? '「編集」で修正できます。取り込まない行は「対象外」にチェックしてください。'
+              {filter === 'all' ? '取り込まない行は「対象外」を選びます。「元に戻す」で取り消せます。'
+                : filter === 'excluded' ? '「元に戻す」で対象外を解除できます。重複の扱いは取込設定に従います。'
                 : '表示だけを絞り込んでいます。取込予定件数には表示していない行も含まれます。'}
             </p>
             {filter !== 'all' && !activeCount && (
@@ -527,7 +535,19 @@ export function ImportWizardPage() {
               skipDuplicates={skipDuplicates}
               file={f}
               rows={checked.get(f.key) ?? []}
-              actions={wizard}
+              actions={{
+                updateRow: wizard.updateRow,
+                applyEdit: (...args) => { setLastChange(null); wizard.applyEdit(...args); },
+                deleteRows: (...args) => { setLastChange(null); wizard.deleteRows(...args); },
+              }}
+              onExclude={(keys, excluded, label) => {
+                wizard.setExcluded(f.key, keys, excluded);
+                // 行が絞り込みから消える場合と一括操作では、表の外からも取り消せるようにする。
+                setLastChange(filter === 'all' && keys.size === 1 ? null : {
+                  fileKey: f.key, keys, excluded,
+                  message: `${wizard.files.length > 1 ? f.filename + ' ' : ''}${label}${excluded ? 'を対象外にしました' : 'の対象外を解除しました'}`,
+                });
+              }}
               categories={categories}
               era={{
                 existing: pickCompatibleAccount(accountPeriods, f.account),
@@ -538,10 +558,21 @@ export function ImportWizardPage() {
             />
           ))}
 
+          {lastChange && checked.get(lastChange.fileKey)?.some(row => lastChange.keys.has(row.key)) && (
+            <div className="sticky bottom-2 z-10 mx-auto flex max-w-xl items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 text-sm text-blue-950 shadow-sm">
+              <span role="status" className="[overflow-wrap:anywhere]">{lastChange.message}</span>
+              <button type="button" className="btn btn-secondary min-h-10" onClick={() => {
+                wizard.setExcluded(lastChange.fileKey, lastChange.keys, !lastChange.excluded);
+                setLastChange(null);
+              }}>取り消す</button>
+            </div>
+          )}
+
           <div ref={confirmArea} tabIndex={-1} className="card scroll-mt-24 space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">取込設定</h2>
               <button type="button" className="text-sm text-blue-800 underline" onClick={() => {
+                setLastChange(null);
                 if (summary.inputErrors + summary.openIssues > 0) setFilter('review');
                 filterBar.current?.focus({ preventScroll: true });
                 filterBar.current?.scrollIntoView({ block: 'start' });
