@@ -395,8 +395,10 @@ export function AllTab({ dash, reload }: Props) {
                       <input type="checkbox" aria-label={`${t.description || '取引'} を選択`} checked={selected.has(t.id)} onChange={() => toggleSelect(t.id)} />
                     </td>
                     <td className="whitespace-nowrap tabular-nums">
-                      {t.date ? warekiShort(t.date) : '－'}
-                      <RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} />
+                      <span className="inline-grid grid-cols-[1.5rem_auto] items-center gap-1">
+                        <span><RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} /></span>
+                        <span>{t.date ? warekiShort(t.date) : '－'}</span>
+                      </span>
                     </td>
                     <td>
                       <AccountCell t={t} compact={compact} />
