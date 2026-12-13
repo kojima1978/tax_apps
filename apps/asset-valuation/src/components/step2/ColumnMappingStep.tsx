@@ -49,7 +49,6 @@ export function ColumnMappingStep({
   onNext,
   onGoToStep1,
 }: Props) {
-  const [error, setError] = useState<string | null>(null);
   // 自動割り当てしたフィールド（「自動」バッジの表示用）
   const [autoFilled, setAutoFilled] = useState<Set<MappingFieldKey>>(new Set());
   const appliedHeadersRef = useRef<string | null>(null);
@@ -104,29 +103,24 @@ export function ColumnMappingStep({
     onCategoryMappingChange(preset.categoryMapping);
   };
 
+  // 次へ進めない理由（押す前から下の操作列に出す）
+  const missingFields = useMemo(
+    () => MAPPING_FIELDS.filter((f) => f.required && !columnMapping[f.key]),
+    [columnMapping]
+  );
+  const unmappedCategories = useMemo(
+    () => uniqueCategories.filter((c) => !categoryMapping[c] && !resolveBaseCategory(c)),
+    [uniqueCategories, categoryMapping]
+  );
+  const nextHint =
+    missingFields.length > 0
+      ? `未割り当ての項目: ${missingFields.map((f) => f.label).join('、')}`
+      : unmappedCategories.length > 0
+        ? `資産区分が未選択のカテゴリが ${unmappedCategories.length}件あります`
+        : null;
+
   const handleNext = () => {
-    // バリデーション
-    const missing = MAPPING_FIELDS.filter(
-      (f) => f.required && !columnMapping[f.key]
-    );
-    if (missing.length > 0) {
-      setError(
-        `未マッピング: ${missing.map((f) => f.label).join(', ')}`
-      );
-      return;
-    }
-    // カテゴリマッピング確認
-    const unmapped = uniqueCategories.filter(
-      (c) => !categoryMapping[c] && !resolveBaseCategory(c)
-    );
-    if (unmapped.length > 0) {
-      setError(
-        `未マッピングのカテゴリ: ${unmapped.join(', ')}`
-      );
-      return;
-    }
-    setError(null);
-    onNext();
+    if (nextHint === null) onNext();
   };
 
   // マッピング後のプレビューデータを取得
@@ -142,9 +136,12 @@ export function ColumnMappingStep({
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <h2 className="text-xl font-bold text-gray-800">
-        カラムマッピング
-      </h2>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-xl font-bold text-gray-800">カラムマッピング</h2>
+        <span className="text-sm text-gray-600">
+          CSV {csvData.rows.length}件・見出し {csvData.headers.length}列を読み込みました
+        </span>
+      </div>
 
       {/* プリセット管理 */}
       <PresetManager
@@ -304,16 +301,12 @@ export function ColumnMappingStep({
         </div>
       </div>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-md p-3 text-sm text-red-800">
-          {error}
-        </div>
-      )}
-
       <StepNavigation
         onBack={onBack}
         onNext={handleNext}
         onGoToStep1={onGoToStep1}
+        nextDisabled={nextHint !== null}
+        hint={nextHint}
       />
     </div>
   );

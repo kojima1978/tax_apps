@@ -86,6 +86,8 @@ interface Props {
   groupedAssets: Map<string, Asset[]>;
   /** 計算結果の列（経過年数・償却額/残価率・評価根拠）を表示するか */
   showDetail: boolean;
+  /** 課税時期が入っているか（無いと評価額・経過年数は意味を持たないので「—」にする） */
+  hasTaxDate: boolean;
   onUpdateAsset: (id: string, updates: Partial<Asset>) => void;
   onDeleteAsset: (id: string) => void;
   onAddEmptyAsset: (category: AnyAssetCategory, categoryLabel: string) => void;
@@ -115,6 +117,7 @@ interface SelectionState {
 export function AssetTable({
   groupedAssets,
   showDetail,
+  hasTaxDate,
   onUpdateAsset,
   onDeleteAsset,
   onAddEmptyAsset,
@@ -340,6 +343,7 @@ export function AssetTable({
       <MobileAssetCards
         groups={groups}
         showDetail={showDetail}
+        hasTaxDate={hasTaxDate}
         flashAssetId={flashAssetId}
         onUpdateAsset={onUpdateAsset}
         onDeleteAsset={onDeleteAsset}
@@ -422,7 +426,7 @@ export function AssetTable({
                     </span>
                   )}
                   <span className="text-xs font-normal text-green-700">
-                    評価額 <span className="font-mono">{formatYen(totalEvaluation)}</span>
+                    評価額 <span className="font-mono">{hasTaxDate ? formatYen(totalEvaluation) : '—'}</span>
                   </span>
                 </h3>
               </div>
@@ -657,7 +661,7 @@ export function AssetTable({
                       </td>
                       {showDetail && (
                         <td className="px-2 py-1 text-right font-mono tabular-nums">
-                          {asset.elapsedYears}
+                          {hasTaxDate ? asset.elapsedYears : '—'}
                         </td>
                       )}
                       <td className="px-2 py-1">
@@ -682,11 +686,13 @@ export function AssetTable({
                       </td>
                       {showDetail && (
                         <td className="px-2 py-1 text-right font-mono">
-                          {formatDepreciation(category, asset.depreciationAmountOrRate)}
+                          {hasTaxDate ? formatDepreciation(category, asset.depreciationAmountOrRate) : '—'}
                         </td>
                       )}
                       <td className="px-2 py-1 text-right font-mono">
-                        {asset.evaluationAmount === null ? (
+                        {!hasTaxDate ? (
+                          <span className="text-gray-400" title="課税時期を入力すると計算します">—</span>
+                        ) : asset.evaluationAmount === null ? (
                           <span className="text-gray-500">−</span>
                         ) : (
                           formatYen(asset.evaluationAmount)
@@ -703,7 +709,7 @@ export function AssetTable({
                       </td>
                       {showDetail && (
                         <td className="px-2 py-1 text-center text-[10px] text-gray-600">
-                          {asset.evaluationBasis}
+                          {hasTaxDate ? asset.evaluationBasis : '—'}
                         </td>
                       )}
                       {config.hasFixedAssetTaxRecord && (
@@ -803,7 +809,7 @@ export function AssetTable({
                     </td>
                     {showDetail && <td />}
                     <td className="px-2 py-1.5 text-right font-mono">
-                      {formatYen(totalEvaluation)}
+                      {hasTaxDate ? formatYen(totalEvaluation) : '—'}
                     </td>
                     <td className="px-2 py-1.5 text-right font-mono">
                       {formatYen(totalBookValue)}

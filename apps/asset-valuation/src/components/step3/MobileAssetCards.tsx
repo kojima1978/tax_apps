@@ -22,6 +22,8 @@ import { assetCardId } from './anchors';
 interface Props {
   groups: [string, Asset[]][];
   showDetail: boolean;
+  /** 課税時期が入っているか（無いと評価額・経過年数は「—」） */
+  hasTaxDate: boolean;
   onUpdateAsset: (id: string, updates: Partial<Asset>) => void;
   onDeleteAsset: (id: string) => void;
   onAddEmptyAsset: (category: AnyAssetCategory, categoryLabel: string) => void;
@@ -41,6 +43,7 @@ const numberFieldClass = `${fieldClass} text-right font-mono tabular-nums`;
 export function MobileAssetCards({
   groups,
   showDetail,
+  hasTaxDate,
   onUpdateAsset,
   onDeleteAsset,
   onAddEmptyAsset,
@@ -80,7 +83,7 @@ export function MobileAssetCards({
                   </h3>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-emerald-800">
                     <span>{assets.length}件</span>
-                    <span>評価額 {formatYen(totals.totalEvaluation)}円</span>
+                    <span>評価額 {hasTaxDate ? `${formatYen(totals.totalEvaluation)}円` : '—'}</span>
                     {within3 > 0 && (
                       <span className="rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-amber-900">
                         3年以内 {within3}件
@@ -192,7 +195,7 @@ export function MobileAssetCards({
                         <div>
                           <dt className="text-xs text-slate-500">相続税評価額</dt>
                           <dd className="mt-0.5 font-mono font-semibold text-emerald-800">
-                            {asset.evaluationAmount === null ? '―' : `${formatYen(asset.evaluationAmount)}円`}
+                            {!hasTaxDate || asset.evaluationAmount === null ? '―' : `${formatYen(asset.evaluationAmount)}円`}
                           </dd>
                         </div>
                       </dl>
@@ -296,8 +299,8 @@ export function MobileAssetCards({
                         </div>
                         {showDetail && (
                           <dl className="rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-700">
-                            <div className="flex justify-between gap-3"><dt>経過年数</dt><dd>{asset.elapsedYears}年</dd></div>
-                            <div className="mt-1 flex justify-between gap-3"><dt>評価根拠</dt><dd className="text-right">{asset.evaluationBasis}</dd></div>
+                            <div className="flex justify-between gap-3"><dt>経過年数</dt><dd>{hasTaxDate ? `${asset.elapsedYears}年` : '—'}</dd></div>
+                            <div className="mt-1 flex justify-between gap-3"><dt>評価根拠</dt><dd className="text-right">{hasTaxDate ? asset.evaluationBasis : '—'}</dd></div>
                           </dl>
                         )}
                         <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-3">

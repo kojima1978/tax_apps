@@ -18,6 +18,8 @@ interface Props {
   onExportJson: () => void;
   onBack: () => void;
   onGoToStep1: () => void;
+  /** いまの案件を閉じて Step 1 から新しく始める */
+  onStartNewCase: () => void;
 }
 
 export function ResultStep({
@@ -29,6 +31,7 @@ export function ResultStep({
   onExportJson,
   onBack,
   onGoToStep1,
+  onStartNewCase,
 }: Props) {
   const [excelLoading, setExcelLoading] = useState(false);
 
@@ -202,7 +205,7 @@ export function ResultStep({
 
       <StepNavigation
         onBack={onBack}
-        onNext={onGoToStep1}
+        onNext={onStartNewCase}
         onGoToStep1={onGoToStep1}
         nextLabel="新規案件を開始"
         nextIcon={<FilePlus2 size={16} />}

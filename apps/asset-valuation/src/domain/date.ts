@@ -132,3 +132,22 @@ export function normalizeDate(value: string): string {
   const { value: parsed } = parseDate(value);
   return parsed || value.trim();
 }
+
+/**
+ * YYYY-MM-DD を和暦の表記へ（例: 2026-12-13 → 令和8年12月13日、元年は「元年」）。
+ * 入力欄の横に添えて、西暦で打った日を和暦で確かめられるようにする。読めない値や明治より前は空文字。
+ */
+export function toWareki(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return '';
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (!existingDate(year, month, day)) return '';
+  for (let i = ERAS.length - 1; i >= 0; i--) {
+    const era = ERAS[i]!;
+    if (iso >= era.start) {
+      const eraYear = year - Number(era.start.slice(0, 4)) + 1;
+      return `${era.names[1]}${eraYear === 1 ? '元' : eraYear}年${month}月${day}日`;
+    }
+  }
+  return '';
+}

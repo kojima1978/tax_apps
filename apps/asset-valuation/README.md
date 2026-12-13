@@ -35,11 +35,11 @@ docker/scripts/manage.sh build asset-valuation          # 再ビルド（いま�
 ## 画面フロー
 
 ```
-Step 1: CSVインポート + 案件名・課税時期入力（案件JSON復元も可）
+Step 1: CSVインポート（案件JSON復元も可）。読み込むと Step 2 へ進む
     ↓
 Step 2: カラムマッピング（プリセット保存・JSON入出力対応）
     ↓
-Step 3: データ確認・編集
+Step 3: 案件名・課税時期（和暦つき）の入力、データ確認・編集
     ↓
 Step 4: 計算結果 → Excel出力 / 案件JSON保存 / マッピングJSON出力
 ```

@@ -11,6 +11,7 @@ import { AssetTable } from './AssetTable';
 import { CategoryOrderBar } from './CategoryOrderBar';
 import { IntakeReviewPanel } from './IntakeReviewPanel';
 import { scrollToAsset } from './anchors';
+import { toWareki } from '@/domain/date';
 
 /** ジャンプ先の行を強調しておく時間（ms） */
 const FLASH_MS = 2500;
@@ -86,9 +87,15 @@ export function DataEditStep({
   onGoToStep1,
 }: Props) {
   const missingBasicInfo = !caseName.trim() || !taxDate;
+  const taxDateWareki = useMemo(() => toWareki(taxDate), [taxDate]);
   const validationResults = useMemo(() => validateAllAssets(assets), [assets]);
   const errors = useMemo(() => validationResults.filter((r) => r.type === 'error'), [validationResults]);
   const warnings = useMemo(() => validationResults.filter((r) => r.type === 'warning'), [validationResults]);
+  const nextHint = missingBasicInfo
+    ? `${[!caseName.trim() && '案件名', !taxDate && '課税時期'].filter(Boolean).join('・')}を入力すると次へ進めます`
+    : hasErrors(validationResults)
+      ? `エラー ${errors.length}件を直すと次へ進めます`
+      : null;
   const navGroups = useMemo(() => Array.from(groupedAssets.entries()), [groupedAssets]);
   // 横スクロールを抑えるため、計算結果の列は既定で隠す
   const [showDetail, setShowDetail] = useState(false);
@@ -181,11 +188,6 @@ export function DataEditStep({
           <Settings size={16} aria-hidden="true" /> マッピング設定ファイルを出力
         </button>
       </div>
-      {missingBasicInfo && (
-        <p role="status" className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          案件名・課税時期を入力してください。課税時期を設定すると評価額が再計算され、基本情報とデータの確認後に計算結果へ進めます。
-        </p>
-      )}
 
       {/* 合計と保存状態。スクロールしても金額を見失わないよう画面上部に固定する（高さ2.25rem固定） */}
       <div className="sticky top-14 z-30 -mx-4 hidden h-9 items-center gap-x-4 overflow-hidden border-b border-gray-200 bg-white/95 px-4 text-xs backdrop-blur md:flex">
@@ -224,41 +226,61 @@ export function DataEditStep({
         </span>
       </div>
 
-      {/* 凡例・基本情報 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-600 bg-white rounded-md border border-gray-200 px-4 py-3">
+      {/* 基本情報（計算結果へ進むのに必須） */}
+      <section
+        aria-label="基本情報"
+        className={`rounded-md border bg-white px-4 py-3 ${missingBasicInfo ? 'border-blue-300' : 'border-gray-200'}`}
+      >
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+            <span>
+              案件名 <span className="text-red-500">*</span>
+            </span>
+            <input
+              type="text"
+              required
+              value={caseName}
+              onChange={(e) => onCaseNameChange(e.target.value)}
+              placeholder="株式会社〇〇〇 様"
+              className={`min-h-11 w-72 max-w-full rounded border px-2 py-1 text-sm font-normal ${
+                caseName.trim() ? 'border-gray-300' : 'border-red-300 bg-red-50'
+              }`}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+            <span>
+              課税時期 <span className="text-red-500">*</span>
+              <span className="ml-2 text-xs font-normal text-gray-500">変更すると全行を再計算します</span>
+            </span>
+            <span className="flex items-center gap-2">
+              <input
+                type="date"
+                required
+                value={taxDate}
+                onChange={(e) => onTaxDateChange(e.target.value)}
+                className={`min-h-11 rounded border px-2 py-1 text-sm font-normal ${
+                  taxDate ? 'border-gray-300' : 'border-red-300 bg-red-50'
+                }`}
+              />
+              {taxDateWareki && (
+                <span className="text-sm font-normal text-gray-700">{taxDateWareki}</span>
+              )}
+            </span>
+          </label>
+        </div>
+        {missingBasicInfo && (
+          <p className="mt-2 text-xs text-blue-900">
+            案件名と課税時期を入力すると計算結果へ進めます。評価額は課税時期を入れると計算されます。
+          </p>
+        )}
+      </section>
+
+      {/* 凡例・操作の案内 */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-600">
         <span className="flex items-center gap-1.5">
           <span className="w-4 h-4 bg-yellow-100 border border-yellow-300 rounded" />
           3年以内取得
         </span>
-        <span className="hidden text-gray-400 sm:inline">|</span>
-        <label className="flex items-center gap-1.5">
-          案件名 <span className="text-red-500">*</span>
-          <input
-            type="text"
-            required
-            value={caseName}
-            onChange={(e) => onCaseNameChange(e.target.value)}
-            placeholder="株式会社〇〇〇 様"
-            className={`min-h-11 w-52 rounded border px-2 py-1 text-sm ${
-              caseName.trim() ? 'border-gray-300' : 'border-red-300 bg-red-50'
-            }`}
-            aria-label="案件名"
-          />
-        </label>
-        <label className="flex items-center gap-1.5">
-          課税時期 <span className="text-red-500">*</span>
-          <input
-            type="date"
-            required
-            value={taxDate}
-            onChange={(e) => onTaxDateChange(e.target.value)}
-            className={`min-h-11 rounded border px-2 py-1 text-sm ${
-              taxDate ? 'border-gray-300' : 'border-red-300 bg-red-50'
-            }`}
-            aria-label="課税時期（変更すると全行を再計算）"
-            title="変更すると全行の経過年数・評価額を再計算します"
-          />
-        </label>
         <span className="hidden text-gray-400 md:inline">|</span>
         <span className="hidden items-center gap-1 text-xs text-gray-500 md:flex">
           <GripVertical size={13} className="text-gray-400" />
@@ -329,6 +351,7 @@ export function DataEditStep({
       {/* テーブル */}
       <AssetTable
         groupedAssets={groupedAssets}
+        hasTaxDate={Boolean(taxDate)}
         showDetail={showDetail}
         flashAssetId={flashAssetId}
         onUpdateAsset={onUpdateAsset}
@@ -346,7 +369,8 @@ export function DataEditStep({
         onBack={onBack}
         onNext={onNext}
         onGoToStep1={onGoToStep1}
-        nextDisabled={missingBasicInfo || hasErrors(validationResults)}
+        nextDisabled={nextHint !== null}
+        hint={nextHint}
       />
     </div>
   );

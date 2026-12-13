@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeDate, parseDate } from './date';
+import { normalizeDate, parseDate, toWareki } from './date';
 
 describe('parseDate', () => {
   it.each([
@@ -67,5 +67,21 @@ describe('normalizeDate（CSV 取込）', () => {
     expect(normalizeDate('H27.4.1')).toBe('2015-04-01');
     expect(normalizeDate(' 不明 ')).toBe('不明');
     expect(normalizeDate('')).toBe('');
+  });
+});
+
+describe('toWareki', () => {
+  it.each([
+    ['2026-12-13', '令和8年12月13日'],
+    ['2019-05-01', '令和元年5月1日'],
+    ['2019-04-30', '平成31年4月30日'],
+    ['1989-01-07', '昭和64年1月7日'],
+    ['1989-01-08', '平成元年1月8日'],
+  ])('%s → %s', (input, expected) => {
+    expect(toWareki(input)).toBe(expected);
+  });
+
+  it.each([[''], ['2023-02-30'], ['2020/04/01'], ['1800-01-01']])('読めない値 %s は空文字', (input) => {
+    expect(toWareki(input)).toBe('');
   });
 });

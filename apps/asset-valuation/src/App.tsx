@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import type { StepId, ColumnMapping, CategoryMapping } from '@/domain/types';
 import { normalizeAssets } from '@/domain/intake';
 import type { IntakeResult } from '@/domain/intake';
@@ -13,6 +13,7 @@ import { useCategoryOrderPresets } from '@/hooks/useCategoryOrderPresets';
 import { useCaseDraft } from '@/hooks/useCaseDraft';
 import { Home, History, X } from 'lucide-react';
 import { formatDateTime } from '@/utils/formatters';
+import { toWareki } from '@/domain/date';
 import { exportCaseJson } from '@/utils/fileDownload';
 import type { CsvData } from '@/utils/csvParser';
 
@@ -100,9 +101,42 @@ export default function App() {
     [maxReachedStep, csvData, caseName, taxDate]
   );
 
+  // ステップが変わったら先頭から見せる（長い表の途中の位置を次の画面へ持ち越さない）
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [currentStep]);
+
   // Step1 → Step2
   const handleStep1Next = () => {
     goToStep(2);
+  };
+
+  // CSVを読み込んだらそのまま割り当ての画面へ（JSONの復元と同じく、もう一度「次へ」を押させない）
+  const handleCsvLoaded = (data: CsvData) => {
+    setCsvData(data);
+    setCurrentStep(2);
+    setMaxReachedStep((prev) => (prev < 2 ? 2 : prev));
+  };
+
+  // 新しい案件を始める（いまの案件は自動保存の下書きに残るので、次に開いたときに復元できる）
+  const handleStartNewCase = () => {
+    if (
+      assets.length > 0 &&
+      !window.confirm(
+        'いまの案件を閉じて、新しい案件を始めます。\nよろしいですか？（JSONバックアップを保存していない場合は、先に保存してください）'
+      )
+    ) {
+      return;
+    }
+    setCaseName('');
+    setTaxDate('');
+    setCsvData(null);
+    setColumnMapping(EMPTY_MAPPING);
+    setCategoryMapping({});
+    loadFromJson([], [], '');
+    dismissRestore();
+    setCurrentStep(1);
+    setMaxReachedStep(1);
   };
 
   // Step2 → Step3
@@ -168,12 +202,21 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex items-center h-14 px-4">
           <a
             href="/"
-            className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-emerald-600 transition-colors"
+            className="flex shrink-0 items-center gap-1.5 px-2 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-emerald-600 transition-colors"
             title="ポータルに戻る"
+            aria-label="ポータルに戻る"
           >
-            <Home className="h-5 w-5" />
+            <Home className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">ポータル</span>
           </a>
+          <span className="mx-2 h-5 w-px shrink-0 bg-slate-200" aria-hidden="true" />
+          <h1 className="shrink-0 text-sm font-bold text-slate-800 sm:text-base">減価償却資産の評価</h1>
+          {caseName.trim() && (
+            <span className="ml-3 min-w-0 truncate text-sm text-slate-600" title={caseName}>
+              {caseName}
+              {taxDate && <span className="ml-2 text-xs text-slate-500">課税時期 {toWareki(taxDate)}</span>}
+            </span>
+          )}
         </div>
       </header>
 
@@ -216,7 +259,7 @@ export default function App() {
         {/* ステップコンテンツ */}
         {currentStep === 1 && (
           <CsvImportStep
-            onCsvLoaded={setCsvData}
+            onCsvLoaded={handleCsvLoaded}
             onJsonImport={handleJsonImport}
             onNext={handleStep1Next}
             csvData={csvData}
@@ -286,6 +329,7 @@ export default function App() {
             onExportJson={handleExportJson}
             onBack={() => setCurrentStep(3)}
             onGoToStep1={() => setCurrentStep(1)}
+            onStartNewCase={handleStartNewCase}
           />
         )}
       </main>
