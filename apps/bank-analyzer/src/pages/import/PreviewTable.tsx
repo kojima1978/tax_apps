@@ -9,7 +9,7 @@ import { useScrollToListStart } from '../../hooks/useScrollToListStart';
 import { accountLabel } from './AccountForm';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
 import type { WizardFiles } from './useWizardFiles';
-import { duplicateWarning, hasOpenIssues, type CheckedRow, type EditFile } from './wizardRows';
+import { duplicateWarning, hasOpenIssues, matchesPreview, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
 
 const PAGE_SIZE = 100;
 const BADGE = 'inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
@@ -20,10 +20,11 @@ const amount = (value: string) => {
   return Number.isFinite(parsed) ? num(parsed) : value;
 };
 
-function RowStatus({ row }: { row: CheckedRow }) {
+function RowStatus({ row, skipDuplicates }: { row: CheckedRow; skipDuplicates: boolean }) {
   if (row.excluded) return <span className={`${BADGE} bg-slate-200 text-slate-700`}>対象外</span>;
   if (row.blank) return <span className={`${BADGE} bg-slate-100 text-slate-500`}>未入力</span>;
   if (row.error) return <span className={`${BADGE} bg-red-100 text-red-800`} title={row.error}>入力エラー</span>;
+  if (row.dup && skipDuplicates) return <span className={`${BADGE} bg-slate-200 text-slate-700`}>重複除外</span>;
   if (hasOpenIssues(row)) return <span className={`${BADGE} bg-red-100 text-red-800`} title={row.issues.join('\n')}>要確認</span>;
   if (row.isBalanceError) return <span className={`${BADGE} bg-amber-100 text-amber-900`} title={`計算上の残高: ${num(row.calcBalance)}`}>残高差</span>;
   if (row.dup) return <span className={`${BADGE} bg-slate-200 text-slate-700`} title="取込済みの取引と重複しています">重複</span>;
@@ -37,17 +38,22 @@ type Props = {
   actions: Pick<WizardFiles, 'updateRow' | 'acceptRow' | 'deleteRows' | 'setExcluded' | 'insertBelow' | 'move'>;
   categories?: string[];
   era?: EraPanelContext;
+  filter: PreviewFilter;
+  skipDuplicates: boolean;
 };
 
-export function PreviewTable({ file, rows, actions, categories, era }: Props) {
+export function PreviewTable({ file, rows, actions, categories, era, filter, skipDuplicates }: Props) {
   const [page, setPage] = useState(1);
   const listStart = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState<number | null>(null);
   const [deleteKey, setDeleteKey] = useState<number | null>(null);
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const matching = useMemo(() => rows.flatMap((row, index) =>
+    matchesPreview(row, filter, skipDuplicates) ? [{ row, rowNumber: index + 1 }] : []
+  ), [rows, filter, skipDuplicates]);
+  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   useScrollToListStart(currentPage, undefined, listStart);
-  const shown = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const shown = matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const editing = rows.find((row) => row.key === editingKey);
   const editingIndex = editing ? rows.indexOf(editing) : -1;
   const deleting = rows.find((row) => row.key === deleteKey);
@@ -57,17 +63,23 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
   const duplicateKeys = useMemo(() => rows.filter((row) => row.dup && !row.excluded && !row.blank).map((row) => row.key), [rows]);
   const categoryChoices = editing?.category && !categories?.includes(editing.category) ? [editing.category, ...(categories ?? [])] : categories ?? [];
 
+  const planned = rows.filter((row) => !row.blank && !row.excluded && !(skipDuplicates && row.dup)).length;
+  // 修正で最後の該当行が消えても、編集中のダイアログは閉じない。
+  if (filter !== 'all' && !matching.length && !editing && !deleting) return null;
+
   return (
     <section ref={listStart} tabIndex={-1} className="card scroll-mt-20 p-4" aria-label={file.filename}>
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">{file.filename}<span className="ml-2 text-sm font-normal text-slate-500">{accountLabel(file.account)}</span></h3>
-        <span className="text-sm text-slate-600">{reviewMode ? `取込対象 ${num(rows.filter((row) => !row.blank && !row.excluded).length)}行・対象外 ${num(excluded)}行` : `${num(rows.filter((row) => !row.blank).length)}行`}</span>
+        <span className="text-sm text-slate-600">
+          {filter !== 'all' && `該当 ${num(matching.length)}行 ／ `}
+          取込予定 {num(planned)}件{excluded > 0 && `・対象外 ${num(excluded)}行`}
+        </span>
       </div>
-      {reviewMode && <p className="mb-2 text-sm text-slate-600">取り込まない行は「対象外」にチェックし、修正する行は「編集」を選んでください。</p>}
       {warning && <p className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">{warning}</p>}
       {era && <EraDatePanel file={file} era={era} />}
       {!file.hasBalance && <p className="mb-2 rounded bg-slate-100 px-3 py-2 text-sm text-slate-700">このファイルには残高の列がありません。残高の突き合わせはできません。</p>}
-      {reviewMode && duplicateKeys.length > 0 && <button type="button" className="btn btn-secondary btn-sm mb-2" onClick={() => actions.setExcluded(file.key, new Set(duplicateKeys), true)}>重複の{duplicateKeys.length}行を対象外にする</button>}
+      {reviewMode && duplicateKeys.length > 0 && (filter === 'all' || filter === 'duplicate') && <button type="button" className="btn btn-secondary btn-sm mb-2" onClick={() => actions.setExcluded(file.key, new Set(duplicateKeys), true)}>この表の重複{duplicateKeys.length}行を対象外にする</button>}
       <div className="overflow-x-auto rounded border border-slate-200">
         <table className="table-base mx-auto max-w-[1100px] table-fixed max-lg:block max-lg:[&_colgroup]:hidden max-lg:[&_thead]:sr-only max-lg:[&_tbody]:block max-lg:[&_tr]:grid max-lg:[&_tr]:grid-cols-2 max-lg:[&_tr]:items-center max-lg:[&_tr]:border-b max-lg:[&_tr]:border-slate-300 max-lg:[&_tr]:p-1 max-lg:[&_td]:border-0 lg:min-w-[920px]" aria-label={`${file.filename}の取引`}>
           <colgroup>
@@ -79,15 +91,23 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
           </colgroup>
           <thead><tr>{reviewMode && <th>対象外</th>}<th>状態</th><th>日付</th><th>摘要</th><th className="text-right">出金</th><th className="text-right">入金</th>{file.hasBalance && <th className="text-right">残高</th>}{categories && <th>分類</th>}<th>操作</th></tr></thead>
           <tbody>
-            {shown.map((row, index) => {
-              const rowNumber = (currentPage - 1) * PAGE_SIZE + index + 1;
-              return <tr key={row.key} className={row.excluded ? 'bg-slate-50 text-slate-500' : row.error || hasOpenIssues(row) ? 'bg-red-50' : row.isBalanceError ? 'bg-amber-50' : undefined}>
+            {shown.map(({ row, rowNumber }) => {
+              const needsReview = matchesPreview(row, 'review', skipDuplicates);
+              return <tr key={row.key} className={needsReview ? 'bg-red-50' : row.excluded || (skipDuplicates && row.dup) ? 'bg-slate-50 text-slate-500' : row.isBalanceError ? 'bg-amber-50' : undefined}>
                 {reviewMode && <td><label className="flex items-center gap-2"><input type="checkbox" aria-label={`${rowNumber}行目を取込対象から外す`} checked={row.excluded} disabled={row.blank} onChange={(event) => actions.setExcluded(file.key, new Set([row.key]), event.target.checked)} /><span className="text-xs lg:hidden">対象外</span></label></td>}
-                <td><RowStatus row={row} /></td>
+                <td>
+                  <span className="mr-1 text-xs text-slate-600 tabular-nums lg:block">{num(rowNumber)}行目</span>
+                  <RowStatus row={row} skipDuplicates={skipDuplicates} />
+                </td>
                 <td className="col-span-2 text-xs [&>span]:max-w-full [&>span]:whitespace-normal [overflow-wrap:anywhere]" title={row.date || row.rawDate || undefined}>
                   <TransactionDate date={row.date} referenceDate={era?.referenceDate ?? null} empty={row.rawDate || '－'} />
                 </td>
-                <td className="col-span-2"><div className="max-lg:font-semibold max-lg:[overflow-wrap:anywhere] lg:truncate" title={row.description}>{row.description || '－'}</div></td>
+                <td className="col-span-2">
+                  <div className="max-lg:font-semibold max-lg:[overflow-wrap:anywhere] lg:truncate" title={row.description}>{row.description || '－'}</div>
+                  {!row.excluded && row.error && <p className="text-xs text-red-800">{row.error}</p>}
+                  {!row.error && needsReview && <p className="text-xs text-red-800">{row.issues.join(' ／ ')}</p>}
+                  {!row.excluded && row.isBalanceError && <p className="text-xs text-amber-900">計算上の残高 {num(row.calcBalance)}円</p>}
+                </td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amount(row.amountOut)}</td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amount(row.amountIn)}</td>
                 {file.hasBalance && <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}><span className="mr-2 text-xs text-slate-600 lg:hidden">残高</span>{amount(row.balance)}</td>}
@@ -133,9 +153,11 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
           {hasOpenIssues(editing) && <div className="rounded bg-red-50 p-3 text-red-800"><p>{editing.issues.join(' / ')}</p><button type="button" className="btn btn-secondary btn-sm mt-2" onClick={() => actions.acceptRow(file.key, editing.key)}><Check size={14} aria-hidden="true" />このままでよい</button></div>}
           {editing.isBalanceError && <p className="text-amber-800">計算上の残高: {num(editing.calcBalance)}</p>}
           <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+            {filter === 'all' ? <>
             <button type="button" className="btn btn-secondary btn-sm" disabled={editingIndex === 0} onClick={() => actions.move(file.key, editing.key, -1)}><ArrowUp size={14} aria-hidden="true" />上へ</button>
             <button type="button" className="btn btn-secondary btn-sm" disabled={editingIndex === rows.length - 1} onClick={() => actions.move(file.key, editing.key, 1)}><ArrowDown size={14} aria-hidden="true" />下へ</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => actions.insertBelow(file.key, editing.key)}><Plus size={14} aria-hidden="true" />下に行を追加</button>
+            </> : <span className="text-xs text-slate-600">行の移動・追加は「すべて」で行えます。</span>}
           </div>
         </div>}
       </Dialog>

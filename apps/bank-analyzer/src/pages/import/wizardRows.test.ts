@@ -6,6 +6,7 @@ import {
   duplicateWarning,
   eraTargets,
   hasOpenIssues,
+  matchesPreview,
   NO_FILE_REVIEW,
   patternLearningCandidates,
   reviewCounts,
@@ -23,6 +24,29 @@ const row = (day: number, dup: EditRow['dup']): EditRow => ({
   description: `摘要${day}`,
   amountOut: '1000',
   dup,
+});
+
+describe('取込確認の絞り込み', () => {
+  const checked = checkRows([row(1, 'high'), row(2, null), blankRow()], false);
+  const issue = { ...checked[0]!, issues: ['要確認'] };
+
+  it('重複を飛ばす場合は要確認から除くが、入力エラーは残す', () => {
+    expect(matchesPreview(issue, 'duplicate', true)).toBe(true);
+    expect(matchesPreview(issue, 'review', true)).toBe(false);
+    expect(matchesPreview(issue, 'review', false)).toBe(true);
+    expect(matchesPreview({ ...issue, error: '日付なし' }, 'review', true)).toBe(true);
+  });
+
+  it('対象外と空行を区別し、残高差の表示だけでは取込対象を変えない', () => {
+    const balance = { ...checked[1]!, isBalanceError: true };
+    const excluded = { ...balance, excluded: true };
+    expect(matchesPreview(balance, 'balance', true)).toBe(true);
+    expect(matchesPreview(balance, 'review', true)).toBe(false);
+    expect(matchesPreview(excluded, 'balance', true)).toBe(false);
+    expect(matchesPreview(excluded, 'excluded', true)).toBe(true);
+    expect(matchesPreview(checked[2]!, 'excluded', true)).toBe(false);
+    expect(checked.filter((r) => matchesPreview(r, 'all', true))).toEqual(checked);
+  });
 });
 
 describe('duplicateWarning', () => {

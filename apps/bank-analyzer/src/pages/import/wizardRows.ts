@@ -309,6 +309,19 @@ export function duplicateWarning(rows: CheckedRow[]): string | null {
 // まだ片付いていない疑い（直すか「このままでよい」を選ぶまで取り込まない）。未入力の行は数えない
 export const hasOpenIssues = (r: EditRow) => r.issues.length > 0 && !isBlankRow(r);
 
+export type PreviewFilter = 'all' | 'review' | 'balance' | 'duplicate' | 'excluded';
+
+// 表示の絞り込みは取込対象を変えない。重複を除外する場合も入力エラーは修正が必要。
+export function matchesPreview(row: CheckedRow, filter: PreviewFilter, skipDuplicates: boolean): boolean {
+  if (filter === 'all') return true;
+  if (row.blank) return false;
+  if (filter === 'excluded') return row.excluded;
+  if (row.excluded) return false;
+  if (filter === 'duplicate') return !!row.dup;
+  if (filter === 'balance') return row.isBalanceError;
+  return !!row.error || (!(skipDuplicates && row.dup) && hasOpenIssues(row));
+}
+
 // 取込の結果に載せる、手順3の確認の数（依頼26）。除いた数は読み込んだときの数から残りを引く
 export function reviewCounts(files: readonly EditFile[]) {
   let skippedRows = 0;

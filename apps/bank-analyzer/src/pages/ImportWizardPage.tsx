@@ -36,7 +36,8 @@ import { useWizardFiles, type DuplicateCheck } from './import/useWizardFiles';
 import {
   applyEra,
   checkRows,
-  hasOpenIssues,
+  matchesPreview,
+  type PreviewFilter,
   isBlankRow,
   patternLearningCandidates,
   reviewCounts,
@@ -169,6 +170,10 @@ export function ImportWizardPage() {
   const [busy, setBusy] = useState(false);
   const [showRequired, setShowRequired] = useState(false);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
+  const [filter, setFilter] = useState<PreviewFilter>('all');
+  const [checkFailed, setCheckFailed] = useState(false);
+  const filterBar = useRef<HTMLDivElement>(null);
+  const confirmArea = useRef<HTMLDivElement>(null);
   const [allowNoBalance, setAllowNoBalance] = useState(false);
   const [commitError, setCommitError] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -206,10 +211,18 @@ export function ImportWizardPage() {
       balanceErrors: all.filter((r) => r.isBalanceError).length,
       inputErrors: all.filter((r) => r.error).length,
       // 重複として除く行は取り込まないので、要確認でも確定を止めない（入力の誤りはサーバが全行を読むので止める）
-      openIssues: all.filter((r) => !r.error && !(skipDuplicates && r.dup) && hasOpenIssues(r)).length,
+      openIssues: all.filter((r) => !r.error && matchesPreview(r, 'review', skipDuplicates)).length,
       toImport: all.length - (skipDuplicates ? duplicates : 0),
     };
   }, [checked, skipDuplicates]);
+  const filters = [
+    ['all', 'すべて', summary.rows + summary.excluded],
+    ['review', '要確認', summary.inputErrors + summary.openIssues],
+    ['balance', '残高差', summary.balanceErrors],
+    ['duplicate', '重複', summary.duplicates],
+    ['excluded', '対象外', summary.excluded],
+  ] as const;
+  const activeCount = filters.find(([key]) => key === filter)![2];
   const noBalanceFiles = wizard.files.filter((f) => !f.hasBalance && f.rows.some((r) => !r.excluded && !isBlankRow(r)));
   const skippedFiles = wizard.files.filter((f) => f.skipped.length > 0);
   const skippedTotal = skippedFiles.reduce((n, f) => n + f.skipped.length, 0);
@@ -250,8 +263,11 @@ export function ImportWizardPage() {
     try {
       const res = await api.post<{ files: DuplicateCheck[] }>(`/cases/${caseId}/import/check`, { files: files.map(toCommitFile) });
       wizard.applyDuplicateCheck(res.files);
+      setCheckFailed(false);
     } catch {
-      // 入力エラーの行があるときなど。手順3の表に理由が出る
+      // 口座変更前の判定をそのまま表示しない。
+      setCheckFailed(true);
+      wizard.setFiles((list) => list.map((f) => ({ ...f, rows: f.rows.map((r) => ({ ...r, dup: null })) })));
     }
   };
 
@@ -269,6 +285,7 @@ export function ImportWizardPage() {
     } finally {
       setBusy(false);
     }
+    setFilter('all');
     setStep(3);
   };
 
@@ -285,6 +302,7 @@ export function ImportWizardPage() {
     summary.openIssues > 0 &&
       `要確認の行が${summary.openIssues}行あります。直すか、「このままでよい」を押すか、取込対象から外してください。`,
     summary.rows === 0 && '取り込む行がありません。',
+    summary.rows > 0 && !summary.toImport && 'すべての取引が重複のため除外されます。',
     noBalanceFiles.length > 0 && !allowNoBalance && '残高の列が無いファイルがあります。残高なしで取り込む場合は確認欄にチェックしてください。',
   ].filter((m): m is string => typeof m === 'string');
 
@@ -420,15 +438,34 @@ export function ImportWizardPage() {
 
       {step === 3 && (
         <div className="space-y-4">
-          <div className="card flex flex-wrap items-baseline gap-x-4 gap-y-2 p-4 text-sm text-slate-600" role="status">
-            <strong className="text-lg text-blue-900">取込予定 {num(summary.toImport)}件</strong>
-            <span>全{num(summary.rows + summary.excluded)}行</span>
-            {summary.excluded > 0 && <span>対象外 {num(summary.excluded)}行</span>}
-            {summary.duplicates > 0 && <span>重複 {num(summary.duplicates)}行（{skipDuplicates ? '除外予定' : '取込予定'}）</span>}
-            {summary.balanceErrors > 0 && <span className="text-amber-800">残高差 {num(summary.balanceErrors)}行</span>}
-            {summary.inputErrors + summary.openIssues > 0 && (
-              <strong className="text-red-700">要確認 {num(summary.inputErrors + summary.openIssues)}行</strong>
+          <div ref={filterBar} tabIndex={-1} className="card scroll-mt-24 space-y-3 p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-lg text-blue-900" role="status">取込予定 {num(summary.toImport)}件</strong>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+                confirmArea.current?.focus({ preventScroll: true });
+                confirmArea.current?.scrollIntoView({ block: 'start' });
+              }}>取込設定へ移動</button>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="表示する行">
+              {filters.map(([key, label, count]) => (key === 'all' || count > 0 || key === filter) && (
+                <button type="button" key={key} aria-pressed={filter === key}
+                  className={`btn btn-sm ${filter === key ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setFilter(key)}>
+                  {label} {num(count)}行
+                </button>
+              ))}
+            </div>
+            <p className="text-sm text-slate-600">
+              {filter === 'all' ? '「編集」で修正できます。取り込まない行は「対象外」にチェックしてください。'
+                : '表示だけを絞り込んでいます。取込予定件数には表示していない行も含まれます。'}
+            </p>
+            {filter !== 'all' && !activeCount && (
+              <p role="status" className="text-sm font-medium text-emerald-800">該当する行はありません。「すべて」で全体を確認できます。</p>
             )}
+            {summary.duplicates > 0 && <p className="text-sm text-slate-700">
+              重複した{num(summary.duplicates)}行は{skipDuplicates ? '除外予定' : '取込予定'}です。
+            </p>}
+            {checkFailed && <p role="alert" className="text-sm text-amber-800">重複を確認できませんでした。予定件数には重複の可能性がある行も含みます。取込時に再判定します。</p>}
           </div>
 
           {unknowns.length > 0 && (
@@ -505,7 +542,9 @@ export function ImportWizardPage() {
 
           {wizard.files.map((f) => (
             <PreviewTable
-              key={f.key}
+              key={`${f.key}-${filter}`}
+              filter={filter}
+              skipDuplicates={skipDuplicates}
               file={f}
               rows={checked.get(f.key) ?? []}
               actions={wizard}
@@ -519,7 +558,16 @@ export function ImportWizardPage() {
             />
           ))}
 
-          <div className="card space-y-2 p-4">
+          <div ref={confirmArea} tabIndex={-1} className="card scroll-mt-24 space-y-2 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">取込設定</h2>
+              <button type="button" className="text-sm text-blue-800 underline" onClick={() => {
+                if (summary.inputErrors + summary.openIssues > 0) setFilter('review');
+                filterBar.current?.focus({ preventScroll: true });
+                filterBar.current?.scrollIntoView({ block: 'start' });
+              }}>{summary.inputErrors + summary.openIssues > 0 ? '要確認の行を見る' : '明細に戻る'}</button>
+            </div>
+            {filter !== 'all' && <p className="text-sm text-blue-900">表示条件にかかわらず、全ファイルの取込対象行を取り込みます。</p>}
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={skipDuplicates} onChange={(e) => setSkipDuplicates(e.target.checked)} />
               <span>
