@@ -25,10 +25,13 @@
 | 減価償却計算 | `/depreciation-calc/` | http://localhost/depreciation-calc/ | 3015 | Vite + React | 中古資産の耐用年数・簿価計算 |
 | 減価償却資産評価 | `/asset-valuation/` | http://localhost/asset-valuation/ | 3017 | Vite + React | 相続税申告の減価償却資産評価 |
 | 株式評価明細書 | `/stock-valuation-form/` | http://localhost/stock-valuation-form/ | 3014/3016 | Vite + React + Hono + Prisma + PostgreSQL | 取引相場のない株式の評価明細書 |
+| [医療法人株式評価](apps/medical-stock-valuation/README.md) | `/medical/` | http://localhost/medical/ | 3010 | Next.js + SQLite | 医療法人の出資持分の評価額を試算 |
 | 銀行分析 | `/bank-analyzer/` | http://localhost/bank-analyzer/ | 3007 | Vite + React + Hono + Prisma + PostgreSQL | 預金移動分析 |
 | 保険管理 | `/insurance/` | http://localhost/insurance/ | 3030 | Next.js (standalone) + SQLite | 保険契約の管理 |
 | 社員台帳 | `/staff-directory/` | http://localhost/staff-directory/ | 3031 | Vite + React + Express + SQLite | 社員・部署・事務所の情報（各アプリが台帳IDで参照） |
 | ファミリーB/S | `/private-banking/` | http://localhost/private-banking/ | 3025/3026 | Next.js + Prisma + PostgreSQL | 資産承継のファミリーB/S |
+
+医療法人株式評価はポータルの「医療法人株式評価」から開けます。この PC から直接アクセスする場合は [http://localhost:3010/medical/](http://localhost:3010/medical/) を使います。Docker のホスト側ポートは `127.0.0.1:3010` に固定されています。
 
 ### 本番モード イメージサイズ
 
@@ -54,6 +57,7 @@ tax_apps/
 │   ├── depreciation-calc/             # 減価償却計算 (Vite)
 │   ├── asset-valuation/               # 減価償却資産評価 (Vite)
 │   ├── stock-valuation-form/          # 株式評価明細書 (Vite + Hono + Prisma + PostgreSQL)
+│   ├── medical-stock-valuation/      # 医療法人株式評価 (Next.js + SQLite)
 │   ├── inheritance-case-management/   # 案件管理 (Next.js + Prisma + PostgreSQL)
 │   ├── private-banking/               # ファミリーB/S (Next.js + Prisma + PostgreSQL)
 │   ├── bank-analyzer/                 # 銀行分析 (Vite + Hono + Prisma + PostgreSQL)

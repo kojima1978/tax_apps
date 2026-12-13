@@ -111,6 +111,7 @@ NETWORK_NAME="tax-apps-network"
 APPS=(
   "apps/inheritance-case-management"
   "apps/bank-analyzer"
+  "apps/medical-stock-valuation"
   "apps/insurance-app"
   "apps/private-banking"
   "apps/inheritance-tax-app"
@@ -136,6 +137,7 @@ APPS=(
 VOLUMES=(
   "inheritance-case-management_postgres_data"
   "bank-analyzer-postgres"
+  "medical-stock-valuation-data"
   "insurance-app-data"
   "inheritance-tax-docs-data"
   "private-banking_private_banking_postgres"
@@ -148,6 +150,7 @@ VOLUMES=(
 # ensure_network がここから作る。作るだけで、既にあるものには触らない。
 EXTERNAL_VOLUMES=(
   "bank-analyzer-postgres"
+  "medical-stock-valuation-data"
 )
 
 # manage.sh の管理外として、意図的に APPS へ載せていない apps/ 直下のディレクトリ。
@@ -2399,7 +2402,7 @@ cmd_preflight() {
   local tax_apps_ports=()
   # 実際に host へ publish しているポートに合わせること。ここに載っていない
   # ポートの競合は preflight を素通りし、起動時に初めて bind 失敗として出る。
-  local ports=(80 3000 3001 3003 3004 3007 3013 3014 3015 3016 3017 3019 3020 3021 3022 3025 3026 3030)
+  local ports=(80 3000 3001 3003 3004 3007 3010 3013 3014 3015 3016 3017 3019 3020 3021 3022 3025 3026 3030)
   for p in "${ports[@]}"; do
     local owner
     if owner=$(tax_apps_container_for_port "$p"); then

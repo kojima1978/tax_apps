@@ -89,6 +89,7 @@ PG_TARGETS=(
 
 # label:container:db_path:volume:file_name:app
 SQLITE_TARGETS=(
+  "Medical Stock SQLite:medical-stock-valuation:/app/data/doctor.db:medical-stock-valuation-data:medical-stock-valuation-data:medical-stock-valuation"
   "Insurance App SQLite:insurance-app:/app/data/insurance.sqlite:insurance-app-data:insurance-app-data:insurance-app"
   "Inheritance Tax Docs SQLite:inheritance-tax-docs:/app/data/resources.sqlite:inheritance-tax-docs-data:inheritance-tax-docs-data:inheritance-tax-docs"
   "Staff Directory SQLite:staff-directory:/app/data/staff.sqlite:staff-directory-data:staff-directory-data:staff-directory"

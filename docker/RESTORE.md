@@ -27,6 +27,7 @@ AI エージェントにそのまま渡して実行させる前提で書いて�
 | bank-analyzer | PostgreSQL（`bank-analyzer-postgres`）・`.env`・案件ごとの JSON | 「JSONから復元」 | [README](../apps/bank-analyzer/README.md#バックアップと復元) |
 | private-banking | PostgreSQL（`private-banking-postgres`）・`.env` | `/backup` / `/restore`（全体・1世帯の JSON） | [README](../apps/private-banking/README.md#バックアップと復元) |
 | stock-valuation-form | PostgreSQL（`svf-postgres`）・`.env` | 業種目データは Git（`prisma/industry-data`）にもある | [README](../apps/stock-valuation-form/README.md#バックアップと復元) |
+| medical-stock-valuation | SQLite（ボリューム `medical-stock-valuation-data`） | 保存データ画面から JSON を出力 | [README](../apps/medical-stock-valuation/README.md#バックアップと復元) |
 | insurance-app | SQLite（ボリューム `insurance-app-data`） | 「バックアップ・復元」（SQLite ファイル） | [README](../apps/insurance-app/README.md#バックアップと復元) |
 | inheritance-tax-docs | SQLite（ボリューム `inheritance-tax-docs-data`。アップロードした参考資料のファイルも同じボリュームに入る） | JSON の書き出し・読込（統合前の所得税・贈与税アプリのJSONも読込可能） | [README](../apps/inheritance-tax-docs/README.md) |
 | staff-directory | SQLite（ボリューム `staff-directory-data`） | なし | [README](../apps/staff-directory/README.md#バックアップと復元) |

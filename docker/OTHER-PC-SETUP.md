@@ -84,7 +84,7 @@ docker/scripts/manage.sh status
 git ls-files apps/bank-analyzer-django | head -1
 docker inspect bank-analyzer --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2>/dev/null
 ls -d apps/bank-analyzer-django 2>/dev/null
-docker ps -a --format '{{.Names}}\t{{.Status}}' | grep -E 'medical|income-tax'
+docker ps -a --format '{{.Names}}\t{{.Status}}' | grep -E '^income-tax-calc[[:space:]]'
 docker ps -a --format '{{.Names}}' | grep -x staff-directory
 ```
 
@@ -94,7 +94,7 @@ docker ps -a --format '{{.Names}}' | grep -x staff-directory
   避けて始める必要があるので、この文書の続きでは進めない）。
 - 1行目・2行目は該当せず3行目だけ出る → 切替は済んでいて、`CUTOVER.md` の最後の片付け
   （Git 管理外の `.env` と `data/` の削除）が残っているだけ。**消さずに報告だけ**して先へ進んでよい。
-- 4行目が出る → 削除済みのアプリ（medical-stock-valuation / income-tax-calc）のコンテナが残っている。
+- 4行目が出る → 削除済みのアプリ（income-tax-calc）のコンテナが残っている。
   `manage.sh` の管理外なので**触らずに報告だけ**する（データのボリュームも消さない）。
 - 5行目が出ない → 社員台帳（2026-10-21 追加）がまだ無い。A3 の表の1行目に当たるので控えておく。
 

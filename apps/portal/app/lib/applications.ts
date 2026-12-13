@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Briefcase, Building, Calculator, ChartPie,
+  Activity, Briefcase, Building, Calculator, ChartPie,
   Car, Clock, CreditCard, DatabaseBackup, FileSpreadsheet, FileText, Gift, Package, Receipt, ScrollText, Shield, TrendingUp, Users,
 } from 'lucide-react';
 
@@ -24,6 +24,7 @@ export const applications: Application[] = [
   { title: '減価償却ツール', description: '耐用年数・簿価・期間償却を計算', url: '/depreciation-calc/', icon: Clock, category: '計算・評価' },
   { title: '減価償却資産評価', description: '相続税の減価償却資産を一括評価', url: '/asset-valuation/', icon: Package, category: '計算・評価' },
   { title: '株式評価明細書', description: '取引相場のない株式の評価明細書', url: '/stock-valuation-form/', icon: FileSpreadsheet, category: '計算・評価' },
+  { title: '医療法人株式評価', description: '医療法人の出資持分の評価額を試算', url: '/medical/', icon: Activity, category: '計算・評価' },
   { title: '相続税の申告書', description: '第1表〜第15表・付表など全24様式の作成・印刷', url: '/inheritance-tax-form/', icon: ScrollText, category: '計算・評価' },
   { title: '資産・負債管理（PB）', description: '個人・ファミリーのB/Sを時価・流動性別に管理', url: '/private-banking/', icon: ChartPie, category: '分析・管理' },
   { title: '保険管理', description: '保険証券の管理・分析', url: '/insurance/', icon: Shield, category: '分析・管理' },
