@@ -3,7 +3,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { ConfirmDialog, Dialog } from '../../components/Dialog';
-import { num, warekiShort } from '../../lib/format';
+import { num } from '../../lib/format';
+import { TransactionDate } from '../analysis/txParts';
 import { useScrollToListStart } from '../../hooks/useScrollToListStart';
 import { accountLabel } from './AccountForm';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
@@ -70,7 +71,7 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
       <div className="overflow-x-auto rounded border border-slate-200">
         <table className="table-base mx-auto max-w-[1100px] table-fixed max-lg:block max-lg:[&_colgroup]:hidden max-lg:[&_thead]:sr-only max-lg:[&_tbody]:block max-lg:[&_tr]:grid max-lg:[&_tr]:grid-cols-2 max-lg:[&_tr]:items-center max-lg:[&_tr]:border-b max-lg:[&_tr]:border-slate-300 max-lg:[&_tr]:p-1 max-lg:[&_td]:border-0 lg:min-w-[920px]" aria-label={`${file.filename}の取引`}>
           <colgroup>
-            {reviewMode && <col className="w-16" />}<col className="w-20" /><col className="w-20" /><col />
+            {reviewMode && <col className="w-16" />}<col className="w-20" /><col className="w-28" /><col />
             <col className="w-24" /><col className="w-24" />
             {file.hasBalance && <col className="w-24" />}
             {categories && <col className="w-40" />}
@@ -83,7 +84,9 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
               return <tr key={row.key} className={row.excluded ? 'bg-slate-50 text-slate-500' : row.error || hasOpenIssues(row) ? 'bg-red-50' : row.isBalanceError ? 'bg-amber-50' : undefined}>
                 {reviewMode && <td><label className="flex items-center gap-2"><input type="checkbox" aria-label={`${rowNumber}行目を取込対象から外す`} checked={row.excluded} disabled={row.blank} onChange={(event) => actions.setExcluded(file.key, new Set([row.key]), event.target.checked)} /><span className="text-xs lg:hidden">対象外</span></label></td>}
                 <td><RowStatus row={row} /></td>
-                <td className="col-span-2 text-xs tabular-nums lg:whitespace-nowrap" title={row.date}>{row.date ? warekiShort(row.date) : row.rawDate || '－'}</td>
+                <td className="col-span-2 text-xs [&>span]:max-w-full [&>span]:whitespace-normal [overflow-wrap:anywhere]" title={row.date || row.rawDate || undefined}>
+                  <TransactionDate date={row.date} referenceDate={era?.referenceDate ?? null} empty={row.rawDate || '－'} />
+                </td>
                 <td className="col-span-2"><div className="max-lg:font-semibold max-lg:[overflow-wrap:anywhere] lg:truncate" title={row.description}>{row.description || '－'}</div></td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amount(row.amountOut)}</td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amount(row.amountIn)}</td>
