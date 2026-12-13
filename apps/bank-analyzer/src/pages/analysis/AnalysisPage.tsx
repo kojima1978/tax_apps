@@ -99,6 +99,15 @@ export function AnalysisPage() {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6">
       <Header caseId={data.case.id} name={data.case.name} onRenamed={rename} />
+      {!data.noData && tab !== 'overview' && tab !== 'unclassified' && (
+        <div className="mb-3 flex items-center gap-3 text-sm">
+          <span className="text-slate-600">分類済み {num(data.classifiedCount)} / {num(data.totalTxCount)}件</span>
+          <progress className="h-2 min-w-0 flex-1 accent-emerald-600" aria-label="分類の進み具合" value={data.classifiedCount} max={data.totalTxCount} />
+          <Link to="?tab=unclassified" className="font-semibold text-blue-800 hover:underline">
+            未分類 {num(data.unclassifiedCount)}件
+          </Link>
+        </div>
+      )}
       {error && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
 
       <LastImportStrip caseId={data.case.id} />
@@ -203,6 +212,10 @@ function Header({ caseId, name, onRenamed }: { caseId: number; name: string; onR
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
+      <Link to="/" className="flex items-center gap-1 text-sm font-medium text-blue-800 hover:underline">
+        <FolderOpen size={16} />案件一覧
+      </Link>
+      <span aria-hidden="true" className="text-slate-400">/</span>
       {editing ? (
         <form
           noValidate
@@ -240,7 +253,7 @@ function Header({ caseId, name, onRenamed }: { caseId: number; name: string; onR
         </form>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold">編集・分析: {name}</h1>
+          <h1 className="text-xl font-bold [overflow-wrap:anywhere]">{name}</h1>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -251,7 +264,7 @@ function Header({ caseId, name, onRenamed }: { caseId: number; name: string; onR
             }}
           >
             <Pencil size={14} />
-            修正
+            名前を変更
           </button>
         </div>
       )}
@@ -358,17 +371,19 @@ function GlobalCaseMenu() {
   const item = 'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
   return (
     <nav className="card p-2 print:hidden" aria-label="共通メニュー">
+      <div className="px-2 py-1">
+        <OperatorPicker usage="取引の分類を変えたとき、変更履歴に名前が残ります" className="max-w-full" />
+      </div>
+      <details>
+      <summary className="cursor-pointer px-2 py-2 text-sm font-medium text-slate-700">使い方・設定など</summary>
       <Link to="/help" className={`${item} font-medium text-blue-800`}><BookOpen size={16} aria-hidden="true" />使い方</Link>
       <div className="mt-1 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1 lg:grid-cols-1">
         <a href="/" className={item}><Home size={16} aria-hidden="true" />ポータル</a>
-        <Link to="/" className={item}><FolderOpen size={16} aria-hidden="true" />案件一覧</Link>
         <Link to="/settings" className={item}><Settings size={16} aria-hidden="true" />設定</Link>
         <a href={`${import.meta.env.BASE_URL}letter`} target="_blank" rel="noopener" className={item}><Mail size={16} aria-hidden="true" />お客様配布用文書</a>
         <Link to="/?new=1" className={item}><Plus size={16} aria-hidden="true" />新規案件</Link>
       </div>
-      <div className="mt-1 border-t border-slate-200 px-2 pt-2">
-        <OperatorPicker usage="取引の分類を変えたとき、変更履歴に名前が残ります" className="max-w-full" />
-      </div>
+      </details>
     </nav>
   );
 }
@@ -378,7 +393,7 @@ function Sidebar({ dash, active }: { dash: DashboardSummary; active: Tab }) {
   return (
     <aside aria-label="分析メニュー" className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
       <label className="card flex items-center gap-3 px-3 py-2 text-sm font-medium lg:hidden">
-        <span className="shrink-0">表示する画面</span>
+        <span className="shrink-0">分析・分類</span>
         <select className="input min-w-0 flex-1" value={active} onChange={(event) => navigate(`?tab=${event.target.value}`)}>
           {NAV.map((group) => (
             <optgroup key={group.title} label={group.title}>
@@ -410,8 +425,9 @@ function Sidebar({ dash, active }: { dash: DashboardSummary; active: Tab }) {
           </div>
         ))}
       </nav>
-      <section className="card p-2" aria-labelledby="caseActionsTitle">
-        <h2 id="caseActionsTitle" className="px-2 py-1 text-xs font-semibold text-slate-500">データを追加</h2>
+      <details className="card p-2">
+        <summary className="cursor-pointer px-2 py-2 text-sm font-medium text-slate-700">取込・出力・バックアップ</summary>
+        <h2 className="px-2 py-1 text-xs font-semibold text-slate-500">データを追加</h2>
         <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
           <Link to={`/cases/${dash.case.id}/import`} className="btn btn-secondary btn-sm justify-start"><FileUp size={14} aria-hidden="true" />CSV追加取込</Link>
           <Link to={`/cases/${dash.case.id}/direct`} className="btn btn-secondary btn-sm justify-start"><Keyboard size={14} aria-hidden="true" />直接入力</Link>
@@ -422,7 +438,7 @@ function Sidebar({ dash, active }: { dash: DashboardSummary; active: Tab }) {
           <Link to={`/cases/${dash.case.id}/passbooks`} className="btn btn-secondary btn-sm justify-start"><Table2 size={14} aria-hidden="true" />通帳有無一覧表</Link>
           <DownloadButton path={`/cases/${dash.case.id}/export/json`} className="btn btn-secondary btn-sm w-full justify-start"><DatabaseBackup size={14} aria-hidden="true" />JSONバックアップ</DownloadButton>
         </div>
-      </section>
+      </details>
       <GlobalCaseMenu />
     </aside>
   );

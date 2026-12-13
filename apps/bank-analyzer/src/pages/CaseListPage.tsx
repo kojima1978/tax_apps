@@ -232,29 +232,17 @@ export function CaseListPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold">相続税通帳分析システム</h1>
-        <p className="text-sm text-slate-500">案件を作成 → CSVを取り込む → 分析・分類</p>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div>
+          <p className="text-sm text-slate-600">相続税通帳分析</p>
+          <h1 className="text-2xl font-bold">案件一覧</h1>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setParams({ new: '1' })}>
+          <Plus size={16} />新規案件作成
+        </button>
       </div>
 
-      <section className="card p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">案件一覧</h2>
-          <div className="flex flex-wrap justify-end gap-2">
-            <DownloadButton path="/backups/export" className="btn btn-secondary">
-              <Download size={16} />
-              全案件をJSON書き出し
-            </DownloadButton>
-            <Link to="/import-json" className="btn btn-secondary">
-              <DatabaseBackup size={16} />
-              JSONから復元
-            </Link>
-            <button type="button" className="btn btn-primary" onClick={() => setParams({ new: '1' })}>
-              <Plus size={16} />
-              新規案件作成
-            </button>
-          </div>
-        </div>
+      <section className="card p-3 sm:p-5">
 
         {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         {loading && !cases && <p className="py-8 text-center text-slate-500">読み込み中…</p>}
@@ -270,12 +258,12 @@ export function CaseListPage() {
         {cases && cases.length > 0 && (
           <>
             <div className="mb-2 flex flex-wrap gap-2">
-              <div className="relative w-full max-w-xs">
-                <Search size={16} className="pointer-events-none absolute top-2 left-2.5 text-slate-400" />
+              <div className="relative w-full sm:min-w-56 sm:flex-1">
+                <Search size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   className="input pl-8"
-                  placeholder="案件名で検索..."
+                  placeholder="案件名で検索"
                   aria-label="案件名で検索"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -289,7 +277,7 @@ export function CaseListPage() {
                 ))}
               </select>
               <select
-                className="input w-auto"
+                className="input min-w-0 flex-1 sm:max-w-60"
                 aria-label="担当者で絞り込み"
                 value={activeFilter}
                 onChange={(e) => setAssigneeFilter(parseAssigneeFilter(e.target.value))}
@@ -311,9 +299,20 @@ export function CaseListPage() {
             {activeFilter === 'mine' && !me && (
               <p className="mb-2 text-xs text-amber-800">画面右上で操作者を選ぶと、その人が担当の案件だけを表示します。</p>
             )}
-            <p className="mb-3 text-xs text-slate-500" role="status">
-              {filtered ? `絞り込み結果: ${visible.length}件` : `${visible.length}件の案件を表示中`}
-            </p>
+            <div className="mb-2 flex min-h-8 items-center gap-3 text-sm text-slate-600">
+              <span role="status">
+                {filtered ? `全${cases.length}件中 ${visible.length}件` : `全${cases.length}件`}
+              </span>
+              {filtered && (
+                <button type="button" className="py-1 text-blue-800 underline underline-offset-2"
+                  onClick={() => {
+                    setQuery('');
+                    setAssigneeFilter('all');
+                  }}>
+                  絞り込みを解除
+                </button>
+              )}
+            </div>
 
             {visible.length === 0 ? (
               <div className="py-10 text-center text-slate-500">
@@ -417,9 +416,9 @@ export function CaseListPage() {
                                 </>
                               )}
                             </Menu>
-                            <Link to={`/cases/${c.id}`} className="btn btn-primary btn-sm">
-                              <ArrowRight size={14} />
+                            <Link to={`/cases/${c.id}`} className="btn btn-secondary btn-sm">
                               開く
+                              <ArrowRight size={14} />
                             </Link>
                           </div>
                         </td>
@@ -432,6 +431,14 @@ export function CaseListPage() {
           </>
         )}
       </section>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <DownloadButton path="/backups/export" className="btn btn-secondary btn-sm">
+          <Download size={16} />全案件をJSON書き出し
+        </DownloadButton>
+        <Link to="/import-json" className="btn btn-secondary btn-sm">
+          <DatabaseBackup size={16} />JSONから復元
+        </Link>
+      </div>
 
       <CaseNameDialog
         target={creating ? 'new' : editing}

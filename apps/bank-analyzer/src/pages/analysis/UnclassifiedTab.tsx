@@ -21,6 +21,7 @@ import {
   Layers,
   Lightbulb,
   List,
+  MoreHorizontal,
   Pencil,
   Search,
   SearchX,
@@ -174,6 +175,11 @@ export function UnclassifiedTab({ dash, reload }: Props) {
     const q = new URLSearchParams(params);
     if (value) q.set(key, value);
     else q.delete(key);
+    if (key === 'view' && search.trim() !== keyword) {
+      if (search.trim()) q.set('keyword', search.trim());
+      else q.delete('keyword');
+      resetPages = true;
+    }
     if (resetPages) {
       q.delete('unclassified_page');
       q.delete('group_page');
@@ -318,7 +324,10 @@ export function UnclassifiedTab({ dash, reload }: Props) {
   // ---- フォーカス中の行へ分類（ボタン・数字キー）----
 
   const focusedRowsLength = grouped ? groups.length : rows.length;
+  const selectedGroup = grouped ? groups[focusIdx] : undefined;
+  const target = grouped ? selectedGroup : rows[focusIdx];
   const applyFocused = (category: string) => {
+    if (selected.size || busy !== null) return;
     if (grouped) {
       const g = groups[focusIdx];
       if (!g) return notice.error('分類する行を選択してください');
@@ -396,70 +405,28 @@ export function UnclassifiedTab({ dash, reload }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* 残りと進み具合 */}
-      <section className="card space-y-3 p-4" aria-label="未分類の整理状況">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {(
-            [
-              ['残り', remaining, '件', true],
-              ['グループ候補', groupCount, '組', false],
-              ['高信頼度候補', dash.highConfidenceTxCount, '件', false],
-              ['今回の処理', session, '件', false],
-            ] as const
-          ).map(([label, value, unit, primary]) => (
-            <div key={label} className={`rounded-md border px-3 py-2 ${primary ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
-              <span className="block text-xs text-slate-600">{label}</span>
-              <strong className="text-xl tabular-nums">{num(value)}</strong>
-              <small className="ml-0.5 text-xs text-slate-500">{unit}</small>
-            </div>
-          ))}
+      <section className="space-y-2" aria-label="未分類の整理状況">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-slate-600">
+          <h2 className="text-lg font-semibold text-slate-900">未分類 {num(remaining)}件</h2>
+          <span>分類済み {num(classified)} / {num(dash.totalTxCount)}件（{pct}%）</span>
+          {session > 0 && <span className="text-emerald-800">今回の分類 {num(session)}件</span>}
         </div>
-        <div>
-          <div className="mb-1 flex items-center justify-between text-xs text-slate-600">
-            <span>
-              整理済み <span className="tabular-nums">{num(classified)}</span> / <span className="tabular-nums">{num(dash.totalTxCount)}</span>件
-            </span>
-            <strong className="tabular-nums">{pct}%</strong>
-          </div>
-          <div
-            className="h-2 overflow-hidden rounded-full bg-slate-200"
-            role="progressbar"
-            aria-label="整理済みの割合"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div
-              className={`h-full transition-[width] ${pct >= 80 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-red-500'}`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-        <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-          <li>① 高信頼度の候補をまとめて適用</li>
-          <li>② 摘要グループでまとめて分類</li>
-          <li>③ 残りを1件ずつ分類</li>
-        </ol>
+        <progress className="block h-2 w-full accent-emerald-600" aria-label="分類の進み具合" value={classified} max={dash.totalTxCount} />
       </section>
 
       {/* 高信頼度の候補 */}
       {dash.highConfidenceGroups.length > 0 && (
         <section className="card border-emerald-200 bg-emerald-50/40 p-4" aria-labelledby="highConfidenceHeading">
-          <div className="flex flex-wrap items-center gap-3">
-            <Sparkles size={20} className="text-emerald-700" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <h3 id="highConfidenceHeading" className="text-sm font-semibold">
-                高信頼度の分類候補が{num(dash.highConfidenceTxCount)}件あります
-              </h3>
-              <p className="text-xs text-slate-600">{HIGH_CONFIDENCE}%以上の候補だけを対象にします。適用前に下の内訳を確認できます。</p>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold text-emerald-900" id="highConfidenceHeading">
+              <Sparkles size={16} className="mx-1 inline" aria-hidden="true" />
+              分類候補を確認（信頼度{HIGH_CONFIDENCE}%以上・{num(dash.highConfidenceTxCount)}件）
+            </summary>
+            <div className="mt-3 flex justify-end">
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => setHighConfirm(true)}>
+                <CheckCheck size={14} />{num(dash.highConfidenceTxCount)}件をまとめて適用
+              </button>
             </div>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => setHighConfirm(true)}>
-              <CheckCheck size={14} />
-              {num(dash.highConfidenceTxCount)}件をまとめて適用
-            </button>
-          </div>
-          <details className="mt-2">
-            <summary className="cursor-pointer text-xs text-emerald-800">候補の内訳を見る</summary>
             <ul className="mt-2 divide-y divide-emerald-100 rounded border border-emerald-100 bg-white text-sm">
               {dash.highConfidenceGroups.map((g) => (
                 <li key={g.description} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-3 px-3 py-1.5">
@@ -494,13 +461,13 @@ export function UnclassifiedTab({ dash, reload }: Props) {
           </label>
           <input
             id="unclassifiedKeyword"
-            className="input max-w-72"
+            className="input min-w-0"
             type="search"
             placeholder="摘要で絞り込み"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <button type="submit" className="btn btn-secondary btn-sm">
+          <button type="submit" className="btn btn-primary btn-sm">
             <Search size={14} />
             検索
           </button>
@@ -524,15 +491,15 @@ export function UnclassifiedTab({ dash, reload }: Props) {
         <div className="flex rounded-md border border-slate-300" role="group" aria-label="表示の切り替え">
           {(
             [
-              [false, '個別', List],
-              [true, 'グループ', Layers],
+              [false, '1件ずつ', List],
+              [true, '摘要ごと', Layers],
             ] as const
           ).map(([g, label, Icon]) => (
             <button
               key={label}
               type="button"
               aria-pressed={grouped === g}
-              className={`flex items-center gap-1 px-3 py-1 text-sm first:rounded-l-md last:rounded-r-md ${grouped === g ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+              className={`flex items-center gap-1 px-3 py-2 text-sm first:rounded-l-md last:rounded-r-md ${grouped === g ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
               onClick={() => setParam('view', g ? 'grouped' : null, false)}
             >
               <Icon size={14} aria-hidden="true" />
@@ -547,17 +514,21 @@ export function UnclassifiedTab({ dash, reload }: Props) {
       </div>
 
       {/* よく使う分類 */}
-      <section className="card flex flex-wrap items-center gap-2 px-3 py-2" aria-label="よく使う分類">
-        <span className="text-xs text-slate-600">行を選んで、ボタンか数字キーで分類</span>
+      {selected.size === 0 && <section className="card flex flex-wrap items-center gap-2 px-3 py-2 sm:sticky sm:top-2 sm:z-10" aria-label="よく使う分類">
+        <span role="status" className="text-sm font-medium text-slate-700 [overflow-wrap:anywhere]">
+          {target
+            ? `「${target.description || '摘要なし'}」${num(selectedGroup?.count ?? 1)}件を分類`
+            : grouped ? '摘要を選ぶと、まとめて分類できます' : '取引を選んで分類してください'}
+        </span>
         <div className="flex flex-wrap gap-1">
           {quick.map((c, i) => (
-            <button key={c} type="button" className="btn btn-secondary btn-sm" disabled={focusIdx < 0} onClick={() => applyFocused(c)}>
+            <button key={c} type="button" className="btn btn-secondary btn-sm" disabled={!target || busy !== null} onClick={() => applyFocused(c)}>
               <kbd className="rounded border border-slate-300 bg-slate-50 px-1 text-[10px]">{i + 1}</kbd>
               {c}
             </button>
           ))}
         </div>
-      </section>
+      </section>}
 
       {lastGroup && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm" role="status">
@@ -591,8 +562,8 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                   <tr>
                     <th className="min-w-72">摘要・対象取引</th>
                     <th className="w-32">件数</th>
-                    <th className="w-28 text-right">払戻合計</th>
-                    <th className="w-28 text-right">お預り合計</th>
+                    <th className="w-28 text-right">出金合計</th>
+                    <th className="w-28 text-right">入金合計</th>
                     <th className="min-w-48">分類</th>
                   </tr>
                 </thead>
@@ -639,11 +610,11 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                   ))}
               </select>
               <button type="button" className="btn btn-primary btn-sm" disabled={!bulkCategory || busy !== null} onClick={bulkApply}>
-                選択を一括変更
+                {num(selected.size)}件を分類
               </button>
               <button type="button" className="btn btn-danger btn-sm" disabled={busy !== null} onClick={() => setDeleteIds([...selected])}>
                 <Trash2 size={14} />
-                選択を削除
+                {num(selected.size)}件を削除
               </button>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelected(new Set())}>
                 選択解除
@@ -666,14 +637,11 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                         onChange={() => setSelected(allChecked ? new Set() : new Set(rows.map((r) => r.id)))}
                       />
                     </th>
-                    <th className="w-8">
-                      <span className="sr-only">削除</span>
-                    </th>
                     <SortHeader label="日付" field="date" params={params} setParams={setParams} pageParam="unclassified_page" />
                     <th>口座</th>
                     <th>摘要</th>
-                    <SortHeader label="払戻" field="amount_out" params={params} setParams={setParams} right pageParam="unclassified_page" />
-                    <SortHeader label="お預り" field="amount_in" params={params} setParams={setParams} right pageParam="unclassified_page" />
+                    <SortHeader label="出金" field="amount_out" params={params} setParams={setParams} right pageParam="unclassified_page" />
+                    <SortHeader label="入金" field="amount_in" params={params} setParams={setParams} right pageParam="unclassified_page" />
                     <th>分類</th>
                     <th className="w-20">
                       <span className="sr-only">操作</span>
@@ -699,11 +667,6 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                     >
                       <td>
                         <input type="checkbox" aria-label={`${t.description || '取引'} を選択`} checked={selected.has(t.id)} onChange={() => toggleSelect(t.id)} />
-                      </td>
-                      <td>
-                        <button type="button" className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700" title="削除" aria-label="この取引を削除" onClick={() => setDeleteIds([t.id])}>
-                          <Trash2 size={14} />
-                        </button>
                       </td>
                       <td className="whitespace-nowrap tabular-nums">
                         {t.date ? warekiShort(t.date) : '－'}
@@ -736,6 +699,15 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                           onClick={() => void toggleFlag(t)}
                         >
                           {t.isFlagged ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
+                        </button>
+                        <button type="button" className="rounded p-2 text-slate-600 hover:bg-slate-100"
+                          aria-label={`${t.description || '取引'} のその他の操作`} title="その他の操作" aria-haspopup="menu"
+                          aria-expanded={menu?.tx.id === t.id}
+                          onClick={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setMenu({ x: rect.left, y: rect.bottom, tx: t });
+                          }}>
+                          <MoreHorizontal size={16} />
                         </button>
                       </td>
                     </tr>
@@ -829,7 +801,7 @@ function GroupRow({
               {g.samples.map((s, i) => (
                 <li key={i} className="tabular-nums">
                   {s.date ? warekiShort(s.date) : '日付なし'}・{s.bankName || '口座不明'}・
-                  {s.amountOut > 0 ? `払戻 ${num(s.amountOut)}円` : `お預り ${num(s.amountIn)}円`}
+                  {s.amountOut > 0 ? `出金 ${num(s.amountOut)}円` : `入金 ${num(s.amountIn)}円`}
                 </li>
               ))}
               {rest > 0 && <li className="text-slate-500">ほか{num(rest)}件</li>}

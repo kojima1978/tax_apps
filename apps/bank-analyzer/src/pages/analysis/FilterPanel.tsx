@@ -17,12 +17,14 @@ const FILTER_KEYS = ['bank', 'account', 'category', 'category_mode', 'keyword', 
 const LIST_KEYS = ['bank', 'account', 'category'] as const;
 type ListKey = (typeof LIST_KEYS)[number];
 
-const QUICK: { label: string; key: 'amount_type' | 'amount_min'; value: string }[] = [
+const QUICK: { label: string; key: 'amount_type' | 'amount_min' | 'mark'; value: string }[] = [
   { label: '出金', key: 'amount_type', value: 'out' },
   { label: '入金', key: 'amount_type', value: 'in' },
   { label: '30万円〜', key: 'amount_min', value: '300000' },
   { label: '50万円〜', key: 'amount_min', value: '500000' },
   { label: '100万円〜', key: 'amount_min', value: '1000000' },
+  { label: '付箋あり', key: 'mark', value: 'flagged' },
+  { label: 'メモあり', key: 'mark', value: 'memo' },
 ];
 
 const AMOUNT_TYPE_LABEL = { both: '入出金', out: '出金', in: '入金' } as const;
@@ -133,26 +135,39 @@ export function FilterPanel({
   }
 
   const chips = chipsOf(params);
-  const detailCount = chips.filter((c) => c.key !== 'keyword').length;
+  const detailCount = chips.filter((c) => !['keyword', 'mark', 'ids', 'id-range', DESC_KEY].includes(c.key)).length;
+
+  const applyKeyword = (q: URLSearchParams) => {
+    if (keyword.trim()) q.set('keyword', keyword.trim());
+    else q.delete('keyword');
+  };
 
   const search = (e: FormEvent) => {
     e.preventDefault();
-    update((q) => (keyword.trim() ? q.set('keyword', keyword.trim()) : q.delete('keyword')));
+    if (detailOpen) {
+      document.querySelector<HTMLFormElement>('#filterDetail')?.requestSubmit();
+      return;
+    }
+    update(applyKeyword);
   };
-  const clearAll = () =>
+  const clearAll = () => {
+    setKeyword('');
+    setDetailOpen(false);
     update((q) => {
       for (const k of FILTER_KEYS) q.delete(k);
     });
+  };
 
   return (
     <section className="card space-y-3 p-3" aria-label="検索条件">
       <form onSubmit={search} role="search" className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-64">
+        <div className="relative min-w-0 flex-1 basis-48">
           <Search size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
             type="search"
-            className="input pr-8 pl-8"
-            placeholder="摘要で検索（空白区切りですべてを含む）"
+            className="input pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
+            placeholder="摘要で検索"
+            title="スペースで区切ると、すべての語を含む取引を検索します"
             aria-label="摘要のキーワード"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
@@ -176,12 +191,12 @@ export function FilterPanel({
         </button>
         <button type="button" className="btn btn-secondary btn-sm" aria-expanded={detailOpen} aria-controls="filterDetail" onClick={() => setDetailOpen(!detailOpen)}>
           <SlidersHorizontal size={14} />
-          詳細条件
+          {detailOpen ? '詳細条件を閉じる' : '詳細条件'}
           {detailCount > 0 && <span className="rounded-full bg-blue-700 px-1.5 text-xs text-white">{detailCount}</span>}
         </button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-1.5" aria-label="よく使う条件">
+      <div className={detailOpen ? 'hidden' : 'flex flex-wrap items-center gap-1.5'} aria-label="よく使う条件">
         <Filter size={14} className="text-slate-400" aria-hidden="true" />
         {QUICK.map(({ label, key, value }) => {
           const on = params.get(key) === value;
@@ -190,8 +205,12 @@ export function FilterPanel({
               key={label}
               type="button"
               aria-pressed={on}
-              className={`rounded-full border px-2.5 py-0.5 text-xs ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
-              onClick={() => update((q) => (on ? q.delete(key) : q.set(key, value)))}
+              className={`rounded-full border px-3 py-1 text-sm ${on ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white hover:bg-slate-50'}`}
+              onClick={() => update((q) => {
+                applyKeyword(q);
+                if (on) q.delete(key);
+                else q.set(key, value);
+              })}
             >
               {label}
             </button>
@@ -215,7 +234,10 @@ export function FilterPanel({
         </div>
       )}
 
-      {detailOpen && <DetailForm key={params.toString()} params={params} options={options} onApply={(apply) => update(apply)} onClose={() => setDetailOpen(false)} />}
+      {detailOpen && <DetailForm key={params.toString()} params={params} options={options} onApply={(apply) => update((q) => {
+        applyKeyword(q);
+        apply(q);
+      })} onClose={() => setDetailOpen(false)} />}
     </section>
   );
 }

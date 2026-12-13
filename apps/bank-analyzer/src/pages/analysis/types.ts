@@ -109,7 +109,7 @@ export type TabData = {
     // 相続人の口座が1つも無ければ null（向きの絞り込みも出さない）
     heirTransfers: HeirTransferSummary | null;
   };
-  cleanup: { duplicateTxs: (TxRow & { dupGroupIdx: 0 | 1 })[] };
+  cleanup: { duplicateTxs: (TxRow & { accountId: number | null; dupGroupIdx: 0 | 1 })[] };
   flagged: { flaggedTxs: TxRow[] };
 };
 

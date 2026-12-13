@@ -2,7 +2,7 @@
 // 取引一覧・未分類・質問候補のタブで共通
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Bookmark, BookmarkX, CalendarDays, ChevronRight, Coins, Pencil, Tags, Trash2 } from 'lucide-react';
+import { Bookmark, BookmarkX, CalendarDays, ChevronRight, Coins, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { num } from '../../lib/format';
 import type { SameKey } from './FilterPanel';
 import type { TxRow } from './types';
@@ -48,6 +48,7 @@ export function AccountCell({ t, compact }: { t: TxRow; compact?: boolean }) {
 // ---------------------------------------------------------------------------
 
 export type RowMenuActions = {
+  addBelow?: (t: TxRow) => void;
   edit: (t: TxRow) => void;
   flag: (t: TxRow) => void;
   pattern: (t: TxRow) => void;
@@ -88,12 +89,15 @@ export function RowContextMenu({
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('scroll', onClose, true);
+    const onScroll = (e: Event) => {
+      if (!(e.target instanceof Node && ref.current?.contains(e.target))) onClose();
+    };
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onClose);
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', onClose, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onClose);
     };
   }, [onClose]);
@@ -127,6 +131,7 @@ export function RowContextMenu({
     >
       <div className="truncate border-b border-slate-100 px-3 pb-1 text-xs text-slate-500">{title}</div>
       {item('編集', Pencil, () => actions.edit(tx))}
+      {actions.addBelow && item('この下に取引を追加', Plus, () => actions.addBelow?.(tx))}
       {item(tx.isFlagged ? '付箋を外す' : '付箋を付ける', tx.isFlagged ? BookmarkX : Bookmark, () => actions.flag(tx))}
       {item('パターン追加', Tags, () => actions.pattern(tx))}
       {tx.date && item('この日の取引だけ表示', CalendarDays, () => actions.showSame('date', tx.date!))}

@@ -1,6 +1,6 @@
 // 分類候補タブ（Django: _tab_ai.html・analysis_tabs.js の AISuggestions）。
 // 未分類の取引の摘要を、登録済みのキーワードとあいまいに突き合わせた候補（AI ではない）。
-// 摘要ごとのまとめ（既定）と1件ずつの一覧、候補に出す下限、信頼度での一括適用、パターンの管理。
+// 摘要ごとのまとめ（既定）と1件ずつの一覧、信頼度の下限、信頼度での一括適用、パターンの管理。
 //
 // Django 版との違い（直したもの）:
 // - 「閾値」のスライダーは URL に値を載せるだけで、計算側が設定の閾値で上書きしていたため、
@@ -210,101 +210,98 @@ export function AiTab({ dash, reload }: Props) {
       {dash.targetCount === 0 ? (
         <section className="card flex flex-col items-center gap-2 px-4 py-12 text-center" role="status">
           <CircleCheck size={40} className="text-emerald-600" aria-hidden="true" />
-          <p className="text-lg font-semibold">すべての取引が分類されています</p>
+          <p className="text-lg font-semibold">{dash.unclassifiedCount ? '分類候補の対象はありません' : 'すべての取引が分類されています'}</p>
           <p className="text-sm text-slate-600">候補を出す未分類の取引はありません{dash.flaggedCount > 0 ? '（付箋付きの取引は対象外です）' : ''}。</p>
         </section>
       ) : (
         <>
-          <section className="card space-y-3 p-4" aria-label="分類候補の概要">
-            <div className="flex flex-wrap items-start gap-3">
-              <Lightbulb size={20} className="mt-0.5 text-blue-700" aria-hidden="true" />
-              <div className="min-w-0 flex-1 text-sm">
-                <p>
-                  未分類 <strong className="tabular-nums">{num(dash.targetCount)}</strong>件（付箋付きを除く）の摘要を、登録済みのキーワードと突き合わせた候補です。
-                </p>
-                <p className="text-xs text-slate-600">
-                  摘要にキーワードをそのまま含む取引は
-                  <Link to={`/cases/${caseId}/classify`} className="mx-1 text-blue-700 underline">
-                    自動分類のプレビュー
-                  </Link>
-                  で、当たる分類を確かめてからまとめて当てられます。
-                </p>
-              </div>
+          <section className="card p-3 text-sm" aria-label="分類候補の概要">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <Lightbulb size={18} className="text-blue-700" aria-hidden="true" />
+                分類候補
+              </h2>
+              <span className="text-slate-600">未分類{num(dash.targetCount)}件の摘要を登録キーワードと照合（付箋付きは除外）</span>
+              <Link to={`/cases/${caseId}/classify`} className="text-blue-800 hover:underline sm:ml-auto">
+                自動分類のプレビュー
+              </Link>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null || bulk95 === 0} onClick={() => setBulkConfirm(HIGH)}>
-                <CheckCheck size={14} />
-                {HIGH}%以上を一括適用（{num(bulk95)}件）
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null || bulk85 === 0} onClick={() => setBulkConfirm(MID)}>
-                {MID}%以上を一括適用（{num(bulk85)}件）
-              </button>
-              <span className="text-xs text-slate-500">一括適用は表示の下限に関わらず、未分類の全件が対象です。</span>
+            <div className="mt-2 grid gap-2 md:grid-cols-2">
+              <details className="rounded-md border border-slate-200">
+                <summary className="cursor-pointer px-3 py-2 font-medium">
+                  表示条件 ｜ 信頼度{dash.suggestionCutoff}%以上
+                </summary>
+                <form
+                  className="flex flex-wrap items-center gap-2 border-t border-slate-100 p-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyCutoff(cutoff);
+                  }}
+                >
+                  <SlidersHorizontal size={14} className="text-slate-500" aria-hidden="true" />
+                  <label htmlFor="aiCutoff">信頼度の下限</label>
+                  <input
+                    id="aiCutoff"
+                    type="range"
+                    min={Math.min(CUTOFF_MIN, dash.defaultCutoff, dash.suggestionCutoff)}
+                    max={100}
+                    step={1}
+                    value={cutoff}
+                    onChange={(e) => setCutoff(Number(e.target.value))}
+                    className="min-w-20 flex-1 accent-blue-700"
+                    aria-valuetext={`${cutoff}%`}
+                  />
+                  <output htmlFor="aiCutoff" className="w-10 tabular-nums">
+                    {cutoff}%
+                  </output>
+                  <button type="submit" className="btn btn-secondary btn-sm" disabled={cutoff === dash.suggestionCutoff}>
+                    絞り込む
+                  </button>
+                  {dash.suggestionCutoff !== dash.defaultCutoff && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => applyCutoff(dash.defaultCutoff)}>
+                      <RotateCcw size={14} />
+                      既定（{dash.defaultCutoff}%）に戻す
+                    </button>
+                  )}
+                </form>
+              </details>
+              <details className="rounded-md border border-slate-200">
+                <summary className="cursor-pointer px-3 py-2 font-medium">一括適用の対象を確認</summary>
+                <div className="space-y-2 border-t border-slate-100 p-3">
+                  <p className="text-slate-700">付箋のない未分類取引から、第1候補の信頼度で選びます。表示条件にかかわらず、見送った候補も含みます。</p>
+                  <div className="flex flex-wrap gap-2">
+                    {([HIGH, MID] as const).map((score) => {
+                      const count = score === HIGH ? bulk95 : bulk85;
+                      return (
+                        <button key={score} type="button" className="btn btn-secondary btn-sm"
+                          disabled={busy !== null || count === 0 || applied.size > 0} onClick={() => setBulkConfirm(score)}>
+                          <CheckCheck size={14} />{score}%以上（{num(count)}件）
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </details>
             </div>
-            <form
-              className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-sm"
-              onSubmit={(e) => {
-                e.preventDefault();
-                applyCutoff(cutoff);
-              }}
-            >
-              <SlidersHorizontal size={14} className="text-slate-500" aria-hidden="true" />
-              <label htmlFor="aiCutoff">候補に出す下限</label>
-              <input
-                id="aiCutoff"
-                type="range"
-                min={Math.min(CUTOFF_MIN, dash.defaultCutoff, dash.suggestionCutoff)}
-                max={100}
-                step={1}
-                value={cutoff}
-                onChange={(e) => setCutoff(Number(e.target.value))}
-                className="w-40"
-                aria-valuetext={`${cutoff}%`}
-              />
-              <output htmlFor="aiCutoff" className="w-10 tabular-nums">
-                {cutoff}%
-              </output>
-              <button type="submit" className="btn btn-secondary btn-sm" disabled={cutoff === dash.suggestionCutoff}>
-                再表示
-              </button>
-              {dash.suggestionCutoff !== dash.defaultCutoff && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => applyCutoff(dash.defaultCutoff)}>
-                  <RotateCcw size={14} />
-                  既定（{dash.defaultCutoff}%）に戻す
-                </button>
-              )}
-              <small className="text-slate-500">既定は設定の「あいまい一致のしきい値」から10引いた値です</small>
-            </form>
           </section>
 
           <section className="card" aria-label="分類候補の一覧">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1">
-                {flat ? (
-                  <>
-                    <strong className="tabular-nums">{num(rows.length)}</strong>件
-                  </>
-                ) : (
-                  <>
-                    <strong className="tabular-nums">{num(groups.length)}</strong>グループ / <strong className="tabular-nums">{num(shownCount)}</strong>件
-                  </>
-                )}
-                <small className="ml-2 text-slate-500">
-                  下限 {dash.suggestionCutoff}%{dash.hiddenScores.length > 0 && `（下限未満 ${num(dash.hiddenScores.length)}件）`}
-                </small>
+              <span role="status" className="mr-auto font-semibold tabular-nums">
+                {flat ? `${num(rows.length)}件` : `${num(groups.length)}組・${num(shownCount)}件`}
               </span>
               <div className="flex rounded-md border border-slate-300" role="group" aria-label="表示の切り替え">
                 {(
                   [
-                    [false, '摘要ごと', Layers],
                     [true, '1件ずつ', List],
+                    [false, '摘要ごと', Layers],
                   ] as const
                 ).map(([f, label, Icon]) => (
                   <button
                     key={label}
                     type="button"
                     aria-pressed={flat === f}
-                    className={`flex items-center gap-1 px-3 py-1 text-sm first:rounded-l-md last:rounded-r-md ${flat === f ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
+                    className={`flex items-center gap-1 px-3 py-2 text-sm first:rounded-l-md last:rounded-r-md ${flat === f ? 'bg-blue-700 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}`}
                     onClick={() => setParam('view', f ? 'flat' : null)}
                   >
                     <Icon size={14} aria-hidden="true" />
@@ -313,7 +310,9 @@ export function AiTab({ dash, reload }: Props) {
                 ))}
               </div>
             </div>
-            <p className="border-b border-slate-100 px-3 py-1.5 text-xs text-slate-600">「見送る」は未分類のまま候補を一時的に隠します。</p>
+            <p className="border-b border-slate-100 px-3 py-2 text-xs text-slate-600">
+              「分類＋登録」はキーワードを登録して一致する取引も分類します。「見送る」は未分類のまま一時的に隠します。
+            </p>
             {dash.targetCount > SHOWN_LIMIT && (
               <p className="border-b border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
                 未分類 {num(dash.targetCount)}件のうち、新しい{SHOWN_LIMIT}件から候補を出しています。分類すると次の分が出ます。
@@ -321,8 +320,8 @@ export function AiTab({ dash, reload }: Props) {
             )}
             {(flat ? rows.length : groups.length) === 0 ? (
               <div className="px-4 py-10 text-center text-sm text-slate-600" role="status">
-                <p className="font-semibold">下限 {dash.suggestionCutoff}% 以上の候補はありません</p>
-                {reveal ? (
+                <p className="font-semibold">{dismissed.size ? '表示中の候補はありません' : `信頼度${dash.suggestionCutoff}%以上の候補はありません`}</p>
+                {dismissed.size ? <p className="mt-1">見送った候補は「すべて戻す」で再表示できます。</p> : reveal ? (
                   <>
                     <p className="mt-1 text-xs">
                       下限未満に{num(dash.hiddenScores.length)}件あります（最高 {pct(hiddenBest ?? 0)}%）。信頼度が低いので、分類は1件ずつ確かめてください。
@@ -338,17 +337,17 @@ export function AiTab({ dash, reload }: Props) {
               </div>
             ) : (
               <div className="relative overflow-x-auto">
-                <table className="table-base">
-                  <thead>
+                <table className="table-base max-xl:block max-xl:[&_tbody]:block max-xl:[&_tr]:grid max-xl:[&_tr]:grid-cols-2 max-xl:[&_tr]:border-b max-xl:[&_tr]:border-slate-200 max-xl:[&_tr]:p-2 max-xl:[&_td]:border-0">
+                  <thead className="max-xl:sr-only">
                     <tr>
                       {flat && <th className="w-24">日付</th>}
-                      <th className="min-w-60">摘要</th>
+                      <th className="min-w-40">摘要</th>
                       {!flat && <th className="w-16 text-right">件数</th>}
-                      <th className="w-28 text-right">{flat ? '払戻' : '払戻合計'}</th>
-                      <th className="w-28 text-right">{flat ? 'お預り' : 'お預り合計'}</th>
-                      <th className="min-w-48">候補</th>
+                      <th className="w-28 text-right">{flat ? '出金' : '出金合計'}</th>
+                      <th className="w-28 text-right">{flat ? '入金' : '入金合計'}</th>
+                      <th className="min-w-36">分類候補</th>
                       <th className="w-32">信頼度</th>
-                      <th className="min-w-80">操作</th>
+                      <th className="min-w-64">操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -357,14 +356,14 @@ export function AiTab({ dash, reload }: Props) {
                           const row = txRow(s);
                           return (
                             <tr key={row.key}>
-                              <td className="whitespace-nowrap tabular-nums">{s.date ? warekiShort(s.date) : '－'}</td>
-                              <td className="max-w-80">
-                                <span className="block truncate" title={s.description}>
+                              <td className="col-span-2 whitespace-nowrap tabular-nums">{s.date ? warekiShort(s.date) : '－'}</td>
+                              <td className="col-span-2 max-w-80 max-xl:max-w-none">
+                                <span className="block [overflow-wrap:anywhere]" title={s.description}>
                                   {s.description}
                                 </span>
                               </td>
-                              <td className="text-right whitespace-nowrap text-red-700 tabular-nums">{s.amountOut > 0 ? num(s.amountOut) : ''}</td>
-                              <td className="text-right whitespace-nowrap text-blue-700 tabular-nums">{s.amountIn > 0 ? num(s.amountIn) : ''}</td>
+                              <td className="text-right whitespace-nowrap text-red-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">出金</span>{s.amountOut > 0 ? num(s.amountOut) : '－'}</td>
+                              <td className="text-right whitespace-nowrap text-blue-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">入金</span>{s.amountIn > 0 ? num(s.amountIn) : '－'}</td>
                               <SuggestionCells row={row} {...actions(row)} />
                             </tr>
                           );
@@ -373,24 +372,24 @@ export function AiTab({ dash, reload }: Props) {
                           const row = groupRow(g);
                           return (
                             <tr key={row.key}>
-                              <td className="max-w-96">
-                                <span className="block truncate font-medium" title={g.description}>
+                              <td className="col-span-2 max-w-96 max-xl:max-w-none">
+                                <span className="block [overflow-wrap:anywhere] font-medium" title={g.description}>
                                   {g.description}
                                 </span>
                                 <details className="text-xs">
-                                  <summary className="cursor-pointer text-slate-600">対象を確認</summary>
+                                  <summary className="cursor-pointer py-1 text-blue-800">対象の取引を見る</summary>
                                   <ul className="mt-1 space-y-0.5 text-slate-600">
                                     {g.txs.map((s) => (
                                       <li key={s.txId} className="tabular-nums">
-                                        {s.date ? warekiShort(s.date) : '日付なし'}・{s.amountOut > 0 ? `払戻 ${num(s.amountOut)}円` : `お預り ${num(s.amountIn)}円`}
+                                        {s.date ? warekiShort(s.date) : '日付なし'}・{s.amountOut > 0 ? `出金 ${num(s.amountOut)}円` : `入金 ${num(s.amountIn)}円`}
                                       </li>
                                     ))}
                                   </ul>
                                 </details>
                               </td>
-                              <td className="text-right tabular-nums">{num(g.count)}</td>
-                              <td className="text-right text-red-700 tabular-nums">{g.totalOut > 0 ? num(g.totalOut) : ''}</td>
-                              <td className="text-right text-blue-700 tabular-nums">{g.totalIn > 0 ? num(g.totalIn) : ''}</td>
+                              <td className="col-span-2 text-right tabular-nums max-xl:text-left">{num(g.count)}件</td>
+                              <td className="text-right text-red-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">出金</span>{g.totalOut > 0 ? num(g.totalOut) : '－'}</td>
+                              <td className="text-right text-blue-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">入金</span>{g.totalIn > 0 ? num(g.totalIn) : '－'}</td>
                               <SuggestionCells row={row} {...actions(row)} />
                             </tr>
                           );
@@ -400,7 +399,7 @@ export function AiTab({ dash, reload }: Props) {
               </div>
             )}
             {dismissed.size > 0 && (
-              <div className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-3 py-2 text-sm text-slate-600">
                 <EyeOff size={14} aria-hidden="true" />
                 {num(dismissed.size)}件の候補を一覧から外しています（未分類のまま）
                 <button type="button" className="text-blue-700 underline" onClick={() => setDismissed(new Set())}>
@@ -416,7 +415,7 @@ export function AiTab({ dash, reload }: Props) {
         <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
           <Tags size={16} className="text-slate-500" aria-hidden="true" />
           分類パターンの管理
-          <small className="font-normal text-slate-500">候補と自動分類はここのキーワードから作られます</small>
+
         </summary>
         <div className="border-t border-slate-200 p-4">
           <PatternManager
@@ -501,7 +500,7 @@ function SuggestionCells({
       <td>
         <div className="flex items-center gap-2">
           <div
-            className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200"
+            className="h-1.5 w-16 max-sm:hidden overflow-hidden rounded-full bg-slate-200"
             role="meter"
             aria-label="信頼度"
             aria-valuenow={pct(row.score)}
@@ -510,21 +509,23 @@ function SuggestionCells({
           >
             <div className={`h-full ${scoreTone(row.score)}`} style={{ width: `${row.score}%` }} />
           </div>
-          <span className="text-xs tabular-nums">{pct(row.score)}%</span>
+          <span className="text-xs tabular-nums"><span className="xl:hidden">信頼度 </span>{pct(row.score)}%</span>
         </div>
       </td>
-      <td className="whitespace-nowrap">
-        <button type="button" className="btn btn-primary btn-sm" disabled={disabled} aria-busy={busy} onClick={() => onApply(row.category)}>
-          適用のみ
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm ml-1" disabled={disabled} onClick={onPattern} title="キーワードを登録して、含むものをまとめて分類">
-          <Tags size={14} />
-          適用して登録
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm ml-1" disabled={disabled} onClick={onDismiss} aria-label={`「${row.description}」の候補を見送る`} title="一覧から一時的に外す（未分類のまま。画面を開き直すと戻ります）">
-          <EyeOff size={14} aria-hidden="true" />
-          見送る
-        </button>
+      <td className="col-span-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" className="btn btn-primary btn-sm" disabled={disabled} aria-busy={busy} onClick={() => onApply(row.category)}>
+            {num(row.txIds.length)}件を分類
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={onPattern} title="キーワードを登録して、含むものをまとめて分類">
+            <Tags size={14} />
+            分類＋登録
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={onDismiss} aria-label={`「${row.description}」の候補を見送る`} title="一覧から一時的に外す（未分類のまま。画面を開き直すと戻ります）">
+            <EyeOff size={14} aria-hidden="true" />
+            見送る
+          </button>
+        </div>
       </td>
     </>
   );

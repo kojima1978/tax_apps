@@ -298,7 +298,7 @@ async function tabData(db: PrismaClient, caseId: bigint, q: DashboardQuery, txs:
     }
 
     case 'cleanup':
-      return { duplicateTxs: duplicateTransactions(ordered).map((t) => ({ ...row(t), dupGroupIdx: t.dupGroupIdx })) };
+      return { duplicateTxs: duplicateTransactions(ordered).map((t) => ({ ...row(t), accountId: t.accountId, dupGroupIdx: t.dupGroupIdx })) };
 
     case 'flagged': {
       // メモが空の取引には質問文の下書きを添える（入れるのは画面で押したときだけ）

@@ -62,13 +62,13 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
         <h3 className="font-semibold">{file.filename}<span className="ml-2 text-sm font-normal text-slate-500">{accountLabel(file.account)}</span></h3>
         <span className="text-sm text-slate-600">{reviewMode ? `取込対象 ${num(rows.filter((row) => !row.blank && !row.excluded).length)}行・対象外 ${num(excluded)}行` : `${num(rows.filter((row) => !row.blank).length)}行`}</span>
       </div>
-      {reviewMode && <p className="mb-2 text-sm text-slate-600">AI・CSVの分類をそのまま使います。取り込まない行だけ「対象外」にチェックしてください。修正は「編集」から行えます。</p>}
+      {reviewMode && <p className="mb-2 text-sm text-slate-600">取り込まない行は「対象外」にチェックし、修正する行は「編集」を選んでください。</p>}
       {warning && <p className="mb-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-900">{warning}</p>}
       {era && <EraDatePanel file={file} era={era} />}
       {!file.hasBalance && <p className="mb-2 rounded bg-slate-100 px-3 py-2 text-sm text-slate-700">このファイルには残高の列がありません。残高の突き合わせはできません。</p>}
       {reviewMode && duplicateKeys.length > 0 && <button type="button" className="btn btn-secondary btn-sm mb-2" onClick={() => actions.setExcluded(file.key, new Set(duplicateKeys), true)}>重複の{duplicateKeys.length}行を対象外にする</button>}
       <div className="overflow-x-auto rounded border border-slate-200">
-        <table className="table-base mx-auto min-w-[920px] max-w-[1100px] table-fixed" aria-label={`${file.filename}の取引`}>
+        <table className="table-base mx-auto max-w-[1100px] table-fixed max-lg:block max-lg:[&_colgroup]:hidden max-lg:[&_thead]:sr-only max-lg:[&_tbody]:block max-lg:[&_tr]:grid max-lg:[&_tr]:grid-cols-2 max-lg:[&_tr]:items-center max-lg:[&_tr]:border-b max-lg:[&_tr]:border-slate-300 max-lg:[&_tr]:p-1 max-lg:[&_td]:border-0 lg:min-w-[920px]" aria-label={`${file.filename}の取引`}>
           <colgroup>
             {reviewMode && <col className="w-16" />}<col className="w-20" /><col className="w-20" /><col />
             <col className="w-24" /><col className="w-24" />
@@ -81,29 +81,27 @@ export function PreviewTable({ file, rows, actions, categories, era }: Props) {
             {shown.map((row, index) => {
               const rowNumber = (currentPage - 1) * PAGE_SIZE + index + 1;
               return <tr key={row.key} className={row.excluded ? 'bg-slate-50 text-slate-500' : row.error || hasOpenIssues(row) ? 'bg-red-50' : row.isBalanceError ? 'bg-amber-50' : undefined}>
-                {reviewMode && <td><input type="checkbox" aria-label={`${rowNumber}行目を取込対象から外す`} checked={row.excluded} disabled={row.blank} onChange={(event) => actions.setExcluded(file.key, new Set([row.key]), event.target.checked)} /></td>}
+                {reviewMode && <td><label className="flex items-center gap-2"><input type="checkbox" aria-label={`${rowNumber}行目を取込対象から外す`} checked={row.excluded} disabled={row.blank} onChange={(event) => actions.setExcluded(file.key, new Set([row.key]), event.target.checked)} /><span className="text-xs lg:hidden">対象外</span></label></td>}
                 <td><RowStatus row={row} /></td>
-                <td className="whitespace-nowrap text-xs tabular-nums" title={row.date}>{row.date ? warekiShort(row.date) : row.rawDate || '－'}</td>
-                <td><div className="truncate" title={row.description}>{row.description || '－'}</div></td>
-                <td className="text-right whitespace-nowrap tabular-nums">{amount(row.amountOut)}</td>
-                <td className="text-right whitespace-nowrap tabular-nums">{amount(row.amountIn)}</td>
-                {file.hasBalance && <td className="text-right whitespace-nowrap tabular-nums" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}>{amount(row.balance)}</td>}
+                <td className="col-span-2 text-xs tabular-nums lg:whitespace-nowrap" title={row.date}>{row.date ? warekiShort(row.date) : row.rawDate || '－'}</td>
+                <td className="col-span-2"><div className="max-lg:font-semibold max-lg:[overflow-wrap:anywhere] lg:truncate" title={row.description}>{row.description || '－'}</div></td>
+                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amount(row.amountOut)}</td>
+                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amount(row.amountIn)}</td>
+                {file.hasBalance && <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}><span className="mr-2 text-xs text-slate-600 lg:hidden">残高</span>{amount(row.balance)}</td>}
                 {categories && <td>
                   <div className="truncate text-xs" title={`現在: ${row.category || '未分類'}${row.sourceCategory && row.sourceCategory !== row.category ? ` / 元のAI・CSV分類: ${row.sourceCategory}` : ''}`}>
                     {row.category || '未分類'}
                     {row.sourceCategory && row.sourceCategory !== row.category && <span className="ml-1 text-slate-600">（元: {row.sourceCategory}）</span>}
                   </div>
                 </td>}
-                <td>
-                  <div className="flex items-center gap-1 whitespace-nowrap">
+                <td className="col-span-2">
+                  <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingKey(row.key)} aria-label={`${rowNumber}行目を編集`}>編集</button>
                     {reviewMode && (row.category ? (
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => actions.updateRow(file.key, row.key, { category: '' })} aria-label={`${rowNumber}行目を未分類にする`}>未分類</button>
                     ) : row.sourceCategory && categories?.includes(row.sourceCategory) ? (
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => actions.updateRow(file.key, row.key, { category: row.sourceCategory! })} aria-label={`${rowNumber}行目を元のAI・CSV分類「${row.sourceCategory}」に戻す`}>元に戻す</button>
-                    ) : (
-                      <button type="button" className="btn btn-secondary btn-sm" disabled>未分類</button>
-                    ))}
+                    ) : null)}
                     <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setDeleteKey(row.key)} aria-label={`${rowNumber}行目を削除`}>削除</button>
                   </div>
                 </td>

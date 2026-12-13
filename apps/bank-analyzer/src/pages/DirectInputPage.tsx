@@ -1,5 +1,5 @@
 // 直接入力（Django: direct-input）。CSV を使わず、1つの口座の取引を手で打ち込む。
-// 表は取込ウィザードの手順3と同じもの（PreviewTable）を使い、確定も同じ経路（/import/commit）を通す。
+// 入力欄は直接入力専用。取込ウィザードと同じ行検証・重複確認・登録処理を使う。
 //
 // Django 版との違い（直したもの）:
 // - 口座番号を必須にする（Django 版は銀行名だけ必須で、口座番号が空だと「不明」の口座へ
@@ -24,11 +24,21 @@ import { num } from '../lib/format';
 import type { CaseDetail } from '../types';
 import { AccountForm, AccountTypeOptions } from './import/AccountForm';
 import { saveLastImport, type LastImport } from './import/lastImport';
-import { PreviewTable } from './import/PreviewTable';
+import { ConfirmDialog } from '../components/Dialog';
+import { Menu } from '../components/Menu';
 import { useWizardFiles, type DuplicateCheck } from './import/useWizardFiles';
-import { blankRow, checkRows, EMPTY_ACCOUNT, newKey, NO_FILE_REVIEW, toCommitFile, type EditFile } from './import/wizardRows';
+import { blankRow, checkRows, duplicateWarning, EMPTY_ACCOUNT, newKey, NO_FILE_REVIEW, toCommitFile, type EditFile } from './import/wizardRows';
 
-const INITIAL_ROWS = 5;
+const INITIAL_ROWS = 3;
+const FIELDS = [
+  ['date', '日付'],
+  ['description', '摘要'],
+  ['amountOut', '出金'],
+  ['amountIn', '入金'],
+  ['balance', '残高'],
+] as const;
+const columns = 'grid grid-cols-2 items-center gap-2 lg:grid-cols-[2rem_10rem_minmax(10rem,2fr)_repeat(3,minmax(7rem,1fr))_2.5rem]';
+const cellId = (row: number, column: number) => `direct-cell-${row}-${column}`;
 const ADD_ROWS = 5;
 
 const emptySheet = (): EditFile => ({
@@ -59,22 +69,42 @@ export function DirectInputPage() {
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [busy, setBusy] = useState<'check' | 'commit' | null>(null);
   const [checkedOnce, setCheckedOnce] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const [deleteKey, setDeleteKey] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const rows = useMemo(() => (file ? checkRows(file.rows, true) : []), [file]);
   const filled = rows.filter((r) => !r.blank);
   const inputErrors = filled.filter((r) => r.error).length;
-  const duplicates = filled.filter((r) => r.dup).length;
+  const duplicates = checkedOnce ? filled.filter((r) => r.dup).length : 0;
+  const warning = checkedOnce ? duplicateWarning(rows) : null;
+  const balanceErrors = filled.filter((r) => r.isBalanceError).length;
+  const dirty = filled.length > 0 || rows.some((r) => r.date);
+  const deleteIndex = rows.findIndex((r) => r.key === deleteKey);
+  const changed = () => {
+    setCheckedOnce(false);
+    setSubmitError(null);
+  };
+
+  const focusCell = (row: number, column = 0) => {
+    requestAnimationFrame(() => document.getElementById(cellId(row, column))?.focus());
+  };
+
+  const append = (count: number) => {
+    if (!file) return;
+    sheet.appendRows(file.key, count);
+    focusCell(rows.length);
+  };
   const missingAccount = !file || file.account.accountNumber.trim() === '';
   const toImport = filled.length - (skipDuplicates ? duplicates : 0);
 
   // 打ちかけのまま閉じない
   useEffect(() => {
-    if (filled.length === 0) return;
+    if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [filled.length]);
+  }, [dirty]);
 
   const blockers = [
     showRequired && missingAccount && '口座番号を入力してください。',
@@ -125,71 +155,163 @@ export function DirectInputPage() {
     }
   };
 
+  const leave = () => navigate(`/cases/${caseId}`);
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-4">
       <Breadcrumb items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '直接入力' }]} />
-      <h1 className="mb-1 text-xl font-bold">取引データの直接入力</h1>
-      <p className="mb-4 text-sm text-slate-600">CSV を使わず、1つの口座の取引を打ち込みます。摘要・金額・残高が空の行は登録しません。</p>
+      <h1 className="mb-3 text-xl font-bold">取引の直接入力</h1>
       {loadError && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{loadError}</p>}
       <AccountTypeOptions />
 
       {file && (
-        <div className="space-y-4">
+        <fieldset disabled={busy !== null} className="min-w-0 space-y-4">
           <section className="card p-4" aria-label="口座">
-            <h2 className="mb-3 font-semibold">口座</h2>
+            <h2 className="mb-3 font-semibold">登録先の口座</h2>
             <AccountForm
               idPrefix="direct"
               account={file.account}
               existing={caseData?.accounts ?? []}
-              onChange={(patch) => sheet.setAccount(file.key, patch)}
+              onChange={(patch) => { changed(); sheet.setAccount(file.key, patch); }}
               showRequired={showRequired}
             />
           </section>
 
-          <PreviewTable file={file} rows={rows} actions={sheet} />
+          <section className="card" aria-labelledby="direct-title">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 p-3">
+              <h2 id="direct-title" className="font-semibold">取引明細</h2>
+              <span className="text-sm text-slate-600">空行と日付だけの行は登録されません。</span>
+              <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Enterで次の欄へ ・ Shift＋Enterで戻る</span>
+            </div>
+            <div aria-hidden="true" className={`${columns} max-lg:hidden bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600 lg:grid`}>
+              <span>行</span>
+              {FIELDS.map(([key, label]) => <span key={key}>{label}</span>)}
+            </div>
+            <ol className="divide-y divide-slate-200">
+              {rows.map((row, index) => {
+                const line = index + 1;
+                const duplicate = checkedOnce && row.dup;
+                return (
+                  <li key={row.key} className={`px-3 py-3 lg:py-1.5 ${row.error ? 'bg-red-50' : row.isBalanceError ? 'bg-amber-50' : 'focus-within:bg-blue-50/50'}`}>
+                    <div className={columns}>
+                      <span className="text-sm font-medium text-slate-600">{line}<span className="lg:hidden">行目</span></span>
+                      {FIELDS.map(([key, label], column) => {
+                        const money = column >= 2;
+                        return (
+                          <label key={key} className={`min-w-0 ${key === 'date' || key === 'description' || key === 'balance' ? 'max-lg:col-span-2' : ''}`}>
+                            <span className="mb-1 block text-xs text-slate-600 lg:sr-only">{label}</span>
+                            <input
+                              id={cellId(index, column)}
+                              aria-label={`${line}行目の${label}`}
+                              aria-describedby={row.error || row.isBalanceError || duplicate ? `row-note-${row.key}` : undefined}
+                              className={`input min-w-0 scroll-mt-28 ${money ? 'text-right tabular-nums' : ''}`}
+                              type={key === 'date' ? 'date' : 'text'}
+                              inputMode={money ? 'numeric' : undefined}
+                              placeholder={money ? '円' : undefined}
+                              value={row[key]}
+                              onChange={(e) => {
+                                changed();
+                                sheet.updateRow(file.key, row.key, { [key]: e.target.value });
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                                e.preventDefault();
+                                const next = index * FIELDS.length + column + (e.shiftKey ? -1 : 1);
+                                if (next === rows.length * FIELDS.length) append(1);
+                                else if (next >= 0) focusCell(Math.floor(next / FIELDS.length), next % FIELDS.length);
+                              }}
+                            />
+                          </label>
+                        );
+                      })}
+                      <div className="justify-self-end max-lg:col-start-2 max-lg:row-start-1">
+                        <Menu label={`${line}行目の操作`}>
+                          {(close) => (
+                            <>
+                              <button type="button" className="menu-item" onClick={() => {
+                                close();
+                                sheet.insertBelow(file.key, row.key);
+                                focusCell(index + 1, row.date ? 1 : 0);
+                              }}>下に1行追加{row.date && '（同じ日付）'}</button>
+                              {([-1, 1] as const).map((delta) => (
+                                <button type="button" key={delta} className="menu-item disabled:text-slate-400" disabled={!rows[index + delta]}
+                                  onClick={() => { close(); changed(); sheet.move(file.key, row.key, delta); }}>
+                                  {delta < 0 ? '上へ移動' : '下へ移動'}
+                                </button>
+                              ))}
+                              <button type="button" className="menu-item text-red-700" onClick={() => {
+                                close();
+                                setDeleteKey(row.key);
+                              }}>この行を削除</button>
+                            </>
+                          )}
+                        </Menu>
+                      </div>
+                    </div>
+                    {(row.error || row.isBalanceError || duplicate) && (
+                      <div id={`row-note-${row.key}`} className="mt-1 flex flex-wrap gap-2 text-sm lg:ml-10">
+                        {row.error && <span className="text-red-800">{row.error}</span>}
+                        {row.isBalanceError && <span className="text-amber-800">残高が一致しません（計算上 {num(row.calcBalance)}円）</span>}
+                        {duplicate && <span className="text-blue-800">{skipDuplicates ? '重複のため除外予定' : '重複あり・登録予定'}</span>}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 p-3">
+              {[1, ADD_ROWS].map((count) => (
+                <button key={count} type="button" className="btn btn-secondary btn-sm" onClick={() => append(count)}>
+                  <Plus size={14} />{count}行追加
+                </button>
+              ))}
+              <span className="ml-auto text-sm text-slate-600">入力済み {num(filled.length)}件</span>
+            </div>
+          </section>
 
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => sheet.appendRows(file.key, ADD_ROWS)}>
-              <Plus size={14} />
-              {ADD_ROWS}行足す
-            </button>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={checkDuplicates} disabled={busy !== null}>
-              <Search size={14} />
-              {busy === 'check' ? '確認中…' : '取込済みの取引との重複を確かめる'}
-            </button>
-            {checkedOnce && <span className="self-center text-sm text-slate-600">重複 {num(duplicates)}行</span>}
-          </div>
-
-          <div className="card space-y-2 p-4">
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={skipDuplicates} onChange={(e) => setSkipDuplicates(e.target.checked)} />
-              <span>
-                取込済みの取引と重複する行は登録しない
-                <span className="block text-xs text-slate-500">重複かどうかは、登録する時点の案件の取引で判定します。</span>
+          <section className="card space-y-2 p-3" aria-label="登録前の確認">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={skipDuplicates} onChange={(e) => setSkipDuplicates(e.target.checked)} />
+                登録済みの取引と重複する行を除く
+              </label>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={checkDuplicates} disabled={!filled.length || inputErrors > 0}>
+                <Search size={14} />{busy === 'check' ? '確認中…' : '重複を確認'}
+              </button>
+              <span role="status" className="text-sm text-slate-600">
+                {checkedOnce ? `重複 ${num(duplicates)}件` : '登録時にも重複を確認します'}
               </span>
-            </label>
-            {blockers.map((m) => (
-              <p key={m} className="text-sm text-amber-800">
-                {m}
-              </p>
-            ))}
-            {submitError && (
-              <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-800">
-                {submitError}
-              </p>
-            )}
-          </div>
+            </div>
+            {warning && <p className="text-sm text-amber-800">{warning}</p>}
+            {balanceErrors > 0 && <p className="text-sm text-amber-800">残高の合わない行が{num(balanceErrors)}件あります。金額をご確認ください。</p>}
+            {blockers.map((m) => <p key={m} className="text-sm text-red-700">{m}</p>)}
+            {submitError && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-800">{submitError}</p>}
+          </section>
 
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => navigate(`/cases/${caseId}`)}>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn btn-secondary" onClick={() => dirty ? setDiscard(true) : leave()}>
               キャンセル
             </button>
-            <button type="button" className="btn btn-success" onClick={commit} disabled={busy !== null || inputErrors > 0 || filled.length === 0}>
+            <button type="button" className="btn btn-success" onClick={commit} disabled={inputErrors > 0 || toImport === 0}>
               <Upload size={16} />
-              {busy === 'commit' ? '登録中…' : filled.length === 0 ? '登録する' : `${num(toImport)}件を登録する`}
+              {busy === 'commit' ? '登録中…' : toImport === 0 ? '登録する' : `${num(toImport)}件を登録する`}
             </button>
           </div>
-        </div>
+          <ConfirmDialog open={deleteIndex >= 0} title="入力行の削除" danger confirmLabel="削除する"
+            onClose={() => setDeleteKey(null)} onConfirm={() => {
+              if (deleteKey === null) return;
+              changed();
+              sheet.deleteRows(file.key, new Set([deleteKey]));
+              if (rows.length === 1) sheet.appendRows(file.key, 1);
+              setDeleteKey(null);
+            }}>
+            {deleteIndex + 1}行目の入力内容を削除しますか？
+          </ConfirmDialog>
+          <ConfirmDialog open={discard} title="入力を中止しますか？" danger confirmLabel="破棄して戻る"
+            onClose={() => setDiscard(false)} onConfirm={leave}>
+            入力中の取引は保存されません。
+          </ConfirmDialog>
+        </fieldset>
       )}
     </div>
   );

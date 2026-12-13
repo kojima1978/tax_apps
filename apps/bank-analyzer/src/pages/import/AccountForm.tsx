@@ -26,6 +26,7 @@ type Props = {
 
 export function AccountForm({ idPrefix, account, existing, onChange, showRequired }: Props) {
   const missingNumber = showRequired && account.accountNumber.trim() === '';
+  const existingIndex = existing.findIndex((a) => FIELDS.every(({ key }) => a[key] === account[key]));
   return (
     <div>
       {existing.length > 0 && (
@@ -36,13 +37,14 @@ export function AccountForm({ idPrefix, account, existing, onChange, showRequire
           <select
             id={`${idPrefix}-existing`}
             className="input"
-            value=""
+            value={existingIndex < 0 ? '' : existingIndex}
             onChange={(e) => {
+              if (!e.target.value) return;
               const picked = existing[Number(e.target.value)];
               if (picked) onChange(picked);
             }}
           >
-            <option value="">（選ぶと下の4項目に入ります）</option>
+            <option value="" disabled>既存口座を選択、または下に直接入力</option>
             {existing.map((a, i) => (
               <option key={`${a.accountNumber}-${i}`} value={i}>
                 {accountLabel(a)}
@@ -59,7 +61,7 @@ export function AccountForm({ idPrefix, account, existing, onChange, showRequire
             <div key={f.key}>
               <label className="label" htmlFor={id}>
                 {f.label}
-                {f.key === 'accountNumber' && <span className="ml-1 text-red-600">*</span>}
+                {f.key === 'accountNumber' && <span className="ml-1 text-xs text-red-700">必須</span>}
               </label>
               <input
                 id={id}

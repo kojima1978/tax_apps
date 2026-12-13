@@ -15,7 +15,7 @@
 //   繰越の残高は残高のつながりの出発点にする。読めない日付・金額や列ずれの疑いはファイルを止めず、
 //   問題の行として手順3で直す（「このままでよい」か削除でもよい）
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, FileUp, Sparkles, Upload } from 'lucide-react';
 import { FileDrop } from '../components/FileDrop';
@@ -54,7 +54,7 @@ type Step = 1 | 2 | 3;
 
 function Stepper({ step }: { step: Step }) {
   return (
-    <ol className="mb-4 flex flex-wrap gap-2 text-sm">
+    <ol className="mb-4 grid grid-cols-3 gap-1 text-xs sm:gap-2 sm:text-sm">
       {STEPS.map((label, i) => {
         const n = i + 1;
         const state = n < step ? 'done' : n === step ? 'current' : 'todo';
@@ -62,7 +62,7 @@ function Stepper({ step }: { step: Step }) {
           <li
             key={label}
             aria-current={state === 'current' ? 'step' : undefined}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1 ${
+            className={`flex items-center justify-center gap-1 rounded-md px-1 py-2 ${
               state === 'current' ? 'bg-blue-600 font-semibold text-white' : state === 'done' ? 'bg-blue-100 text-blue-900' : 'bg-slate-100 text-slate-500'
             }`}
           >
@@ -156,7 +156,13 @@ export function ImportWizardPage() {
   const caseData = data?.case;
 
   const [step, setStep] = useState<Step>(1);
-  const [picked, setPicked] = useState<File[]>([]);
+  const [uploads, setUploads] = useState<File[]>([]);
+  const [aiFiles, setAiFiles] = useState<File[]>([]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [step]);
   // いまの手順2・3の中身を作ったファイル。選び直していなければ読み直さない（直した値を残すため）
   const [parsedFrom, setParsedFrom] = useState<File[] | null>(null);
   const [parseError, setParseError] = useState<{ message: string; details: ImportErrorDict | null } | null>(null);
@@ -171,6 +177,12 @@ export function ImportWizardPage() {
   const [categories, setCategories] = useState<string[]>([]);
   // 口座ごとの取込済みの取引の期間（元号の無い日付の候補の目印）
   const [accountPeriods, setAccountPeriods] = useState<AccountPeriod[]>([]);
+  const picked = method === 'file' ? uploads : aiFiles;
+  const invalidType = picked.find((f) => !ACCEPT.test(f.name));
+  const tooLarge = picked.find((f) => f.size > 10 * 1024 * 1024);
+  const fileError = picked.length > MAX_FILES ? `一度に選べるのは${MAX_FILES}ファイルまでです。`
+    : invalidType ? `「${invalidType.name}」は対象外です。CSV・XLSX・TXTを選んでください。`
+    : tooLarge ? `「${tooLarge.name}」は10MBを超えています。ファイルを分割してください。` : null;
   const wizard = useWizardFiles();
   const unknowns = useMemo(() => unknownCategories(wizard.files), [wizard.files]);
   const unreadableFlags = useMemo(() => unreadableFlagCount(wizard.files), [wizard.files]);
@@ -206,9 +218,7 @@ export function ImportWizardPage() {
   const parse = async () => {
     setParseError(null);
     if (picked.length === 0) return setParseError({ message: 'ファイルを選択してください。', details: null });
-    if (picked.length > MAX_FILES) return setParseError({ message: `一度に選べるのは${MAX_FILES}ファイルまでです。`, details: null });
-    const wrong = picked.find((f) => !ACCEPT.test(f.name));
-    if (wrong) return setParseError({ message: `「${wrong.name}」は CSV・Excel（.xlsx）・テキスト（.txt）ではありません。`, details: null });
+    if (fileError || busy) return;
     if (sameFiles(picked, parsedFrom)) return setStep(2);
 
     const form = new FormData();
@@ -246,7 +256,13 @@ export function ImportWizardPage() {
   };
 
   const toPreview = async () => {
-    if (missingAccount) return setShowRequired(true);
+    if (missingAccount) {
+      setShowRequired(true);
+      const index = wizard.files.findIndex((f) => !f.account.accountNumber.trim());
+      document.getElementById(`acc-${index}-accountNumber`)?.focus();
+      return;
+    }
+    setCommitError(null);
     setBusy(true);
     try {
       await checkDuplicates(wizard.files);
@@ -269,7 +285,7 @@ export function ImportWizardPage() {
     summary.openIssues > 0 &&
       `要確認の行が${summary.openIssues}行あります。直すか、「このままでよい」を押すか、取込対象から外してください。`,
     summary.rows === 0 && '取り込む行がありません。',
-    noBalanceFiles.length > 0 && !allowNoBalance && '残高の列が無いファイルがあります。下の確認にチェックを入れてください。',
+    noBalanceFiles.length > 0 && !allowNoBalance && '残高の列が無いファイルがあります。残高なしで取り込む場合は確認欄にチェックしてください。',
   ].filter((m): m is string => typeof m === 'string');
 
   const commit = async () => {
@@ -293,75 +309,73 @@ export function ImportWizardPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className={`mx-auto px-4 py-5 [overflow-wrap:anywhere] ${step === 1 && method === 'file' ? 'max-w-4xl' : 'max-w-7xl'}`}>
       <Breadcrumb
-        items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '取込ウィザード' }]}
+        items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '追加取込' }]}
       />
-      <h1 className="mb-3 text-xl font-bold">通帳データの取込</h1>
+      <h1 ref={heading} tabIndex={-1} className="mb-3 text-xl font-bold outline-none">通帳データの追加取込<span className="sr-only">・{STEPS[step - 1]}</span></h1>
       <Stepper step={step} />
       {loadError && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{loadError}</p>}
       <AccountTypeOptions />
 
       {step === 1 && (
-        <div className="card p-6">
-          <h2 className="font-semibold">取り込み方法を選ぶ</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2" role="group" aria-label="取り込み方法">
-            <button
-              type="button"
-              aria-pressed={method === 'ai'}
-              className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-colors ${method === 'ai' ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50'}`}
-              onClick={() => { setMethod('ai'); setPicked([]); setParseError(null); }}
-            >
-              <Sparkles size={21} className="mt-0.5 shrink-0 text-blue-700" aria-hidden="true" />
-              <span><strong className="block">AIで文字認識・分類</strong><span className="mt-1 block text-sm text-slate-600">PDFから2段階で処理する場合</span></span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={method === 'file'}
-              className={`flex min-h-20 cursor-pointer items-start gap-3 rounded-lg border p-4 text-left transition-colors ${method === 'file' ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50'}`}
-              onClick={() => { setMethod('file'); setPicked([]); setParseError(null); }}
-            >
-              <FileUp size={21} className="mt-0.5 shrink-0 text-slate-600" aria-hidden="true" />
-              <span><strong className="block">CSV・Excelファイル</strong><span className="mt-1 block text-sm text-slate-600">作成済みのファイルを取り込む場合</span></span>
-            </button>
+        <div className="card p-3 sm:p-5">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="取り込み方法">
+            {([
+              ['file', 'CSV・Excel', FileUp],
+              ['ai', 'PDFをAIで処理', Sparkles],
+            ] as const).map(([value, label, Icon]) => (
+              <button type="button" key={value} aria-pressed={method === value} disabled={busy}
+                className={`btn btn-sm ${method === value ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => { setMethod(value); setParseError(null); }}>
+                <Icon size={16} aria-hidden="true" />{label}
+              </button>
+            ))}
           </div>
 
-          {method === 'file' && <>
-            <div className="mt-4">
+          {method === 'file' && (
+            <div className="mt-4" inert={busy}>
               <FileDrop
                 accept=".csv,.xlsx,.txt"
                 multiple
                 files={picked}
                 onChange={(f) => {
-                  setPicked(f);
+                  setUploads(f);
                   setParseError(null);
                 }}
-                hint={`CSV・Excel（.xlsx）・CSV の中身のテキスト（.txt）、${MAX_FILES}ファイル・各10MBまで`}
-                invalid={parseError !== null}
+                hint={`CSV・XLSX・TXT ／ 最大${MAX_FILES}ファイル・各10MBまで`}
+                invalid={!!fileError || parseError !== null}
               />
+              {picked.length > 0 && <div className="mt-2 flex items-center justify-between text-sm">
+                <span role="status">{picked.length}ファイル選択中</span>
+                <button type="button" className="py-1 text-blue-800 underline" onClick={() => { setUploads([]); setParseError(null); }}>すべて外す</button>
+              </div>}
             </div>
-            <FormatGuide caseId={caseId!} open={guideOpen} onToggle={setGuideOpen} variant="file" />
-          </>}
-          {method === 'ai' && <FormatGuide
+          )}
+          <FormatGuide
             caseId={caseId!}
-            open={false}
-            onToggle={() => undefined}
-            variant="ai"
+            open={guideOpen}
+            onToggle={setGuideOpen}
+            variant={method}
             onPaste={(csv) => {
-              setPicked([new File([`\ufeff${csv}\r\n`], 'AI分類済み.csv', { type: 'text/csv;charset=utf-8' })]);
+              setAiFiles([new File([`\ufeff${csv}\r\n`], 'AI分類済み.csv', { type: 'text/csv;charset=utf-8' })]);
               setParseError(null);
             }}
-          />}
-          {parsedFrom && !sameFiles(picked, parsedFrom) && (
+          />
+          {method === 'ai' && aiFiles.length > 0 && (
+            <p role="status" className="mt-3 text-sm text-blue-800">取込対象は最後に選択した「AI分類済み.csv」です。貼り付けた内容を変更した場合は、再度「分類済みデータを取り込む」を押してください。</p>
+          )}
+          {fileError && <p role="alert" className="mt-3 rounded bg-red-50 p-3 text-sm text-red-800">{fileError}</p>}
+          {parsedFrom && picked.length > 0 && !sameFiles(picked, parsedFrom) && (
             <p className="mt-3 text-sm text-amber-800">ファイルを選び直したので、口座と内容の修正は最初からやり直しになります。</p>
           )}
           {parseError && <ParseErrorBox {...parseError} onShowGuide={showGuide} />}
-          <div className="mt-6 flex justify-end gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
             <button type="button" className="btn btn-secondary" onClick={() => navigate(`/cases/${caseId}`)}>
               キャンセル
             </button>
-            <button type="button" className="btn btn-primary" onClick={parse} disabled={busy || picked.length === 0}>
-              {busy ? '読み込み中…' : '次へ'}
+            <button type="button" className="btn btn-primary" onClick={parse} disabled={busy || picked.length === 0 || !!fileError}>
+              {busy ? '読み込み中…' : '口座の確認へ'}
               <ArrowRight size={16} />
             </button>
           </div>
@@ -392,12 +406,12 @@ export function ImportWizardPage() {
           ))}
           {showRequired && missingAccount && <p className="text-sm text-red-700">口座番号が空のファイルがあります。</p>}
           <div className="flex justify-between gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => setStep(1)}>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setStep(1)}>
               <ArrowLeft size={16} />
               戻る
             </button>
             <button type="button" className="btn btn-primary" onClick={toPreview} disabled={busy}>
-              {busy ? '確認中…' : '次へ'}
+              {busy ? '確認中…' : '取込内容の確認へ'}
               <ArrowRight size={16} />
             </button>
           </div>
@@ -406,21 +420,16 @@ export function ImportWizardPage() {
 
       {step === 3 && (
         <div className="space-y-4">
-          <dl className="card grid grid-cols-2 gap-3 p-4 text-center sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              ['ファイル', wizard.files.length, ''],
-              ['総行数', summary.rows, ''],
-              ['取り込む見込み', summary.toImport, 'text-blue-800'],
-              ['対象外', summary.excluded, 'text-slate-700'],
-              ['重複', summary.duplicates, summary.duplicates ? 'text-slate-700' : ''],
-              ['残高の誤差', summary.balanceErrors, summary.balanceErrors ? 'text-amber-800' : ''],
-            ].map(([label, value, color]) => (
-              <div key={label}>
-                <dt className="text-xs text-slate-500">{label}</dt>
-                <dd className={`text-2xl font-bold tabular-nums ${color}`}>{num(value as number)}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="card flex flex-wrap items-baseline gap-x-4 gap-y-2 p-4 text-sm text-slate-600" role="status">
+            <strong className="text-lg text-blue-900">取込予定 {num(summary.toImport)}件</strong>
+            <span>全{num(summary.rows + summary.excluded)}行</span>
+            {summary.excluded > 0 && <span>対象外 {num(summary.excluded)}行</span>}
+            {summary.duplicates > 0 && <span>重複 {num(summary.duplicates)}行（{skipDuplicates ? '除外予定' : '取込予定'}）</span>}
+            {summary.balanceErrors > 0 && <span className="text-amber-800">残高差 {num(summary.balanceErrors)}行</span>}
+            {summary.inputErrors + summary.openIssues > 0 && (
+              <strong className="text-red-700">要確認 {num(summary.inputErrors + summary.openIssues)}行</strong>
+            )}
+          </div>
 
           {unknowns.length > 0 && (
             <section className="card border-amber-200 bg-amber-50 p-4 text-sm" aria-label="知らない分類">
@@ -540,7 +549,7 @@ export function ImportWizardPage() {
           </div>
 
           <div className="flex justify-between gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => setStep(2)}>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setStep(2)}>
               <ArrowLeft size={16} />
               戻る
             </button>

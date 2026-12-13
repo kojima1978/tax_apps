@@ -23,9 +23,8 @@ import { useAction } from '../../hooks/useAction';
 import { api, errorMessage } from '../../lib/api';
 import { num, warekiShort } from '../../lib/format';
 import { QUESTION_SHEET_TITLE, hasQuestion } from '../../../server/lib/questions';
-import { SortHeader } from './tableParts';
 import { PatternAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
-import { AccountCell, RefDateBadge, amountCell } from './txParts';
+import { RefDateBadge } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
 
 type Props = { dash: DashboardSummary & TabData['flagged']; reload: () => void };
@@ -50,6 +49,8 @@ export function FlaggedTab({ dash, reload }: Props) {
   // 書面に出るのはメモ（質問文）を書いた取引だけ
   const emptyRows = rows.filter((r) => !hasQuestion(r.memo));
   const askedCount = rows.length - emptyRows.length;
+  const firstEmpty = useRef<HTMLLIElement>(null);
+  const [pending, setPending] = useState(0);
 
   const fillDrafts = async () => {
     const res = await run('drafts', () =>
@@ -75,8 +76,13 @@ export function FlaggedTab({ dash, reload }: Props) {
   };
 
   const saveMemo = async (tx: TxRow, memo: string) => {
-    const res = await api.put<{ memo: string }>(`/cases/${caseId}/transactions/${tx.id}/memo`, { memo });
-    setRows((rs) => rs.map((r) => (r.id === tx.id ? { ...r, memo: res.memo } : r)));
+    setPending((n) => n + 1);
+    try {
+      const res = await api.put<{ memo: string }>(`/cases/${caseId}/transactions/${tx.id}/memo`, { memo });
+      setRows((rs) => rs.map((r) => (r.id === tx.id ? { ...r, memo: res.memo } : r)));
+    } finally {
+      setPending((n) => n - 1);
+    }
   };
 
   const csvParams = new URLSearchParams();
@@ -86,124 +92,108 @@ export function FlaggedTab({ dash, reload }: Props) {
   }
 
   return (
-    <section className="card p-4" aria-labelledby="flaggedTitle">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 id="flaggedTitle" className="flex items-center gap-1 font-bold">
-          <CircleHelp size={16} aria-hidden="true" />
-          質問候補（{num(rows.length)}件）
+    <section className="space-y-3" aria-labelledby="flaggedTitle">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="flaggedTitle" className="flex items-center gap-2 text-lg font-semibold">
+          <CircleHelp size={18} className="text-blue-700" aria-hidden="true" />
+          質問候補 {num(rows.length)}件
         </h2>
-        {keyword && <span className="text-xs text-slate-500">「{keyword}」で絞り込み中</span>}
         {rows.length > 0 && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {emptyRows.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => setConfirmDrafts(true)}
-                disabled={busy !== null}
-                title="メモが空の取引に、定型の質問文を入れます（書いてあるメモは変えません）"
-              >
-                <Sparkles size={14} aria-hidden="true" />
-                空のメモに下書きを入れる（{num(emptyRows.length)}件）
-              </button>
-            )}
-            {askedCount > 0 ? (
-              <Link
-                to={{ pathname: `/cases/${caseId}/questions`, search: csvParams.toString() }}
-                target="_blank"
-                rel="noopener"
-                className="btn btn-primary btn-sm"
-                title="メモを書いた取引を、お客様へ渡す書面にします（印刷・Excel）"
-              >
+          <fieldset disabled={pending > 0} className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+            <DownloadButton path={`/cases/${caseId}/export/csv/flagged`} params={csvParams} className="btn btn-secondary btn-sm" title="表示中の取引をすべて書き出します">
+              <Download size={14} aria-hidden="true" />CSV出力
+            </DownloadButton>
+            {askedCount > 0 && !pending ? (
+              <Link to={{ pathname: `/cases/${caseId}/questions`, search: csvParams.toString() }}
+                target="_blank" rel="noopener" className="btn btn-primary btn-sm"
+                title="質問文を記入した取引の書面を開く（印刷・Excel）">
                 <FileText size={14} aria-hidden="true" />
                 {QUESTION_SHEET_TITLE}（{num(askedCount)}件）
               </Link>
             ) : (
-              <button type="button" className="btn btn-primary btn-sm" disabled title="メモに質問を書くと、書面を作れます">
-                <FileText size={14} aria-hidden="true" />
-                {QUESTION_SHEET_TITLE}
+              <button type="button" className="btn btn-primary btn-sm" disabled>
+                <FileText size={14} aria-hidden="true" />{pending ? '保存中…' : QUESTION_SHEET_TITLE}
               </button>
             )}
-            <DownloadButton path={`/cases/${caseId}/export/csv/flagged`} params={csvParams} className="btn btn-secondary btn-sm" title="表示中の取引を書き出します">
-              <Download size={14} aria-hidden="true" />
-              CSV
-            </DownloadButton>
-          </div>
+          </fieldset>
         )}
       </div>
-      <p className="mb-3 text-xs text-slate-500">
-        不明点のある取引を集め、お客様への質問をメモに残します。取引一覧の行のメニュー（または F キー）から追加できます。
-        メモを書いた取引が「{QUESTION_SHEET_TITLE}」の書面に出ます
-        {emptyRows.length > 0 && askedCount > 0 && `（メモが空の${num(emptyRows.length)}件は出ません）`}。
-      </p>
 
-      <KeywordSearch params={params} setParams={setParams} />
+      {(rows.length > 0 || keyword) && <KeywordSearch params={params} setParams={setParams} />}
 
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-500">
-          {keyword ? '条件に合う質問候補はありません' : '質問候補はまだありません。取引一覧で不明な取引を質問候補に追加してください'}
-        </p>
+        <div className="card px-4 py-10 text-center">
+          <h3 className="font-semibold">{keyword ? '条件に合う質問候補はありません' : '質問候補はまだありません'}</h3>
+          {!keyword && (
+            <>
+              <p className="my-3 text-sm text-slate-600">取引一覧で確認したい取引に付箋を付けると、ここで質問文を作成できます。</p>
+              <Link to="?tab=all" className="btn btn-primary btn-sm">取引一覧を開く</Link>
+            </>
+          )}
+        </div>
       ) : (
-        <div className="relative overflow-x-auto">
-          <table className="table-base text-sm">
-            <thead>
-              <tr>
-                <SortHeader label="日付" field="date" params={params} setParams={setParams} />
-                <th>口座</th>
-                <th>摘要</th>
-                <SortHeader label="出金" field="amount_out" params={params} setParams={setParams} right />
-                <SortHeader label="入金" field="amount_in" params={params} setParams={setParams} right />
-                <th>分類</th>
-                <th className="min-w-64">質問メモ</th>
-                <th aria-label="操作" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => (
-                <tr key={t.id} className="*:align-top">
-                  <td className="whitespace-nowrap">
-                    {warekiShort(t.date)}
-                    <RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} />
-                  </td>
-                  <td>
-                    <AccountCell t={t} />
-                  </td>
-                  <td className="max-w-64">
-                    <span className="block truncate" title={t.description}>
-                      {t.description || '-'}
+        <div className="card">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 p-3 text-sm">
+            <span role="status" className="mr-auto text-slate-700">
+              {keyword && '検索結果のうち、'}質問文を記入した<strong>{num(askedCount)}件</strong>が書面に載ります。
+            </span>
+            {emptyRows.length > 0 && (
+              <>
+                <button type="button" className="py-1 text-blue-800 underline underline-offset-2" onClick={() => {
+                  firstEmpty.current?.scrollIntoView({ block: 'center' });
+                  firstEmpty.current?.querySelector<HTMLButtonElement>('[data-question]')?.focus({ preventScroll: true });
+                }}>
+                  未記入へ（{num(emptyRows.length)}件）
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmDrafts(true)}
+                  disabled={busy !== null || pending > 0}>
+                  <Sparkles size={14} aria-hidden="true" />未記入の{num(emptyRows.length)}件に下書き
+                </button>
+              </>
+            )}
+          </div>
+          <ul className="divide-y divide-slate-200" aria-label="質問候補の一覧">
+            {rows.map((t) => (
+              <li key={t.id} ref={t.id === emptyRows[0]?.id ? firstEmpty : undefined}
+                className="grid min-w-0 gap-3 p-3 focus-within:bg-blue-50/40 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-5 md:p-4">
+                <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-center gap-x-2">
+                    <span className="text-slate-600">
+                      {t.date ? warekiShort(t.date) : '日付なし'}
+                      <RefDateBadge date={t.date} referenceDate={dash.case.referenceDate} />
                     </span>
-                  </td>
-                  <td className="text-right whitespace-nowrap tabular-nums text-red-700">{amountCell(t, 'out')}</td>
-                  <td className="text-right whitespace-nowrap tabular-nums text-emerald-700">{amountCell(t, 'in')}</td>
-                  <td>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs whitespace-nowrap">{t.category || '-'}</span>
-                  </td>
-                  <td>
-                    <MemoCell tx={t} onSave={saveMemo} />
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div className="flex gap-1">
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditTx(t)} aria-label={`ID ${t.id} を編集`} title="編集">
-                        <Pencil size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => unflag(t)}
-                        disabled={busy !== null}
-                        aria-label={`ID ${t.id} を質問候補から外す`}
-                        title="質問候補から外す"
-                      >
-                        <BookmarkX size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{t.category || '未分類'}</span>
+                  </div>
+                  <h3 className="font-semibold">{t.description || '摘要なし'}</h3>
+                  <div className="flex flex-wrap gap-x-3 font-semibold tabular-nums">
+                    {!!t.amountOut && <span className="text-red-700">出金 {num(t.amountOut)}円</span>}
+                    {!!t.amountIn && <span className="text-emerald-700">入金 {num(t.amountIn)}円</span>}
+                    {!t.amountIn && !t.amountOut && <span>0円</span>}
+                  </div>
+                  <p className="text-xs text-slate-600">{[t.bankName, t.branchName, t.accountType, t.accountNumber].filter(Boolean).join(' ') || '口座情報なし'}</p>
+                </div>
+                <div className="min-w-0">
+                  <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
+                    <span className={hasQuestion(t.memo) ? 'mr-auto font-medium text-emerald-800' : 'mr-auto font-medium text-amber-800'}>
+                      {hasQuestion(t.memo) ? '質問文・書面に掲載' : '質問文・未記入'}
+                    </span>
+                    <button type="button" className="flex items-center gap-1 rounded px-1 py-1.5 text-slate-600 hover:bg-slate-100"
+                      onClick={() => setEditTx(t)} aria-label={`ID ${t.id} の取引を編集`} disabled={pending > 0}>
+                      <Pencil size={13} aria-hidden="true" />取引を編集
+                    </button>
+                    <button type="button" className="flex items-center gap-1 rounded px-1 py-1.5 text-slate-600 hover:bg-slate-100"
+                      onClick={() => unflag(t)} disabled={busy !== null || pending > 0} aria-label={`ID ${t.id} を質問候補から外す`}>
+                      <BookmarkX size={14} aria-hidden="true" />付箋を外す
+                    </button>
+                  </div>
+                  <MemoCell tx={t} onSave={saveMemo} />
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
+
 
       <TxEditDialog
         caseId={caseId}
@@ -251,13 +241,13 @@ function KeywordSearch({ params, setParams }: { params: URLSearchParams; setPara
     apply(draft);
   };
   return (
-    <form onSubmit={submit} className="mb-3 flex flex-wrap items-center gap-2">
-      <div className="relative">
+    <form onSubmit={submit} className="card flex flex-wrap items-center gap-2 p-3">
+      <div className="relative min-w-0 flex-1 basis-48">
         <Search size={14} className="absolute top-1/2 left-2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
         <input
           type="search"
-          className="input w-64 py-1 pl-7"
-          placeholder="摘要をキーワード検索"
+          className="input pl-7"
+          placeholder="摘要で検索"
           aria-label="摘要のキーワード"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -268,9 +258,22 @@ function KeywordSearch({ params, setParams }: { params: URLSearchParams; setPara
       </button>
       {applied && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => apply('')}>
-          クリア
+          絞り込みを解除
         </button>
       )}
+      <select className="input w-auto py-1 text-sm" aria-label="質問候補の並び順" value={params.get('sort') || 'date_asc'}
+        onChange={(e) => {
+          const q = new URLSearchParams(params);
+          q.set('sort', e.target.value);
+          setParams(q);
+        }}>
+        <option value="date_asc">日付が古い順</option>
+        <option value="date_desc">日付が新しい順</option>
+        <option value="amount_out_desc">出金額が多い順</option>
+        <option value="amount_out_asc">出金額が少ない順</option>
+        <option value="amount_in_desc">入金額が多い順</option>
+        <option value="amount_in_asc">入金額が少ない順</option>
+      </select>
     </form>
   );
 }
@@ -319,27 +322,38 @@ function MemoCell({ tx, onSave }: { tx: TxRow; onSave: (tx: TxRow, memo: string)
 
   if (editing) {
     return (
-      <textarea
-        ref={ref}
-        className="input min-h-16 w-full text-sm"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={onKeyDown}
-        onBlur={() => void commit()}
-        disabled={saving}
-        aria-label={`ID ${tx.id} の質問メモ`}
-      />
+      <div className="space-y-2" onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) void commit();
+      }}>
+        <textarea
+          ref={ref}
+          className="input min-h-24 w-full text-sm"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onKeyDown}
+          readOnly={saving}
+          aria-label={`ID ${tx.id} の質問メモ`}
+        />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="mr-auto text-xs text-slate-600">欄の外で自動保存・Shift＋Enterで改行</span>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={saving}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => setEditing(false)}>キャンセル</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={saving}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => void commit()}>{saving ? '保存中…' : '保存'}</button>
+        </div>
+      </div>
     );
   }
   return (
     <div className="flex items-start gap-1">
       <button
         type="button"
-        className="block min-w-0 flex-1 rounded px-1 py-0.5 text-left text-sm whitespace-pre-wrap hover:bg-slate-100"
+        data-question
+        className="block min-h-11 min-w-0 flex-1 rounded-md border border-slate-200 px-3 py-2 text-left text-sm whitespace-pre-wrap [overflow-wrap:anywhere] hover:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-600"
         onClick={() => open()}
         title="押すとメモを書けます"
       >
-        {tx.memo || <span className="text-xs text-slate-400">未記入（押して書く）</span>}
+        {tx.memo || <span className="text-sm text-slate-500">質問文を入力</span>}
       </button>
       {!tx.memo.trim() && tx.draft && (
         // 入力欄に入れて開くだけ。保存は Enter か欄の外へ出たとき（Esc でやめられる）
@@ -351,7 +365,7 @@ function MemoCell({ tx, onSave }: { tx: TxRow; onSave: (tx: TxRow, memo: string)
           aria-label={`ID ${tx.id} の質問メモに下書きを入れる`}
         >
           <Sparkles size={14} aria-hidden="true" />
-          下書き
+          下書きを使う
         </button>
       )}
     </div>

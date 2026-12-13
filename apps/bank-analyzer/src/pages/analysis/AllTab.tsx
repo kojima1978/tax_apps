@@ -23,7 +23,7 @@ import {
   Plus,
   Rows3,
   SearchX,
-  Trash2,
+  MoreHorizontal,
 } from 'lucide-react';
 import { ConfirmDialog, Dialog } from '../../components/Dialog';
 import { DownloadButton } from '../../components/DownloadButton';
@@ -186,6 +186,7 @@ export function AllTab({ dash, reload }: Props) {
   };
 
   const menuActions: RowMenuActions = {
+    addBelow: setAddBase,
     edit: setEditTx,
     flag: (t) => void toggleFlag(t),
     pattern: openPattern,
@@ -262,19 +263,12 @@ export function AllTab({ dash, reload }: Props) {
     <div className="space-y-3">
       <FilterPanel params={params} setParams={setParams} options={dash.options} detailOpen={detailOpen} setDetailOpen={setDetailOpen} />
 
-      <p className="flex flex-wrap items-center gap-1 text-xs text-slate-600">
-        <Bookmark size={14} aria-hidden="true" />
-        不明な取引は付箋を付けて、質問候補として残せます。
-        <Link to="?tab=flagged" className="text-blue-700 underline">
-          質問候補を見る
-        </Link>
-      </p>
-
       <section ref={listStart} tabIndex={-1} className="card scroll-mt-4" aria-label="取引一覧">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2">
-          <span className="text-sm">
+          <span className="text-sm" role="status">
+            {hasFilter(params) ? '検索結果 ' : '全'}
             <strong className="tabular-nums">{num(total)}</strong>件
-            {total > 0 && (
+            {total > 0 && page.pageCount > 1 && (
               <span className="ml-1 text-xs text-slate-500">
                 （{num(from)}〜{num(to)}件を表示）
               </span>
@@ -295,7 +289,7 @@ export function AllTab({ dash, reload }: Props) {
               <CircleHelp size={14} />
               <span className="sr-only">キーボード操作</span>
             </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAddBase({})}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAddBase({})}>
               <Plus size={14} />
               取引追加
             </button>
@@ -368,14 +362,11 @@ export function AllTab({ dash, reload }: Props) {
                       onChange={() => setSelected(allChecked ? new Set() : new Set(rows.map((r) => r.id)))}
                     />
                   </th>
-                  <th className="w-16">
-                    <span className="sr-only">行の操作</span>
-                  </th>
                   <SortHeader label="日付" field="date" params={params} setParams={setParams} />
                   <th>口座</th>
                   <th>摘要</th>
-                  <SortHeader label="払戻" field="amount_out" params={params} setParams={setParams} right />
-                  <SortHeader label="お預り" field="amount_in" params={params} setParams={setParams} right />
+                  <SortHeader label="出金" field="amount_out" params={params} setParams={setParams} right />
+                  <SortHeader label="入金" field="amount_in" params={params} setParams={setParams} right />
                   <th>分類</th>
                   <th className="w-20">
                     <span className="sr-only">操作</span>
@@ -402,14 +393,6 @@ export function AllTab({ dash, reload }: Props) {
                   >
                     <td>
                       <input type="checkbox" aria-label={`${t.description || '取引'} を選択`} checked={selected.has(t.id)} onChange={() => toggleSelect(t.id)} />
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <button type="button" className="rounded p-1 text-slate-500 hover:bg-slate-100" title="この下に追加" aria-label="この下に取引を追加" onClick={() => setAddBase(t)}>
-                        <Plus size={14} />
-                      </button>
-                      <button type="button" className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-700" title="削除" aria-label="この取引を削除" onClick={() => setDeleteTx(t)}>
-                        <Trash2 size={14} />
-                      </button>
                     </td>
                     <td className="whitespace-nowrap tabular-nums">
                       {t.date ? warekiShort(t.date) : '－'}
@@ -449,6 +432,15 @@ export function AllTab({ dash, reload }: Props) {
                       >
                         {t.isFlagged ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
                       </button>
+                      <button type="button" className="rounded p-2 text-slate-600 hover:bg-slate-100"
+                        aria-label={`${t.description || '取引'} のその他の操作`} title="その他の操作" aria-haspopup="menu"
+                        aria-expanded={menu?.tx.id === t.id}
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setMenu({ x: rect.left, y: rect.bottom, tx: t });
+                        }}>
+                        <MoreHorizontal size={16} />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -459,6 +451,9 @@ export function AllTab({ dash, reload }: Props) {
 
         <Pagination page={page.page} pageCount={page.pageCount} perPage={page.perPage} params={params} setParams={setParams} listStart={listStart} />
       </section>
+      <Link to="?tab=flagged" className="inline-flex items-center gap-1 text-sm text-blue-800 hover:underline">
+        <Bookmark size={14} />付箋を付けた取引を質問候補で確認
+      </Link>
 
       <TxEditDialog
         caseId={caseId}
