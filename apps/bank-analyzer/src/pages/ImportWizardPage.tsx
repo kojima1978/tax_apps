@@ -50,6 +50,12 @@ import {
 
 const MAX_FILES = 10;
 const ACCEPT = /\.(csv|xlsx|txt)$/i;
+function fileIssue(file: File) {
+  if (!ACCEPT.test(file.name)) return '対象外の形式です。CSV・XLSX・TXTを選んでください。';
+  if (!file.size) return '空のファイルです。データの入ったファイルを選んでください。';
+  if (file.size > 10 * 1024 * 1024) return '10MBを超えています。ファイルを分割してください。';
+  return null;
+}
 const STEPS = ['ファイル選択', '口座の確認', '内容の確認'] as const;
 type Step = 1 | 2 | 3;
 
@@ -183,11 +189,11 @@ export function ImportWizardPage() {
   // 口座ごとの取込済みの取引の期間（元号の無い日付の候補の目印）
   const [accountPeriods, setAccountPeriods] = useState<AccountPeriod[]>([]);
   const picked = method === 'file' ? uploads : aiFiles;
-  const invalidType = picked.find((f) => !ACCEPT.test(f.name));
-  const tooLarge = picked.find((f) => f.size > 10 * 1024 * 1024);
-  const fileError = picked.length > MAX_FILES ? `一度に選べるのは${MAX_FILES}ファイルまでです。`
-    : invalidType ? `「${invalidType.name}」は対象外です。CSV・XLSX・TXTを選んでください。`
-    : tooLarge ? `「${tooLarge.name}」は10MBを超えています。ファイルを分割してください。` : null;
+  const fileError = picked.length > MAX_FILES ? `${MAX_FILES}ファイルまで選べます。あと${picked.length - MAX_FILES}件外してください。`
+    : method === 'ai' && picked[0] ? fileIssue(picked[0]) : null;
+  const invalidFiles = !!fileError || picked.some(fileIssue);
+  const repeated = uploads.filter((f, i) => uploads.findIndex((other) =>
+    other.name === f.name && other.size === f.size && other.lastModified === f.lastModified) !== i);
   const wizard = useWizardFiles();
   const unknowns = useMemo(() => unknownCategories(wizard.files), [wizard.files]);
   const unreadableFlags = useMemo(() => unreadableFlagCount(wizard.files), [wizard.files]);
@@ -226,12 +232,16 @@ export function ImportWizardPage() {
   const noBalanceFiles = wizard.files.filter((f) => !f.hasBalance && f.rows.some((r) => !r.excluded && !isBlankRow(r)));
   const skippedFiles = wizard.files.filter((f) => f.skipped.length > 0);
   const skippedTotal = skippedFiles.reduce((n, f) => n + f.skipped.length, 0);
-  const missingAccount = wizard.files.some((f) => f.account.accountNumber.trim() === '');
+  const missingAccounts = wizard.files.filter((f) => !f.account.accountNumber.trim());
+  const focusMissing = () => {
+    const index = wizard.files.indexOf(missingAccounts[0]!);
+    document.getElementById(`acc-${index}-accountNumber`)?.focus();
+  };
 
   const parse = async () => {
     setParseError(null);
     if (picked.length === 0) return setParseError({ message: 'ファイルを選択してください。', details: null });
-    if (fileError || busy) return;
+    if (invalidFiles || busy) return;
     if (sameFiles(picked, parsedFrom)) return setStep(2);
 
     const form = new FormData();
@@ -272,10 +282,9 @@ export function ImportWizardPage() {
   };
 
   const toPreview = async () => {
-    if (missingAccount) {
+    if (missingAccounts.length) {
       setShowRequired(true);
-      const index = wizard.files.findIndex((f) => !f.account.accountNumber.trim());
-      document.getElementById(`acc-${index}-accountNumber`)?.focus();
+      focusMissing();
       return;
     }
     setCommitError(null);
@@ -327,7 +336,7 @@ export function ImportWizardPage() {
   };
 
   return (
-    <div className={`mx-auto px-4 py-5 [overflow-wrap:anywhere] ${step === 1 && method === 'file' ? 'max-w-4xl' : 'max-w-7xl'}`}>
+    <div className={`mx-auto px-4 py-5 [overflow-wrap:anywhere] ${step === 2 || (step === 1 && method === 'file') ? 'max-w-4xl' : 'max-w-7xl'}`}>
       <Breadcrumb
         items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '追加取込' }]}
       />
@@ -363,11 +372,15 @@ export function ImportWizardPage() {
                 }}
                 hint={`CSV・XLSX・TXT ／ 最大${MAX_FILES}ファイル・各10MBまで`}
                 invalid={!!fileError || parseError !== null}
+                fileIssue={fileIssue}
               />
               {picked.length > 0 && <div className="mt-2 flex items-center justify-between text-sm">
-                <span role="status">{picked.length}ファイル選択中</span>
+                <span role="status">{picked.length} / {MAX_FILES} ファイル選択中</span>
                 <button type="button" className="py-1 text-blue-800 underline" onClick={() => { setUploads([]); setParseError(null); }}>すべて外す</button>
               </div>}
+              {repeated.length > 0 && <p role="status" className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">
+                「{[...new Set(repeated.map((f) => f.name))].join('」「')}」が複数選択されています。名前・サイズ・更新日時が同じです。
+              </p>}
             </div>
           )}
           <FormatGuide
@@ -392,7 +405,7 @@ export function ImportWizardPage() {
             <button type="button" className="btn btn-secondary" onClick={() => navigate(`/cases/${caseId}`)}>
               キャンセル
             </button>
-            <button type="button" className="btn btn-primary" onClick={parse} disabled={busy || picked.length === 0 || !!fileError}>
+            <button type="button" className="btn btn-primary" onClick={parse} disabled={busy || picked.length === 0 || invalidFiles}>
               {busy ? '読み込み中…' : '口座の確認へ'}
               <ArrowRight size={16} />
             </button>
@@ -402,18 +415,25 @@ export function ImportWizardPage() {
 
       {step === 2 && (
         <div className="space-y-4">
+          {wizard.files.length > 1 && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span role="status" className="font-medium">口座番号の入力済み {wizard.files.length - missingAccounts.length} / {wizard.files.length}件</span>
+            {missingAccounts.length > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={focusMissing}>未入力の口座へ</button>}
+          </div>}
           {wizard.files.some((f) => f.isSplit) && (
             <p className="rounded bg-sky-50 px-3 py-2 text-sm text-sky-900">1つのファイルに複数の口座があったので、口座ごとに分けました。</p>
           )}
           {wizard.files.map((f, i) => (
-            <section key={f.key} className="card p-4" aria-label={f.filename}>
+            <section key={f.key} className="card p-4" aria-label={f.filename} inert={busy}>
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <h3 className="font-semibold">{f.filename}</h3>
                 <span className="text-sm text-slate-500">{num(f.rows.length)}行</span>
                 {f.isSplit && <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">分割</span>}
-                {f.detected && <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900">口座番号を自動検出</span>}
+                {!f.account.accountNumber.trim()
+                  ? <span className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">口座番号が未入力</span>
+                  : <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-900">{f.detected ? '口座番号を自動検出' : '入力済み'}</span>}
               </div>
               <AccountForm
+                compact
                 idPrefix={`acc-${i}`}
                 account={f.account}
                 existing={caseData?.accounts ?? []}
@@ -422,7 +442,6 @@ export function ImportWizardPage() {
               />
             </section>
           ))}
-          {showRequired && missingAccount && <p className="text-sm text-red-700">口座番号が空のファイルがあります。</p>}
           <div className="flex justify-between gap-2">
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setStep(1)}>
               <ArrowLeft size={16} />

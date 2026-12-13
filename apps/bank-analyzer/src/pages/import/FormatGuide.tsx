@@ -199,8 +199,12 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
         {status && <p role="status" className={`rounded px-3 py-2 text-sm ${status.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>{status.text}</p>}
       </section>}
 
-      {variant === 'file' && <details className="rounded border border-slate-200" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
-        <summary className="cursor-pointer px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">取込できるファイル形式・列を確認</summary>
+      {variant === 'file' && <div className="flex flex-wrap items-start justify-between gap-2">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={downloadTemplate}>
+        <Download size={16} aria-hidden="true" />CSVひな形をダウンロード
+      </button>
+      <details className="min-w-0 open:w-full" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
+        <summary className="cursor-pointer py-2 text-sm font-medium text-blue-800 hover:underline">取込できるファイル形式・列を確認</summary>
         <div className="space-y-3 border-t border-slate-200 px-4 py-3 text-sm">
           <ul className="list-disc space-y-0.5 pl-5 text-slate-700">
           {IMPORT_RULES.map((r) => (
@@ -230,15 +234,10 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
             </tbody>
           </table>
           </div>
-          <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={downloadTemplate}>
-            <Download size={14} />
-            ひな形をダウンロード（CSV）
-          </button>
-          </div>
           <p className="text-xs text-slate-500">元号の無い日付は、取込の手順3でまとめて指定できます。</p>
         </div>
-      </details>}
+      </details>
+      </div>}
 
       {variant === 'ai' && <Dialog open={improveOpen} onClose={() => setImproveOpen(false)} title={improveKind === 'ocr' ? '文字認識の精度を改善' : '分類の精度を改善'} size="lg" footer={<button type="button" className="btn btn-secondary" onClick={() => setImproveOpen(false)}>閉じる</button>}>
         <div className="space-y-4 text-sm">

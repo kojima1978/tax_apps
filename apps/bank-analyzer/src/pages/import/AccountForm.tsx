@@ -2,6 +2,7 @@
 // Django 版の既存口座ボタンはカードの :hover の中にしか出ず、押せたためしが無かったので、
 // 各カードに常に見える選択欄として置く
 
+import { useState } from 'react';
 import type { AccountFields } from './wizardRows';
 
 const ACCOUNT_TYPES = ['普通', '当座', '定期', '貯蓄', '総合'];
@@ -16,6 +17,7 @@ const FIELDS = [
 export const accountLabel = (a: AccountFields) => [a.bankName, a.branchName, a.accountType, a.accountNumber].filter(Boolean).join(' ');
 
 type Props = {
+  compact?: boolean;
   idPrefix: string;
   account: AccountFields;
   existing: AccountFields[];
@@ -24,36 +26,45 @@ type Props = {
   showRequired: boolean;
 };
 
-export function AccountForm({ idPrefix, account, existing, onChange, showRequired }: Props) {
+export function AccountForm({ idPrefix, account, existing, onChange, showRequired, compact }: Props) {
   const missingNumber = showRequired && account.accountNumber.trim() === '';
   const existingIndex = existing.findIndex((a) => FIELDS.every(({ key }) => a[key] === account[key]));
+  const [editing, setEditing] = useState(existingIndex < 0);
+  const collapsed = compact && !editing && existingIndex >= 0 && !!account.accountNumber.trim();
   return (
     <div>
       {existing.length > 0 && (
-        <div className="mb-3">
+        <div className={collapsed ? '' : 'mb-3'}>
           <label className="label" htmlFor={`${idPrefix}-existing`}>
-            既存の口座から選ぶ
+            {compact ? '取込先の口座' : '既存の口座から選ぶ'}
           </label>
+          <div className="flex flex-wrap items-center gap-2">
           <select
             id={`${idPrefix}-existing`}
-            className="input"
+            className="input min-w-0 flex-1"
             value={existingIndex < 0 ? '' : existingIndex}
             onChange={(e) => {
               if (!e.target.value) return;
               const picked = existing[Number(e.target.value)];
-              if (picked) onChange(picked);
+              if (picked) {
+                setEditing(false);
+                onChange(picked);
+              }
             }}
           >
-            <option value="" disabled>既存口座を選択、または下に直接入力</option>
+            <option value="" disabled>{compact ? '既存口座を選択、または下に入力' : '既存口座を選択、または下に直接入力'}</option>
             {existing.map((a, i) => (
               <option key={`${a.accountNumber}-${i}`} value={i}>
                 {accountLabel(a)}
               </option>
             ))}
           </select>
+          {collapsed && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>編集</button>}
+          </div>
+          {collapsed && <p className="mt-1 text-sm text-slate-700 sm:hidden">{accountLabel(account)}</p>}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {!collapsed && <div className={compact ? 'grid grid-cols-2 gap-3 md:grid-cols-4' : 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4'}>
         {FIELDS.map((f) => {
           const id = `${idPrefix}-${f.key}`;
           const invalid = f.key === 'accountNumber' && missingNumber;
@@ -81,7 +92,7 @@ export function AccountForm({ idPrefix, account, existing, onChange, showRequire
             </div>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 }

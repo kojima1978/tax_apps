@@ -37,7 +37,11 @@ export function useWizardFiles() {
   }, []);
 
   const setAccount = useCallback(
-    (fileKey: number, patch: Partial<AccountFields>) => updateFile(fileKey, (f) => ({ ...f, account: { ...f.account, ...patch } })),
+    (fileKey: number, patch: Partial<AccountFields>) => updateFile(fileKey, (f) => ({
+      ...f,
+      detected: f.detected && (patch.accountNumber === undefined || patch.accountNumber === f.account.accountNumber),
+      account: { ...f.account, ...patch },
+    })),
     [updateFile],
   );
 
