@@ -2,7 +2,8 @@
 // 一覧は1取引1行。細かな修正は行の編集画面で行う。
 import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { ConfirmDialog } from '../../components/Dialog';
+import { parseAmountValue } from '../../../server/input';
+import { Dialog } from '../../components/Dialog';
 import { num } from '../../lib/format';
 import { TransactionDate } from '../analysis/txParts';
 import { useScrollToListStart } from '../../hooks/useScrollToListStart';
@@ -14,10 +15,10 @@ import { duplicateWarning, hasOpenIssues, matchesPreview, type PreviewFilter, ty
 
 const PAGE_SIZE = 100;
 const BADGE = 'inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
-const amount = (value: string) => {
+const amount = (value: string, unit = '') => {
   if (!value.trim()) return '－';
-  const parsed = Number(value.replace(/,/g, ''));
-  return Number.isFinite(parsed) ? num(parsed) : value;
+  const parsed = parseAmountValue(value.trim(), '金額', null);
+  return parsed.ok ? num(parsed.value) + unit : value;
 };
 
 function RowStatus({ row, skipDuplicates }: { row: CheckedRow; skipDuplicates: boolean }) {
@@ -148,19 +149,50 @@ export function PreviewTable({ file, rows, actions, categories, era, filter, ski
           setEditingKey(null);
         }}
       />}
-      <ConfirmDialog
-        open={!!deleting}
+      {deleting && <Dialog
+        open
+        title={`${num(rows.indexOf(deleting) + 1)}行目を削除しますか？`}
+        size="sm"
         onClose={() => setDeleteKey(null)}
-        onConfirm={() => {
-          if (deleteKey !== null) actions.deleteRows(file.key, new Set([deleteKey]));
-          setDeleteKey(null);
-        }}
-        title="行を削除"
-        confirmLabel="削除する"
-        danger
+        footer={<>
+          <button type="button" data-autofocus className="btn btn-secondary min-h-11" onClick={() => setDeleteKey(null)}>キャンセル</button>
+          <button type="button" className="btn btn-danger min-h-11" onClick={() => {
+            actions.deleteRows(file.key, new Set([deleting.key]));
+            setDeleteKey(null);
+          }}>削除する</button>
+        </>}
       >
-        「{deleting?.description || '未入力の行'}」を確認画面から削除します。{reviewMode && '取り込まないだけなら「対象外」を選んでください。'}
-      </ConfirmDialog>
+        <div className="space-y-3 text-sm [overflow-wrap:anywhere]">
+          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+            <p className="text-xs text-slate-600">{file.filename}　{accountLabel(file.account)}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TransactionDate date={deleting.date} referenceDate={era?.referenceDate ?? null} empty={deleting.rawDate || '日付なし'} />
+              <RowStatus row={deleting} skipDuplicates={skipDuplicates} />
+            </div>
+            <p className="font-semibold">{deleting.description || (deleting.blank ? '未入力の行' : '摘要なし')}</p>
+            {!deleting.blank && <dl className="divide-y divide-slate-200 border-t border-slate-200 tabular-nums">
+              {[
+                ['出金', deleting.amountOut],
+                ['入金', deleting.amountIn],
+                ['残高', file.hasBalance ? deleting.balance : ''],
+              ].map(([label, value]) => value?.trim() && (
+                <div key={label} className="flex justify-between gap-3 pt-1">
+                  <dt className="shrink-0 text-slate-600">{label}</dt>
+                  <dd className="text-right font-medium">{amount(value, '円')}</dd>
+                </div>
+              ))}
+            </dl>}
+          </div>
+          <p>この行は確認画面から消え、元に戻せません。元のファイルや登録済みの取引は変わりません。</p>
+          {reviewMode && !deleting.blank && !deleting.excluded && <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-slate-600">対象外なら後で戻せます。</span>
+            <button type="button" className="btn btn-secondary min-h-11" onClick={() => {
+              actions.setExcluded(file.key, new Set([deleting.key]), true);
+              setDeleteKey(null);
+            }}>対象外にする</button>
+          </div>}
+        </div>
+      </Dialog>}
     </section>
   );
 }
