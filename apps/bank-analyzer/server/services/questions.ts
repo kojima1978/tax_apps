@@ -19,6 +19,7 @@ import {
   draftQuestion,
   hasQuestion,
   questionAccountLines,
+  questionAddressee,
   questionDate,
   type DraftContext,
 } from '../lib/questions.js';
@@ -179,7 +180,7 @@ export async function exportQuestionsXlsx(
   ws.getRow(1).height = 30;
 
   ws.mergeCells('A2:D2');
-  text('A2', `${sheet.case.name} 様`, { size: 12, bold: true });
+  text('A2', questionAddressee(sheet.case.name), { size: 12, bold: true });
   ws.mergeCells(`G2:${LAST_COL}2`);
   text('G2', sheet.createdOn, {}, { horizontal: 'right' });
   ws.mergeCells(`G3:${LAST_COL}3`);

@@ -11,6 +11,11 @@ import { warekiFull } from './dates.js';
 
 export const QUESTION_SHEET_TITLE = 'お客様への確認事項';
 
+export function questionAddressee(caseName: string): string {
+  const name = caseName.trim();
+  return /(?:様|御中)$/.test(name) ? name : `${name} 様`;
+}
+
 export const QUESTION_SHEET_INTRO =
   '下記のお取引について内容をご確認のうえ、「ご回答」欄にご記入をお願いいたします。お分かりにならないものは「不明」とご記入ください。';
 

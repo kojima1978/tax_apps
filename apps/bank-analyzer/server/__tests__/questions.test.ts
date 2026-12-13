@@ -8,6 +8,7 @@ import {
   maskAccountNumber,
   parseQuestionTemplates,
   questionAccountLines,
+  questionAddressee,
   questionTemplateKey,
   type DraftTx,
 } from '../lib/questions.js';
@@ -23,6 +24,12 @@ const tx = (over: Partial<DraftTx> = {}): DraftTx => ({
   ...over,
 });
 const ctx = { templates: DEFAULT_QUESTION_TEMPLATES, referenceDate: null as string | null, pairedIds: new Set<number>(), heirPairs: new Map<number, 'to_heir' | 'from_heir'>() };
+
+it('書面とExcelの宛名には敬称を重ねない', () => {
+  expect(questionAddressee('架空 花子')).toBe('架空 花子 様');
+  expect(questionAddressee('架空 花子様　')).toBe('架空 花子様');
+  expect(questionAddressee('架空商事 御中')).toBe('架空商事 御中');
+});
 
 describe('口座の書き方', () => {
   it('口座番号は下4桁だけ。4桁以下はそのまま、空は空', () => {

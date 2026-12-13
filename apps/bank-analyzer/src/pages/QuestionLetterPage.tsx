@@ -10,7 +10,7 @@
 //   一緒に渡すことが多いので、帯から開けるようにしてある
 
 import { useEffect } from 'react';
-import { ArrowLeft, Download, Mail, Printer } from 'lucide-react';
+import { ArrowLeft, Download, Mail, Printer, RefreshCw } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CompanySwitcher } from '@/shared/staff-directory/CompanySwitcher';
 import { useCompanyInfo } from '@/shared/staff-directory/company';
@@ -18,7 +18,7 @@ import { DownloadButton } from '../components/DownloadButton';
 import { useApiData } from '../hooks/useApiData';
 import { api } from '../lib/api';
 import { num, yen } from '../lib/format';
-import { QUESTION_SHEET_COLUMNS, QUESTION_SHEET_INTRO, QUESTION_SHEET_TITLE } from '../../server/lib/questions';
+import { QUESTION_SHEET_COLUMNS, QUESTION_SHEET_INTRO, QUESTION_SHEET_TITLE, questionAddressee } from '../../server/lib/questions';
 
 // サーバーの型から引くと Prisma の型まで画面側の型検査に入るので書き写す（services/questions.ts の QuestionSheet）
 type Sheet = {
@@ -57,6 +57,7 @@ const COLUMNS = [
 const PAGE_CSS = `
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
+  body { background: white; }
   .q-sheet thead { display: table-header-group; }
   .q-sheet tr { break-inside: avoid; page-break-inside: avoid; }
   .q-sheet th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -70,7 +71,7 @@ const PAGE_CSS = `
 export function QuestionLetterPage() {
   const { caseId } = useParams();
   const [params] = useSearchParams();
-  const { company } = useCompanyInfo();
+  const { company, companies, status } = useCompanyInfo();
 
   // 質問候補タブから引き継ぐ条件（それ以外は送らない）
   const query = new URLSearchParams();
@@ -79,10 +80,11 @@ export function QuestionLetterPage() {
     if (v) query.set(k, v);
   }
   const queryText = query.toString();
-  const { data, error, loading } = useApiData(`questions-${caseId}-${queryText}`, () =>
+  const { data, error, loading, reload } = useApiData(`questions-${caseId}-${queryText}`, () =>
     api.get<{ sheet: Sheet }>(`/cases/${caseId}/questions${queryText ? `?${queryText}` : ''}`),
   );
-  const sheet = data?.sheet ?? null;
+  const sheet = !error && data?.sheet.case.id === Number(caseId) ? data.sheet : null;
+  const canExport = !!sheet?.rows.length && !loading && status !== 'loading';
 
   useEffect(() => {
     // 印刷すると用紙の端にも出る題・PDF に保存するときのファイル名になるので、アプリ名のままにしない
@@ -97,75 +99,104 @@ export function QuestionLetterPage() {
   const backTo = { pathname: `/cases/${caseId}`, search: new URLSearchParams({ tab: 'flagged', ...Object.fromEntries(query) }).toString() };
   const excelParams = new URLSearchParams(query);
   excelParams.set('firm', company.name);
-  const keyword = params.get('keyword');
+  const keyword = query.get('keyword');
+  const unfiltered = new URLSearchParams(query);
+  unfiltered.delete('keyword');
 
   return (
-    <div className="min-h-screen bg-slate-200 text-black print:bg-transparent" style={SANS}>
+    <main className="min-h-screen bg-slate-100 pb-6 text-slate-900 print:min-h-0 print:bg-white print:pb-0 print:text-black" style={SANS}>
       <style>{PAGE_CSS}</style>
 
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-slate-300 bg-white px-4 py-2 shadow-sm print:hidden">
-        <Link to={backTo} className="btn btn-secondary">
-          <ArrowLeft size={16} />
-          質問候補へ戻る
-        </Link>
-        <button type="button" onClick={() => window.print()} className="btn btn-primary" disabled={!sheet || sheet.rows.length === 0}>
-          <Printer size={16} />
-          印刷
-        </button>
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white shadow-sm print:hidden">
+        <div className="mx-auto flex max-w-[297mm] flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+          <Link to={backTo} className="mr-auto inline-flex items-center gap-1 py-1.5 text-sm font-medium text-blue-800 hover:underline">
+            <ArrowLeft size={16} aria-hidden="true" />
+            質問候補<span className="hidden sm:inline">へ戻る</span>
+          </Link>
+          {status === 'loading' ? (
+            <span role="status" className="order-last w-full text-xs text-slate-600 md:order-none md:w-auto">発行元を確認中…</span>
+          ) : (status === 'fallback' || companies.length > 1) && (
+            <div className="order-last flex w-full min-w-0 items-center gap-2 text-sm md:order-none md:w-auto md:max-w-64">
+              <span className="shrink-0 text-slate-600">発行元</span>
+              <CompanySwitcher className="min-w-0 flex-1 py-1.5" />
+            </div>
+          )}
+          {sheet && sheet.rows.length > 0 && (
+            <fieldset disabled={!canExport} className="flex min-w-0 flex-wrap items-center gap-2">
+              <DownloadButton path={`/cases/${caseId}/export/xlsx/questions`} params={excelParams}
+                className="btn btn-secondary max-sm:px-2" title="回答を入力できるExcelファイルを保存">
+                <Download size={15} aria-hidden="true" />Excel<span className="hidden sm:inline">出力</span>
+              </DownloadButton>
+              <button type="button" onClick={() => window.print()} className="btn btn-primary max-sm:px-2">
+                <Printer size={15} aria-hidden="true" />印刷・PDF保存
+              </button>
+            </fieldset>
+          )}
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-[297mm] px-3 sm:px-4 print:max-w-none print:p-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm print:hidden">
+          {sheet && (
+            <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <strong>掲載 {num(sheet.rows.length)}件</strong>
+              {sheet.skippedCount > 0 && <span className="text-slate-600">未記入で対象外 {num(sheet.skippedCount)}件</span>}
+              {keyword && (
+                <span className="text-blue-800 [overflow-wrap:anywhere]">
+                  「{keyword}」で絞り込み中
+                  <Link className="ml-2 underline" to={{ search: unfiltered.toString() }}>解除</Link>
+                </span>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-4 sm:ml-auto">
+            <button type="button" disabled={loading} onClick={reload} className="inline-flex items-center gap-1 py-1 text-blue-800 hover:underline disabled:text-slate-500">
+              <RefreshCw size={14} aria-hidden="true" />{loading ? '読込中…' : '再読み込み'}
+            </button>
+            <a href={`${import.meta.env.BASE_URL}letter`} target="_blank" rel="noopener"
+              className="inline-flex items-center gap-1 py-1 text-blue-800 hover:underline">
+              <Mail size={15} aria-hidden="true" />ご案内（別紙）
+            </a>
+          </div>
+        </div>
+
+        {error && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-800 print:hidden">{error}</p>}
+        {sheet && sheet.rows.length === 0 && (
+          <section className="card px-4 py-10 text-center print:hidden">
+            <h1 className="font-semibold">{keyword ? '条件に合う質問はありません' : '書面に掲載する質問がありません'}</h1>
+            <p className="my-3 text-sm text-slate-600">質問候補で質問文を入力すると、ここに表示されます。</p>
+            <Link to={backTo} className="btn btn-primary">質問候補を開く</Link>
+          </section>
+        )}
+
         {sheet && sheet.rows.length > 0 && (
-          <DownloadButton
-            path={`/cases/${caseId}/export/xlsx/questions`}
-            params={excelParams}
-            className="btn btn-secondary"
-            title="同じ内容を Excel で書き出します（メールで送り、回答を書き込んでもらえます）"
-          >
-            <Download size={16} aria-hidden="true" />
-            Excel
-          </DownloadButton>
-        )}
-        <a
-          href={`${import.meta.env.BASE_URL}letter`}
-          target="_blank"
-          rel="noopener"
-          className="btn btn-secondary"
-          title="一緒にお渡しする「預金取引確認のご案内」（別紙・案件によらない1枚）を開きます"
-        >
-          <Mail size={16} aria-hidden="true" />
-          ご案内（別紙）
-        </a>
-        {sheet && (
-          <span className="text-xs text-slate-600">
-            {num(sheet.rows.length)}件{keyword && `（「${keyword}」で絞り込み中）`}
-            {sheet.skippedCount > 0 && ` ／ メモが空の${num(sheet.skippedCount)}件は出していません`}
-          </span>
-        )}
-        <CompanySwitcher className="ml-auto" />
-      </div>
-
-      {error && <p className="mx-auto my-6 max-w-xl rounded bg-red-50 px-3 py-2 text-sm text-red-800 print:hidden">{error}</p>}
-      {loading && !sheet && <p className="py-10 text-center text-slate-500 print:hidden">読み込み中…</p>}
-
-      {sheet && sheet.rows.length === 0 && (
-        <p className="mx-auto my-6 max-w-xl rounded bg-white px-4 py-6 text-center text-sm text-slate-700 shadow-sm">
-          書面に出す質問がありません。質問候補のメモに質問を書くと、ここに出ます。
-        </p>
-      )}
-
-      {sheet && sheet.rows.length > 0 && (
-        // 紙の幅は保ったまま、狭い画面では横へ送って読めるようにする
-        <div className="overflow-x-auto print:overflow-visible">
-          <div className="mx-auto my-5 w-[297mm] bg-white p-[10mm] text-[10.5pt] leading-snug shadow-md print:m-0 print:w-auto print:p-0 print:shadow-none">
-            <h1 className="text-center text-[16pt] font-bold tracking-widest">{QUESTION_SHEET_TITLE}</h1>
-            <div className="mt-[3mm] flex items-end justify-between gap-4">
-              <div className="border-b border-black pr-6 pb-0.5 text-[13pt] font-bold">{sheet.case.name} 様</div>
-              <div className="text-right text-[10pt]">
-                <div>{sheet.createdOn}</div>
-                <div>{company.name}</div>
+          <article className="bg-white p-4 shadow-sm sm:p-6 print:p-0 print:shadow-none">
+            <h1 className="text-center text-lg font-bold tracking-wide sm:text-xl print:text-[16pt]">{QUESTION_SHEET_TITLE}</h1>
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-2 text-sm [overflow-wrap:anywhere] print:mt-[3mm]">
+              <p className="border-b border-slate-800 pr-4 pb-1 text-base font-bold print:text-[13pt]">{questionAddressee(sheet.case.name)}</p>
+              <div className="ml-auto text-right text-xs leading-relaxed print:text-[10pt]">
+                <p>{sheet.createdOn}</p>
+                <p>{company.name}</p>
               </div>
             </div>
-            <p className="mt-[3mm] mb-[3mm] text-[10pt]">{QUESTION_SHEET_INTRO}</p>
-
-            <table className="q-sheet text-[9.5pt]">
+            <p className="my-3 text-sm leading-relaxed print:my-[3mm] print:text-[10pt]">{QUESTION_SHEET_INTRO}</p>
+            <p className="mb-3 text-xs text-slate-600 min-[1152px]:hidden print:hidden">印刷・PDF保存では、各質問に手書き用の回答欄が付きます。</p>
+            <ol aria-label="確認する取引" className="divide-y divide-slate-200 border-t border-slate-200 min-[1152px]:hidden print:hidden">
+              {sheet.rows.map((r) => (
+                <li key={r.id} className="space-y-2 py-4 text-sm [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
+                    <span className="rounded bg-slate-100 px-2 py-1 text-xs">No. {r.no}</span>
+                    <span>{r.date || '日付なし'}</span>
+                    {!!r.amountOut && <span className="text-red-700">出金 {num(r.amountOut)}円</span>}
+                    {!!r.amountIn && <span className="text-emerald-700">入金 {num(r.amountIn)}円</span>}
+                  </div>
+                  <p className="text-xs text-slate-600">{r.accountLines.join(' ')}</p>
+                  {r.description && <p>{r.description}</p>}
+                  <p className="rounded-md bg-blue-50 px-3 py-2 leading-relaxed whitespace-pre-wrap text-blue-950">{r.question}</p>
+                </li>
+              ))}
+            </ol>
+            <table className="q-sheet mx-auto hidden text-[9.5pt] leading-snug min-[1152px]:table print:table">
               <colgroup>
                 {COLUMNS.map((c, i) => (
                   <col key={QUESTION_SHEET_COLUMNS[i]} style={{ width: `${c.width}mm` }} />
@@ -196,7 +227,7 @@ export function QuestionLetterPage() {
                   return (
                     <tr key={r.id}>
                       {cells.map((cell, i) => (
-                        <td key={QUESTION_SHEET_COLUMNS[i]} className={`${COLUMNS[i]!.align} ${i === 4 || i === 5 ? 'tabular-nums whitespace-nowrap' : ''}`}>
+                        <td key={QUESTION_SHEET_COLUMNS[i]} className={`${COLUMNS[i]!.align} ${i === 4 || i === 5 ? 'tabular-nums' : ''}`}>
                           {cell}
                         </td>
                       ))}
@@ -205,9 +236,9 @@ export function QuestionLetterPage() {
                 })}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-    </div>
+          </article>
+        )}
+      </div>
+    </main>
   );
 }
