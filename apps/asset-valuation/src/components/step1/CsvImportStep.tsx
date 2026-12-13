@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Upload, FileJson, ChevronRight, Loader2, Download, CircleCheck, Info } from 'lucide-react';
+import { Upload, FileJson, ChevronRight, Loader2, Download, CircleCheck, Info, FolderOpen } from 'lucide-react';
 import { parseCsvFile } from '@/utils/csvParser';
 import type { CsvData } from '@/utils/csvParser';
 import { normalizeCaseJson } from '@/domain/intake';
@@ -11,6 +11,9 @@ interface Props {
   onJsonImport: (data: IntakeResult['caseData']) => void;
   onNext: () => void;
   csvData: CsvData | null;
+  /** 開いている案件（データ確認・編集まで進んだもの）。あれば戻る導線を出す */
+  openCase: { caseName: string; assetCount: number } | null;
+  onResumeCase: () => void;
 }
 
 export function CsvImportStep({
@@ -18,6 +21,8 @@ export function CsvImportStep({
   onJsonImport,
   onNext,
   csvData,
+  openCase,
+  onResumeCase,
 }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
@@ -71,8 +76,6 @@ export function CsvImportStep({
     }
   };
 
-  const canProceed = csvData !== null && !loading;
-
   const downloadTemplate = () => {
     const header = 'NO,資産名称,資産カテゴリ,取得年月日,耐用年数,取得価額,期末帳簿価額\r\n';
     const sample = '1,本社建物,建物（定額法）,2020-04-01,30,30000000,20000000\r\n';
@@ -95,6 +98,30 @@ export function CsvImportStep({
         CSVファイルを取り込むか、保存したJSONファイルから作業を復元してください。
         案件名・課税時期は、取り込み後の「データ確認・編集」で入力します。
       </p>
+
+      {/* 作業中の案件へ戻る（下書きや JSON から開いた案件には CSV が無いので、次へでは進めない） */}
+      {openCase && (
+        <div className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-2 text-sm text-emerald-900">
+            <FolderOpen size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="font-semibold">
+                作業中の案件: <span className="break-words">{openCase.caseName.trim() || '案件名未入力'}</span>（{openCase.assetCount}件）
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-emerald-800">
+                新しいCSVを取り込むと、カラムマッピングのあとで資産データが置き換わります。
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onResumeCase}
+            className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 cursor-pointer"
+          >
+            データ確認・編集へ戻る <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* CSVインポート */}
       <div
@@ -190,26 +217,18 @@ export function CsvImportStep({
         </div>
       </div>
 
-      {/* 次へ */}
-      <div className="flex flex-col items-end gap-2">
-        <button
-          onClick={onNext}
-          disabled={!canProceed}
-          aria-describedby={!canProceed ? 'next-step-help' : undefined}
-          className={`flex min-h-11 items-center gap-1 px-6 py-2 rounded-md font-medium transition-colors ${
-            canProceed
-              ? 'bg-green-600 text-white hover:bg-green-700 cursor-pointer'
-              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-          }`}
-        >
-          次へ <ChevronRight size={16} />
-        </button>
-        {!canProceed && (
-          <p id="next-step-help" className="text-right text-xs text-gray-600">
-            {loading ? 'ファイルを読み込み中です。' : 'CSVファイルを取り込むと、次へ進めます。'}
-          </p>
-        )}
-      </div>
+      {/* 取り込んだ CSV の割り当てへ戻る（読込直後は自動で進むので、戻ってきたときだけ出る） */}
+      {csvData && !loading && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onNext}
+            className="flex min-h-11 items-center gap-1 rounded-md bg-green-600 px-6 py-2 font-medium text-white transition-colors hover:bg-green-700 cursor-pointer"
+          >
+            カラムマッピングへ <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

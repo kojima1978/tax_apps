@@ -76,7 +76,7 @@ function MoneyInput({
       }}
       onKeyDown={onKeyDown}
       data-col={dataCol}
-      className="w-full px-1 py-0.5 border rounded text-xs text-right font-mono tabular-nums"
+      className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums"
       aria-label={ariaLabel}
     />
   );
@@ -625,7 +625,7 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { no: e.target.value })}
                           onKeyDown={handleCellKey}
                           data-col="no"
-                          className="w-full px-1 py-0.5 border rounded text-xs text-right font-mono tabular-nums"
+                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums"
                           aria-label={`${asset.name || '資産'} NO`}
                         />
                         <ReviewBadge asset={asset} />
@@ -639,7 +639,7 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { name: e.target.value })}
                           onKeyDown={handleCellKey}
                           data-col="name"
-                          className="w-full px-1 py-0.5 border rounded text-xs"
+                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs"
                           aria-label="資産名称"
                         />
                       </td>
@@ -650,7 +650,7 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { acquisitionDate: e.target.value })}
                           onKeyDown={handleCellKey}
                           data-col="acquisitionDate"
-                          className="w-full px-1 py-0.5 border rounded text-xs"
+                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs"
                           aria-label={`${asset.name || '資産'} 取得年月`}
                         />
                         {asset.isWithin3Years && (
@@ -671,7 +671,7 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { usefulLife: Number(e.target.value) })}
                           onKeyDown={handleCellKey}
                           data-col="usefulLife"
-                          className="w-full px-1 py-0.5 border rounded text-xs text-right font-mono tabular-nums"
+                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums"
                           aria-label={`${asset.name || '資産'} 耐用年数`}
                         />
                       </td>

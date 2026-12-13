@@ -35,7 +35,7 @@ docker/scripts/manage.sh build asset-valuation          # 再ビルド（いま�
 ## 画面フロー
 
 ```
-Step 1: CSVインポート（案件JSON復元も可）。読み込むと Step 2 へ進む
+Step 1: CSVインポート（案件JSON復元も可）。読み込むと Step 2 へ進む。作業中の案件があれば「データ確認・編集へ戻る」
     ↓
 Step 2: カラムマッピング（プリセット保存・JSON入出力対応）
     ↓

@@ -15,6 +15,20 @@ body,
   overflow-x: clip;
 }
 
+/*
+ * Tailwind v4 は色を付けない border を文字色（currentColor）で描く。
+ * v3 と同じ薄い灰色を既定に戻す（色を付けた border-* はユーティリティ層なのでこちらに勝つ）
+ */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentColor);
+  }
+}
+
 summary::-webkit-details-marker {
   display: none;
 }

@@ -107,7 +107,7 @@ export function ExcelPreview({ caseName, taxDate, assets, labelOrder }: Props) {
               </div>
             </div>
             <div className={`hidden overflow-x-auto sm:block ${isCollapsed ? 'sm:hidden' : ''}`}>
-            <table className="w-full min-w-[960px] border-collapse">
+            <table className="w-full min-w-[960px] border-collapse [&_td]:border-gray-400 [&_th]:border-gray-400">
               <thead>
                 <tr className="bg-[#D9E1F2]">
                   <th className="border px-1 py-0.5 text-left w-14">NO</th>
@@ -165,7 +165,7 @@ export function ExcelPreview({ caseName, taxDate, assets, labelOrder }: Props) {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="font-bold border-t-2">
+                <tr className="font-bold border-t-2 border-gray-700">
                   <td colSpan={6} className="border px-1 py-0.5 text-right">
                     合　計
                   </td>

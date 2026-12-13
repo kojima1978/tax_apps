@@ -252,7 +252,11 @@ export default function App() {
           <StepIndicator
             currentStep={currentStep}
             onStepClick={goToStep}
-            maxReachedStep={!caseName.trim() || !taxDate ? Math.min(maxReachedStep, 3) as StepId : maxReachedStep}
+            maxReachedStep={maxReachedStep}
+            unavailableSteps={{
+              ...(csvData ? {} : { 2: 'CSVを取り込むと開けます' }),
+              ...(caseName.trim() && taxDate ? {} : { 4: '案件名と課税時期を入れると開けます' }),
+            }}
           />
         </div>
 
@@ -263,6 +267,12 @@ export default function App() {
             onJsonImport={handleJsonImport}
             onNext={handleStep1Next}
             csvData={csvData}
+            openCase={
+              assets.length > 0 && maxReachedStep >= 3
+                ? { caseName, assetCount: assets.length }
+                : null
+            }
+            onResumeCase={() => goToStep(3)}
           />
         )}
 

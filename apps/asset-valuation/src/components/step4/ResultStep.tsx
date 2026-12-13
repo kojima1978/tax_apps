@@ -99,7 +99,7 @@ export function ResultStep({
       </div>
 
       {/* 印刷設定はライブラリ側で出力できないため、手順を案内する */}
-      <details className="rounded-md border border-blue-200 bg-blue-50 text-xs text-blue-900">
+      <details className="rounded-md border border-blue-200 print:hidden bg-blue-50 text-xs text-blue-900">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 font-medium">
           <Info size={15} className="shrink-0" aria-hidden="true" /> Excelを印刷するときの設定
         </summary>
@@ -110,29 +110,31 @@ export function ResultStep({
 
       {/* サマリー */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white rounded-lg border p-4">
-          <div className="text-sm text-gray-500">取得価額合計</div>
-          <div className="text-2xl font-bold font-mono text-gray-800">
+        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm print:shadow-none">
+          <div className="text-sm text-gray-500">取得価額合計（{assets.length}件）</div>
+          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-gray-800">
             ¥{formatYen(grandTotalAcquisition)}
           </div>
         </div>
-        <div className="bg-green-50 rounded-lg border border-green-200 p-4">
-          <div className="text-sm text-green-600">相続税評価額合計</div>
-          <div className="text-2xl font-bold font-mono text-green-800">
+        <div className="rounded-lg border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50 p-4 shadow-sm print:shadow-none">
+          <div className="text-sm font-medium text-emerald-700">相続税評価額合計</div>
+          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-900">
             ¥{formatYen(grandTotalEvaluation)}
           </div>
         </div>
       </div>
 
       {/* カテゴリ別サマリー（クリックで下の表へジャンプ） */}
-      <div className="bg-white rounded-lg border p-4">
-        <h3 className="text-sm font-bold text-gray-700 mb-1">
-          カテゴリ別内訳
-        </h3>
-        <p className="text-xs text-gray-500 mb-3">
-          行をクリックすると下の表の該当カテゴリへ移動します。
-        </p>
-        <div className="space-y-1">
+      <section className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm print:shadow-none">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 className="text-sm font-bold text-gray-700">
+            カテゴリ別内訳（評価額）
+          </h3>
+          <p className="text-xs text-gray-500 print:hidden">
+            行をクリックすると下の表の該当カテゴリへ移動します。
+          </p>
+        </div>
+        <div className="gap-x-8 lg:columns-2">
           {labelGroups.map(([label, catAssets]) => {
             const total = catAssets.reduce(
               (s, a) => s + (a.evaluationAmount ?? 0),
@@ -143,24 +145,24 @@ export function ResultStep({
               <button
                 key={label}
                 onClick={() => scrollToCategory(label)}
-                className="w-full flex min-h-11 justify-between items-center gap-3 text-sm px-2 py-2 -mx-2 rounded hover:bg-green-50 cursor-pointer transition-colors"
+                className="flex min-h-11 w-full break-inside-avoid items-center justify-between gap-3 border-b border-gray-100 px-2 py-1.5 text-sm transition-colors hover:bg-emerald-50 cursor-pointer"
                 title={`${label} へ移動`}
               >
                 <span className="min-w-0 text-gray-600 flex items-center gap-2 text-left">
-                  <ChevronRight size={15} className="shrink-0 text-green-600" aria-hidden="true" />
+                  <ChevronRight size={15} className="shrink-0 text-emerald-600 print:hidden" aria-hidden="true" />
                   <span className="break-words">{label}（{catAssets.length}件）</span>
                   {within3 > 0 && (
-                    <span className="px-1 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-[10px]">
+                    <span className="shrink-0 whitespace-nowrap px-1 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-[10px]">
                       3年以内 {within3}件
                     </span>
                   )}
                 </span>
-                <span className="font-mono shrink-0">{formatYen(total)}</span>
+                <span className="shrink-0 font-mono tabular-nums text-gray-800">{formatYen(total)}</span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* Excelプレビュー */}
       <ExcelPreview
@@ -171,7 +173,7 @@ export function ResultStep({
       />
 
       {/* 計算根拠一覧（カテゴリ別・NO昇順） */}
-      <div className="bg-gray-50 rounded-lg border p-4">
+      <section className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm print:shadow-none">
         <h3 className="text-sm font-bold text-gray-700 mb-3">
           計算根拠一覧
         </h3>
@@ -179,7 +181,7 @@ export function ResultStep({
           {basisGroups.map(([label, catAssets]) => {
             return (
               <div key={label}>
-                <div className="text-xs font-bold text-green-700 mb-1">
+                <div className="text-xs font-bold text-emerald-700 mb-1">
                   {label}
                 </div>
                 <div className="space-y-1 pl-2">
@@ -201,7 +203,7 @@ export function ResultStep({
             );
           })}
         </div>
-      </div>
+      </section>
 
       <StepNavigation
         onBack={onBack}

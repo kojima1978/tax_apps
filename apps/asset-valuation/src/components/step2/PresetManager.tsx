@@ -43,7 +43,7 @@ export function PresetManager({
   };
 
   return (
-    <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+    <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 sm:px-6">
       <h3 className="text-sm font-bold text-gray-700">マッピングプリセット</h3>
 
       {/* プリセット一覧 */}
@@ -53,7 +53,7 @@ export function PresetManager({
             <div
               key={preset.name}
               onClick={() => onLoadPreset(preset)}
-              className="flex items-center gap-1 bg-white rounded-md border px-2 py-1 cursor-pointer hover:bg-green-50 hover:border-green-300 transition-colors"
+              className="flex items-center gap-1 bg-white rounded-md border border-gray-300 px-2 py-1 cursor-pointer hover:bg-green-50 hover:border-green-300 transition-colors"
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onLoadPreset(preset)}
@@ -79,38 +79,39 @@ export function PresetManager({
         </div>
       )}
 
-      {/* 保存 */}
-      <div className="flex gap-2">
+      {/* 保存と JSON 入出力は広い画面では1行にまとめる */}
+      <div className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex min-w-0 flex-1 gap-2">
         <input
           type="text"
           value={newPresetName}
           onChange={(e) => setNewPresetName(e.target.value)}
           placeholder="プリセット名"
-          className="flex-1 px-2 py-1 text-sm border rounded-md focus:outline-none focus:ring-1 focus:ring-green-500"
+          className="min-h-9 min-w-0 flex-1 px-2 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500"
           onKeyDown={(e) => e.key === 'Enter' && handleSave()}
           aria-label="新規プリセット名"
         />
         <button
           onClick={handleSave}
           disabled={!newPresetName.trim()}
-          className="flex items-center gap-1 px-3 py-1 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="flex min-h-9 shrink-0 items-center gap-1 px-3 py-1 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed cursor-pointer transition-colors"
         >
           <Save size={14} /> 保存
         </button>
       </div>
 
       {/* JSON入出力 */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={onExportPresets}
           disabled={presets.length === 0}
-          className="flex items-center gap-1 px-3 py-1 text-sm border rounded-md hover:bg-gray-100 disabled:opacity-50 cursor-pointer transition-colors"
+          className="flex min-h-9 shrink-0 items-center gap-1 px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-100 disabled:opacity-50 cursor-pointer transition-colors"
         >
           <Download size={14} /> JSONエクスポート
         </button>
         <button
           onClick={() => fileRef.current?.click()}
-          className="flex items-center gap-1 px-3 py-1 text-sm border rounded-md hover:bg-gray-100 cursor-pointer transition-colors"
+          className="flex min-h-9 shrink-0 items-center gap-1 px-3 py-1 text-sm border border-gray-300 rounded-md hover:bg-gray-100 cursor-pointer transition-colors"
         >
           <Upload size={14} /> JSONインポート
         </button>
@@ -127,6 +128,7 @@ export function PresetManager({
             }
           }}
         />
+      </div>
       </div>
     </div>
   );
