@@ -25,7 +25,8 @@ import { useApiData } from '../hooks/useApiData';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { num } from '../lib/format';
 import type { CaseDetail } from '../types';
-import { missingColumnsOf, type ImportErrorDict } from '../../server/lib/import/errors';
+import { missingColumnsOf } from '../../server/lib/import/errors';
+import { ImportErrorBox, type ParseFailure } from './import/ImportErrorBox';
 import { AccountForm, AccountTypeOptions } from './import/AccountForm';
 import { FORMAT_GUIDE_ID, FormatGuide } from './import/FormatGuide';
 import { saveLastImport, type LastImport } from './import/lastImport';
@@ -49,8 +50,11 @@ import {
 } from './import/wizardRows';
 
 const MAX_FILES = 10;
+const FILE_TYPES = '.csv,.xlsx,.txt';
 const ACCEPT = /\.(csv|xlsx|txt)$/i;
 function fileIssue(file: File) {
+  if (/\.xls$/i.test(file.name)) return 'Excelで「Excel ブック（.xlsx）」に保存し直してください。';
+  if (/\.pdf$/i.test(file.name)) return '通帳PDFは上の「PDFをAIで処理」から読み取れます。';
   if (!ACCEPT.test(file.name)) return '対象外の形式です。CSV・XLSX・TXTを選んでください。';
   if (!file.size) return '空のファイルです。データの入ったファイルを選んでください。';
   if (file.size > 10 * 1024 * 1024) return '10MBを超えています。ファイルを分割してください。';
@@ -79,71 +83,6 @@ function Stepper({ step }: { step: Step }) {
         );
       })}
     </ol>
-  );
-}
-
-// 読み取りエラーの詳細（どの行・どの列・どう直すか）
-function ParseErrorBox({ message, details, onShowGuide }: { message: string; details: ImportErrorDict | null; onShowGuide: () => void }) {
-  const columns = details ? missingColumnsOf(details) : null;
-  const facts = details
-    ? [
-        ['行', details.line_number],
-        ['列', details.column_name],
-        ...(columns ? [] : [['期待する値', details.expected_value], ['実際の値', details.actual_value]]),
-        ['値の例', details.sample_values.length ? details.sample_values.join('、') : null],
-        ['試した文字コード', details.tried_encodings.length ? details.tried_encodings.join('、') : null],
-      ].filter(([, v]) => v !== null && v !== '')
-    : [];
-  return (
-    <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-      {details && <p className="mb-1 text-xs font-semibold">{details.type_label}</p>}
-      <p className="font-semibold">{message}</p>
-      {facts.length > 0 && (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-          {facts.map(([k, v]) => (
-            <div key={String(k)} className="contents">
-              <dt className="text-red-700">{k}</dt>
-              <dd>{String(v)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {columns && (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1">
-          {[
-            ['足りない列', columns.missing, 'bg-red-200 text-red-900'],
-            ['ファイルにあった列', columns.found, 'bg-white text-slate-700 border border-red-200'],
-          ].map(([label, names, chip]) => (
-            <div key={label as string} className="contents">
-              <dt className="text-red-700">{label as string}</dt>
-              <dd className="flex flex-wrap gap-1">
-                {(names as string[]).length === 0 && <span>（なし）</span>}
-                {(names as string[]).map((n) => (
-                  <span key={n} className={`rounded px-1.5 py-0.5 text-xs ${chip as string}`}>
-                    {n}
-                  </span>
-                ))}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {details?.suggestion && !columns && <p className="mt-2 whitespace-pre-line">{details.suggestion}</p>}
-      {details?.type === 'format' && (
-        <p className="mt-2">
-          <a
-            href={`#${FORMAT_GUIDE_ID}`}
-            className="font-semibold underline"
-            onClick={(e) => {
-              e.preventDefault();
-              onShowGuide();
-            }}
-          >
-            取込できる形式を見る
-          </a>
-        </p>
-      )}
-    </div>
   );
 }
 
@@ -181,7 +120,11 @@ export function ImportWizardPage() {
   }, [step]);
   // いまの手順2・3の中身を作ったファイル。選び直していなければ読み直さない（直した値を残すため）
   const [parsedFrom, setParsedFrom] = useState<File[] | null>(null);
-  const [parseError, setParseError] = useState<{ message: string; details: ImportErrorDict | null } | null>(null);
+  const [parseError, setParseError] = useState<ParseFailure | null>(null);
+  const changeUploads = (files: File[]) => {
+    setUploads(files);
+    setParseError(null);
+  };
   const [busy, setBusy] = useState(false);
   const [showRequired, setShowRequired] = useState(false);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
@@ -209,6 +152,7 @@ export function ImportWizardPage() {
   const learningCandidates = useMemo(() => patternLearningCandidates(wizard.files), [wizard.files]);
 
   const showGuide = () => {
+    if (method === 'ai') setParseError(null);
     setMethod('file');
     setGuideOpen(true);
     requestAnimationFrame(() => {
@@ -273,7 +217,7 @@ export function ImportWizardPage() {
       setAllowNoBalance(false);
       setStep(2);
     } catch (e) {
-      setParseError({ message: errorMessage(e), details: e instanceof ApiError ? (e.details as ImportErrorDict | null) : null });
+      setParseError({ message: errorMessage(e), details: e instanceof ApiError ? (e.details as ParseFailure['details']) : null });
     } finally {
       setBusy(false);
     }
@@ -320,12 +264,12 @@ export function ImportWizardPage() {
   const today = localIsoDate(new Date());
 
   const commitBlockers = [
-    summary.inputErrors > 0 && `入力エラーの行が${summary.inputErrors}行あります。直すか取込対象から外してください。`,
+    summary.inputErrors > 0 && `入力エラー ${num(summary.inputErrors)}行を修正するか、対象外にしてください。`,
     summary.openIssues > 0 &&
-      `要確認の行が${summary.openIssues}行あります。直すか、「このままでよい」を押すか、取込対象から外してください。`,
-    summary.rows === 0 && '取り込む行がありません。',
+      `要確認の${num(summary.openIssues)}行は、修正するか「このままでよい」または「対象外」を選んでください。`,
+    summary.rows === 0 && '取り込む行がありません。明細の「対象外」を確認してください。',
     summary.rows > 0 && !summary.toImport && 'すべての取引が重複のため除外されます。',
-    noBalanceFiles.length > 0 && !allowNoBalance && '残高の列が無いファイルがあります。残高なしで取り込む場合は確認欄にチェックしてください。',
+    noBalanceFiles.length > 0 && !allowNoBalance && '残高なしで取り込む場合は、上の確認欄にチェックしてください。',
   ].filter((m): m is string => typeof m === 'string');
 
   const commit = async () => {
@@ -342,7 +286,9 @@ export function ImportWizardPage() {
       saveLastImport(caseId!, { summary: res.summary, message: res.message, at: new Date().toISOString() });
       navigate(`/cases/${caseId}/import/result`);
     } catch (e) {
-      setCommitError(errorMessage(e));
+      setCommitError(e instanceof ApiError && (e.status === 0 || e.status >= 500)
+        ? 'サーバーから取込結果を取得できませんでした。再度取り込む前に、取引一覧で登録状況を確認してください。'
+        : errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -376,26 +322,26 @@ export function ImportWizardPage() {
           {method === 'file' && (
             <div className="mt-4" inert={busy}>
               <FileDrop
-                accept=".csv,.xlsx,.txt"
+                accept={FILE_TYPES}
                 multiple
                 files={picked}
-                onChange={(f) => {
-                  setUploads(f);
-                  setParseError(null);
-                }}
+                onChange={changeUploads}
+                failedIndex={parseError?.details?.fileIndex}
                 hint={`CSV・XLSX・TXT ／ 最大${MAX_FILES}ファイル・各10MBまで`}
-                invalid={!!fileError || parseError !== null}
+                invalid={!!fileError}
                 fileIssue={fileIssue}
               />
               {picked.length > 0 && <div className="mt-2 flex items-center justify-between text-sm">
                 <span role="status">{picked.length} / {MAX_FILES} ファイル選択中</span>
-                <button type="button" className="py-1 text-blue-800 underline" onClick={() => { setUploads([]); setParseError(null); }}>すべて外す</button>
+                <button type="button" className="py-1 text-blue-800 underline" onClick={() => changeUploads([])}>すべて外す</button>
               </div>}
               {repeated.length > 0 && <p role="status" className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">
                 「{[...new Set(repeated.map((f) => f.name))].join('」「')}」が複数選択されています。名前・サイズ・更新日時が同じです。
               </p>}
             </div>
           )}
+          {parseError && <ImportErrorBox {...parseError} files={picked} accept={FILE_TYPES}
+            onReplace={method === 'file' ? changeUploads : undefined} onShowGuide={showGuide} />}
           <div inert={busy}>
             <FormatGuide
               caseId={caseId!}
@@ -412,7 +358,7 @@ export function ImportWizardPage() {
           {parsedFrom && picked.length > 0 && !sameFiles(picked, parsedFrom) && (
             <p className="mt-3 text-sm text-amber-800">取込データが変わりました。次へ進むと口座や取引の修正内容がリセットされます。</p>
           )}
-          {parseError && <ParseErrorBox {...parseError} onShowGuide={showGuide} />}
+
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
             <button type="button" className="btn btn-secondary" onClick={() => navigate(`/cases/${caseId}`)}>
               キャンセル
@@ -618,13 +564,17 @@ export function ImportWizardPage() {
                 </span>
               </label>
             )}
-            {commitBlockers.map((m) => (
-              <p key={m} className="text-sm text-amber-800">
-                {m}
-              </p>
-            ))}
+            {commitBlockers.length > 0 && (
+              <div role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                <p className="font-semibold">取込前に確認してください</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {commitBlockers.map((m) => <li key={m}>{m}</li>)}
+                </ul>
+              </div>
+            )}
             {commitError && (
               <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-800">
+                <strong className="block">取込の完了を確認できませんでした</strong>
                 {commitError}
               </p>
             )}

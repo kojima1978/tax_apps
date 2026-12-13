@@ -11,9 +11,22 @@ type Props = {
   hint?: string;
   invalid?: boolean;
   fileIssue?: (file: File) => string | null;
+  failedIndex?: number;
 };
 
-export function FileDrop({ accept, multiple, files, onChange, hint, invalid, fileIssue }: Props) {
+export function ReplaceFile({ accept, onReplace }: { accept: string; onReplace: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return <>
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => input.current?.click()}>ファイルを差し替える</button>
+    <input type="file" hidden ref={input} accept={accept} onChange={(event) => {
+      const file = event.target.files?.[0];
+      if (file) onReplace(file);
+      event.target.value = '';
+    }} />
+  </>;
+}
+
+export function FileDrop({ accept, multiple, files, onChange, hint, invalid, fileIssue, failedIndex }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const adding = multiple && files.length > 0;
@@ -70,11 +83,12 @@ export function FileDrop({ accept, multiple, files, onChange, hint, invalid, fil
       {files.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm">
           {files.map((f, i) => {
-            const issue = fileIssue?.(f);
+            const issue = i === failedIndex ? '読み込めませんでした' : fileIssue?.(f);
             return <li key={`${f.name}-${i}`} className={`flex items-center justify-between rounded px-2 py-1 ${issue ? 'bg-red-50 text-red-900' : 'bg-blue-50 text-blue-900'}`}>
               <div className="min-w-0">
                 <span className="block [overflow-wrap:anywhere]">{f.name}</span>
-                {issue && <span className="block text-xs font-medium" role="alert">{issue}</span>}
+                {issue && <span className="block text-sm font-medium" role={i === failedIndex ? undefined : 'alert'}>{issue}</span>}
+                {issue && i !== failedIndex && <ReplaceFile accept={accept} onReplace={(file) => onChange(files.map((old, j) => i === j ? file : old))} />}
               </div>
               <button
                 type="button"

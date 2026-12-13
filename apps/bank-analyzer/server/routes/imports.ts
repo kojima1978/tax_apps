@@ -198,12 +198,12 @@ export function importRoutes(r: CaseRouter, db: PrismaClient) {
     );
 
     const previews: PreviewFile[] = [];
-    for (const file of files) {
+    for (const [fileIndex, file] of files.entries()) {
       try {
         previews.push(...buildPreview(file.name, new Uint8Array(await file.arrayBuffer()), index));
       } catch (e) {
         if (!(e instanceof StatementImportError)) throw e;
-        return c.json({ success: false, error: `ファイル '${file.name}' のエラー: ${e.message}`, details: e.toDict() }, 400);
+        return c.json({ success: false, error: `ファイル '${file.name}' のエラー: ${e.message}`, details: { ...e.toDict(), fileIndex } }, 400);
       }
     }
     if (previews.length === 0) return fail(c, 'ファイルが見つかりません');

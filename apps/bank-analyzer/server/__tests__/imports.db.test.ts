@@ -57,10 +57,22 @@ describe('プレビュー', () => {
     expect(bad.status).toBe(400);
     expect(bad.json.error).toMatch(/^ファイル '架空\.csv' のエラー: /);
     expect(bad.json.details.type).toBeTypeOf('string');
+    expect(bad.json.details.fileIndex).toBe(0);
 
     expect((await upload(caseId, {})).json.error).toBe('ファイルが見つかりません');
     const empty = await createApp(db()).request(`${API}/${caseId}/import/parse`, { method: 'POST' });
     expect(empty.status).toBe(400);
+  });
+
+  it('同名ファイルでも、列が足りないファイルを選択順で特定できる', async () => {
+    const { caseId } = await seedCase(db());
+    const result = await upload(caseId, {
+      file_1: new File(['日付,摘要,払戻額\n2025/04/02,テスト,200\n'], '同名.csv'),
+      file_0: csvFile('同名.csv', '2025/04/01,テスト,100,,900\n'),
+    });
+    expect(result.status).toBe(400);
+    expect(result.json.details).toMatchObject({ type: 'format', fileIndex: 1, expected_value: '必須カラム: お預り額' });
+    expect(await rowsOf(caseId)).toHaveLength(0);
   });
 });
 
