@@ -5,9 +5,9 @@
 //
 // 履歴は持たない: 結果はこのタブの sessionStorage に案件ごとに直前の1回分だけ（lastImport.ts）。
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, CircleHelp, ClipboardList, FileUp, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, FileUp, Undo2 } from 'lucide-react';
 import { Breadcrumb } from '../components/Layout';
 import { useApiData } from '../hooks/useApiData';
 import { api } from '../lib/api';
@@ -28,20 +28,26 @@ const yearLabel = (y: number) => `${warekiYearAbbr(y)}（${y}年）`;
 function CountLink({ to, count, unit = '件' }: { to: string; count: number; unit?: string }) {
   if (count === 0) return <span className="text-slate-500 tabular-nums">0{unit}</span>;
   return (
-    <Link to={to} className="font-semibold text-blue-700 tabular-nums underline-offset-2 hover:underline">
+    <Link to={to} className="font-semibold text-blue-700 tabular-nums underline underline-offset-2">
       {num(count)}
       {unit}
     </Link>
   );
 }
 
-function Section({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
+// 画面では必要なところだけ開き、印刷時は内訳も含める。
+function Breakdown({ title, children }: { title: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
-    <section className="card p-4" aria-label={title}>
-      <h2 className="mb-3 font-semibold">{title}</h2>
-      {children}
-      {note && <p className="mt-2 text-xs text-slate-500">{note}</p>}
-    </section>
+    <div className="card">
+      <button type="button" className="flex w-full items-center justify-between gap-2 rounded-lg p-4 text-left hover:bg-slate-50"
+        aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="min-w-0 flex-1 font-medium">{title}</span>
+        <ChevronDown size={18} aria-hidden="true" className={`shrink-0 print:hidden ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <div id={id} className={`border-t border-slate-100 px-4 py-2 print:block ${open ? '' : 'hidden'}`}>{children}</div>
+    </div>
   );
 }
 
@@ -50,12 +56,12 @@ function Rows({ items }: { items: { label: ReactNode; value: ReactNode; hint?: R
   return (
     <dl className="divide-y divide-slate-100 text-sm">
       {items.map((it, i) => (
-        <div key={i} className="flex items-baseline justify-between gap-3 py-1.5">
+        <div key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
           <dt className="min-w-0">
             {it.label}
             {it.hint && <span className="block text-xs text-slate-500">{it.hint}</span>}
           </dt>
-          <dd className="shrink-0 text-right">{it.value}</dd>
+          <dd className="ml-auto text-right">{it.value}</dd>
         </div>
       ))}
     </dl>
@@ -66,6 +72,7 @@ export function ImportResultPage() {
   const { caseId = '' } = useParams();
   const { data } = useApiData(`case-${caseId}`, () => api.get<{ case: CaseDetail }>(`/cases/${caseId}`));
   const [last, setLast] = useState(() => loadLastImport(caseId));
+  useEffect(() => { window.scrollTo(0, 0); }, [caseId]);
   const caseName = data?.case.name ?? '案件';
   const crumbs = [{ label: '案件一覧', to: '/' }, { label: caseName, to: `/cases/${caseId}` }, { label: '取込の結果' }];
 
@@ -74,12 +81,10 @@ export function ImportResultPage() {
       <div className="mx-auto max-w-5xl px-4 py-6">
         <Breadcrumb items={crumbs} />
         <h1 className="mb-3 text-xl font-bold">取込の結果</h1>
-        <p className="card p-4 text-sm text-slate-600">
-          直前の取込の結果が見当たりません。結果はこのタブを開いている間だけ残ります（取込の履歴は残しません）。
-          <Link to={`/cases/${caseId}`} className="ml-1 text-blue-700 underline">
-            編集・分析へ戻る
-          </Link>
-        </p>
+        <div className="card space-y-3 p-4 text-sm text-slate-600">
+          <p>このタブに直前の取込結果はありません。登録済みの取引は取引一覧で確認できます。</p>
+          <Link to={`/cases/${caseId}?tab=all`} className="btn btn-primary">取引一覧を見る</Link>
+        </div>
       </div>
     );
   }
@@ -134,213 +139,145 @@ export function ImportResultPage() {
     ? ''
     : `${warekiShort(`${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`)} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-4 px-4 py-6">
-      <div>
-        <Breadcrumb items={crumbs} />
-        <h1 className="text-xl font-bold">取込の結果</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {last.message}
-          {atLabel && <span className="ml-2 text-xs text-slate-500">（{atLabel}）</span>}
-        </p>
-      </div>
+  const errorIds = s.accounts.flatMap((a) => a.balanceErrorIds);
+  const checks = [
+    { label: '残高差', count: balanceErrors, to: list({ id: errorIds }), hint: balanceErrors > errorIds.length ? `一覧に表示できるのは${num(errorIds.length)}件です` : '計算上の残高と異なる取引' },
+    { label: '未分類', count: s.categories.uncategorized, to: list({ category: UNCATEGORIZED }) },
+    { label: '付箋あり', count: s.attention.flagged, to: list({ mark: 'flagged' }) },
+    { label: '相手が見つからない通帳間移動', count: s.attention.transferUnmatched, to: list({ mark: 'transfer_unmatched' }) },
+    { label: '多額の取引', count: s.attention.large, to: list({ mark: 'large' }), hint: '設定の「多額の基準」以上' },
+    { label: '贈与の候補', count: s.attention.gift, to: list({ category: GIFT_CATEGORY }) },
+    { label: 'メモあり', count: s.attention.memo, to: list({ mark: 'memo' }) },
+  ].filter((item) => item.count > 0);
+  const review = s.review;
+  const reviewItems = review ? [
+    { label: '繰越など取引以外の行', count: review.skippedRows },
+    { label: '修正した行', count: review.problemFixed },
+    { label: 'そのまま承認した行', count: review.problemAccepted },
+    { label: '要確認のうち除外した行', count: review.problemRemoved },
+  ].filter((item) => item.count > 0) : [];
 
-      <Section title="全体">
-        <Rows
-          items={[
-            { label: '取り込んだ取引', value: <CountLink to={list()} count={s.imported} /> },
-            { label: '重複として除いた取引', value: <span className="tabular-nums">{num(s.skipped)}件</span>, hint: '取込済みの取引と同じ行' },
-            { label: 'ファイル', value: <span className="tabular-nums">{num(s.files)}件</span> },
-            // 依頼26。手順3で読み飛ばした行・問題の行をどうしたか（古い記録には無い）
-            ...(s.review
-              ? [
-                  { label: '読み飛ばした取引でない行', value: <span className="tabular-nums">{num(s.review.skippedRows)}行</span>, hint: '繰越 など。取り込んでいません' },
-                  {
-                    label: '問題の行',
-                    value: (
-                      // 1行に並べると狭い画面で見出しの側が1文字ずつ折り返されるので、内訳ごとに改行する
-                      <span className="block whitespace-nowrap text-right tabular-nums">
-                        直した {num(s.review.problemFixed)}行
-                        <br />
-                        このままでよい {num(s.review.problemAccepted)}行
-                        <br />
-                        除いた {num(s.review.problemRemoved)}行
+  return (
+    <div className="mx-auto max-w-4xl space-y-4 px-4 py-5 [overflow-wrap:anywhere]">
+      <Breadcrumb items={crumbs} />
+      <section className="card space-y-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="flex items-center gap-2 text-xl font-bold">
+            <CheckCircle2 className="shrink-0 text-emerald-700" aria-hidden="true" />
+            {s.imported ? `${num(s.imported)}件の取引を取り込みました` : '新しい取引はありませんでした'}
+          </h1>
+          {atLabel && <time className="text-xs text-slate-600" dateTime={last.at}>{atLabel}</time>}
+        </div>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
+          <span>{num(s.files)}ファイル</span>
+          {s.accounts.length > 0 && <span>{num(s.accounts.length)}口座に登録</span>}
+          <span>重複で除外 {num(s.skipped)}件</span>
+        </p>
+        {reviewItems.length > 0 && <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-2 text-sm text-slate-600">
+          {reviewItems.map(({ label, count }) => <li key={label}>{label} {num(count)}行</li>)}
+        </ul>}
+        <div className="flex flex-wrap gap-2 print:hidden [&>a]:min-h-11 max-sm:[&>a]:w-full">
+          {s.imported > 0 && <Link to={list()} className="btn btn-primary">今回の取引を見る<ArrowRight size={16} aria-hidden="true" /></Link>}
+          <Link to={`/cases/${caseId}/import`} className="btn btn-secondary"><FileUp size={16} aria-hidden="true" />続けて取り込む</Link>
+          <Link to={`/cases/${caseId}`} className={`btn ${s.imported ? 'btn-secondary' : 'btn-primary'}`}>分析・分類へ</Link>
+        </div>
+      </section>
+
+      {checks.length > 0 && <section aria-label="今回の取引を絞り込む">
+        <h2 className="mb-2 font-semibold">今回の取引を絞り込む</h2>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {checks.map(({ label, count, to, hint }) => (
+            <Link key={label} to={to} className="card flex items-center gap-2 px-3 py-2.5 text-sm text-blue-800 hover:border-blue-400 hover:bg-blue-50">
+              <span className="flex-1">{label}{hint && <span className="block text-xs text-slate-600">{hint}</span>}</span>
+              <strong className="tabular-nums">{num(count)}件</strong><ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      </section>}
+
+      {s.accounts.length > 0 && <section className="space-y-2" aria-label="口座別の取込結果">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">口座別の取込結果</h2>
+          <Link to={`/cases/${caseId}/passbooks`} className="text-sm text-blue-800 underline print:hidden">通帳有無一覧表</Link>
+        </div>
+        {s.accounts.map((a) => (
+          <Breakdown key={a.id} title={<>
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              <span>{accountName(a)}</span><strong>{num(a.count)}件</strong>
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal text-slate-600">
+              <span>{period(a.period)}</span>
+              {!a.before && <span className="text-emerald-800">新規口座</span>}
+              {a.balanceErrors > 0 && <span className="text-amber-900">残高差 {num(a.balanceErrors)}件</span>}
+              {a.overlap && <span>既存の取引と期間が重複</span>}
+              {(a.gaps.length > 0 || a.emptyYears.length > 0) && <span className="text-amber-900">取引の空白期間あり</span>}
+            </span>
+          </>}>
+            <Rows
+              items={[
+                { label: '今回の取引', value: <CountLink to={list(byAccount(a))} count={a.count} /> },
+                { label: '出金計', value: <span className="tabular-nums">{num(a.totalOut)}円</span> },
+                { label: '入金計', value: <span className="tabular-nums">{num(a.totalIn)}円</span> },
+                {
+                  label: '最後の残高',
+                  value: a.lastBalance ? <span className="tabular-nums">{signedNum(a.lastBalance.amount)}円</span> : <span className="text-slate-500">残高の記載なし</span>,
+                  hint: a.lastBalance ? `${warekiShort(a.lastBalance.date)} 時点` : undefined,
+                },
+                {
+                  label: '残高差',
+                  value:
+                    a.balanceErrors === 0 ? (
+                      <span className="text-slate-500">なし</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-amber-800">
+                        <AlertTriangle size={14} aria-hidden="true" />
+                        <CountLink to={list({ id: a.balanceErrorIds })} count={a.balanceErrors} />
                       </span>
                     ),
-                    hint: '読めない日付・金額や列ずれの疑いがあった行',
-                  },
-                ]
-              : []),
-          ]}
-        />
-      </Section>
+                  hint: a.balanceErrors > a.balanceErrorIds.length ? `一覧で開けるのは先頭の${num(a.balanceErrorIds.length)}件まで` : undefined,
+                },
+              ]}
+            />
+            {a.before && <Rows items={[
+              { label: `取込前の期間（${num(a.before.count)}件）`, value: period(a.before) },
+              ...(a.overlap ? [{ label: '重複する期間', value: period(a.overlap) }] : []),
+            ]} />}
+            {a.gaps.length > 0 && <div className="py-2 text-sm text-amber-900">
+              <p><AlertTriangle size={16} className="mr-1 inline" aria-hidden="true" />{GAP_DAYS}日を超えて取引がない期間です。通帳に抜けがないか確認してください。</p>
+              {a.gaps.map((g) => <p key={g.from}>{period(g)}（{num(g.days)}日）</p>)}
+            </div>}
+            {a.emptyYears.length > 0 && <p className="py-2 text-sm text-amber-900">取引のない年　{a.emptyYears.map(yearLabel).join('、')}</p>}
+          </Breakdown>
+        ))}
+      </section>}
 
-      {s.accounts.length > 0 && (
-        <Section
-          title="口座ごと"
-          note="残高のつながりは、手順3の表の並びで前の行の残高から計算した残高と比べています（手順3で赤くなる行と同じ）。"
-        >
-          <div className="space-y-3">
-            {s.accounts.map((a) => (
-              <div key={a.id} className="rounded border border-slate-200 p-3">
-                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-medium break-all">{accountName(a)}</h3>
-                  {a.before === null && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-xs text-emerald-800">新しく作った口座</span>}
-                </div>
-                <Rows
-                  items={[
-                    { label: '件数', value: <CountLink to={list(byAccount(a))} count={a.count} /> },
-                    { label: '期間', value: period(a.period) },
-                    { label: '出金計', value: <span className="tabular-nums">{num(a.totalOut)}円</span> },
-                    { label: '入金計', value: <span className="tabular-nums">{num(a.totalIn)}円</span> },
-                    {
-                      label: '最後の残高',
-                      value: a.lastBalance ? <span className="tabular-nums">{signedNum(a.lastBalance.amount)}円</span> : <span className="text-slate-500">残高の記載なし</span>,
-                      hint: a.lastBalance ? `${warekiShort(a.lastBalance.date)} 時点` : undefined,
-                    },
-                    {
-                      label: '残高が合わない行',
-                      value:
-                        a.balanceErrors === 0 ? (
-                          <span className="text-slate-500">なし</span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-800">
-                            <AlertTriangle size={14} aria-hidden="true" />
-                            <CountLink to={list({ id: a.balanceErrorIds })} count={a.balanceErrors} />
-                          </span>
-                        ),
-                      hint: a.balanceErrors > a.balanceErrorIds.length ? `一覧で開けるのは先頭の${num(a.balanceErrorIds.length)}件まで` : undefined,
-                    },
-                  ]}
-                />
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      <Section
-        title="分類の内訳"
-        note={s.categories.csv === 0 && s.categories.manual === 0 && s.categories.remap === 0 ? 'CSV に分類の列が無い・空欄のときは、すべて未分類で取り込みます。' : undefined}
-      >
-        <Rows
-          items={[
-            { label: 'CSV に書いてあった分類', value: <span className="tabular-nums">{num(s.categories.csv)}件</span>, hint: 'AI で作った CSV の分類など' },
-            { label: '手順3で選んだ分類', value: <span className="tabular-nums">{num(s.categories.manual)}件</span> },
-            { label: '知らない分類名を読み替えた', value: <span className="tabular-nums">{num(s.categories.remap)}件</span> },
-            { label: '通帳間移動などの自動判定', value: <span className="tabular-nums">{num(s.categories.auto)}件</span> },
-            { label: `${UNCATEGORIZED}のまま`, value: <CountLink to={list({ category: UNCATEGORIZED })} count={s.categories.uncategorized} /> },
-          ]}
-        />
-      </Section>
+      {s.imported > 0 && <Breakdown title="分類の内訳">
+        <Rows items={[
+          { label: 'CSVの分類', value: `${num(s.categories.csv)}件` },
+          { label: '手動で選択', value: `${num(s.categories.manual)}件` },
+          { label: '分類名を読み替え', value: `${num(s.categories.remap)}件` },
+          { label: '自動判定', value: `${num(s.categories.auto)}件` },
+          { label: UNCATEGORIZED, value: <CountLink to={list({ category: UNCATEGORIZED })} count={s.categories.uncategorized} /> },
+        ]} />
+      </Breakdown>}
 
       <PatternLearningCandidates caseId={caseId} candidates={learningCandidates} dismissed={last.dismissedLearningCandidates ?? []} onSaved={candidateSaved} onDismiss={dismissCandidates} onRestore={restoreCandidate} />
 
-      <Section title="人が見る所" note="件数を押すと、今回取り込んだ取引のうち当てはまるものを取引一覧で開きます。">
-        <Rows
-          items={[
-            { label: '付箋（要確認）', value: <CountLink to={list({ mark: 'flagged' })} count={s.attention.flagged} /> },
-            { label: 'メモのある行', value: <CountLink to={list({ mark: 'memo' })} count={s.attention.memo} /> },
-            {
-              label: '相手の見つからない通帳間移動',
-              value: <CountLink to={list({ mark: 'transfer_unmatched' })} count={s.attention.transferUnmatched} />,
-              hint: '相手の通帳がまだ取り込まれていないことが多い',
-            },
-            { label: '多額の取引', value: <CountLink to={list({ mark: 'large' })} count={s.attention.large} />, hint: '設定の「多額の基準」以上' },
-            { label: '贈与の候補', value: <CountLink to={list({ category: GIFT_CATEGORY })} count={s.attention.gift} />, hint: `分類が「${GIFT_CATEGORY}」` },
-          ]}
-        />
-      </Section>
-
-      {s.accounts.length > 0 && (
-        <Section
-          title="既存データとの関係"
-          note={
-            <>
-              取引の無い間は、前からの取引と今回の取引を日付順に並べて{GAP_DAYS}日を超えて空いている所（今回の取引に接する所だけ）。
-              取引の無い年は、通帳有無一覧表の自動の○と同じく「その年に取引が1件でもあるか」で数えています。
-              <Link to={`/cases/${caseId}/passbooks`} className="ml-1 text-blue-700 underline">
-                通帳有無一覧表
-              </Link>
-            </>
-          }
-        >
-          <ul className="space-y-2 text-sm">
-            {s.accounts.map((a) => (
-              <li key={a.id} className="rounded border border-slate-200 p-3">
-                <p className="mb-1 font-medium break-all">{accountName(a)}</p>
-                {a.before === null ? (
-                  <p className="text-slate-600">前から入っていた取引はありません（この取込で初めて入った口座）。</p>
-                ) : (
-                  <ul className="list-disc space-y-0.5 pl-5">
-                    <li>
-                      前から入っていた取引: {num(a.before.count)}件（{period(a.before)}）
-                    </li>
-                    <li>今回: {period(a.period)}</li>
-                    {a.overlap && (
-                      <li>
-                        期間が重なっている: {period(a.overlap)}
-                        <span className="block text-xs text-slate-500">同じ取引は重複として除いています。重なりの中で残高が合わなければ、通帳の写し違いを疑ってください。</span>
-                      </li>
-                    )}
-                  </ul>
-                )}
-                {a.gaps.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-amber-800">
-                    {a.gaps.map((g) => (
-                      <li key={g.from}>
-                        <AlertTriangle size={14} className="mr-1 inline" aria-hidden="true" />
-                        取引の無い間: {period(g)}（{num(g.days)}日）── 通帳の抜けかもしれません
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {a.emptyYears.length > 0 && (
-                  <p className="mt-1 text-amber-800">取引の無い年: {a.emptyYears.map(yearLabel).join('、')}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
+      <nav aria-label="案件全体の確認" className="flex flex-wrap items-center gap-3 text-sm print:hidden">
+        <span className="text-slate-600">案件全体を見る</span>
+        <Link to={`/cases/${caseId}?tab=flagged`} className="text-blue-800 underline">質問候補</Link>
+        <Link to={`/cases/${caseId}?tab=unclassified`} className="text-blue-800 underline">未分類</Link>
+        <Link to={`/cases/${caseId}?tab=transfers`} className="text-blue-800 underline">資金移動フロー</Link>
+      </nav>
+      {s.idFrom !== null && s.idTo !== null && (
+        <details className="border-t border-slate-200 pt-3 text-sm text-slate-600 print:hidden">
+          <summary className="cursor-pointer py-1">間違えて取り込んだ場合</summary>
+          <p className="my-2">データクレンジングで今回の取引（ID {s.idFrom}〜{s.idTo}）を指定します。削除前に対象を確認してください。</p>
+          <Link to={`/cases/${caseId}?tab=cleanup&start_id=${s.idFrom}&end_id=${s.idTo}`} className="inline-flex items-center gap-1 text-blue-800 underline">
+            <Undo2 size={14} aria-hidden="true" />範囲削除を開く
+          </Link>
+        </details>
       )}
-
-      <Section title="次にすること">
-        <div className="flex flex-wrap gap-2 print:hidden">
-          <Link to={`/cases/${caseId}?tab=flagged`} className="btn btn-secondary btn-sm">
-            <ClipboardList size={14} />
-            要確認（質問候補）を見る
-          </Link>
-          <Link to={`/cases/${caseId}?tab=unclassified`} className="btn btn-secondary btn-sm">
-            <CircleHelp size={14} />
-            未分類を片付ける
-          </Link>
-          {balanceErrors > 0 && (
-            <Link to={list({ id: s.accounts.flatMap((a) => a.balanceErrorIds) })} className="btn btn-secondary btn-sm">
-              <AlertTriangle size={14} />
-              残高の合わない行を見る
-            </Link>
-          )}
-          <Link to={`/cases/${caseId}/import`} className="btn btn-secondary btn-sm">
-            <FileUp size={14} />
-            続けて取り込む
-          </Link>
-          <Link to={`/cases/${caseId}`} className="btn btn-primary btn-sm">
-            編集・分析へ
-            <ArrowRight size={14} />
-          </Link>
-        </div>
-        {s.idFrom !== null && s.idTo !== null && (
-          <p className="mt-3 flex items-start gap-1.5 text-sm text-slate-600">
-            <Undo2 size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>
-              間違えて取り込んだときは、データクレンジングの「範囲削除」で ID {s.idFrom}〜{s.idTo} を消すと、今回の分だけを取り除けます（消す前の控えから戻せます）。
-              <Link to={`/cases/${caseId}?tab=cleanup&start_id=${s.idFrom}&end_id=${s.idTo}`} className="ml-1 text-blue-700 underline print:hidden">
-                範囲削除を開く
-              </Link>
-            </span>
-          </p>
-        )}
-      </Section>
     </div>
   );
 }
