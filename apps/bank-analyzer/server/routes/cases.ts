@@ -5,8 +5,18 @@ import { parseId } from '../json.js';
 import { parseDateValue } from '../input.js';
 import { createCase, deleteCase, getCase, listCases, parseAssignee, renameCase, setAssignee, setReferenceDate } from '../services/cases.js';
 import { CASE_NOT_FOUND, fail, ok, readBody, type CaseRouter } from './common.js';
+import { getQuestionTemplates, saveQuestionTemplates } from '../services/settings.js';
 
 export function caseRoutes(r: CaseRouter, db: PrismaClient) {
+  r.get('/:caseId/question-templates', async (c) => ok(c, {
+    questionTemplates: await getQuestionTemplates(db, c.get('caseId')),
+    baseTemplates: await getQuestionTemplates(db),
+  }));
+  r.put('/:caseId/question-templates', async (c) => {
+    const result = await saveQuestionTemplates(db, await readBody(c), c.get('caseId'));
+    if (!result.ok) return c.json({ success: false, error: '入力内容を確認してください', errors: result.errors }, 400);
+    return ok(c, { questionTemplates: result.templates, message: 'この案件の質問文の下書きを保存しました。' });
+  });
   // 一覧は配列のまま返す（画面の既存の読み口）
   r.get('/', async (c) => c.json(await listCases(db)));
 

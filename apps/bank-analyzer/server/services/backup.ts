@@ -19,7 +19,8 @@ import { isRecord, optionalText, parseAmountValue, parseDateValue, type Parsed }
 import { toDateString, toId } from '../json.js';
 import { validateCaseName } from './cases.js';
 import type { Tx } from './classificationHistory.js';
-import { parsePatterns, readAllSettings, replaceAllSettings } from './settings.js';
+import { caseQuestionTemplatesKey, parsePatterns, readAllSettings, replaceAllSettings } from './settings.js';
+import { QUESTION_TEMPLATE_FIELDS, QUESTION_TEMPLATE_MAX } from '../lib/questions.js';
 import { accountIdentity, UNKNOWN_ACCOUNT } from '../lib/accountIdentity.js';
 import { getOrCreateAccount } from './transactions.js';
 
@@ -41,7 +42,7 @@ export async function exportCaseJson(
 ) {
   const c = await db.case.findUnique({ where: { id: caseId } });
   if (!c) return null;
-  const [transactions, accounts, totals, settings] = await Promise.all([
+  const [transactions, accounts, totals, settings, questionTemplates] = await Promise.all([
     db.transaction.findMany({
       where: { caseId },
       include: { account: true },
@@ -53,6 +54,7 @@ export async function exportCaseJson(
     }),
     db.transaction.aggregate({ where: { caseId }, _sum: { amountIn: true, amountOut: true } }),
     readAllSettings(db),
+    db.appSetting.findUnique({ where: { key: caseQuestionTemplatesKey(caseId) } }),
   ]);
   if (transactions.length === 0 && !options.allowEmpty) return null;
 
@@ -66,6 +68,7 @@ export async function exportCaseJson(
         created_at: c.createdAt.toISOString(),
         reference_date: toDateString(c.referenceDate),
         custom_patterns: c.customPatterns,
+        question_templates: questionTemplates?.value ?? {},
         // Django 版には無い項目。読む側は無くても受ける
         assignee_staff_id: c.assigneeStaffId,
         assignee_name: c.assigneeName,
@@ -255,6 +258,7 @@ type Backup = {
   name: string;
   referenceDate: Date | null;
   customPatterns: Prisma.InputJsonObject | null;
+  questionTemplates: Prisma.InputJsonObject;
   assignee: { staffId: number; name: string } | null;
   accounts: AccountInventory[];
   transactions: ImportTx[];
@@ -312,10 +316,21 @@ export function parseBackup(data: unknown, options: { allowEmpty?: boolean } = {
     transactions.push(parsed.value);
   }
 
+  const questionTemplates: Record<string, string> = {};
+  if (c.question_templates !== undefined) {
+    if (!isRecord(c.question_templates)) return failed('案件の質問文が正しくありません');
+    for (const { key } of QUESTION_TEMPLATE_FIELDS) {
+      const value = c.question_templates[key];
+      if (value === undefined) continue;
+      if (typeof value !== 'string' || [...value].length > QUESTION_TEMPLATE_MAX) return failed('案件の質問文が正しくありません');
+      if (value.trim()) questionTemplates[key] = value.trim();
+    }
+  }
   return ok({
     name: optionalText(c.name) ?? DEFAULT_NAME,
     referenceDate: referenceDate.value,
     customPatterns,
+    questionTemplates,
     assignee,
     accounts,
     transactions,
@@ -445,6 +460,10 @@ async function importInto(tx: Tx, backup: Backup, restoreSettings: boolean) {
   if (restoreSettings && backup.settings !== undefined) {
     const error = await replaceAllSettings(tx, backup.settings);
     if (error) throw new BackupImportError(error);
+  }
+  if (Object.keys(backup.questionTemplates).length) {
+    const key = caseQuestionTemplatesKey(c.id);
+    await tx.appSetting.upsert({ where: { key }, create: { key, value: backup.questionTemplates }, update: { value: backup.questionTemplates } });
   }
   return { caseId: toId(c.id), name: c.name, count: rows.length };
 }

@@ -4,6 +4,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { UNCATEGORIZED } from '../lib/categories.js';
 import { toDateString, toId } from '../json.js';
 import type { Parsed } from '../input.js';
+import { caseQuestionTemplatesKey } from './settings.js';
 
 /** 担当者。staffId は社員台帳の ID、name は選んだ時点の写し */
 export type CaseAssignee = { staffId: number; name: string };
@@ -123,8 +124,11 @@ export async function renameCase(db: PrismaClient, caseId: bigint, rawName: unkn
 
 // 口座・取引・履歴・削除の控えは DB の ON DELETE CASCADE で一緒に消える
 export async function deleteCase(db: PrismaClient, caseId: bigint): Promise<boolean> {
-  const { count } = await db.case.deleteMany({ where: { id: caseId } });
-  return count > 0;
+  return db.$transaction(async tx => {
+    const { count } = await tx.case.deleteMany({ where: { id: caseId } });
+    if (count) await tx.appSetting.deleteMany({ where: { key: caseQuestionTemplatesKey(caseId) } });
+    return count > 0;
+  });
 }
 
 export async function setReferenceDate(db: PrismaClient, caseId: bigint, date: Date | null): Promise<boolean> {

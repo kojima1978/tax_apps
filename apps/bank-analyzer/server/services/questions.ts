@@ -32,8 +32,8 @@ import { getAppSettings, getQuestionTemplates } from './settings.js';
 // ---------------------------------------------------------------------------
 
 // 案件の全取引から、下書きを決めるのに要るもの（資金移動の組・基準日・定型文）をそろえる
-export async function draftContext(db: PrismaClient, all: readonly ExportRow[], referenceDate: string | null): Promise<DraftContext> {
-  const [settings, templates] = await Promise.all([getAppSettings(db), getQuestionTemplates(db)]);
+export async function draftContext(db: PrismaClient, all: readonly ExportRow[], referenceDate: string | null, caseId?: bigint): Promise<DraftContext> {
+  const [settings, templates] = await Promise.all([getAppSettings(db), getQuestionTemplates(db, caseId)]);
   const pairs = transferPairs(all, settings);
   const pairedIds = new Set(pairs.flatMap((p) => [p.source.id, p.destination.id]));
   const heirPairs = new Map<number, 'to_heir' | 'from_heir'>();
@@ -49,7 +49,7 @@ export async function draftContext(db: PrismaClient, all: readonly ExportRow[], 
 export async function applyMemoDrafts(db: PrismaClient, caseId: bigint, ids: readonly bigint[]): Promise<number> {
   const c = await db.case.findUniqueOrThrow({ where: { id: caseId }, select: { referenceDate: true } });
   const all = await loadRows(db, caseId);
-  const ctx = await draftContext(db, all, toDateString(c.referenceDate));
+  const ctx = await draftContext(db, all, toDateString(c.referenceDate), caseId);
   const wanted = new Set(ids.map(toId));
   const targets = all.filter((r) => wanted.has(r.id) && r.isFlagged && !hasQuestion(r.memo));
 

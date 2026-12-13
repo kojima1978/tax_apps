@@ -302,7 +302,7 @@ async function tabData(db: PrismaClient, caseId: bigint, q: DashboardQuery, txs:
 
     case 'flagged': {
       // メモが空の取引には質問文の下書きを添える（入れるのは画面で押したときだけ）
-      const ctx = await draftContext(db, txs, referenceDate);
+      const ctx = await draftContext(db, txs, referenceDate, caseId);
       return {
         flaggedTxs: byKeyword(ordered.filter((t) => t.isFlagged), q.filter.keyword).map((t) => ({
           ...row(t),

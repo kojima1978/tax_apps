@@ -154,16 +154,24 @@ export async function saveAnalysisParams(db: PrismaClient, input: AnalysisParams
 // 質問文の下書き（お客様への確認事項）
 // ---------------------------------------------------------------------------
 
-export async function getQuestionTemplates(db: Db): Promise<QuestionTemplates> {
-  const row = await db.appSetting.findUnique({ where: { key: KEY.questionTemplates } });
-  return parseQuestionTemplates(row?.value);
+export const caseQuestionTemplatesKey = (caseId: bigint) => `${KEY.questionTemplates}:case:${caseId}`;
+
+export async function getQuestionTemplates(db: Db, caseId?: bigint): Promise<QuestionTemplates> {
+  const key = caseId === undefined ? KEY.questionTemplates : caseQuestionTemplatesKey(caseId);
+  const row = await db.appSetting.findUnique({ where: { key } });
+  if (caseId === undefined) return parseQuestionTemplates(row?.value);
+  const base = await getQuestionTemplates(db);
+  const overrides = row?.value;
+  return parseQuestionTemplates({ ...base, ...(overrides && typeof overrides === 'object' && !Array.isArray(overrides) ? overrides : {}) });
 }
 
 export type QuestionTemplatesResult = { ok: true; templates: QuestionTemplates } | { ok: false; errors: Record<string, string> };
 
 // 保存するのは既定から変えた文だけ（分類パターンと同じ考え方: 既定のままの文は、
 // コード側の既定を直せばそのまま効く）。空にした欄は既定へ戻す。全部が既定なら行ごと消す
-export async function saveQuestionTemplates(db: PrismaClient, input: Record<string, unknown>): Promise<QuestionTemplatesResult> {
+export async function saveQuestionTemplates(db: PrismaClient, input: Record<string, unknown>, caseId?: bigint): Promise<QuestionTemplatesResult> {
+  const key = caseId === undefined ? KEY.questionTemplates : caseQuestionTemplatesKey(caseId);
+  const base = caseId === undefined ? DEFAULT_QUESTION_TEMPLATES : await getQuestionTemplates(db);
   const errors: Record<string, string> = {};
   const changed: Partial<QuestionTemplates> = {};
   for (const { key, label } of QUESTION_TEMPLATE_FIELDS) {
@@ -175,13 +183,13 @@ export async function saveQuestionTemplates(db: PrismaClient, input: Record<stri
     }
     const text = v.trim();
     if ([...text].length > QUESTION_TEMPLATE_MAX) errors[key] = `${label}の文は${QUESTION_TEMPLATE_MAX}文字以内で入力してください。`;
-    else if (text && text !== DEFAULT_QUESTION_TEMPLATES[key]) changed[key] = text;
+    else if (text && text !== base[key]) changed[key] = text;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
-  if (Object.keys(changed).length > 0) await writeRaw(db, KEY.questionTemplates, changed);
-  else await db.appSetting.deleteMany({ where: { key: KEY.questionTemplates } });
-  return { ok: true, templates: await getQuestionTemplates(db) };
+  if (Object.keys(changed).length > 0) await writeRaw(db, key, changed);
+  else await db.appSetting.deleteMany({ where: { key } });
+  return { ok: true, templates: await getQuestionTemplates(db, caseId) };
 }
 
 // ---------------------------------------------------------------------------
@@ -436,8 +444,11 @@ export function parsePatterns(value: unknown): Patterns | null {
   return valid ? toObject(normalizePatterns(p)) : null;
 }
 
-// 保存されている設定をそのまま（Django の user_settings.json と同じ形）
-export const readAllSettings = readRaw;
+// 共通設定だけ（案件固有の質問文は case.question_templates としてバックアップする）。
+export async function readAllSettings(db: Db): Promise<Record<string, unknown>> {
+  const raw = await readRaw(db);
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => !key.startsWith(`${KEY.questionTemplates}:case:`)));
+}
 
 // バックアップの設定で置き換える。Django はファイルごと書き換えていたので、バックアップに
 // 無いキーは消す（＝既定値に戻る）。分類パターンだけは形を確かめ、古いカテゴリー名を寄せて入れる。
@@ -451,7 +462,8 @@ export async function replaceAllSettings(tx: Tx, settings: unknown): Promise<str
     values[KEY.patterns] = patterns;
   }
   await lockGlobalPatterns(tx);
-  await tx.appSetting.deleteMany({ where: { key: { notIn: Object.keys(values) } } });
+  for (const key of Object.keys(values)) if (key.startsWith(`${KEY.questionTemplates}:case:`)) delete values[key];
+  await tx.appSetting.deleteMany({ where: { key: { notIn: Object.keys(values), not: { startsWith: `${KEY.questionTemplates}:case:` } } } });
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined && value !== null) await writeRaw(tx, key, value);
     else await tx.appSetting.deleteMany({ where: { key } });

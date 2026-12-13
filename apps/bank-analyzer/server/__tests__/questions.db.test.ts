@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BASE_PATH, createApp } from '../app.js';
 import { DEFAULT_QUESTION_TEMPLATES, QUESTION_SHEET_COLUMNS, QUESTION_SHEET_TITLE } from '../lib/questions.js';
 import type { QuestionSheet } from '../services/questions.js';
+import { exportCaseJson, importCaseJson, parseBackup } from '../services/backup.js';
 import { seedCase } from './helpers/fixtures.js';
 import { useTestDb } from './helpers/testDb.js';
 
@@ -133,6 +134,39 @@ describe('下書き', () => {
 });
 
 describe('文面の設定', () => {
+  it('案件のJSONバックアップで文面を新IDへ復元し、削除時には控えも消す', async () => {
+    const { caseId } = await seed();
+    await request(`/cases/${caseId}/question-templates`, 'PUT', { deposit: '案件の入金{金額}' });
+    const exported = await exportCaseJson(db(), caseId);
+    expect(exported).not.toBeNull();
+    const parsed = parseBackup(exported!.data);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const restored = await importCaseJson(db(), parsed.value, true);
+    expect(restored.caseId).not.toBe(Number(caseId));
+    const templates = await json<{ questionTemplates: { deposit: string } }>(await request(`/cases/${restored.caseId}/question-templates`));
+    expect(templates.questionTemplates.deposit).toBe('案件の入金{金額}');
+    expect((await json<{ questionTemplates: { deposit: string } }>(await request(`/cases/${caseId}/question-templates`))).questionTemplates.deposit).toBe('案件の入金{金額}');
+    await request(`/cases/${restored.caseId}`, 'DELETE');
+    expect(await db().appSetting.findUnique({ where: { key: `QUESTION_TEMPLATES:case:${restored.caseId}` } })).toBeNull();
+  });
+  it('案件別の文は他案件に影響せず、個別・一括の下書きに効き、空欄で共通へ戻る', async () => {
+    const { caseId, ids } = await seed();
+    const other = await seedCase(db(), 'ZZQ別案件', [{ date: '2025-01-01', amountIn: 1000, isFlagged: true }]);
+    await request('/settings/question-templates', 'PUT', { deposit: '共通{金額}' });
+    const path = `/cases/${caseId}/question-templates`;
+    expect((await request(path, 'PUT', { deposit: '案件専用{金額}' })).status).toBe(200);
+    const read = async (id: bigint) => json<{ flaggedTxs: { draft: string; description: string }[] }>(await request(`/cases/${id}/dashboard?tab=flagged`));
+    expect((await read(caseId)).flaggedTxs.find(t => t.description === 'ZZQ入金D')?.draft).toBe('案件専用70,000円');
+    expect((await read(other.caseId)).flaggedTxs[0]?.draft).toBe('共通1,000円');
+    await request(`/cases/${caseId}/memo-drafts`, 'POST', { ids: ids.map(String) });
+    expect((await memosOf(ids))[3]).toBe('案件専用70,000円');
+    expect((await memosOf(ids))[0]).toBe('架空の質問A');
+    expect((await request(path, 'PUT', { deposit: '' })).status).toBe(200);
+    expect((await json<{ questionTemplates: { deposit: string } }>(await request(path))).questionTemplates.deposit).toBe('共通{金額}');
+    expect((await request(path, 'PUT', { deposit: 'あ'.repeat(201) })).status).toBe(400);
+    expect((await request('/cases/999999999/question-templates')).status).toBe(404);
+  });
+
   it('変えた文だけ保存し、下書きに効く。空で送れば既定へ戻り、全部が既定なら行を残さない', async () => {
     const { caseId } = await seed();
     const changed = '{金額}のご入金の内容をお教えください。';

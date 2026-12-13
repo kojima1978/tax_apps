@@ -158,6 +158,11 @@ docker/scripts/manage.sh test bank-analyzer
   JSON バックアップの `settings` に一緒に入り、このキーの無い古いバックアップから設定ごと戻すと既定の文に戻る
 - 「お客様配布用文書」（`/letter`）は案件によらない1枚の案内（A4 縦）で、この書面とは別紙。書面の帯の
   「ご案内（別紙）」から開ける
+- 案件だけの文は、質問候補タブの「この案件の質問文の下書きを変更」で設定する。空欄で保存するか
+  「既定の文に戻す」を押すと全案件共通の文に戻る。すでに保存したメモは変更しない。
+  保存先は既存の `analyzer_appsetting` の `QUESTION_TEMPLATES:case:<案件ID>`（共通との差分だけ）。
+  JSON バックアップでは `case.question_templates` に含め、復元先の新しい案件IDに付け直す。
+  共通設定の復元で他案件の個別文は消さず、案件を削除するとその案件の個別文も削除する。
 - 決めごとは `server/lib/questions.ts`（どの行を出すか・口座の書き方・下書きの選び方）、
   書面と Excel は `server/services/questions.ts`、画面は `src/pages/QuestionLetterPage.tsx`
 

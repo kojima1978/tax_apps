@@ -26,6 +26,7 @@ import { QUESTION_SHEET_TITLE, hasQuestion } from '../../../server/lib/questions
 import { PatternAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
 import { RefDateBadge } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
+import { CaseQuestionTemplates } from './CaseQuestionTemplates';
 
 type Props = { dash: DashboardSummary & TabData['flagged']; reload: () => void };
 
@@ -194,6 +195,10 @@ export function FlaggedTab({ dash, reload }: Props) {
         </div>
       )}
 
+      <details className="card px-4">
+        <summary className="cursor-pointer py-3 text-sm font-medium text-blue-800">この案件の質問文の下書きを変更</summary>
+        <CaseQuestionTemplates key={caseId} caseId={caseId} onSaved={reload} />
+      </details>
 
       <TxEditDialog
         caseId={caseId}
@@ -215,7 +220,7 @@ export function FlaggedTab({ dash, reload }: Props) {
         <p>
           {keyword ? '表示中の取引のうち、' : ''}メモが空の{num(emptyRows.length)}件に、取引の内容に合わせた定型の質問文を入れます。
         </p>
-        <p className="mt-2 text-slate-600">すでに書いてあるメモは変えません。入れたあとは1件ずつ直せます。文面は「設定」で変えられます。</p>
+        <p className="mt-2 text-slate-600">すでに書いてあるメモは変えません。入れたあとは1件ずつ直せます。この案件の下書きは一覧の下で変更できます。</p>
       </ConfirmDialog>
     </section>
   );
