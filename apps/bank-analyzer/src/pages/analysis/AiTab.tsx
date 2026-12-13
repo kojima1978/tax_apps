@@ -19,7 +19,8 @@ import { ConfirmDialog } from '../../components/Dialog';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api } from '../../lib/api';
-import { num, warekiShort } from '../../lib/format';
+import { num } from '../../lib/format';
+import { TransactionDate } from './txParts';
 import { PatternManager, type PatternChange, type PatternSaveResult } from './PatternManager';
 import { PatternAddDialog, type PatternApplied, type PatternTarget } from './TxDialogs';
 import type { AiGroup, AiSuggestion } from '../../../server/lib/aggregate';
@@ -340,7 +341,7 @@ export function AiTab({ dash, reload }: Props) {
                 <table className="table-base max-xl:block max-xl:[&_tbody]:block max-xl:[&_tr]:grid max-xl:[&_tr]:grid-cols-2 max-xl:[&_tr]:border-b max-xl:[&_tr]:border-slate-200 max-xl:[&_tr]:p-2 max-xl:[&_td]:border-0">
                   <thead className="max-xl:sr-only">
                     <tr>
-                      {flat && <th className="w-24">日付</th>}
+                      {flat && <th className="w-32">日付</th>}
                       <th className="min-w-40">摘要</th>
                       {!flat && <th className="w-16 text-right">件数</th>}
                       <th className="w-28 text-right">{flat ? '出金' : '出金合計'}</th>
@@ -356,7 +357,9 @@ export function AiTab({ dash, reload }: Props) {
                           const row = txRow(s);
                           return (
                             <tr key={row.key}>
-                              <td className="col-span-2 whitespace-nowrap tabular-nums">{s.date ? warekiShort(s.date) : '－'}</td>
+                              <td className="col-span-2">
+                                <TransactionDate date={s.date} referenceDate={dash.case.referenceDate} />
+                              </td>
                               <td className="col-span-2 max-w-80 max-xl:max-w-none">
                                 <span className="block [overflow-wrap:anywhere]" title={s.description}>
                                   {s.description}
@@ -381,7 +384,8 @@ export function AiTab({ dash, reload }: Props) {
                                   <ul className="mt-1 space-y-0.5 text-slate-600">
                                     {g.txs.map((s) => (
                                       <li key={s.txId} className="tabular-nums">
-                                        {s.date ? warekiShort(s.date) : '日付なし'}・{s.amountOut > 0 ? `出金 ${num(s.amountOut)}円` : `入金 ${num(s.amountIn)}円`}
+                                        <TransactionDate date={s.date} referenceDate={dash.case.referenceDate} empty="日付なし" />
+                                        ・{s.amountOut > 0 ? `出金 ${num(s.amountOut)}円` : `入金 ${num(s.amountIn)}円`}
                                       </li>
                                     ))}
                                   </ul>

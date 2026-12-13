@@ -22,7 +22,8 @@ import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api, errorMessage } from '../../lib/api';
-import { num, warekiShort } from '../../lib/format';
+import { num } from '../../lib/format';
+import { TransactionDate } from './txParts';
 import type { TransferEndpoint } from '../../../server/lib/aggregate';
 import { TRANSFER_CATEGORY, UNCATEGORIZED } from '../../../server/lib/categories';
 import { TRANSFER_DIRECTIONS, TRANSFER_DIRECTION_LABEL, type TransferDirection } from '../../../server/lib/holder';
@@ -209,14 +210,14 @@ export function TransfersTab({ dash, reload }: Props) {
             <ul className="divide-y divide-slate-200 border-t border-slate-200">
               {pairs.map((p) => (
                 <li key={`${p.source.id}-${p.destination.id}`} className="grid items-center gap-2 p-3 text-sm md:grid-cols-[1fr_auto_1fr] md:gap-4 md:p-4">
-                  <Endpoint e={p.source} outgoing {...{ categories, saving, failed, saveCategory }} />
+                  <Endpoint e={p.source} outgoing referenceDate={dash.case.referenceDate} {...{ categories, saving, failed, saveCategory }} />
                   <div className="flex items-center justify-center gap-1 text-xs md:w-24 md:flex-col">
                     <ArrowRight size={18} className="rotate-90 text-blue-700 md:rotate-0" aria-hidden="true" />
                     {p.amountDiff > 0
                       ? <span className="text-center font-medium text-amber-800">差額 {num(p.amountDiff)}円</span>
                       : <span className="text-slate-600">同額</span>}
                   </div>
-                  <Endpoint e={p.destination} outgoing={false} {...{ categories, saving, failed, saveCategory }} />
+                  <Endpoint e={p.destination} outgoing={false} referenceDate={dash.case.referenceDate} {...{ categories, saving, failed, saveCategory }} />
                 </li>
               ))}
             </ul>
@@ -280,6 +281,7 @@ function DirectionChips({ params, setParams }: { params: URLSearchParams; setPar
 function Endpoint({
   e,
   outgoing,
+  referenceDate,
   categories,
   saving,
   failed,
@@ -287,6 +289,7 @@ function Endpoint({
 }: {
   e: TransferEndpoint;
   outgoing: boolean;
+  referenceDate: string | null;
   categories: string[];
   saving: Set<number>;
   failed: Set<number>;
@@ -297,7 +300,7 @@ function Endpoint({
     <div role="group" aria-label={label} className="min-w-0 space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={`rounded px-2 py-0.5 text-xs font-semibold ${outgoing ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'}`}>{label}</span>
-        <span className="text-sm text-slate-600">{warekiShort(e.date)}</span>
+        <span className="text-sm text-slate-600"><TransactionDate date={e.date} referenceDate={referenceDate} /></span>
         <strong className={`ml-auto text-base tabular-nums ${outgoing ? 'text-red-700' : 'text-emerald-700'}`}>{num(e.amount)}円</strong>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 font-medium [overflow-wrap:anywhere]">
