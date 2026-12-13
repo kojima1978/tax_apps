@@ -270,17 +270,20 @@ export function ImportWizardPage() {
   };
   const today = localIsoDate(new Date());
 
+  const needsBalanceConsent = noBalanceFiles.length > 0 && !allowNoBalance;
+  const returnFilter = summary.inputErrors + summary.openIssues > 0 ? 'review'
+    : !summary.rows && summary.excluded ? 'excluded'
+    : summary.duplicates && !summary.toImport ? 'duplicate' : 'all';
   const commitBlockers = [
     summary.inputErrors > 0 && `入力エラー ${num(summary.inputErrors)}行を修正するか、対象外にしてください。`,
     summary.openIssues > 0 &&
       `要確認の${num(summary.openIssues)}行は、修正するか「このままでよい」または「対象外」を選んでください。`,
     summary.rows === 0 && '取り込む行がありません。明細の「対象外」を確認してください。',
     summary.rows > 0 && !summary.toImport && 'すべての取引が重複のため除外されます。',
-    noBalanceFiles.length > 0 && !allowNoBalance && '残高なしで取り込む場合は、上の確認欄にチェックしてください。',
   ].filter((m): m is string => typeof m === 'string');
 
   const commit = async () => {
-    if (commitBlockers.length) return;
+    if (needsBalanceConsent || commitBlockers.length) return;
     setBusy(true);
     setCommitError(null);
     try {
@@ -568,32 +571,46 @@ export function ImportWizardPage() {
             </div>
           )}
 
-          <div ref={confirmArea} tabIndex={-1} className="card scroll-mt-24 space-y-2 p-4">
+          <div ref={confirmArea} tabIndex={-1} className="card scroll-mt-24 space-y-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">取込設定</h2>
-              <button type="button" className="text-sm text-blue-800 underline" onClick={() => {
+              <button type="button" className="btn btn-secondary btn-sm min-h-9" onClick={() => {
                 setLastChange(null);
-                if (summary.inputErrors + summary.openIssues > 0) setFilter('review');
+                setFilter(returnFilter);
                 filterBar.current?.focus({ preventScroll: true });
                 filterBar.current?.scrollIntoView({ block: 'start' });
-              }}>{summary.inputErrors + summary.openIssues > 0 ? '要確認の行を見る' : '明細に戻る'}</button>
+              }}>{returnFilter === 'review' ? '要確認の行を見る' : returnFilter === 'excluded' ? '対象外の行を見る'
+                : returnFilter === 'duplicate' ? '重複の行を見る' : '明細に戻る'}</button>
             </div>
-            {filter !== 'all' && <p className="text-sm text-blue-900">表示条件にかかわらず、全ファイルの取込対象行を取り込みます。</p>}
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={skipDuplicates} onChange={(e) => setSkipDuplicates(e.target.checked)} />
-              <span>
-                取込済みの取引と重複する行は取り込まない
-                <span className="block text-xs text-slate-500">重複かどうかは、取り込む時点の案件の取引でもう一度判定します。</span>
-              </span>
-            </label>
+            <div role="status" className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-950">
+              <strong className="text-lg">取込予定 {num(summary.toImport)}件</strong>
+              <p>全{num(summary.rows + summary.excluded)}行のうち、対象外 {num(summary.excluded)}行・重複除外 {num(skipDuplicates ? summary.duplicates : 0)}行</p>
+              {filter !== 'all' && <p>絞り込みで非表示の行も含みます。</p>}
+            </div>
+            <fieldset disabled={busy} className="min-w-0 space-y-2 text-sm">
+              <legend className="font-medium">取込済みの取引との重複{!checkFailed && `（${num(summary.duplicates)}行）`}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[true, false].map(skip => (
+                  <label key={String(skip)} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 ${skipDuplicates === skip ? 'border-blue-600 bg-blue-50 text-blue-950' : 'border-slate-300'}`}>
+                    <input type="radio" name="duplicates" checked={skipDuplicates === skip} onChange={() => setSkipDuplicates(skip)} />
+                    {skip ? '重複を除く（推奨）' : '重複も取り込む'}
+                  </label>
+                ))}
+              </div>
+              {checkFailed && <p className="text-amber-900">重複を確認できなかったため、予定件数に重複が含まれる可能性があります。</p>}
+              <p className={skipDuplicates ? 'text-slate-600' : 'font-medium text-amber-900'}>
+                {skipDuplicates ? '取込時にもう一度重複を確認します。' : '登録済みの取引も再登録されます。二重計上にご注意ください。'}
+              </p>
+            </fieldset>
             {noBalanceFiles.length > 0 && (
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={allowNoBalance} onChange={(e) => setAllowNoBalance(e.target.checked)} />
-                <span>
-                  残高の列が無いファイル（{noBalanceFiles.map((f) => f.filename).join('、')}）をこのまま取り込む
-                  <span className="block text-xs text-slate-500">残高の突き合わせができないため、金額の読み違いに気づけません。</span>
-                </span>
-              </label>
+              <div className={`rounded-lg px-3 pt-3 text-sm ${needsBalanceConsent ? 'bg-amber-50 text-amber-950' : 'bg-slate-50'}`}>
+                <p className="font-medium">残高の列がないため、金額を照合できません。</p>
+                <p className="text-xs [overflow-wrap:anywhere]">{noBalanceFiles.map(f => f.filename).join('、')}</p>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+                  <input type="checkbox" required disabled={busy} checked={allowNoBalance} onChange={e => setAllowNoBalance(e.target.checked)} />
+                  残高なしで取り込む（必須）
+                </label>
+              </div>
             )}
             {commitBlockers.length > 0 && (
               <div role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
@@ -609,17 +626,16 @@ export function ImportWizardPage() {
                 {commitError}
               </p>
             )}
-          </div>
-
-          <div className="flex justify-between gap-2">
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setStep(2)}>
-              <ArrowLeft size={16} />
-              戻る
-            </button>
-            <button type="button" className="btn btn-success" onClick={commit} disabled={busy || commitBlockers.length > 0}>
-              <Upload size={16} />
-              {busy ? '取り込み中…' : `${num(summary.toImport)}件を取り込む`}
-            </button>
+            <div className="flex flex-col-reverse justify-between gap-2 border-t border-slate-200 pt-3 sm:flex-row">
+              <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => setStep(2)}>
+                <ArrowLeft size={16} />
+                口座の確認に戻る
+              </button>
+              <button type="button" className="btn btn-success min-h-11" onClick={commit} disabled={busy || needsBalanceConsent || commitBlockers.length > 0}>
+                <Upload size={16} />
+                {busy ? '取り込み中…' : `${num(summary.toImport)}件を取り込む`}
+              </button>
+            </div>
           </div>
         </div>
       )}
