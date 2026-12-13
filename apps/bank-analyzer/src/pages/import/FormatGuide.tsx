@@ -4,9 +4,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCopy, Download, History, Save } from 'lucide-react';
-import { IMPORT_COLUMNS } from '../../../server/lib/import/columns';
+import { FileFormatGuide } from './FileFormatGuide';
 import { ERA_CHOICES, type EraChoice } from '../../../server/lib/import/eralessDates';
-import { aiInstruction, classificationInstruction, extractGeminiResponse, IMPORT_RULES, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
+import { aiInstruction, classificationInstruction, extractGeminiResponse, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
 import { exportFileName } from '../../../server/lib/exportFileName';
 import { reviewRules } from './ruleReview';
 import { Dialog } from '../../components/Dialog';
@@ -19,10 +19,10 @@ function downloadTemplate() {
   saveBlob(new Blob(['﻿', templateCsv()], { type: 'text/csv;charset=utf-8' }), exportFileName('取込のひな形', 'csv'));
 }
 
-type Props = { caseId: string; open: boolean; onToggle: (open: boolean) => void; variant: 'ai' | 'file'; stage: ImproveKind; onStage: (stage: ImproveKind) => void; onPaste: (csv: string) => void };
+type Props = { missing?: string[]; caseId: string; open: boolean; onToggle: (open: boolean) => void; variant: 'ai' | 'file'; stage: ImproveKind; onStage: (stage: ImproveKind) => void; onPaste: (csv: string) => void };
 type ImproveKind = 'ocr' | 'classification';
 
-export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, onPaste }: Props) {
+export function FormatGuide({ missing, caseId, open, onToggle, variant, stage, onStage, onPaste }: Props) {
   const [format, setFormat] = useState<ImportFormat | null>(null);
   const [loadError, setLoadError] = useState('');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -210,44 +210,11 @@ export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, o
         {status && !improveOpen && <p role="status" className={`rounded px-3 py-2 text-sm ${status.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>{status.text}</p>}
       </section>}
 
-      {variant === 'file' && <div className="flex flex-wrap items-start justify-between gap-2">
-      <button type="button" className="btn btn-secondary btn-sm" onClick={downloadTemplate}>
-        <Download size={16} aria-hidden="true" />CSVひな形をダウンロード
-      </button>
-      <details className="min-w-0 open:w-full" open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
-        <summary className="cursor-pointer py-2 text-sm font-medium text-blue-800 hover:underline">取込できるファイル形式・列を確認</summary>
-        <div className="space-y-3 border-t border-slate-200 px-4 py-3 text-sm">
-          <ul className="list-disc space-y-0.5 pl-5 text-slate-700">
-          {IMPORT_RULES.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-          </ul>
-          <div className="overflow-x-auto">
-          <table className="table-base text-sm">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="whitespace-nowrap">列の名前</th>
-                <th className="whitespace-nowrap">必須</th>
-                <th>書き方</th>
-              </tr>
-            </thead>
-            <tbody>
-              {IMPORT_COLUMNS.map((c) => (
-                <tr key={c.key}>
-                  <td className="whitespace-nowrap font-medium">
-                    {c.name}
-                    {c.aliases.length > 0 && <span className="block text-xs font-normal text-slate-500">（{c.aliases.join('・')} も可）</span>}
-                  </td>
-                  <td className={`whitespace-nowrap ${c.required ? 'font-semibold text-red-700' : 'text-slate-500'}`}>{c.required ? '必須' : '任意'}</td>
-                  <td>{c.format}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-          <p className="text-xs text-slate-500">元号の無い日付は、取込の手順3でまとめて指定できます。</p>
-        </div>
-      </details>
+      {variant === 'file' && <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={downloadTemplate}>
+          <Download size={16} aria-hidden="true" />CSVひな形をダウンロード
+        </button>
+        <FileFormatGuide open={open} onToggle={onToggle} missing={missing} />
       </div>}
 
       {variant === 'ai' && <Dialog open={improveOpen} onClose={closeImprovement}

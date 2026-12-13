@@ -211,7 +211,11 @@ export function ImportWizardPage() {
   const showGuide = () => {
     setMethod('file');
     setGuideOpen(true);
-    requestAnimationFrame(() => document.getElementById(FORMAT_GUIDE_ID)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    requestAnimationFrame(() => {
+      const guide = document.getElementById(FORMAT_GUIDE_ID);
+      guide?.focus({ preventScroll: true });
+      guide?.scrollIntoView({ block: 'start' });
+    });
   };
 
   const checked = useMemo(() => new Map(wizard.files.map((f) => [f.key, checkRows(f.rows, f.hasBalance, f.openingBalance)])), [wizard.files]);
@@ -396,6 +400,7 @@ export function ImportWizardPage() {
             <FormatGuide
               caseId={caseId!}
               open={guideOpen}
+              missing={parseError?.details ? missingColumnsOf(parseError.details)?.missing : undefined}
               onToggle={setGuideOpen}
               variant={method}
               stage={aiStage}
