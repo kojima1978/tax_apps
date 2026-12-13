@@ -19,7 +19,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Download, Plus, Upload, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Download, Plus, Printer, Search, Upload, Wallet } from 'lucide-react';
 import { DownloadButton } from '../components/DownloadButton';
 import { FileDrop } from '../components/FileDrop';
 import { Breadcrumb } from '../components/Layout';
@@ -59,23 +59,6 @@ type Inventory = {
 // PATCH の応答（サーバが数え直した値。画面はこれで上書きする）
 type Saved = Pick<Row, 'manualBalance' | 'passbookBalance' | 'autoBalance' | 'balanceMatch'>;
 
-// 左に貼り付ける列（年が増えると横に長くなるので、どの口座の行かが見えるようにする）。
-// left は手前の列の幅の合計なので、幅を変えたらここも変える
-const FIXED = [
-  { label: '', width: '4.5rem', left: '0rem' },
-  { label: 'No', width: '2.5rem', left: '4.5rem' },
-  { label: '銀行名', width: '7rem', left: '7rem' },
-  { label: '支店名', width: '5rem', left: '14rem' },
-  { label: '種類', width: '3rem', left: '19rem' },
-  { label: '口座番号', width: '6rem', left: '22rem' },
-] as const;
-
-// 印刷では貼り付けをやめる（position: sticky のままだと列が重なる）
-const fixed = (i: number, extra = '', head = false) => ({
-  className: `sticky ${head ? 'z-20 bg-slate-50' : 'z-10 bg-white'} print:static ${extra}`,
-  style: { left: FIXED[i]!.left, minWidth: FIXED[i]!.width, maxWidth: FIXED[i]!.width },
-});
-
 // @page は Tailwind で書けないのでここだけ CSS。余白 8mm なので印刷できる幅は 297 − 16 = 281mm
 const PAGE_CSS = '@media print { @page { size: A4 landscape; margin: 8mm; } }';
 const PRINTABLE_WIDTH_MM = 281;
@@ -84,7 +67,7 @@ const MATCH_CLASS: Record<BalanceMatch, string> = {
   '○': 'text-emerald-700',
   '×': 'font-bold text-red-700',
   証明のみ: 'text-amber-700',
-  残高証明なし: 'text-slate-400',
+  残高証明なし: 'text-slate-600',
 };
 
 export function PassbookInventoryPage() {
@@ -98,6 +81,18 @@ export function PassbookInventoryPage() {
   const tableBox = useRef<HTMLDivElement>(null);
   usePrintFit(tableBox, PRINTABLE_WIDTH_MM);
   const years = data?.years ?? [];
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState<'all' | 'years' | 'balances'>('all');
+  const showYears = years.length > 0 && view !== 'balances';
+  const showBalances = years.length === 0 || view !== 'years';
+  const [pending, setPending] = useState(0);
+  const [reordering, setReordering] = useState(false);
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const visible = rows.filter((row) => {
+    const text = [row.bankName, row.branchName, row.accountType, row.accountNumber].join(' ').toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
+  const mismatches = rows.filter((row) => row.balanceMatch === '×').length;
 
   // 合計はサーバと同じ数え方（自動の通帳残高も含める）。欄の文字から数え直さない
   const totals = useMemo(
@@ -109,34 +104,48 @@ export function PassbookInventoryPage() {
     [rows],
   );
 
-  const applyRow = (id: number, patch: Partial<Row>) =>
-    setData((d) => (d ? { ...d, rows: d.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) } : d));
+  const updateRow = (id: number, update: (row: Row) => Row) =>
+    setData((d) => (d ? { ...d, rows: d.rows.map((r) => (r.id === id ? update(r) : r)) } : d));
 
-  // 1つの欄を保存する。先に画面へ反映し、失敗したら元の行へ戻して通知を出す
-  const save = async (row: Row, body: Record<string, unknown>, optimistic: Partial<Row>) => {
-    applyRow(row.id, optimistic);
-    try {
-      const saved = await api.patch<Saved>(`/cases/${caseId}/passbook-inventory/accounts/${row.id}`, body);
-      applyRow(row.id, saved);
-    } catch (e) {
-      applyRow(row.id, row);
-      notice.error(errorMessage(e));
-    }
+  // 同じ口座への保存は入力順に処理し、エラー時は該当欄だけを戻す。
+  const queues = useRef(new Map<number, Promise<Row>>());
+  const save = (row: Row, body: Record<string, unknown>, change: (current: Row) => Row) => {
+    updateRow(row.id, change);
+    setPending((n) => n + 1);
+    const previous = queues.current.get(row.id) ?? Promise.resolve(row);
+    const task = previous.then(async (confirmed) => {
+      try {
+        const saved = await api.patch<Saved>(`/cases/${caseId}/passbook-inventory/accounts/${row.id}`, body);
+        return { ...change(confirmed), ...saved };
+      } catch (e) {
+        notice.error(errorMessage(e));
+        return confirmed;
+      }
+    });
+    queues.current.set(row.id, task);
+    void task.then((confirmed) => {
+      setPending((n) => n - 1);
+      // 後続の操作がある間は、入力中の値を古い応答で上書きしない。
+      if (queues.current.get(row.id) !== task) return;
+      queues.current.delete(row.id);
+      updateRow(row.id, () => confirmed);
+    });
   };
 
   // 並び替え。押したボタンは行と一緒に動くので、描画後に同じボタンへ焦点を戻す
   const moveRefs = useRef(new Map<string, HTMLButtonElement>());
   const [refocus, setRefocus] = useState<string | null>(null);
   useEffect(() => {
-    if (!refocus) return;
+    if (!refocus || reordering) return;
     const [id, dir] = refocus.split(':');
     const at = (d: string) => moveRefs.current.get(`${id}:${d}`);
     const same = at(dir!);
     (same && !same.disabled ? same : at(dir === 'up' ? 'down' : 'up'))?.focus();
     setRefocus(null);
-  }, [refocus]);
+  }, [refocus, reordering]);
 
   const move = async (index: number, dir: 'up' | 'down') => {
+    setReordering(true);
     const next = [...rows];
     const [picked] = next.splice(index, 1);
     next.splice(index + (dir === 'up' ? -1 : 1), 0, picked!);
@@ -145,13 +154,15 @@ export function PassbookInventoryPage() {
     try {
       await api.put(`/cases/${caseId}/passbook-inventory/order`, { order: next.map((r) => r.id) });
     } catch (e) {
-      setData((d) => (d ? { ...d, rows } : d));
+      setData((d) => (d ? { ...d, rows: [...d.rows].sort((a, b) => rows.findIndex((r) => r.id === a.id) - rows.findIndex((r) => r.id === b.id)) } : d));
       notice.error(errorMessage(e));
+    } finally {
+      setReordering(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-[120rem] space-y-4 px-4 py-6 print:space-y-2 print:p-0">
+    <div className="mx-auto max-w-[100rem] space-y-3 px-3 py-5 sm:px-4 print:space-y-2 print:p-0">
       <style>{PAGE_CSS}</style>
       <Breadcrumb
         items={[{ label: '案件一覧', to: '/' }, { label: data?.caseName ?? '案件', to: `/cases/${caseId}` }, { label: '通帳有無一覧' }]}
@@ -160,17 +171,22 @@ export function PassbookInventoryPage() {
         <h1 className="flex items-center gap-2 text-xl font-bold">
           <Wallet size={20} className="text-slate-500" aria-hidden="true" />
           通帳有無一覧表
-          {data && <small className="font-normal text-slate-500">{data.caseName}</small>}
+          {data && <small className="font-normal text-slate-600">{num(rows.length)}口座</small>}
         </h1>
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
           <Link to={`/cases/${caseId}`} className="btn btn-secondary btn-sm">
             <ArrowLeft size={14} aria-hidden="true" />
             分析に戻る
           </Link>
-          <DownloadButton path={`/cases/${caseId}/export/xlsx/passbook-inventory`} title="この一覧を Excel で書き出します">
-            <Download size={14} aria-hidden="true" />
-            Excel出力
-          </DownloadButton>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={!data || pending > 0 || reordering} onClick={() => window.print()}>
+            <Printer size={14} aria-hidden="true" />印刷
+          </button>
+          <fieldset disabled={!data || pending > 0 || reordering}>
+            <DownloadButton path={`/cases/${caseId}/export/xlsx/passbook-inventory`} title="この一覧を Excel で書き出します">
+              <Download size={14} aria-hidden="true" />
+              Excel出力
+            </DownloadButton>
+          </fieldset>
         </div>
       </div>
 
@@ -184,7 +200,7 @@ export function PassbookInventoryPage() {
           {!data.referenceDate && (
             <p className="flex flex-wrap items-center gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 print:hidden">
               <AlertTriangle size={16} aria-hidden="true" />
-              相続開始日が未設定です。通帳残高（自動）は最後の残高をそのまま拾います。
+              相続開始日が未設定のため、各口座の最新残高を使用します。
               <Link to={`/cases/${caseId}`} className="text-blue-700 underline">
                 案件の設定で入力
               </Link>
@@ -196,61 +212,67 @@ export function PassbookInventoryPage() {
             </p>
           )}
 
-          <AddAccountCard caseId={caseId} onDone={reload} />
-
-          <div className="card overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
+          <div className="space-y-3 print:hidden">
+            <AddAccountCard caseId={caseId} onDone={() => { setQuery(''); reload(); }} />
             {rows.length === 0 ? (
-              <p className="py-10 text-center text-sm text-slate-500">
-                口座がありません。取引を取り込むか、上の「残高証明書だけの口座」から追加してください。
-              </p>
+              <div className="card px-4 py-10 text-center">
+                <h2 className="font-semibold">口座がありません</h2>
+                <p className="my-3 text-sm text-slate-600">取引を取り込むか、残高証明書から口座を追加できます。</p>
+                <Link to={`/cases/${caseId}/import`} className="btn btn-primary btn-sm">取引を取り込む</Link>
+              </div>
             ) : (
-              <div ref={tableBox} className="relative overflow-x-auto print:overflow-visible">
-                <table className="table-base">
-                  <thead>
-                    <tr>
-                      {FIXED.map((f, i) => (
-                        <th key={f.label || 'move'} rowSpan={2} {...fixed(i, i === 0 ? 'print:hidden' : '', true)}>
-                          {f.label || <span className="sr-only">並び替え</span>}
-                        </th>
-                      ))}
-                      {years.length > 0 && (
-                        <th colSpan={years.length} className="bg-slate-50 text-center">
-                          通帳の有無
-                        </th>
-                      )}
-                      <th rowSpan={2} className="text-right">
-                        通帳残高
-                      </th>
-                      <th rowSpan={2} className="text-center">
-                        残高一致
-                      </th>
-                      <th rowSpan={2} className="text-right">
-                        残証残高
-                      </th>
-                      <th rowSpan={2} className="text-center">
-                        既経過
-                        <br />
-                        利息
-                      </th>
-                      <th rowSpan={2} className="min-w-48">
-                        備考
-                      </th>
-                    </tr>
-                    <tr>
-                      {years.map((y) => (
-                        <th key={y.year} className="text-center">
-                          {y.year}
-                          <br />
-                          <small className="font-normal">{y.wareki}</small>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row, i) => (
-                      <tr key={row.id}>
-                        <td {...fixed(0, 'print:hidden')}>
-                          <div className="flex gap-0.5">
+              <>
+                <div className="card space-y-3 p-3 text-sm">
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 tabular-nums">
+                    <span className="font-semibold">全口座の合計</span>
+                    <span>通帳残高 <strong>{num(totals.passbook)}円</strong></span>
+                    <span>残高証明書 <strong>{num(totals.certificate)}円</strong></span>
+                    {mismatches > 0 && <strong className="text-red-700">残高不一致 {num(mismatches)}口座</strong>}
+                    <span className="text-xs text-slate-600 sm:ml-auto" role="status">{pending || reordering ? '保存中…' : '変更は自動保存されます'}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="relative min-w-0 flex-1 basis-56">
+                      <Search size={16} aria-hidden="true" className="absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400" />
+                      <input type="search" className="input pl-8" value={query} onChange={(e) => setQuery(e.target.value)}
+                        aria-label="口座を検索" placeholder="銀行名・支店名・口座番号で検索" />
+                    </label>
+                    {years.length > 0 && (
+                      <div className="flex rounded-md border border-slate-300" role="group" aria-label="表示項目">
+                        {([['all', 'すべて'], ['years', '通帳のみ'], ['balances', '残高のみ']] as const).map(([key, label]) => (
+                          <button type="button" key={key} aria-pressed={view === key} onClick={() => setView(key)}
+                            className={`px-3 py-2 first:rounded-l-md last:rounded-r-md ${view === key ? 'bg-blue-700 text-white' : 'text-slate-700 hover:bg-slate-50'}`}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {query.trim() && (
+                      <>
+                        <span role="status">{num(visible.length)}口座を表示</span>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setQuery('')}>検索を解除</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {(query.trim() || view !== 'all') && <p className="text-xs text-slate-600">印刷・Excel出力には全口座の全項目が含まれます。</p>}
+                {showYears && (
+                  <p className="text-sm text-slate-600">
+                    年を押すと通帳の有無を切り替えられます。<span className="font-semibold text-emerald-800">○ あり</span> ／ − なし
+                  </p>
+                )}
+                {!visible.length && <p className="py-8 text-center text-sm text-slate-600">該当する口座はありません。</p>}
+                {visible.map((row) => {
+                  const i = rows.indexOf(row);
+                  const name = [row.bankName, row.branchName, row.accountType, row.accountNumber].filter(Boolean).join(' ');
+                  const available = row.years.filter((y) => y.has).length;
+                  return (
+                    <section key={row.id} className="card" aria-label={name}>
+                      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+                        <span className="text-xs text-slate-500">{i + 1}</span>
+                        <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</h2>
+                        {row.years.length > 0 && <span className="text-xs text-slate-600">通帳あり {available} / {row.years.length}年</span>}
+                        {!query.trim() && rows.length > 1 && (
+                          <div className="ml-auto flex gap-1">
                             {(['up', 'down'] as const).map((dir) => (
                               <button
                                 key={dir}
@@ -260,93 +282,98 @@ export function PassbookInventoryPage() {
                                   else moveRefs.current.delete(`${row.id}:${dir}`);
                                 }}
                                 className="btn btn-secondary btn-sm px-1"
-                                disabled={dir === 'up' ? i === 0 : i === rows.length - 1}
+                                disabled={reordering || (dir === 'up' ? i === 0 : i === rows.length - 1)}
                                 onClick={() => void move(i, dir)}
                                 title={dir === 'up' ? '1つ上へ' : '1つ下へ'}
                                 aria-label={`${row.bankName}${row.accountNumber} を1つ${dir === 'up' ? '上' : '下'}へ`}
                               >
-                                {dir === 'up' ? <ArrowUp size={12} aria-hidden="true" /> : <ArrowDown size={12} aria-hidden="true" />}
+                                {dir === 'up' ? <ArrowUp size={15} aria-hidden="true" /> : <ArrowDown size={15} aria-hidden="true" />}
                               </button>
                             ))}
                           </div>
-                        </td>
-                        <td {...fixed(1, 'text-right tabular-nums text-slate-500')}>{i + 1}</td>
-                        <td {...fixed(2, 'truncate')} title={row.bankName}>
-                          {row.bankName || '-'}
-                        </td>
-                        <td {...fixed(3, 'truncate')} title={row.branchName}>
-                          {row.branchName || '-'}
-                        </td>
-                        <td {...fixed(4, 'truncate')} title={row.accountType}>
-                          {row.accountType || '-'}
-                        </td>
-                        <td {...fixed(5, 'truncate')} title={row.accountNumber}>
-                          {row.accountNumber}
-                        </td>
-                        {row.years.map((y) => (
-                          <td key={y.year} className="p-0 text-center">
-                            <YearToggle
-                              has={y.has}
-                              label={`${row.bankName}${row.accountNumber} の ${y.year}年の通帳`}
-                              onToggle={() => void save(row, { field: 'passbookYear', year: y.year, value: !y.has }, {
-                                years: row.years.map((o) => (o.year === y.year ? { ...o, has: !y.has } : o)),
-                              })}
-                            />
-                          </td>
-                        ))}
-                        <td className="text-right">
-                          <AmountCell
-                            value={row.manualBalance}
-                            auto={row.autoBalance}
-                            label={`${row.bankName}${row.accountNumber} の通帳残高`}
-                            onSave={(v) => void save(row, { field: 'passbookBalance', value: v }, { manualBalance: v })}
-                          />
-                        </td>
-                        <td className={`text-center whitespace-nowrap ${MATCH_CLASS[row.balanceMatch]}`}>{row.balanceMatch}</td>
-                        <td className="text-right">
-                          <AmountCell
-                            value={row.certificateBalance}
-                            label={`${row.bankName}${row.accountNumber} の残証残高`}
-                            onSave={(v) => void save(row, { field: 'certificateBalance', value: v }, { certificateBalance: v })}
-                          />
-                        </td>
-                        <td className="text-center">
-                          <input
-                            type="checkbox"
-                            checked={row.hasAccruedInterest}
-                            onChange={(e) => void save(row, { field: 'hasAccruedInterest', value: e.target.checked }, { hasAccruedInterest: e.target.checked })}
-                            aria-label={`${row.bankName}${row.accountNumber} の既経過利息`}
-                          />
-                        </td>
-                        <td>
-                          <RemarksCell
-                            value={row.inventoryRemarks}
-                            label={`${row.bankName}${row.accountNumber} の備考`}
-                            onSave={(v) => void save(row, { field: 'inventoryRemarks', value: v }, { inventoryRemarks: v })}
-                          />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-50 font-bold">
-                      <td {...fixed(0, 'print:hidden')} />
-                      <td colSpan={FIXED.length - 1 + years.length} className="text-right">
-                        計（{num(rows.length)}口座）
-                      </td>
-                      <td className="text-right tabular-nums">{num(totals.passbook)}</td>
-                      <td />
-                      <td className="text-right tabular-nums">{num(totals.certificate)}</td>
-                      <td colSpan={2} />
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+                        )}
+                      </div>
+                      <div className={`grid gap-4 p-3 ${showYears && showBalances ? 'xl:grid-cols-[minmax(0,1fr)_28rem]' : ''}`}>
+                        {showYears && (
+                          <div className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] content-start gap-1.5">
+                            {row.years.map((y, index) => (
+                              <button type="button" key={y.year} aria-pressed={y.has} aria-label={`${name} の ${y.year}年の通帳`}
+                                className={`rounded-md border px-1 py-1.5 text-sm tabular-nums hover:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 ${y.has ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-900' : 'border-slate-200 bg-white text-slate-600'}`}
+                                onClick={() => save(row, { field: 'passbookYear', year: y.year, value: !y.has }, (r) => ({
+                                  ...r, years: r.years.map((o) => o.year === y.year ? { ...o, has: !y.has } : o),
+                                }))}>
+                                {y.year}
+                                <span className="block text-xs font-normal">{years[index]?.wareki} {y.has ? '○' : '−'}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <div className={`min-w-0 text-sm ${!showBalances ? 'hidden' : showYears ? 'space-y-2' : 'grid items-center gap-2 xl:grid-cols-[2fr_1.25fr_1fr]'}`}>
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="min-w-0">通帳残高（円）
+                              <AmountCell value={row.manualBalance} auto={row.autoBalance} label={`${name} の通帳残高`}
+                                onSave={(v) => save(row, { field: 'passbookBalance', value: v }, (r) => ({ ...r, manualBalance: v }))} />
+                            </label>
+                            <label className="min-w-0">残高証明書（円）
+                              <AmountCell value={row.certificateBalance} label={`${name} の残証残高`}
+                                onSave={(v) => save(row, { field: 'certificateBalance', value: v }, (r) => ({ ...r, certificateBalance: v }))} />
+                            </label>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className={MATCH_CLASS[row.balanceMatch]}>
+                              {row.balanceMatch === '○' ? '残高一致' : row.balanceMatch === '×'
+                                ? `残高差 ${num(Math.abs(row.passbookBalance! - row.certificateBalance!))}円` : row.balanceMatch}
+                            </span>
+                            <label className="flex items-center gap-1.5">
+                              <input type="checkbox" checked={row.hasAccruedInterest} aria-label={`${name} の既経過利息`}
+                                onChange={() => save(row, { field: 'hasAccruedInterest', value: !row.hasAccruedInterest },
+                                  (r) => ({ ...r, hasAccruedInterest: !row.hasAccruedInterest }))} />
+                              既経過利息あり
+                            </label>
+                          </div>
+                          <RemarksCell value={row.inventoryRemarks} label={`${name} の備考`}
+                            onSave={(v) => save(row, { field: 'inventoryRemarks', value: v }, (r) => ({ ...r, inventoryRemarks: v }))} />
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })}
+              </>
             )}
           </div>
-          <p className="text-xs text-slate-500 print:hidden">
-            ○ を押すとその年の通帳の有無が変わります。金額・備考は欄から離れたときに保存します。
-          </p>
+          {/* 印刷直前に用紙幅を計測できるよう、画面では高さ0の領域に置く。 */}
+          <div className="invisible h-0 overflow-hidden print:visible print:h-auto print:overflow-visible" aria-hidden="true">
+            <div ref={tableBox}>
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    {['No', '銀行名', '支店名', '種類', '口座番号'].map((title) => <th key={title}>{title}</th>)}
+                    {years.map((y) => <th key={y.year} className="text-center">{y.year}<br />{y.wareki}</th>)}
+                    {['通帳残高', '残高一致', '残証残高', '既経過利息', '備考'].map((title) => <th key={title}>{title}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={r.id} className="break-inside-avoid">
+                      <td>{i + 1}</td><td>{r.bankName}</td><td>{r.branchName}</td><td>{r.accountType}</td><td>{r.accountNumber}</td>
+                      {r.years.map((y) => <td key={y.year} className="text-center">{y.has ? '○' : ''}</td>)}
+                      <td className="text-right">{r.passbookBalance === null ? '' : num(r.passbookBalance)}</td>
+                      <td className="text-center">{r.balanceMatch}</td>
+                      <td className="text-right">{r.certificateBalance === null ? '' : num(r.certificateBalance)}</td>
+                      <td className="text-center">{r.hasAccruedInterest ? '有' : ''}</td>
+                      <td className="max-w-60 [overflow-wrap:anywhere]">{r.inventoryRemarks}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="text-right font-bold">
+                    <td colSpan={5 + years.length}>計（{num(rows.length)}口座）</td>
+                    <td>{num(totals.passbook)}</td><td /><td>{num(totals.certificate)}</td><td colSpan={2} />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         </>
       )}
     </div>
@@ -356,22 +383,6 @@ export function PassbookInventoryPage() {
 // ---------------------------------------------------------------------------
 // 欄ごとの小物
 // ---------------------------------------------------------------------------
-
-// 通帳の有無。押すと切り替わる（キーボードでも押せるボタン）
-function YearToggle({ has, label, onToggle }: { has: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      className={`h-7 w-full text-sm ${has ? 'font-bold text-emerald-700' : 'text-slate-300'} hover:bg-slate-100`}
-      aria-pressed={has}
-      aria-label={label}
-      onClick={onToggle}
-      title={has ? '通帳あり（押すと無しへ）' : '通帳なし（押すと有りへ）'}
-    >
-      {has ? '○' : '−'}
-    </button>
-  );
-}
 
 // 金額の欄。欄から離れたときに保存する。
 // value は「手で入れた値」だけ。auto があれば薄く出す（欄が空でも 0 円ではない）
@@ -406,7 +417,7 @@ function AmountCell({ value, auto, label, onSave }: { value: number | null; auto
       <input
         type="text"
         inputMode="numeric"
-        className={`input py-1 text-right tabular-nums ${invalid ? 'border-red-400' : ''}`}
+        className={`input py-1 text-right tabular-nums placeholder:text-slate-600 ${invalid ? 'border-red-400' : ''}`}
         value={draft}
         placeholder={auto !== null && auto !== undefined ? num(auto) : ''}
         aria-label={label}
@@ -418,7 +429,7 @@ function AmountCell({ value, auto, label, onSave }: { value: number | null; auto
         }}
         onBlur={commit}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
           if (e.key === 'Escape') {
             setInvalid(false);
             setDraft(text);
@@ -430,7 +441,7 @@ function AmountCell({ value, auto, label, onSave }: { value: number | null; auto
           数字で入力してください
         </span>
       )}
-      {value === null && auto !== null && auto !== undefined && <span className="block text-right text-xs text-slate-400">自動</span>}
+      {value === null && auto !== null && auto !== undefined && <span className="block text-right text-xs text-slate-600">自動</span>}
     </>
   );
 }
@@ -451,6 +462,7 @@ function RemarksCell({ value, label, onSave }: { value: string; label: string; o
     <input
       type="text"
       className="input py-1"
+      placeholder="備考"
       value={draft}
       aria-label={label}
       onChange={(e) => setDraft(e.target.value)}
@@ -536,10 +548,9 @@ function AddAccountCard({ caseId, onDone }: { caseId: string; onDone: () => void
 
   return (
     <div className="card p-4 print:hidden">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">残高証明書だけの口座</h2>
-        <small className="text-slate-500">取引履歴が無い口座を、残高証明書から足します</small>
-        <div className="ml-auto flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">残高証明書だけの口座</h2>
+        <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary btn-sm" aria-expanded={open === 'add'} onClick={() => setOpen(open === 'add' ? null : 'add')}>
             <Plus size={14} aria-hidden="true" />
             1件追加
@@ -557,7 +568,7 @@ function AddAccountCard({ caseId, onDone }: { caseId: string; onDone: () => void
       </div>
 
       {open === 'add' && (
-        <form className="mt-3 border-t border-slate-200 pt-3" onSubmit={addAccount} noValidate>
+        <form className="mt-3 border-t border-slate-200 pt-3" onSubmit={addAccount}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ADD_FIELDS.map((f) => (
               <div key={f.key}>
@@ -567,6 +578,7 @@ function AddAccountCard({ caseId, onDone }: { caseId: string; onDone: () => void
                 </label>
                 <input
                   id={`add-${f.key}`}
+                  required={f.required}
                   className="input"
                   value={form[f.key]}
                   placeholder={f.placeholder}
@@ -591,7 +603,7 @@ function AddAccountCard({ caseId, onDone }: { caseId: string; onDone: () => void
               既経過利息あり
             </label>
           </div>
-          <div className="mt-3 flex items-center justify-end gap-2">
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
             <span className="mr-auto text-xs text-slate-500">同じ口座番号の口座があれば、その口座を直します。</span>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(null)}>
               閉じる

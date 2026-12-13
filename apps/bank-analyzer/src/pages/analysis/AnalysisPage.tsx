@@ -7,7 +7,7 @@
 // - 書き出せないとき（取引が無い・分類済みが無いなど）は JSON が画面いっぱいに出ていた。通知に出す
 
 import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -368,6 +368,7 @@ function HistoryStrip({ caseId, change, onUndone }: { caseId: number; change: No
 // ---------------------------------------------------------------------------
 
 function GlobalCaseMenu() {
+  const { pathname, search } = useLocation();
   const item = 'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
   return (
     <nav className="card p-2 print:hidden" aria-label="共通メニュー">
@@ -376,7 +377,7 @@ function GlobalCaseMenu() {
       </div>
       <details>
       <summary className="cursor-pointer px-2 py-2 text-sm font-medium text-slate-700">使い方・設定など</summary>
-      <Link to="/help" className={`${item} font-medium text-blue-800`}><BookOpen size={16} aria-hidden="true" />使い方</Link>
+      <Link to="/help" state={{ fromCase: pathname + search }} className={`${item} font-medium text-blue-800`}><BookOpen size={16} aria-hidden="true" />使い方</Link>
       <div className="mt-1 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1 lg:grid-cols-1">
         <a href="/" className={item}><Home size={16} aria-hidden="true" />ポータル</a>
         <Link to="/settings" className={item}><Settings size={16} aria-hidden="true" />設定</Link>

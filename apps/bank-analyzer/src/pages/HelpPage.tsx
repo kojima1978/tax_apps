@@ -1,85 +1,237 @@
-import { useEffect, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, DatabaseBackup, FileSpreadsheet, FileUp, ListChecks, MessageSquareText, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ChevronDown, FileUp, ListChecks, Printer, Search } from 'lucide-react';
 import { Breadcrumb } from '../components/Layout';
 
-const topics = [
-  { id: 'start', label: '案件を作る' },
-  { id: 'import', label: '通帳を取り込む' },
-  { id: 'review', label: '取引を整理する' },
-  { id: 'analysis', label: '分析する' },
-  { id: 'questions', label: '質問をまとめる' },
-  { id: 'export', label: '資料を出力する' },
-] as const;
+type Topic = {
+  id: string;
+  title: string;
+  steps: string[];
+  note?: string;
+  link?: { label: string; to: string; inCase?: boolean };
+};
+
+const groups: { title: string; icon: typeof FileUp; topics: Topic[] }[] = [
+  {
+    title: '案件作成・取込',
+    icon: FileUp,
+    topics: [
+      {
+        id: 'start', title: '新しい案件を作る',
+        steps: [
+          '案件一覧で「新規案件作成」を押し、案件名と担当者を確認して「作成する」を押します。',
+          '通帳の形式に合わせて「CSV・Excelから」「通帳PDFから」「画面で入力」のいずれかを選びます。',
+          '取込後は「概要」で基準日（相続開始日）を設定し、分析対象期間を確認します。',
+        ],
+        link: { label: '新規案件を作る', to: '/?new=1' },
+      },
+      {
+        id: 'import', title: 'CSV・Excelを取り込む',
+        steps: [
+          '新しい案件では「ファイルを取り込む」、追加するときは「取込・出力・バックアップ」から「CSV追加取込」を選びます。',
+          '「CSV・Excel」でファイルを選び、「口座の確認へ」を押します。既存口座を選ぶか、口座番号を入力します。',
+          '「取込内容の確認へ」で日付、金額、残高、重複を確認します。不要な行は「対象外」にチェックし、予定件数を確認して取り込みます。',
+        ],
+        note: '列の名前が分からないときは「取込できるファイル形式・列を確認」からCSVのひな形をダウンロードできます。',
+        link: { label: '取込画面を開く', to: '/import', inCase: true },
+      },
+      {
+        id: 'pdf', title: '通帳PDFをAIで読み取る',
+        steps: [
+          '取込画面で「PDFをAIで処理」を選びます。外部AIに送信できる資料か確認し、文字認識の依頼文とPDFを渡します。',
+          '返されたCSVを元の通帳と照合し、日付・摘要・金額・残高の誤りを修正します。修正した表と分類の依頼文をAIに渡します。',
+          '分類済みCSVを貼り付けて「分類済みデータを取り込む」を押し、「口座の確認へ」から取込内容を確認します。',
+        ],
+        note: '「30－03－21」が平成30年なら元号で「平成」を選びます。元号が不明な場合や混在する場合は、取込時に確認します。',
+        link: { label: 'PDFの処理手順を開く', to: '/import#import-format-guide', inCase: true },
+      },
+      {
+        id: 'direct', title: '取引を直接入力する',
+        steps: [
+          '登録先の口座を選び、日付、摘要、出金または入金を入力します。残高も入力すると計算上の残高と比較できます。',
+          'Enterで次の欄、Shift＋Enterで前の欄に移動します。同じ日付の取引は、行の「︙」から「下に1行追加」を選びます。',
+          '「重複を確認」で登録済みの取引を確認し、件数を確かめて登録します。空行と日付だけの行は登録されません。',
+        ],
+        link: { label: '直接入力を開く', to: '/direct', inCase: true },
+      },
+    ],
+  },
+  {
+    title: '取引の整理・分析',
+    icon: ListChecks,
+    topics: [
+      {
+        id: 'search', title: '日付・金額・摘要で取引を探す',
+        steps: [
+          '「取引一覧・検索」に摘要の一部を入力します。「詳細条件」で期間、金額、口座、分類も指定できます。',
+          '同じ日の取引や同額の取引を探すときは、行末の「…」で「この日の取引だけ表示」または「この金額の取引だけ表示」を選びます。',
+          '絞り込みをやめるときは「すべて解除」を押します。',
+        ],
+        link: { label: '取引一覧・検索を開く', to: '?tab=all', inCase: true },
+      },
+      {
+        id: 'review', title: '未分類の取引を整理する・分類を元に戻す',
+        steps: [
+          '「未分類」で「1件ずつ」または「摘要ごと」を選び、対象と件数を確認して分類します。',
+          '複数の取引をまとめて変更する場合は「1件ずつ」で対象にチェックを入れ、変更後の分類を選びます。',
+          '分類を間違えた場合は、画面上部の「元に戻す」で直前の分類変更を取り消せます。',
+        ],
+        link: { label: '未分類を開く', to: '?tab=unclassified', inCase: true },
+      },
+      {
+        id: 'suggestions', title: '分類候補を適用する・キーワードを登録する',
+        steps: [
+          '「分類候補」で摘要と候補を見比べ、表示された取引だけを分類する場合は「○件を分類」を押します。',
+          '「分類＋登録」はキーワードを登録し、一致するほかの未分類取引も分類します。「見送る」は候補を一時的に隠します。',
+        ],
+        note: '一括適用は表示条件に関係なく、付箋のない未分類取引から信頼度で選びます。見送った候補も対象になるため、適用件数を確認してください。',
+        link: { label: '分類候補を開く', to: '?tab=ai', inCase: true },
+      },
+      {
+        id: 'cleanup', title: '重複の確認・一括置換・範囲削除をする',
+        steps: [
+          '「データクレンジング」の「重複の確認」で通帳と照合し、「残す」と「削除対象」を確認します。同じ日・金額の別取引に注意してください。',
+          '表記をまとめて直す場合は「一括置換」で変更前後の値と対象件数を確認します。',
+          '取引IDを指定して削除する場合は「範囲削除・復元」で開始IDと終了IDを入力し、対象を確認します。',
+        ],
+        note: '復元できるのは直前の範囲削除1回分です。重複削除と一括置換は元に戻せません。',
+        link: { label: 'データクレンジングを開く', to: '?tab=cleanup', inCase: true },
+      },
+      {
+        id: 'analysis', title: '月ごとの入出金や口座間の資金移動を確認する',
+        steps: [
+          '「概要」の月別グラフで気になる棒を押すと、その期間の取引一覧に移動します。',
+          '「資金移動フロー」では出金元と入金先の日付、金額、差額を確認します。摘要や分類で絞り込み、元の通帳と照合してください。',
+          '照合する日数と金額差は「設定」の「分析条件」で変更できます。全案件に適用されます。',
+        ],
+        link: { label: '資金移動フローを開く', to: '?tab=transfers', inCase: true },
+      },
+    ],
+  },
+  {
+    title: '質問・資料出力・設定',
+    icon: Printer,
+    topics: [
+      {
+        id: 'questions', title: '付箋を付けてお客様への質問をまとめる',
+        steps: [
+          '「取引一覧・検索」で質問したい取引に付箋を付けます。取引はそのまま一覧に残ります。',
+          '「質問候補」で「未記入へ」を押し、質問文を入力します。「下書きを使う」で定型文を編集できます。',
+          '「お客様への確認事項」で書面を開き、印刷またはExcel出力します。質問文が未記入の取引は書面に載りません。',
+        ],
+        link: { label: '質問候補を開く', to: '?tab=flagged', inCase: true },
+      },
+      {
+        id: 'passbooks', title: '通帳の有無と残高証明書を照合する',
+        steps: [
+          '「取込・出力・バックアップ」から「通帳有無一覧表」を開き、銀行名や口座番号で検索します。',
+          '「通帳のみ」で年を押すと、○（あり）と −（なし）が切り替わります。「残高のみ」で通帳残高と残高証明書の金額を比較できます。',
+          '金額や備考は入力欄を離れると保存されます。印刷とExcel出力は検索中も全口座が対象です。',
+        ],
+        link: { label: '通帳有無一覧表を開く', to: '/passbooks', inCase: true },
+      },
+      {
+        id: 'export', title: 'Excel出力・バックアップ・復元をする',
+        steps: [
+          '案件の「取込・出力・バックアップ」で「分類別Excel出力」を押すと、分類ごとのシートを含む資料を作成できます。',
+          '案件単位で保管するには同じメニューで「JSONバックアップ」を選びます。',
+          '全案件を保管する場合は案件一覧の下にある「全案件をJSON書き出し」、保存したデータを読み込む場合は「JSONから復元」を選びます。',
+        ],
+        link: { label: '案件一覧を開く', to: '/' },
+      },
+      {
+        id: 'settings', title: '分析条件・分類パターン・質問文を変更する',
+        steps: [
+          '「設定」で変更する項目を選びます。「分類パターン」では分類名やキーワードで検索できます。',
+          '変更は項目ごとに保存します。「未保存」の表示が残っていないか確認してから画面を離れます。',
+        ],
+        note: '設定画面の変更は全案件に適用されます。案件だけのキーワードは、その案件の「分類候補」で登録できます。',
+        link: { label: '設定を開く', to: '/settings' },
+      },
+    ],
+  },
+];
+
+const normalize = (text: string) => text.normalize('NFKC').toLowerCase();
 
 export function HelpPage() {
-  useEffect(() => window.scrollTo(0, 0), []);
-  return <div className="mx-auto max-w-5xl px-4 py-6 text-slate-800 sm:px-6 sm:py-8">
-    <Breadcrumb items={[{ label: '案件一覧', to: '/' }, { label: '使い方' }]} />
-    <div className="flex items-start gap-3">
-      <span className="rounded-lg bg-blue-100 p-2 text-blue-800" aria-hidden="true"><BookOpen size={24} /></span>
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">使い方</h1>
-        <p className="mt-1 text-sm leading-relaxed text-slate-600">通帳データの取込から、未分類の整理・お客様への質問・分類別Excelの出力までの流れです。</p>
+  const { state, hash } = useLocation();
+  const from = typeof state?.fromCase === 'string' ? state.fromCase : '';
+  const casePath = from.match(/^\/cases\/\d+(?=\?|$)/)?.[0];
+  const [query, setQuery] = useState('');
+  const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const results = groups.map((group) => ({
+    ...group,
+    topics: group.topics.filter((topic) => {
+      const text = normalize([group.title, topic.title, ...topic.steps, topic.note].join(' '));
+      return terms.every((term) => text.includes(term));
+    }),
+  }));
+  const count = results.reduce((n, group) => n + group.topics.length, 0);
+
+  useEffect(() => {
+    const target = document.getElementById(hash.slice(1));
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true;
+      target.scrollIntoView({ block: 'start' });
+    } else window.scrollTo(0, 0);
+  }, [hash]);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5 px-4 py-5 text-slate-800">
+      <Breadcrumb items={[{ label: '案件一覧', to: '/' }, { label: '使い方' }]} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">使い方</h1>
+        {casePath ? (
+          <Link to={from} className="btn btn-secondary btn-sm"><ArrowLeft size={16} />案件に戻る</Link>
+        ) : (
+          <Link to="/?new=1" className="btn btn-primary btn-sm">新規案件を作る<ArrowRight size={16} /></Link>
+        )}
       </div>
-    </div>
-
-    <nav className="card mt-6 p-4" aria-label="使い方の項目">
-      <h2 className="text-sm font-semibold text-slate-900">知りたい操作へ</h2>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {topics.map((topic, i) => <a key={topic.id} href={`#${topic.id}`} className="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-sm text-blue-800 hover:border-blue-300 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-          <span className="font-semibold text-slate-500">{i + 1}.</span>{topic.label}<ArrowRight size={14} className="ml-auto" aria-hidden="true" />
-        </a>)}
+      <div role="search" className="space-y-2">
+        <div className="flex items-center gap-2">
+          <label className="relative min-w-0 flex-1">
+            <Search size={18} className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+            <input type="search" className="input py-2.5 pl-10" aria-label="使い方を検索" placeholder="CSV、重複、付箋などで検索"
+              value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          {query && <button type="button" className="btn btn-secondary" onClick={() => setQuery('')}>クリア</button>}
+        </div>
+        <p role="status" className="text-sm text-slate-600">
+          {terms.length ? (count ? `${count}件の手順が見つかりました` : '該当する手順がありません。短い言葉で検索してください。')
+            : '初めての方は、案件を作成し、通帳データを取り込んでから未分類の取引を整理します。'}
+        </p>
       </div>
-    </nav>
-
-    <div className="mt-6 space-y-4">
-      <HelpSection id="start" icon={<BookOpen size={19} />} number="1" title="案件を作る">
-        <p>「新規案件」でお客様名を登録します。案件を開いたら、概要で基準日（相続開始日）や分析期間を確認してください。</p>
-        <Link to="/?new=1" className="mt-2 inline-flex items-center gap-1 font-medium text-blue-800 underline underline-offset-2 hover:text-blue-950">新規案件を作る <ArrowRight size={15} aria-hidden="true" /></Link>
-      </HelpSection>
-
-      <HelpSection id="import" icon={<FileUp size={19} />} number="2" title="通帳を取り込む">
-        <p>案件の「データを追加」から取込画面へ進み、方法を選びます。作成済みのCSV・Excelはそのまま選択できます。通帳PDFはアプリ内では読み取らず、外部AIで文字認識・分類した結果を取り込みます。</p>
-        <ol className="mt-3 list-decimal space-y-1 pl-5">
-          <li>「AIで文字認識・分類」で日付の元号を確認し、文字認識の依頼文とPDFをAIへ渡す。</li>
-          <li>返されたCSVをPDFと照合し、誤りを直してから分類の依頼文と一緒にAIへ渡す。</li>
-          <li>分類済みCSVを貼り付け、「次へ」で口座・取引を確認して取込を確定する。</li>
-        </ol>
-        <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">例：通帳の「30－03－21」が平成30年なら元号で「平成」を選びます。不明・混在なら推測せず、取込時に確認します。</p>
-      </HelpSection>
-
-      <HelpSection id="review" icon={<ListChecks size={19} />} number="3" title="取引を整理する">
-        <p>「未分類」で個別取引を確認し、分類を付けます。「分類候補」はまとめて確認できますが、候補の適用とパターン登録は別の操作です。「取引一覧・検索」では日付・摘要・金額などから探せます。</p>
-        <p className="mt-2">分類を誤って変更した場合は、直前の変更を「元に戻す」から取り消せます。重要な取引は元の通帳とも照合してください。</p>
-      </HelpSection>
-
-      <HelpSection id="analysis" icon={<Search size={19} />} number="4" title="分析する">
-        <p>概要で入出金や月次の傾向を確認します。「資金移動フロー」は口座間の動きを追うための画面です。気になる金額や相手先があれば、取引一覧で明細まで戻って確認します。</p>
-      </HelpSection>
-
-      <HelpSection id="questions" icon={<MessageSquareText size={19} />} number="5" title="質問をまとめる">
-        <p>説明が必要な取引は「質問候補」に追加します。取引は一覧から消えません。質問メモを記入した取引を、お客様に確認する書面として出力できます。</p>
-      </HelpSection>
-
-      <HelpSection id="export" icon={<FileSpreadsheet size={19} />} number="6" title="資料を出力・保管する">
-        <p>案件メニューの「分類別Excel出力」から、分類ごとのシートを含む成果物を作れます。「通帳有無一覧表」は資料の揃い具合の確認に使います。</p>
-        <p className="mt-2 flex items-start gap-2"><DatabaseBackup size={17} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />案件ごとの「JSONバックアップ」と、案件一覧の「全案件をJSON書き出し」「JSONから復元」は、データの保管・移行に使います。</p>
-      </HelpSection>
+      {results.map(({ title, icon: Icon, topics }) => topics.length > 0 && (
+        <section key={title}>
+          <h2 className="mb-2 flex items-center gap-2 font-semibold"><Icon size={18} className="text-blue-700" aria-hidden="true" />{title}</h2>
+          <div className="card divide-y divide-slate-200">
+            {topics.map((topic) => {
+              const link = topic.link;
+              return (
+                <details key={topic.id + Boolean(terms.length)} id={topic.id} open={terms.length > 0 || hash === '#' + topic.id}
+                  className="group scroll-mt-28 rounded-lg open:bg-blue-50/40">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-600">
+                    {topic.title}<ChevronDown size={16} className="shrink-0 text-slate-500 group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <div className="space-y-3 px-4 pb-4 text-sm leading-6">
+                    <ol className="list-decimal space-y-1.5 pl-5 marker:font-semibold marker:text-blue-800">
+                      {topic.steps.map((step) => <li key={step}>{step}</li>)}
+                    </ol>
+                    {topic.note && <p className="rounded-md bg-amber-50 px-3 py-2 text-amber-950">{topic.note}</p>}
+                    {link && (!link.inCase || casePath) && (
+                      <Link to={link.inCase ? casePath + link.to : link.to} className="inline-flex items-center gap-1 font-medium text-blue-800 underline underline-offset-2">
+                        {link.label}<ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                    )}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      <Link to="/" className="inline-flex items-center gap-1 py-2 text-sm text-blue-800 hover:underline"><ArrowLeft size={15} />案件一覧へ戻る</Link>
     </div>
-
-    <div className="mt-6 flex flex-wrap gap-2">
-      <Link to="/" className="btn btn-primary">案件一覧へ戻る <ArrowRight size={16} aria-hidden="true" /></Link>
-      <Link to="/settings" className="btn btn-secondary">分類パターンなどの設定</Link>
-    </div>
-  </div>;
-}
-
-function HelpSection({ id, icon, number, title, children }: { id: string; icon: ReactNode; number: string; title: string; children: ReactNode }) {
-  return <section id={id} className="card scroll-mt-20 p-4 sm:p-5" aria-labelledby={`${id}-title`}>
-    <h2 id={`${id}-title`} className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-      <span className="text-blue-700" aria-hidden="true">{icon}</span><span className="text-sm text-slate-500">{number}.</span>{title}
-    </h2>
-    <div className="mt-3 space-y-1 text-sm leading-relaxed text-slate-700">{children}</div>
-  </section>;
+  );
 }

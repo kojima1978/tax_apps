@@ -87,7 +87,7 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
       ok: true,
       text: kind === 'ocr'
         ? '文字認識データを確認しました。スプレッドシートへコピーして内容を修正し、次の分類工程へ進んでください。'
-        : '分類済みデータを取り込みました。「次へ」で内容を確認できます。',
+        : '分類済みデータを読み込みました。「口座の確認へ」で取込を進めてください。',
     });
   };
 
@@ -155,7 +155,7 @@ export function FormatGuide({ caseId, open, onToggle, variant, onPaste }: Props)
             <li><strong className="text-slate-900">文字認識を依頼：</strong>通帳の日付に元号が書かれていなければ、分かる場合だけ下で元号を選びます。「依頼文をコピー」して、通帳PDFと一緒にAIへ送ります。平成30年の「30－03－21」は <code className="font-mono">H30.3.21</code> と出す指示になります。</li>
             <li><strong className="text-slate-900">結果を確認・修正：</strong>AIが返した取引CSVを1つ目の入力欄に貼り、「Excelで開けるCSVを保存」。PDFと照合し、日付・摘要・金額・残高を確認します。誤りは同じAIの会話で修正を依頼するか、Excelで直します。</li>
             <li><strong className="text-slate-900">分類を依頼：</strong>「分類の依頼文をコピー」し、修正済みの表と一緒にAIへ送ります。返された分類済みCSVを2つ目の入力欄に貼り、「分類済みデータを取り込む」を押します。</li>
-            <li><strong className="text-slate-900">アプリで最終確認：</strong>画面下の「次へ」で口座と各取引を確認します。元号を決められなかった日付はここで指定し、内容を確認して取込を確定します。</li>
+            <li><strong className="text-slate-900">アプリで最終確認</strong>　画面下の「口座の確認へ」で口座を確認し、「取込内容の確認へ」に進みます。元号が不明だった日付を確認し、内容を確かめて取込を確定します。</li>
           </ol>
           <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600">元号が不明・混在する場合は選ばず、AIには印字の数字を残させてください。推測で平成や令和へ変換しません。</p>
         </details>

@@ -79,6 +79,7 @@ export function PatternManager({
   categories,
   save,
   onSaved,
+  onDirty,
 }: {
   globalPatterns: PatternItem[];
   // 無ければグローバルの列だけ（設定画面）
@@ -86,6 +87,7 @@ export function PatternManager({
   categories: string[];
   save: (changes: PatternChange[]) => Promise<PatternSaveResult>;
   onSaved: () => void;
+  onDirty?: (dirty: boolean) => void;
 }) {
   const notice = useNotice();
   const { busy, run } = useAction();
@@ -96,6 +98,9 @@ export function PatternManager({
   const [now, setNow] = useState<Columns>(base);
   const changes = useMemo(() => diffPatterns(base, now), [base, now]);
   const dirty = changes.length > 0;
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLowerCase();
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   // 読み直しで開いたときの形が変わったら、前の形から何も変えていないときだけ今の形も合わせる
   const [lastBase, setLastBase] = useState(base);
@@ -135,6 +140,7 @@ export function PatternManager({
     if (has(now[addScope], category, keyword)) return setAddError(`「${keyword}」は既に「${category}」にあります`);
     setAddError(null);
     edit(addScope, category, keyword, true);
+    setQuery('');
     setAddKeyword('');
   };
 
@@ -213,17 +219,26 @@ export function PatternManager({
         )}
       </form>
 
+      {!casePatterns && (
+        <div className="flex items-center gap-2">
+          <input type="search" className="input min-w-0" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="分類名・キーワードで検索" aria-label="分類名・キーワードで検索" />
+          {query && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setQuery('')}>解除</button>}
+        </div>
+      )}
       <div className={`grid gap-3 ${scopes.length > 1 ? 'md:grid-cols-2' : ''}`}>
         {scopes.map((scope) => {
           const { label, note, Icon, chip } = SCOPE_INFO[scope];
           const other = scopes.find((s) => s !== scope);
-          const col = [...(now[scope] ?? [])].filter(([, kws]) => kws.length > 0);
+          const col = [...(now[scope] ?? [])]
+            .map(([category, kws]) => [category, category.toLowerCase().includes(term) ? kws : kws.filter((k) => k.toLowerCase().includes(term))] as const)
+            .filter(([, kws]) => kws.length > 0);
           const total = col.reduce((n, [, kws]) => n + kws.length, 0);
           return (
             <section
               key={scope}
               aria-label={`${label}のパターン`}
-              className={`rounded-md border p-3 ${dropTarget === scope ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}
+              className={`min-w-0 rounded-md border p-3 [overflow-wrap:anywhere] ${dropTarget === scope ? 'border-blue-500 bg-blue-50' : 'border-slate-200'}`}
               onDragOver={(e) => {
                 if (!other || !e.dataTransfer.types.includes(DRAG_TYPE)) return;
                 e.preventDefault();
@@ -234,18 +249,18 @@ export function PatternManager({
             >
               <h4 className="mb-2 flex items-center gap-1 text-sm font-semibold">
                 <Icon size={14} aria-hidden="true" />
-                {label}
+                {other ? label : term ? '検索結果' : '登録済み'}
                 <small className="font-normal text-slate-500">
-                  {note}・{num(total)}語
+                  {other && `${note}・`}{num(total)}語
                 </small>
               </h4>
               {col.length === 0 ? (
-                <p className="text-xs text-slate-500">キーワードはありません{other ? '（ここへドラッグして移せます）' : ''}</p>
+                <p className="text-sm text-slate-600">{term ? '該当するキーワードはありません' : 'キーワードはありません'}{other ? '（ここへドラッグして移せます）' : ''}</p>
               ) : (
                 <div className="space-y-1">
                   {col.map(([category, kws]) => (
-                    <details key={category} className="rounded border border-slate-100">
-                      <summary className="cursor-pointer px-2 py-1 text-sm">
+                    <details key={JSON.stringify([category, term])} open={!!term} className="rounded border border-slate-100">
+                      <summary className="cursor-pointer px-2 py-2 text-sm hover:bg-slate-50">
                         {category}
                         <span className="ml-1 text-xs text-slate-500">{num(kws.length)}</span>
                       </summary>
