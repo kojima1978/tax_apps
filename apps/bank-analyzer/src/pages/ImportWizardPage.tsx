@@ -191,6 +191,16 @@ export function ImportWizardPage() {
     ['duplicate', '重複', summary.duplicates],
     ['excluded', '対象外', summary.excluded],
   ] as const;
+  const filterHints: Record<PreviewFilter, string> = {
+    all: summary.inputErrors + summary.openIssues > 0
+      ? 'まず「要確認」を開き、取込前に対応が必要な行を確認してください。'
+      : '取り込まない行は「対象外」を選びます。「元に戻す」で取り消せます。',
+    review: '「編集」で内容を確認し、入力エラーを修正してください。取り込まない行は「対象外」にします。',
+    balance: '記載の残高と入出金から計算した残高が一致しません。残高差だけなら修正せずに取り込めます。',
+    duplicate: skipDuplicates ? '登録済みの取引と重なるため、自動で除外します。扱いは「取込設定」で変更できます。'
+      : '登録済みの取引も取り込む設定です。二重計上を避けるには「取込設定」で「重複を除く」を選びます。',
+    excluded: '「元に戻す」で対象外を解除できます。重複の扱いは取込設定に従います。',
+  };
   const activeCount = filters.find(([key]) => key === filter)![2];
   const noBalanceFiles = wizard.files.filter((f) => !f.hasBalance && f.rows.some((r) => !r.excluded && !isBlankRow(r)));
   const skippedFiles = wizard.files.filter((f) => f.skipped.length > 0);
@@ -430,7 +440,7 @@ export function ImportWizardPage() {
         <div className="space-y-4">
           <div ref={filterBar} tabIndex={-1} className="card scroll-mt-24 space-y-3 p-3 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="text-lg text-blue-900" role="status">取込予定 {num(summary.toImport)}件</strong>
+              <strong className="text-lg text-blue-900" role="status">{filter !== 'all' && '全体の'}取込予定 {num(summary.toImport)}件</strong>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
                 confirmArea.current?.focus({ preventScroll: true });
                 confirmArea.current?.scrollIntoView({ block: 'start' });
@@ -439,21 +449,17 @@ export function ImportWizardPage() {
             <div className="flex flex-wrap gap-2" role="group" aria-label="表示する行">
               {filters.map(([key, label, count]) => (key === 'all' || count > 0 || key === filter) && (
                 <button type="button" key={key} aria-pressed={filter === key}
-                  className={`btn btn-sm ${filter === key ? 'btn-primary' : 'btn-secondary'}`}
+                  className={`btn btn-sm min-h-10 ${filter === key ? 'btn-primary' : key === 'review' ? 'border-red-300 bg-red-50 text-red-800' : key === 'balance' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'btn-secondary'}`}
                   onClick={() => { setLastChange(null); setFilter(key); }}>
                   {label} {num(count)}行
                 </button>
               ))}
             </div>
-            <p className="text-sm text-slate-600">
-              {filter === 'all' ? '取り込まない行は「対象外」を選びます。「元に戻す」で取り消せます。'
-                : filter === 'excluded' ? '「元に戻す」で対象外を解除できます。重複の扱いは取込設定に従います。'
-                : '表示だけを絞り込んでいます。取込予定件数には表示していない行も含まれます。'}
-            </p>
+            {activeCount > 0 && <p className="text-sm text-slate-700">{filterHints[filter]}</p>}
             {filter !== 'all' && !activeCount && (
               <p role="status" className="text-sm font-medium text-emerald-800">該当する行はありません。「すべて」で全体を確認できます。</p>
             )}
-            {summary.duplicates > 0 && <p className="text-sm text-slate-700">
+            {filter === 'all' && summary.duplicates > 0 && <p className="text-sm text-slate-700">
               重複した{num(summary.duplicates)}行は{skipDuplicates ? '除外予定' : '取込予定'}です。
             </p>}
             {checkFailed && <p role="alert" className="text-sm text-amber-800">重複を確認できませんでした。予定件数には重複の可能性がある行も含みます。取込時に再判定します。</p>}

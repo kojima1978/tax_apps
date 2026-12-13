@@ -11,7 +11,7 @@ import { EditRowDialog } from './EditRowDialog';
 import { accountLabel } from './AccountForm';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
 import type { WizardFiles } from './useWizardFiles';
-import { duplicateWarning, hasOpenIssues, matchesPreview, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
+import { duplicateWarning, matchesPreview, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
 
 const PAGE_SIZE = 100;
 const BADGE = 'inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
@@ -24,13 +24,27 @@ const amount = (value: string, unit = '') => {
 function RowStatus({ row, skipDuplicates }: { row: CheckedRow; skipDuplicates: boolean }) {
   if (row.excluded) return <span className={`${BADGE} bg-slate-200 text-slate-700`}>対象外</span>;
   if (row.blank) return <span className={`${BADGE} bg-slate-100 text-slate-500`}>未入力</span>;
-  if (row.error) return <span className={`${BADGE} bg-red-100 text-red-800`} title={row.error}>入力エラー</span>;
-  if (row.dup && skipDuplicates) return <span className={`${BADGE} bg-slate-200 text-slate-700`}>重複除外</span>;
-  if (hasOpenIssues(row)) return <span className={`${BADGE} bg-red-100 text-red-800`} title={row.issues.join('\n')}>要確認</span>;
-  if (row.isBalanceError) return <span className={`${BADGE} bg-amber-100 text-amber-900`} title={`計算上の残高: ${num(row.calcBalance)}`}>残高差</span>;
-  if (row.dup) return <span className={`${BADGE} bg-slate-200 text-slate-700`} title="取込済みの取引と重複しています">重複</span>;
+  const review = matchesPreview(row, 'review', skipDuplicates);
+  if (review || row.isBalanceError || row.dup) return (
+    <span className="inline-flex flex-wrap gap-1 align-middle">
+      {review && <span className={`${BADGE} bg-red-100 text-red-800`}>要確認</span>}
+      {row.isBalanceError && <span className={`${BADGE} bg-amber-100 text-amber-900`}>残高差</span>}
+      {row.dup && <span className={`${BADGE} ${skipDuplicates ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-900'}`}>
+        {skipDuplicates ? '重複除外' : '重複取込'}
+      </span>}
+    </span>
+  );
   if (row.accepted) return <span className={`${BADGE} bg-slate-100 text-slate-700`}>確認済み</span>;
   return <span className={`${BADGE} bg-emerald-100 text-emerald-800`}>OK</span>;
+}
+
+function BalanceDifference({ row }: { row: CheckedRow }) {
+  const balance = parseAmountValue(row.balance.trim(), '残高', null);
+  if (!balance.ok || balance.value === null || row.calcBalance === null) return null;
+  const diff = balance.value - row.calcBalance;
+  return <p className="text-xs text-amber-900 tabular-nums">
+    計算上の残高 {num(row.calcBalance)}円（記載額は{num(Math.abs(diff))}円{diff > 0 ? '多い' : '少ない'}）
+  </p>;
 }
 
 type Props = {
@@ -112,11 +126,11 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                 <td className="col-span-2 text-xs [&>span]:max-w-full [&>span]:whitespace-normal [overflow-wrap:anywhere]" title={row.date || row.rawDate || undefined}>
                   <TransactionDate date={row.date} referenceDate={era?.referenceDate ?? null} empty={row.rawDate || '－'} />
                 </td>
-                <td className="col-span-2">
+                <td className="col-span-2 [overflow-wrap:anywhere]">
                   <div className="max-lg:font-semibold max-lg:[overflow-wrap:anywhere] lg:truncate" title={row.description}>{row.description || '－'}</div>
                   {!row.excluded && row.error && <p className="text-xs text-red-800">{row.error}</p>}
                   {!row.error && needsReview && <p className="text-xs text-red-800">{row.issues.join(' ／ ')}</p>}
-                  {!row.excluded && row.isBalanceError && <p className="text-xs text-amber-900">計算上の残高 {num(row.calcBalance)}円</p>}
+                  {!row.excluded && row.isBalanceError && <BalanceDifference row={row} />}
                 </td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amount(row.amountOut)}</td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amount(row.amountIn)}</td>
@@ -137,7 +151,7 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                 </td>}
                 <td className="col-span-2">
                   <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingKey(row.key)} aria-label={`${rowNumber}行目を編集`}>編集</button>
+                    <button type="button" className={`btn btn-sm ${needsReview ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setEditingKey(row.key)} aria-label={`${rowNumber}行目を編集`}>編集</button>
                     <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setDeleteKey(row.key)} aria-label={`${rowNumber}行目を削除`}>削除</button>
                   </div>
                 </td>
