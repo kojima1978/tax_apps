@@ -42,6 +42,8 @@ describe('書面', () => {
     const { caseId } = await seed();
     const sheet = await sheetOf(caseId);
     expect(sheet.case.name).toBe('ZZQ架空 花子');
+    expect(sheet.case.referenceDate).toBe('2025-04-01');
+    expect(sheet.rows.map((r) => r.dateIso)).toEqual(['2025-03-01', '2025-03-10']);
     expect(sheet.createdOn).toMatch(/^令和\d+年\d+月\d+日$/);
     expect(sheet.rows.map((r) => [r.no, r.date, r.description, r.amountOut, r.amountIn, r.question])).toEqual([
       [1, '令和7年3月1日', 'ZZQ入金B', 0, 300000, '架空の質問B\n2行目'],

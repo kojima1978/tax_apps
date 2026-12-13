@@ -18,16 +18,18 @@ import { DownloadButton } from '../components/DownloadButton';
 import { useApiData } from '../hooks/useApiData';
 import { api } from '../lib/api';
 import { num, yen } from '../lib/format';
+import { RefDateBadge } from './analysis/txParts';
 import { QUESTION_SHEET_COLUMNS, QUESTION_SHEET_INTRO, QUESTION_SHEET_TITLE, questionAddressee } from '../../server/lib/questions';
 
 // サーバーの型から引くと Prisma の型まで画面側の型検査に入るので書き写す（services/questions.ts の QuestionSheet）
 type Sheet = {
-  case: { id: number; name: string };
+  case: { id: number; name: string; referenceDate: string | null };
   createdOn: string;
   rows: {
     no: number;
     id: number;
     date: string;
+    dateIso: string | null;
     accountLines: string[];
     description: string;
     amountOut: number;
@@ -43,13 +45,13 @@ const SANS = { fontFamily: "'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif" }
 const COLUMNS = [
   { width: 9, align: 'text-center' },
   // 日付は「平成29年10月21日」が1行に収まる幅（折り返すと「日」だけ次の行へ落ちる）
-  { width: 32, align: 'text-left whitespace-nowrap' },
+  { width: 32, screenWidth: 44, align: 'text-left whitespace-nowrap' },
   { width: 36, align: 'text-left' },
   { width: 34, align: 'text-left' },
   { width: 23, align: 'text-right' },
   { width: 23, align: 'text-right' },
   { width: 63, align: 'text-left' },
-  { width: 57, align: 'text-left' },
+  { width: 57, screenWidth: 45, align: 'text-left' },
 ] as const;
 
 // @page と改ページは Tailwind で書けないのでここだけ CSS。
@@ -57,16 +59,30 @@ const COLUMNS = [
 const PAGE_CSS = `
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
+  .q-sheet col { width: var(--print-width); }
   body { background: white; }
   .q-sheet thead { display: table-header-group; }
   .q-sheet tr { break-inside: avoid; page-break-inside: avoid; }
   .q-sheet th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media screen {
+  .q-sheet col { width: var(--screen-width, var(--print-width)); }
 }
 .q-sheet { border-collapse: collapse; table-layout: fixed; width: 277mm; }
 .q-sheet th, .q-sheet td { border: 0.3mm solid #000; padding: 1.2mm 1.5mm; vertical-align: top; overflow-wrap: anywhere; }
 .q-sheet th { background: #f1f5f9; font-weight: 700; text-align: center; vertical-align: middle; }
 .q-sheet td { height: 18mm; }
 `;
+
+// 画面では印の幅を固定し、お客様向けの印刷には和暦だけを残す。
+function QuestionDate({ row, referenceDate }: { row: Sheet['rows'][number]; referenceDate: string | null }) {
+  return (
+    <span className="inline-grid grid-cols-[1.5rem_auto] items-center gap-1 whitespace-nowrap tabular-nums print:inline">
+      <span className="print:hidden"><RefDateBadge date={row.dateIso} referenceDate={referenceDate} /></span>
+      <span>{row.date || <span className="print:hidden">日付なし</span>}</span>
+    </span>
+  );
+}
 
 export function QuestionLetterPage() {
   const { caseId } = useParams();
@@ -185,8 +201,8 @@ export function QuestionLetterPage() {
               {sheet.rows.map((r) => (
                 <li key={r.id} className="space-y-2 py-4 text-sm [overflow-wrap:anywhere]">
                   <div className="flex flex-wrap items-center gap-2 font-medium tabular-nums">
-                    <span className="rounded bg-slate-100 px-2 py-1 text-xs">No. {r.no}</span>
-                    <span>{r.date || '日付なし'}</span>
+                    <span className="w-16 rounded bg-slate-100 py-1 text-center text-xs">No. {r.no}</span>
+                    <QuestionDate row={r} referenceDate={sheet.case.referenceDate} />
                     {!!r.amountOut && <span className="text-red-700">出金 {num(r.amountOut)}円</span>}
                     {!!r.amountIn && <span className="text-emerald-700">入金 {num(r.amountIn)}円</span>}
                   </div>
@@ -199,7 +215,10 @@ export function QuestionLetterPage() {
             <table className="q-sheet mx-auto hidden text-[9.5pt] leading-snug min-[1152px]:table print:table">
               <colgroup>
                 {COLUMNS.map((c, i) => (
-                  <col key={QUESTION_SHEET_COLUMNS[i]} style={{ width: `${c.width}mm` }} />
+                  <col key={QUESTION_SHEET_COLUMNS[i]} style={{
+                    '--print-width': `${c.width}mm`,
+                    '--screen-width': 'screenWidth' in c ? `${c.screenWidth}mm` : undefined,
+                  } as React.CSSProperties} />
                 ))}
               </colgroup>
               <thead>
@@ -215,7 +234,7 @@ export function QuestionLetterPage() {
                 {sheet.rows.map((r) => {
                   const cells = [
                     r.no,
-                    r.date,
+                    <QuestionDate row={r} referenceDate={sheet.case.referenceDate} />,
                     r.accountLines.map((line) => <div key={line}>{line}</div>),
                     r.description,
                     yen(r.amountOut),

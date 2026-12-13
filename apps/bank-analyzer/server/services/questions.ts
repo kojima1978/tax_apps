@@ -74,6 +74,7 @@ export type QuestionSheetRow = {
   no: number;
   id: number;
   date: string;
+  dateIso: string | null;
   accountLines: string[];
   description: string;
   amountOut: number;
@@ -82,7 +83,7 @@ export type QuestionSheetRow = {
 };
 
 export type QuestionSheet = {
-  case: { id: number; name: string };
+  case: { id: number; name: string; referenceDate: string | null };
   // 作成日（和暦）
   createdOn: string;
   rows: QuestionSheetRow[];
@@ -94,18 +95,19 @@ const todayInJapan = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/To
 
 export async function questionSheet(db: PrismaClient, caseId: bigint, filter: TransactionFilter = {}): Promise<QuestionSheet> {
   const [c, all] = await Promise.all([
-    db.case.findUniqueOrThrow({ where: { id: caseId }, select: { name: true } }),
+    db.case.findUniqueOrThrow({ where: { id: caseId }, select: { name: true, referenceDate: true } }),
     loadRows(db, caseId),
   ]);
   const flagged = flaggedRows(all, filter);
   const asked = flagged.filter((r) => hasQuestion(r.memo));
   return {
-    case: { id: toId(caseId), name: c.name },
+    case: { id: toId(caseId), name: c.name, referenceDate: toDateString(c.referenceDate) },
     createdOn: warekiFull(todayInJapan()),
     rows: asked.map((r, i) => ({
       no: i + 1,
       id: r.id,
       date: questionDate(r.date),
+      dateIso: r.date,
       accountLines: questionAccountLines(r),
       description: (r.description ?? '').trim(),
       amountOut: r.amountOut,
