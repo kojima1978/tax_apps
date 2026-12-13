@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCopy, Download, History, Save } from 'lucide-react';
 import { IMPORT_COLUMNS } from '../../../server/lib/import/columns';
 import { ERA_CHOICES, type EraChoice } from '../../../server/lib/import/eralessDates';
-import { aiInstruction, classificationInstruction, extractGeminiResponse, extractImprovementResponse, IMPORT_RULES, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
+import { aiInstruction, classificationInstruction, extractGeminiResponse, IMPORT_RULES, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
 import { exportFileName } from '../../../server/lib/exportFileName';
+import { reviewRules } from './ruleReview';
 import { Dialog } from '../../components/Dialog';
 import { api, errorMessage, saveBlob } from '../../lib/api';
 
@@ -32,12 +33,12 @@ export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, o
   // 指示文に足す、分かっていること（任意。依頼27）
   const [era, setEra] = useState<EraChoice | ''>('');
   const [period, setPeriod] = useState('');
-  const [newRules, setNewRules] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [historyVersion, setHistoryVersion] = useState('');
   const [improveOpen, setImproveOpen] = useState(false);
   const [geminiResponse, setGeminiResponse] = useState('');
   const [classificationResponse, setClassificationResponse] = useState({ raw: '', csv: '' });
-  const [improveKind, setImproveKind] = useState<ImproveKind>('ocr');
+
 
   const loadFormat = async () => {
     const next = await api.get<ImportFormat>(`/cases/${caseId}/import/format`);
@@ -61,7 +62,8 @@ export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, o
   const responseId = stage === 'ocr' ? 'ocrResponse' : 'classificationResponse';
   const response = stage === 'ocr' ? geminiResponse : classificationResponse.raw;
   const stageName = stage === 'ocr' ? '文字認識' : '分類';
-  const version = (stage === 'ocr' ? format?.ocrPrompt : format?.classificationPrompt)?.currentVersion;
+  const prompt = stage === 'ocr' ? format?.ocrPrompt : format?.classificationPrompt;
+  const version = prompt?.currentVersion;
   const ocrCsv = useMemo(() => extractGeminiResponse(geminiResponse).csv, [geminiResponse]);
   const csv = stage === 'ocr' ? ocrCsv : classificationResponse.csv;
   const hasCsv = !!csv;
@@ -95,39 +97,42 @@ export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, o
     setStatus({ ok: true, text: 'Excelで列ごとに開けるCSVを保存しました。内容を確認・修正してから分類工程へ進んでください。' });
   };
 
+  const previous = prompt?.versions.filter((v) => v.version !== version && v.rules.trim()) ?? [];
+  const draft = drafts[historyVersion] ?? previous.find((v) => String(v.version) === historyVersion)?.rules ?? '';
+  const review = useMemo(() => reviewRules(prompt?.currentRules ?? '', draft), [prompt, draft]);
+
+  const openImprovement = () => {
+    const hasRules = /^#{1,6}\s*改善後のルール全文\s*$/m.test(response);
+    setDrafts({ '': hasRules ? response : '' });
+    setHistoryVersion('');
+    setStatus(null);
+    setImproveOpen(true);
+  };
+
+  const closeImprovement = () => {
+    setImproveOpen(false);
+    setDrafts({});
+    setHistoryVersion('');
+  };
+
   const saveRules = async () => {
-    setBusy(true); setStatus(null);
+    if (!review.canSave || busy || !prompt) return;
+    setBusy(true);
+    setStatus(null);
     try {
-      const improved = extractImprovementResponse(newRules);
-      if (!improved.rules) throw new Error('改善後のルール全文を貼り付けてください。');
-      const endpoint = improveKind === 'ocr' ? 'ocr-prompt' : 'classification-prompt';
-      const note = (improved.changes || 'AIが生成した改善後のルール全文').slice(0, 1000);
-      const res = await api.post<{ version: number; message: string }>(`/cases/${caseId}/import/${endpoint}`, { rules: improved.rules, note });
+      const endpoint = stage === 'ocr' ? 'ocr-prompt' : 'classification-prompt';
+      const note = (review.changes || (historyVersion ? `Ver.${historyVersion}をもとに更新` : '改善ルールを更新')).slice(0, 1000);
+      const res = await api.post<{ version: number; message: string }>(`/cases/${caseId}/import/${endpoint}`, { rules: review.rules, note });
       setStatus({ ok: true, text: res.message });
-      await loadFormat();
       setCopyStatus(null);
-      setNewRules('');
-      setImproveOpen(false);
+      closeImprovement();
+      await loadFormat().catch(() => {
+        setFormat(null);
+        setLoadError('保存済みの依頼文を取得できませんでした。');
+      });
     } catch (e) { setStatus({ ok: false, text: errorMessage(e) }); }
     finally { setBusy(false); }
   };
-
-  const chooseHistory = (value: string) => {
-    setHistoryVersion(value);
-    const history = improveKind === 'ocr' ? format?.ocrPrompt : format?.classificationPrompt;
-    const row = history?.versions.find((v) => String(v.version) === value);
-    if (row) setNewRules(row.rules);
-  };
-
-  const openImprovement = (kind: ImproveKind) => {
-    const raw = kind === 'ocr' ? geminiResponse : classificationResponse.raw;
-    const hasImprovedRules = /^#{1,6}\s*改善後のルール全文\s*$/m.test(raw);
-    setImproveKind(kind); setNewRules(hasImprovedRules ? raw : ''); setHistoryVersion(''); setStatus(null); setImproveOpen(true);
-  };
-
-  const currentImprovementRules = improveKind === 'ocr' ? format?.ocrPrompt?.currentRules ?? '' : format?.classificationPrompt?.currentRules ?? '';
-  const parsedImprovement = extractImprovementResponse(newRules);
-  const improvementDiff = ruleLineDiff(currentImprovementRules, parsedImprovement.rules);
 
   return (
     <div id={FORMAT_GUIDE_ID} tabIndex={-1} className="mt-4 scroll-mt-20 space-y-3 outline-none">
@@ -197,7 +202,7 @@ export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, o
           </p>}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             {stage === 'ocr' && <button type="button" className="btn btn-secondary" disabled={!hasCsv} onClick={saveForExcel}><Download size={16} aria-hidden="true" />Excelで開けるCSVを保存</button>}
-            <button type="button" className="inline-flex items-center gap-1 py-2 text-sm text-blue-800 hover:underline" onClick={() => openImprovement(stage)}>
+            <button type="button" className="inline-flex items-center gap-1 py-2 text-sm text-blue-800 hover:underline" disabled={busy || !prompt} onClick={openImprovement}>
               <History size={15} aria-hidden="true" />{stage === 'ocr' ? '文字認識の精度を改善' : '分類精度を改善'}{version && <span className="text-xs text-slate-500">Ver.{version}</span>}
             </button>
           </div>
@@ -245,56 +250,75 @@ export function FormatGuide({ caseId, open, onToggle, variant, stage, onStage, o
       </details>
       </div>}
 
-      {variant === 'ai' && <Dialog open={improveOpen} onClose={() => setImproveOpen(false)} title={improveKind === 'ocr' ? '文字認識の精度を改善' : '分類の精度を改善'} size="lg" footer={<button type="button" className="btn btn-secondary" onClick={() => setImproveOpen(false)}>閉じる</button>}>
-        <div className="space-y-4 text-sm">
-          <p className="rounded bg-blue-50 px-3 py-2 text-blue-900">間違いの修正と改善文の作成は、利用中のAIとの同じ会話で行います。正しい結果になった後、AIが返した改善部分だけをここへ登録します。</p>
-
-          <label className="block font-medium text-slate-800">AIが出力した改善結果
-            <textarea data-autofocus className="input mt-1 min-h-44 w-full" value={newRules} onChange={(e) => setNewRules(e.target.value)} placeholder={'# 改善後のルール全文\n- 過去の有効なルールを含む全文\n\n# 今回の変更点\n- 追加・整理した内容'} />
-          </label>
-          <p className="text-xs text-slate-500">修正済みCSVを含むAIの回答全体を貼り付けても、改善ルールと変更点だけを取り出します。</p>
-
-          {parsedImprovement.changes && <div className="rounded bg-slate-50 px-3 py-2 text-slate-700"><strong className="block text-xs">今回の変更点</strong><p className="mt-1 whitespace-pre-wrap text-xs">{parsedImprovement.changes}</p></div>}
-
-          {parsedImprovement.rules && <section className="rounded border border-slate-200 p-3" aria-labelledby="ruleDiffTitle">
-            <h3 id="ruleDiffTitle" className="font-semibold text-slate-800">現在のルールとの差</h3>
-            {improvementDiff.added.length === 0 && improvementDiff.removed.length === 0
-              ? <p className="mt-2 text-sm text-amber-800">現在のルールと同じ内容です。</p>
-              : <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  <RuleDiffList title={`追加・変更 ${improvementDiff.added.length}件`} lines={improvementDiff.added} tone="add" />
-                  <RuleDiffList title={`削除 ${improvementDiff.removed.length}件`} lines={improvementDiff.removed} tone="remove" />
-                </div>}
-          </section>}
-
-          <div className="flex flex-wrap items-end gap-3">
-            <button type="button" className="btn btn-primary" disabled={busy || !parsedImprovement.rules || (improvementDiff.added.length === 0 && improvementDiff.removed.length === 0)} onClick={() => void saveRules()}><Save size={16} />次回用として保存</button>
-            {((improveKind === 'ocr' ? format?.ocrPrompt : format?.classificationPrompt)?.versions.length ?? 0) > 1 && <label className="text-xs text-slate-600">過去の版を再利用
-              <select className="input mt-1 block w-auto text-sm" value={historyVersion} onChange={(e) => chooseHistory(e.target.value)}><option value="">選択してください</option>{(improveKind === 'ocr' ? format!.ocrPrompt! : format!.classificationPrompt!).versions.map((v) => <option key={v.version} value={v.version}>Ver.{v.version}{v.note ? `・${v.note.slice(0, 24)}` : ''}</option>)}</select>
-            </label>}
+      {variant === 'ai' && <Dialog open={improveOpen} onClose={closeImprovement}
+        title={stage === 'ocr' ? '文字認識の精度を改善' : '分類精度を改善'} size="lg"
+        footer={<>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={closeImprovement}>キャンセル</button>
+          <button type="button" className="btn btn-primary min-h-11" disabled={busy || !prompt || !review.canSave} onClick={() => void saveRules()}>
+            <Save size={16} aria-hidden="true" />{busy ? '保存中…' : '次回用に保存'}
+          </button>
+        </>}>
+        <div className="space-y-4 text-sm [overflow-wrap:anywhere]">
+          <p className="rounded-md bg-blue-50 px-3 py-2 text-blue-950">
+            <strong>全案件共通</strong>の{stageName}ルールです。次回の依頼文から適用され、今回の取引は変わりません。
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="improvedRules" className="font-semibold">{historyVersion ? '過去のルールを編集' : 'AIの改善結果を貼り付け'}</label>
+            {previous.length > 0 && <select aria-label="入力元" className="input min-w-0 max-w-full sm:w-60" disabled={busy}
+              value={historyVersion} onChange={(e) => { setHistoryVersion(e.target.value); setStatus(null); }}>
+              <option value="">AIの回答・直接入力</option>
+              <optgroup label="過去の版を再利用">
+                {previous.map((v) => <option key={v.version} value={v.version}>Ver.{v.version}　{v.note.slice(0, 24)}</option>)}
+              </optgroup>
+            </select>}
           </div>
-          {status && <p role="status" className={`rounded px-3 py-2 ${status.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>{status.text}</p>}
+          <div className="space-y-2">
+            <p id="ruleHint" className="text-slate-600">{historyVersion
+              ? '保存すると新しい版が作成されます。「AIの回答・直接入力」に戻ると入力中の内容を確認できます。'
+              : '同じAIの会話で誤りを指摘し、「# 改善後のルール全文」を含む回答か、ルール本文だけを貼り付けてください。'}</p>
+            <textarea id="improvedRules" data-autofocus disabled={busy} aria-describedby="ruleHint" aria-invalid={!!review.error}
+              className="input min-h-32 resize-y leading-relaxed" value={draft}
+              onChange={(e) => { setDrafts({ ...drafts, [historyVersion]: e.target.value }); setStatus(null); }}
+              placeholder={'# 改善後のルール全文\n- 引き続き使うルール\n- 新しいルール\n\n# 今回の変更点\n- 修正した内容'} />
+            {review.error && <p role="alert" className="text-red-800">{review.error}</p>}
+          </div>
+
+          <section className="space-y-2 border-t border-slate-200 pt-3" aria-label="保存前の確認">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-semibold">変更内容</h3>
+              <span className="text-xs text-slate-600">現在の依頼文 Ver.{prompt?.currentVersion}</span>
+            </div>
+            <p role="status" className="text-slate-700">
+              {review.error || !review.rules ? '入力すると、追加・削除されるルールが表示されます。'
+                : review.canSave ? `追加 ${review.added.length}行　削除 ${review.removed.length}行` : '現在のルールと同じです。'}
+            </p>
+            {review.canSave && <>
+              {review.changes && <p className="whitespace-pre-wrap text-slate-700">{review.changes}</p>}
+              <div className={review.added.length && review.removed.length ? 'grid gap-2 sm:grid-cols-2' : ''}>
+                {review.added.length > 0 && <RuleDiffList title="追加" lines={review.added} tone="add" />}
+                {review.removed.length > 0 && <RuleDiffList title="削除" lines={review.removed} tone="remove" />}
+              </div>
+              <details>
+                <summary className="cursor-pointer py-1 text-blue-800">保存するルール全文</summary>
+                <p className="whitespace-pre-wrap rounded bg-slate-50 p-3">{review.rules}</p>
+              </details>
+            </>}
+            {prompt?.currentRules && <details>
+              <summary className="cursor-pointer py-1 text-blue-800">現在のルール全文</summary>
+              <p className="whitespace-pre-wrap rounded bg-slate-50 p-3">{prompt.currentRules}</p>
+            </details>}
+          </section>
+          {status && !status.ok && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-red-800">{status.text}</p>}
         </div>
       </Dialog>}
     </div>
   );
 }
 
-function ruleLineDiff(current: string, next: string) {
-  const lines = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const currentLines = lines(current);
-  const nextLines = lines(next);
-  const currentSet = new Set(currentLines);
-  const nextSet = new Set(nextLines);
-  return {
-    added: nextLines.filter((line) => !currentSet.has(line)),
-    removed: currentLines.filter((line) => !nextSet.has(line)),
-  };
-}
-
 function RuleDiffList({ title, lines, tone }: { title: string; lines: string[]; tone: 'add' | 'remove' }) {
   const colors = tone === 'add' ? 'bg-emerald-50 text-emerald-900' : 'bg-rose-50 text-rose-900';
   return <div className={`rounded px-3 py-2 ${colors}`}>
     <strong className="text-xs">{title}</strong>
-    {lines.length > 0 ? <ul className="mt-1 max-h-32 list-disc space-y-1 overflow-y-auto pl-4 text-xs">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : <p className="mt-1 text-xs">なし</p>}
+    <ul className="mt-1 list-disc space-y-1 pl-4 text-sm">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
   </div>;
 }
