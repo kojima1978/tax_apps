@@ -34,7 +34,8 @@ export function SearchableSelect({
     ariaLabel: string
     disabled?: boolean
 }) {
-    const selectedLabel = findSearchableOption(groups, value)?.label ?? ""
+    const selected = findSearchableOption(groups, value)
+    const selectedLabel = selected?.label ?? ""
     const [query, setQuery] = useState("")
     const [open, setOpen] = useState(false)
     const [activeIndex, setActiveIndex] = useState(0)
@@ -103,6 +104,7 @@ export function SearchableSelect({
                     onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveIndex(0) }}
                     onKeyDown={handleKeys}
                 />
+                {!open && selected?.mark && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">{selected.mark}</span>}
                 {value
                     ? <button
                         type="button"
@@ -132,7 +134,7 @@ export function SearchableSelect({
                     >{emptyOptionLabel}</button>
                     {filtered.map((group) => (
                         <div key={group.label} role="group" aria-label={group.label || undefined}>
-                            {group.label && <p className="px-3 pt-2 pb-1 text-[11px] font-semibold text-muted-foreground">{group.label}</p>}
+                            {group.label && <p className="flex justify-between px-3 pt-2 pb-1 text-[11px] font-semibold text-muted-foreground"><span>{group.label}</span><span className="font-normal">{group.options.length}件</span></p>}
                             {group.options.map((option) => (
                                 <button
                                     key={option.value}
@@ -147,6 +149,7 @@ export function SearchableSelect({
                                     onClick={() => choose(option.value)}
                                 >
                                     <span>{option.label}</span>
+                                    {option.mark && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">{option.mark}</span>}
                                     {option.hint && <span className="shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
                                 </button>
                             ))}

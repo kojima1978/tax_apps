@@ -6,6 +6,7 @@ export interface SearchableOption {
   label: string;
   /** ラベルの右に小さく出す補足（部署名など）。検索の対象にも入れる。 */
   hint?: string;
+  mark?: string;
 }
 
 /** 候補のまとまり。見出し（部署名・会社名）ごとに分ける。`<optgroup>` と同じ役目。 */

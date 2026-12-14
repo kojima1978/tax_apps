@@ -438,7 +438,7 @@ export function EditCaseForm({ initialData, isCreateMode = false }: { initialDat
                 </div>
             )}
 
-            <StickyActionBar className="flex-wrap items-center gap-2 !p-3">
+            {activeTab !== "history" && <StickyActionBar className="flex-wrap items-center gap-2 !p-3">
                 <span role="status" className={`mr-auto w-full text-xs sm:w-auto ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
                     {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>
@@ -469,7 +469,7 @@ export function EditCaseForm({ initialData, isCreateMode = false }: { initialDat
                         {isSaving ? "処理中..." : isCreateMode ? "新規登録" : "変更を保存"}
                     </Button>
                 </div>
-            </StickyActionBar>
+            </StickyActionBar>}
 
             <Modal
                 isOpen={showLeaveModal}

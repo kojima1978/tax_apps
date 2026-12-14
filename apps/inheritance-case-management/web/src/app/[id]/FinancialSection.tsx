@@ -1,5 +1,4 @@
 import { Label } from "@/components/ui/Label"
-import { useEffect, useState } from "react"
 import { formatCurrency } from "@/lib/analytics-utils"
 import { CurrencyField } from "@/components/ui/CurrencyField"
 import { SectionPanel } from "@/components/ui/SectionPanel"
@@ -22,30 +21,13 @@ interface FinancialSectionProps {
 export function FinancialSection({
     formData, netRevenue, estimateNetRevenue, currencyChange, setFormData, highlightFee, onOpenAdministrativeFees,
 }: FinancialSectionProps) {
-    const [tab, setSelectedTab] = useState<"calculation" | "estimate" | "invoice">(highlightFee ? "invoice" : "calculation")
-    useEffect(() => {
-        const onField = () => setSelectedTab("invoice")
-        window.addEventListener("itcm:focus-fee", onField)
-        return () => window.removeEventListener("itcm:focus-fee", onField)
-    }, [])
-    const tabs = [{ id: "calculation", label: "報酬計算" }, { id: "estimate", label: "見積" }, { id: "invoice", label: "請求" }] as const
-    const amount = tab === "estimate" ? formData.estimateAmount : formData.feeAmount
-    const referral = tab === "estimate" ? formData.estimateReferralFeeAmount : formData.referralFeeAmount
     return (
         <SectionPanel title="報酬情報" icon={Banknote} compact>
             {/* 主要な金額は1件1行（見出しの右に金額）。横へ並べ、入りきらない幅でだけ折り返す */}
             <dl className="mb-3 flex flex-wrap items-baseline gap-x-8 gap-y-1 rounded-lg bg-blue-50 px-3 py-2" aria-label="主要な金額">
-                {[{ label: tab === "estimate" ? "見積額（税抜）" : "報酬額（税抜）", value: amount }, { label: "紹介料", value: referral }, { label: "手取り", value: tab === "estimate" ? estimateNetRevenue : netRevenue }].map(item => <div key={item.label} className="flex items-baseline gap-2"><dt className="text-xs text-slate-600">{item.label}</dt><dd className="text-lg font-bold tabular-nums text-blue-900">{formatCurrency(item.value || 0)}</dd></div>)}
+                {[{ label: "報酬額（税抜）", value: formData.feeAmount }, { label: "紹介料", value: formData.referralFeeAmount }, { label: "手取り", value: netRevenue }].map(item => <div key={item.label} className="flex items-baseline gap-2"><dt className="text-xs text-slate-600">{item.label}</dt><dd className="text-lg font-bold tabular-nums text-blue-900">{formatCurrency(item.value || 0)}</dd></div>)}
             </dl>
-            <div role="tablist" aria-label="報酬情報の区分" className="mb-3 flex gap-2">
-                {tabs.map((item, index) => <button key={item.id} type="button" id={`financial-tab-${item.id}`} role="tab" aria-selected={tab === item.id} aria-controls={`financial-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1} className={`min-h-11 flex-1 rounded-md border px-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring ${tab === item.id ? "border-blue-700 bg-blue-700 text-white" : "bg-white hover:bg-blue-50"}`} onClick={() => setSelectedTab(item.id)} onKeyDown={event => {
-                    const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null
-                    if (next === null) return
-                    event.preventDefault(); setSelectedTab(tabs[next].id); document.getElementById(`financial-tab-${tabs[next].id}`)?.focus()
-                }}>{item.label}</button>)}
-            </div>
-            <div id="financial-panel-calculation" role="tabpanel" aria-labelledby="financial-tab-calculation" hidden={tab !== "calculation"}>
-            <div className="space-y-4">
+            <h3 className="mb-3 font-semibold">報酬計算</h3>            <div className="space-y-4">
             <div className="rounded-lg border bg-white p-3">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
                 <div className="w-56 max-w-full space-y-1.5">
@@ -82,18 +64,11 @@ export function FinancialSection({
                 />
 
             </div>
-            </div>
-            {tab !== "calculation" && <div id={`financial-panel-${tab}`} role="tabpanel" aria-labelledby={`financial-tab-${tab}`}>
+            <section className="mt-5 border-t pt-4" aria-label="見積・請求">
+                <h3 className="mb-2 font-semibold">見積・請求</h3>
                 <p className="mb-2 text-sm text-muted-foreground">金額は手入力で調整できます。紹介料は率から自動計算され、直接変更すると「手動」になります。</p>
-                <FinancialRevenuePanel
-                    mode={tab}
-                    formData={formData}
-                    netRevenue={netRevenue}
-                    estimateNetRevenue={estimateNetRevenue}
-                    setFormData={setFormData}
-                    highlightFee={highlightFee}
-                />
-            </div>}
+                <FinancialRevenuePanel formData={formData} netRevenue={netRevenue} estimateNetRevenue={estimateNetRevenue} setFormData={setFormData} highlightFee={highlightFee} />
+            </section>
             <div className="mt-3"><FinancialAggregationStatus formData={formData} /></div>
         </SectionPanel>
     )

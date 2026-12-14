@@ -37,6 +37,7 @@ export function ReferrerToggleSelect({
             option: (r) => ({
                 value: String(r.id),
                 label: r.branch?.name ? `${r.company.name} / ${r.branch.name}` : r.company.name,
+                mark: r.active === false ? '廃止' : undefined,
             }),
         },
     ), [referrers, externalId])

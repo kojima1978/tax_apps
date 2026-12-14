@@ -84,10 +84,12 @@ RUN --mount=type=cache,id=npm-store-itcm-web,target=/root/.npm \
 # =============================================================================
 FROM deps AS builder
 ARG NODE_OPTIONS="--max-old-space-size=4096"
-ARG NEXT_PUBLIC_API_URL=/itcm/api
+ARG NEXT_PUBLIC_API_URL=/itcm/api-v1
 ENV NODE_ENV=production \
     NODE_OPTIONS=${NODE_OPTIONS} \
     NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+# Reject local paths (for example, API URLs rewritten by Git Bash) before bundling.
+RUN node -e 'const value = process.env.NEXT_PUBLIC_API_URL; if (!/^\/(?![\/\\])|^https?:\/\//.test(value) || value.includes("\\")) throw new Error("NEXT_PUBLIC_API_URL must be a root-relative URL or an HTTP(S) URL")'
 COPY . .
 RUN --mount=type=cache,id=nextjs-itcm-web,target=/app/.next/cache \
     mkdir -p public && \
