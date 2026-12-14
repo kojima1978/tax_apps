@@ -28,7 +28,7 @@ export const HeirNetComparisonTable: React.FC<HeirNetComparisonTableProps> = ({
   totalCurrentNet,
   totalProposedNet,
   totalDiff,
-  title = '相続人別 引き継げる財産の比較',
+  title = '相続人ごとの引き継げる財産',
   description,
 }) => {
   return (

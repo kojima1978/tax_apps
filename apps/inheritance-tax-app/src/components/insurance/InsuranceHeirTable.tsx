@@ -151,7 +151,7 @@ export const InsuranceHeirTable: React.FC<InsuranceHeirTableProps> = ({ result }
 
         <div className="insurance-net-comparison-section mt-8 border-t border-gray-200 pt-5">
           <HeirNetComparisonTable
-          title="2. 相続人別 引き継げる財産の比較"
+          title="2. 相続人ごとの引き継げる財産"
           description="現在のままと保険に加入した場合で、相続税を払った後に引き継げる財産を比べます。"
           heirCount={heirCount}
           getLabel={i => current.heirBreakdowns[i]?.label || ''}

@@ -84,7 +84,7 @@ export const InsuranceNetFlowConnector = memo(() => {
           height={geometry.height}
           viewBox={`0 0 ${geometry.width} ${geometry.height}`}
           role="img"
-          aria-label="現在のままと保険に加入した場合の引き継げる財産の合計が、下の引き継げる財産の比較に引き継がれます"
+          aria-label="現在のままと保険に加入した場合の引き継げる財産の合計が、下の相続人ごとの引き継げる財産に引き継がれます"
         >
           {geometry.lines.map((line, index) => (
             <g key={index}>
