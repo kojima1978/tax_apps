@@ -36,7 +36,7 @@ export function OperatorPicker({ usage, variant = 'light', className = '' }: Pro
   const [open, setOpen] = useState(false);
   const tone = BUTTON_TONE[variant];
 
-  const state = status === 'fallback' ? 'fallback' : selected || status === 'loading' ? 'base' : 'empty';
+  const state = status === 'fallback' || status === 'cached' ? 'fallback' : selected || status === 'loading' ? 'base' : 'empty';
   const label =
     status === 'fallback' ? '社員台帳に未接続' : selected ? selected.fullName : status === 'loading' ? '読み込み中…' : '操作者を選ぶ';
   const hint =
@@ -53,6 +53,7 @@ export function OperatorPicker({ usage, variant = 'light', className = '' }: Pro
         className={`print:hidden inline-flex h-7 max-w-[14rem] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap ${tone[state]} ${className}`}
       >
         <PersonIcon />
+        {status === 'cached' && <span>控え</span>}
         {selected && <span className="hidden opacity-70 lg:inline">操作者</span>}
         <span className="truncate">{label}</span>
       </button>

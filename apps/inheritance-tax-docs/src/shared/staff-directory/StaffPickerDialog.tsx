@@ -93,7 +93,7 @@ function PickerBody({
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const people = status === 'ok' ? operators : NO_PEOPLE;
+  const people = (status === 'ok' || status === 'cached') ? operators : NO_PEOPLE;
 
   // 並べ方は assignee.ts の1か所（PB の選択欄も同じものを使う）。showDepartment は部署の塊以外でだけ行に部署名を出す
   const meId = me?.id ?? null;
@@ -149,7 +149,7 @@ function PickerBody({
 
       <div className="space-y-2 border-b border-slate-200 px-5 py-3">
         {summary}
-        {status === 'ok' && (
+        {(status === 'ok' || status === 'cached') && (
           <input
             ref={searchRef}
             type="search"
@@ -166,7 +166,7 @@ function PickerBody({
             className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
           />
         )}
-        {status === 'ok' && chips.length > 0 && (
+        {(status === 'ok' || status === 'cached') && chips.length > 0 && (
           <div className="flex items-center gap-1 overflow-x-auto sm:flex-wrap sm:overflow-x-visible" role="group" aria-label="部署で絞り込み">
             {[{ label: 'すべて', count: people.length, value: null }, ...chips.map((c) => ({ ...c, value: c.label }))].map((chip) => {
               const on = department === chip.value;
@@ -189,15 +189,16 @@ function PickerBody({
 
       <div ref={listRef} className="min-h-24 flex-1 overflow-y-auto px-3 py-2" onKeyDown={(e) => moveFocus(e, 'list')}>
         {status === 'loading' && <p className="px-2 py-6 text-center text-sm text-slate-500">社員台帳を読み込み中…</p>}
+        {status === 'cached' && <p className="px-2 py-4 text-sm text-amber-800">社員台帳に接続できないため、最後に取得した名簿の控えから選べます。最新の在籍状況は台帳の復旧後に確認してください。</p>}
         {status === 'fallback' && <p className="px-2 py-4 text-sm text-amber-800">{fallbackMessage}</p>}
-        {status === 'ok' && query.trim() !== '' && !firstHit && (
+        {(status === 'ok' || status === 'cached') && query.trim() !== '' && !firstHit && (
           <p className="px-2 py-6 text-center text-sm text-slate-500">
             {department ? `${department}に` : ''}「{query}」に当たる人はいません。
             <br />
             {department ? '部署の絞り込みを「すべて」へ戻すと全員から探せます。' : '台帳に居ない人は、下の「社員台帳で登録」から足してください。'}
           </p>
         )}
-        {status === 'ok' &&
+        {(status === 'ok' || status === 'cached') &&
           sections.map((section) =>
             section.people.length === 0 ? null : (
               <section key={section.label} className="mb-2">

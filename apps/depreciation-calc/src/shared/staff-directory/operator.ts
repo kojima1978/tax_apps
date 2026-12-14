@@ -31,8 +31,9 @@ export const FALLBACK_OPERATOR: Operator = {
 const DIRECTORY_URL = '/staff-directory/api/staff?status=active';
 const TIMEOUT_MS = 3000;
 const STORAGE_KEY = 'tax-apps:operator-id';
+const ROSTER_KEY = 'tax-apps:staff-roster:v1';
 
-export type OperatorStatus = 'loading' | 'ok' | 'fallback';
+export type OperatorStatus = 'loading' | 'ok' | 'cached' | 'fallback';
 type Snapshot = { operators: Operator[]; status: OperatorStatus; selectedId: number | null };
 
 export function parseDirectoryOperators(body: unknown): Operator[] | null {
@@ -40,7 +41,7 @@ export function parseDirectoryOperators(body: unknown): Operator[] | null {
   const operators = body.flatMap((row): Operator[] => {
     if (typeof row !== 'object' || row === null) return [];
     const value = row as Record<string, unknown>;
-    if (typeof value.id !== 'number' || typeof value.fullName !== 'string' || !value.fullName.trim()) return [];
+    if (typeof value.id !== 'number' || !Number.isInteger(value.id) || value.id <= 0 || typeof value.fullName !== 'string' || !value.fullName.trim()) return [];
     const text = (field: unknown) => typeof field === 'string' ? field : '';
     return [{
       id: value.id,
@@ -98,13 +99,31 @@ const load = singleFlight(async () => {
   let operators: Operator[] | null = null;
   try {
     const response = await fetch(DIRECTORY_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (response.ok) operators = parseDirectoryOperators(await response.json());
+    if (response.ok) {
+      const body: unknown = await response.json();
+      operators = Array.isArray(body) && body.length === 0 ? [] : parseDirectoryOperators(body);
+    }
   } catch {
     // 台帳が停止していても画面の操作自体は止めない。
   }
   // 引き直しで届かなかったときは、前に読めた一覧のまま（選ぶ画面が空にならないように）
-  if (operators) update({ operators, status: 'ok' });
-  else if (snapshot.status !== 'ok') update({ status: 'fallback' });
+  if (operators !== null) {
+    try {
+      // API と同じ形で保存し、読み戻しにも同じ検査を通す。
+      window.localStorage.setItem(ROSTER_KEY, JSON.stringify(operators.map(o => ({ ...o, nameKana: o.kana }))));
+    } catch { /* 保存不可でも取得できた名簿を使う */ }
+    update({ operators, status: 'ok' });
+  } else {
+    let cached = snapshot.operators.filter(o => o.id !== null);
+    if (!cached.length) {
+      try { cached = parseDirectoryOperators(JSON.parse(window.localStorage.getItem(ROSTER_KEY) ?? 'null')) ?? []; }
+      catch { /* 壊れた控え・保存不可は未接続として扱う */ }
+    }
+    // 控えの取得後に退職日を過ぎた人を新しく選ばせない（退職日当日は在籍）。
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+    cached = cached.filter(o => !o.retiredOn || o.retiredOn >= today);
+    update({ operators: cached.length ? cached : [FALLBACK_OPERATOR], status: cached.length ? 'cached' : 'fallback' });
+  }
 });
 
 function subscribe(listener: () => void) {
