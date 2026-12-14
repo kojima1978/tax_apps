@@ -2579,6 +2579,13 @@ tbody tr:last-child > .cash-gift-amount-cell {
     overflow: visible;
   }
 
+  /* 合計の「残る財産」から下の比較表の見出しへ引く点線。
+     印刷では JS で測る SVG（.insurance-net-flow-connector）を使えないため、
+     印刷レイアウトで測った差分を長さと角度に直して固定している。
+     測り直し: 印字可能域（A4横 = 1009x703px）で合計セルの下端中央と見出しの
+     left+幅60%・上端の差 dx/dy を測り、width = √(dx²+dy²)、角度 = atan2(dy, dx)。
+     現在のまま: dx -60.4px / dy 69.7px、保険に加入した場合: dx -311.4px / dy 69.7px。
+     **印刷の行間・余白を変えたら必ず測り直す**（2026-12-14 に行間を直してずれた）。 */
   .insurance-print :is(.insurance-current-table, .insurance-proposed-table) tbody tr:last-child .insurance-net-proceeds-cell::after {
     content: '';
     position: absolute;
@@ -2593,13 +2600,13 @@ tbody tr:last-child > .cash-gift-amount-cell {
   }
 
   .insurance-print .insurance-current-table tbody tr:last-child .insurance-net-proceeds-cell::after {
-    width: 102px;
-    transform: rotate(126deg);
+    width: 92.2px;
+    transform: rotate(130.9deg);
   }
 
   .insurance-print .insurance-proposed-table tbody tr:last-child .insurance-net-proceeds-cell::after {
-    width: 323px;
-    transform: rotate(165.2deg);
+    width: 319.1px;
+    transform: rotate(167.4deg);
   }
 
   .insurance-print .insurance-heir-table-grid table th {

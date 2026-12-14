@@ -1,6 +1,6 @@
 import React from 'react';
 import type { InsuranceSimulationResult, InsuranceScenarioResult } from '../../types';
-import { formatCurrency, getHeirBaseAcquisition, getHeirNetProceeds, heirLabelColumn, currencyColumn } from '../../utils';
+import { formatCurrency, getHeirBaseAcquisition, getHeirNetProceeds, heirLabelColumn, currencyColumn, buildNetProceedsTerms } from '../../utils';
 import { HeirScenarioTable, type HeirColumn } from '../HeirScenarioTable';
 import { HeirNetComparisonTable } from '../HeirNetComparisonTable';
 import { CARD } from '../tableStyles';
@@ -64,13 +64,9 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
   const exemptionLimit = proposed.nonTaxableLimit;
   const exemptionUsed = proposed.nonTaxableAmount;
   const exemptionLeft = Math.max(0, exemptionLimit - exemptionUsed);
-  const taxImpact = taxDiff < 0
-    ? `相続税は${formatCurrency(Math.abs(taxDiff))}減少`
-    : taxDiff > 0
-      ? `相続税は${formatCurrency(taxDiff)}増加`
-      : '相続税は変化なし';
-  const taxImpactClass = taxDiff < 0 ? 'text-green-700' : taxDiff > 0 ? 'text-red-600' : 'text-gray-600';
-  const insuranceDiffClass = insuranceDiff > 0 ? 'text-green-700' : insuranceDiff < 0 ? 'text-red-600' : 'text-gray-600';
+  // 内訳は「1,000万円（保険金−保険料）＋ 90万円（節税）」の足し算で見せる
+  const breakdownTerms = buildNetProceedsTerms(insuranceDiff, taxDiff);
+  const termClass = { plus: 'text-green-700', minus: 'text-red-600', flat: 'text-gray-600' } as const;
 
   return (
     <div className="space-y-3">
@@ -82,11 +78,16 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
               <p className={`text-2xl font-bold ${positive ? 'text-green-700' : 'text-red-700'}`}>
                 税金を払った後に残る財産 {formatTriangleDelta(netProceedsDiff)}
                 <span className="insurance-tax-impact ml-2 text-base font-semibold text-gray-600">
-                  （<span className={insuranceDiffClass}>保険金−保険料 {formatTriangleDelta(insuranceDiff)}</span>、
-                  <span className={taxImpactClass}>{taxImpact}</span>）
+                  ＝
+                  {breakdownTerms.map((term, i) => (
+                    <React.Fragment key={term.text}>
+                      {i > 0 && <span className="mx-1">＋</span>}
+                      <span className={`ml-1 whitespace-nowrap ${termClass[term.sign]}`}>{term.text}</span>
+                    </React.Fragment>
+                  ))}
                 </span>
               </p>
-              <p className="insurance-exemption-usage text-sm text-gray-700">
+              <p className="insurance-exemption-usage text-base font-semibold text-gray-600">
                 死亡保険金の非課税枠 {formatCurrency(exemptionLimit)} のうち
                 <strong className="mx-1 font-bold text-gray-900">{formatCurrency(exemptionUsed)}</strong>
                 を利用（残り {formatCurrency(exemptionLeft)}）

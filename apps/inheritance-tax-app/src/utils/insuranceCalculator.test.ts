@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HeirComposition, InsuranceContract, SpouseAcquisitionMode } from '../types';
-import { calculateInsuranceSimulation } from './insuranceCalculator';
+import { buildNetProceedsTerms, calculateInsuranceSimulation } from './insuranceCalculator';
 import { getDivisionMethodLabel } from './heirUtils';
 
 const composition: HeirComposition = {
@@ -54,5 +54,28 @@ describe('getDivisionMethodLabel', () => {
   it('配偶者がいないときは設定が残っていても法定相続分どおりにする', () => {
     expect(getDivisionMethodLabel({ ...composition, hasSpouse: false }, { mode: 'limit160m' }))
       .toBe('法定相続分どおりに分割');
+  });
+});
+
+describe('buildNetProceedsTerms', () => {
+  it('残る財産の増減を「金額（名目）＋金額（名目）」の足し算で表す', () => {
+    const result = calculateInsuranceSimulation(20_000, composition, existing, added, legal);
+    const insuranceDiff = (result.proposed.totalBenefit - result.current.totalBenefit) - result.newPremiumTotal;
+    const taxDiff = result.proposed.taxResult.totalFinalTax - result.current.taxResult.totalFinalTax;
+
+    expect(buildNetProceedsTerms(insuranceDiff, taxDiff).map(t => t.text))
+      .toEqual(['200万円（保険金−保険料）', '52万円（節税）']);
+  });
+
+  it('保険料のほうが多いとき・相続税が増えるときは△で表す', () => {
+    expect(buildNetProceedsTerms(-300, 90).map(t => t.text))
+      .toEqual(['△300万円（保険金−保険料）', '△90万円（増税）']);
+    expect(buildNetProceedsTerms(0, 0).map(t => t.text))
+      .toEqual(['±0（保険金−保険料）', '±0（相続税は変化なし）']);
+  });
+
+  it('色分け用の符号を項目ごとに返す', () => {
+    expect(buildNetProceedsTerms(700, -90).map(t => t.sign)).toEqual(['plus', 'plus']);
+    expect(buildNetProceedsTerms(-300, 90).map(t => t.sign)).toEqual(['minus', 'minus']);
   });
 });
