@@ -3,8 +3,8 @@ import { prefectureNames } from "@/lib/municipality";
 
 import { BenefitRecipientSelect } from "@/components/benefit-recipient-select";
 import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients";
-import { AlertTriangle, CircleCheck, Copy, LoaderCircle, Plus, Table2, Trash2, X } from "lucide-react";
-import { ClipboardEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, useMemo, useState } from "react";
+import { AlertTriangle, ArrowUp, CircleCheck, Copy, LoaderCircle, Plus, Table2, Trash2, X } from "lucide-react";
+import { ClipboardEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useState } from "react";
 import { BulkBenefitRecipients, benefitDraftError, benefitDrafts, benefitValues, type BulkBenefitDraft } from "@/components/bulk-benefit-recipients";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { MunicipalityDatalist, PrefectureDatalist, municipalityHintFor } from "@/components/property-location-fields";
@@ -20,6 +20,7 @@ import {
   type AssetDetails,
   type BenefitAllocation,
   type BulkPositionPayload,
+  type BulkPositionRowOrder,
   type Position,
   type Snapshot,
   type ValuationFormula,
@@ -46,6 +47,18 @@ type BulkRow = Record<BulkField, string> & { id: number; positionId: number | nu
  * legalHeirMark は受取人欄に出す印。非課税枠は法定相続人が受け取る分にしか効かないので、選んだその場で当否を見せる。
  */
 type BulkColumn = { key: BulkField; label: string; numeric?: boolean; required?: boolean; conditional?: string; kind?: "category" | "formula" | "landCategory" | "buildingType" | "person" | "date" | "prefecture"; legalHeirMark?: boolean; width?: string; options?: Record<string, string> };
+const bulkRowNumberWidth = 68;
+const bulkValueWidth = 128;
+const bulkActionWidth = 154;
+const propertyActionWidth = 124;
+const propertyColumnWeights = [109, 109, 105, 124, 110, 100, 88, 94, 161];
+
+function bulkColumnWidth(column: BulkColumn) {
+  if (column.kind === "formula") return Math.max(140, Number.parseInt(column.width ?? "0", 10));
+  if (column.width) return Number.parseInt(column.width, 10);
+  if (column.kind === "date" || column.numeric) return 140;
+  return 160;
+}
 
 const bulkEntryTypeLabels: Record<string, string> = { ...categoryLabels, DEPOSIT: "現金・預貯金", LAND: "土地", BUILDING: "建物" };
 const bulkLiabilityTypes = new Set(DETAIL_PAGES.filter((page) => page.section !== "ASSET").map((page) => page.category));
@@ -95,7 +108,7 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
       { key: "policyNumber", label: "証券番号", width: "130px" },
       { key: "insuredPerson", label: "被保険者", kind: "person", width: "150px" },
       currencyColumn,
-      { key: "originalAmount", label: "解約返戻金（円）", numeric: true, required: true, width: "150px" },
+      { key: "originalAmount", label: "解約返戻金（円）", numeric: true, required: true, width: "170px" },
       { key: "note", label: "メモ", width: "200px" },
     ],
     details: (row) => ({ policyNumber: row.policyNumber.trim(), insuredPerson: row.insuredPerson.trim() }),
@@ -310,6 +323,8 @@ const bulkTouchableFields = (Object.keys(createBulkRow(0)) as Array<keyof BulkRo
 const bulkRowIsFilledNew = (row: BulkRow) => row.positionId === null && (row.currency !== "JPY" || bulkTouchableFields.some((field) => row[field].trim()) || row.benefitAllocations.length > 1);
 /** 行の内容だけを比べるための文字列。id と検証結果は保存内容と関係しないので落とす。 */
 const bulkRowContent = (row: BulkRow) => JSON.stringify({ ...row, id: 0, error: "", errorFields: [] });
+const isOrderableRow = (row: BulkRow) => row.positionId !== null || bulkRowIsFilledNew(row);
+
 
 export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, familyMembers = [], legalHeirNames, onClose, onSubmit, saving, currencyCodes = positionCurrencies, onOpenFxSettings }: {
   snapshot: Snapshot;
@@ -322,7 +337,7 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   /** 受取人が非課税枠の対象かを判定するための法定相続人の氏名。 */
   legalHeirNames: ReadonlySet<string>;
   onClose: () => void;
-  onSubmit: (positions: BulkPositionPayload[]) => Promise<boolean>;
+  onSubmit: (positions: BulkPositionPayload[], rowOrders: BulkPositionRowOrder[]) => Promise<boolean>;
   saving: boolean;
   currencyCodes?: string[]; onOpenFxSettings?: () => void;
 }) {
@@ -339,9 +354,11 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   const [entryType, setEntryType] = useState<BulkEntryType>(initialEntryType);
   const [rowsByType, setRowsByType] = useState<Record<BulkEntryType, BulkRow[]>>(initialRowsByType);
   const [formError, setFormError] = useState("");
+  const [movedRow, setMovedRow] = useState<{ id: number; from: number; to: number } | null>(null);
   const [expandedRecipientRow, setExpandedRecipientRow] = useState<string | null>(null);
   const [prefectureQuery, setPrefectureQuery] = useState("");
   const rows = rowsByType[entryType];
+  const firstOrderableRow = rows.find(isOrderableRow);
   const isDeposit = entryType === "DEPOSIT";
   const isStock = ["SECURITIES", "PRIVATE_SHARES"].includes(entryType);
   const isLand = entryType === "LAND";
@@ -367,6 +384,12 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
     bulkEntryTypes.map((type) => [type, savedRowsByType[type].length]),
   ) as Record<BulkEntryType, number>, [savedRowsByType]);
   const savedRows = bulkEntryTypes.flatMap((type) => savedRowsByType[type]);
+  const reorderedSheets = bulkEntryTypes.flatMap((type) => {
+    const previousIds = initialRowsByType[type].flatMap((row) => row.positionId === null ? [] : [row.positionId]);
+    const orderedRows = rowsByType[type].filter(isOrderableRow);
+    const changed = previousIds.some((id, index) => orderedRows[index]?.positionId !== id);
+    return changed ? [{ type, previousIds, orderedRows }] : [];
+  });
   const savedExistingCount = savedRows.filter((row) => row.positionId !== null).length;
   const savedNewCount = savedRows.length - savedExistingCount;
   /**
@@ -379,8 +402,14 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
     initialFocus: ".bulk-entry-tab.is-active",
     onClose,
     busy: saving,
-    isDirty: () => savedRows.length > 0,
+    isDirty: () => savedRows.length > 0 || reorderedSheets.length > 0,
   });
+  useEffect(() => {
+    if (!movedRow) return;
+    const numberCell = dialogRef.current?.querySelector<HTMLElement>(".is-moved-row .bulk-row-number");
+    const nextControl = numberCell?.querySelector<HTMLButtonElement>("button:enabled") ?? numberCell;
+    nextControl?.focus({ preventScroll: true });
+  }, [dialogRef, movedRow]);
   const errorCounts = useMemo(() => Object.fromEntries(
     bulkEntryTypes.map((type) => [type, rowsByType[type].filter((row) => row.error).length]),
   ) as Record<BulkEntryType, number>, [rowsByType]);
@@ -469,8 +498,10 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   }, [entryType, isBuilding, isDeposit, isLand, isStock, isUnitRate, simpleConfig]);
 
   const propertyIdentityCount = isLand ? 7 : 8;
+  const minimumTableWidth = columns.reduce((width, column) => width + bulkColumnWidth(column), bulkRowNumberWidth + bulkValueWidth + bulkActionWidth);
 
   function changeEntryType(nextType: BulkEntryType) {
+    if (nextType !== entryType) setMovedRow(null);
     setEntryType(nextType);
     setFormError("");
   }
@@ -548,9 +579,22 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
     });
   }
 
+  function moveRowUp(rowId: number) {
+    if (saving) return;
+    const from = rows.findIndex((row) => row.id === rowId);
+    if (from < 0 || !isOrderableRow(rows[from])) return;
+    const to = rows.findLastIndex((row, index) => index < from && isOrderableRow(row));
+    if (to < 0) return;
+    const next = [...rows];
+    [next[from], next[to]] = [next[to], next[from]];
+    setRows(() => next);
+    setMovedRow({ id: rowId, from: from + 1, to: to + 1 });
+  }
+
   function removeRow(rowId: number) {
     const row = rows.find((candidate) => candidate.id === rowId);
     if (row && bulkRowIsFilledNew(row) && !window.confirm("入力した行を削除しますか？")) return;
+    if (rowId === movedRow?.id) setMovedRow(null);
     setRows((currentRows) => {
       const remaining = currentRows.filter((row) => row.id !== rowId);
       return remaining.length > 0 ? remaining : [createEmptyRow(rowId, entryType, initialPropertyCategory)];
@@ -651,7 +695,7 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
 
   async function submitBulk() {
     setFormError("");
-    if (savedRows.length === 0) {
+    if (savedRows.length === 0 && reorderedSheets.length === 0) {
       setFormError("保存する変更がありません。登録済みの明細を直すか、新しい行を入力してください。");
       return;
     }
@@ -778,7 +822,12 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
       };
       return { id: row.positionId, data };
     }));
-    await onSubmit(payloads);
+    const payloadIndices = new Map(savedRows.map((row, index) => [row, index]));
+    const rowOrders = reorderedSheets.map(({ previousIds, orderedRows }) => ({
+      previousIds,
+      rows: orderedRows.map((row) => row.positionId === null ? { newIndex: payloadIndices.get(row)! } : { id: row.positionId }),
+    }));
+    await onSubmit(payloads, rowOrders);
   }
 
   return <div className="modal-layer" role="presentation" onKeyDown={onKeyDown}><div ref={dialogRef} tabIndex={-1} className="modal bulk-position-modal" role="dialog" aria-modal="true" aria-labelledby="bulk-modal-title">
@@ -792,14 +841,15 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
           <div className="bulk-entry-tab-row" role="presentation">{group.types.map((type) => {
             const errorCount = errorCounts[type];
             const editedCount = editedCounts[type];
-            const stateLabel = errorCount ? `・入力エラー${errorCount}件` : editedCount ? `・未保存の編集${editedCount}件` : "";
+            const reordered = reorderedSheets.some((sheet) => sheet.type === type);
+            const stateLabel = errorCount ? `・入力エラー${errorCount}件` : editedCount ? `・未保存の編集${editedCount}件` : reordered ? "・並び順の変更あり" : "";
             return <button key={type} type="button" id={`bulk-entry-tab-${type}`} role="tab" aria-selected={type === entryType} aria-controls="bulk-entry-panel" tabIndex={type === entryType ? 0 : -1}
               aria-label={`${bulkEntryTypeLabels[type]}・登録済み${entryCounts[type]}件${stateLabel}`}
               className={`bulk-entry-tab${type === entryType ? " is-active" : ""}${errorCount ? " has-error" : ""}`}
               onClick={() => changeEntryType(type)}>
               <span aria-hidden="true">{bulkEntryTypeLabels[type]}</span>
               <em aria-hidden="true" className={entryCounts[type] ? "" : "is-zero"}>{entryCounts[type]}</em>
-              {errorCount ? <b aria-hidden="true" className="bulk-tab-flag error"><AlertTriangle /></b> : editedCount ? <b aria-hidden="true" className="bulk-tab-flag edited">●</b> : null}
+              {errorCount ? <b aria-hidden="true" className="bulk-tab-flag error"><AlertTriangle /></b> : editedCount || reordered ? <b aria-hidden="true" className="bulk-tab-flag edited">●</b> : null}
             </button>;
           })}</div>
         </div>)}</div>
@@ -810,9 +860,18 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
       {isRealEstate && inferredLocationCounts[entryType] > 0 ? <p className="bulk-location-note"><AlertTriangle />所在地を原文から自動で分けた案の行が{inferredLocationCounts[entryType]}件あります。市区町村〜地番は原文と見比べてから保存してください（その行を直さなければ保存されません）。</p> : null}
       {isRealEstate ? <><PrefectureDatalist id={bulkPrefectureListId} query={prefectureQuery} /><MunicipalityDatalist id={bulkMunicipalityListId} /></> : null}
       <div className="bulk-table-scroll" id="bulk-entry-panel" role="tabpanel" aria-labelledby={`bulk-entry-tab-${entryType}`}>
-        <table className={`bulk-entry-table${isRealEstate ? " bulk-property-table" : ""}`}>
-          {isRealEstate ? <colgroup><col className="bulk-property-number-col" />{Array.from({ length: 9 }, (_, index) => <col key={index} />)}<col className="bulk-property-value-col" /></colgroup> : null}
-          {isRealEstate ? <thead className="sr-only"><tr><th>行</th><th colSpan={9}>物件の基本情報・評価条件</th><th>評価額・操作</th></tr></thead> : (<thead><tr><th className="bulk-row-number">行</th>{columns.map((column) => <th key={column.key} style={{ width: column.width }}><span>{hasCurrency ? column.label.replace("（円）", "（登録通貨）") : column.label}</span>{column.required ? <em>必須</em> : column.conditional ? <em className="conditional" title={`方式が「${column.conditional}」の行で入力します`}>{column.conditional}</em> : null}</th>)}<th className="bulk-calculated-value">評価額（円）</th><th className="bulk-row-actions">操作・状態</th></tr></thead>)}
+        <table className={`bulk-entry-table${isRealEstate ? " bulk-property-table" : ""}`} style={isRealEstate ? undefined : { minWidth: minimumTableWidth }}>
+          <colgroup>
+            <col style={{ width: bulkRowNumberWidth }} />
+            {isRealEstate ? <>
+              {propertyColumnWeights.map((weight, index) => <col key={index} style={{ width: `calc((100cqw - ${bulkRowNumberWidth + propertyActionWidth}px) * ${weight / 1000})` }} />)}
+              <col style={{ width: propertyActionWidth }} />
+            </> : <>
+              {columns.map((column) => <col key={column.key} style={{ width: bulkColumnWidth(column) }} />)}
+              <col style={{ width: bulkValueWidth }} /><col style={{ width: bulkActionWidth }} />
+            </>}
+          </colgroup>
+          {isRealEstate ? <thead className="sr-only"><tr><th>行</th><th colSpan={9}>物件の基本情報・評価条件</th><th>評価額・操作</th></tr></thead> : (<thead><tr><th className="bulk-row-number">行</th>{columns.map((column) => <th key={column.key}><span>{hasCurrency ? column.label.replace("（円）", "（登録通貨）") : column.label}</span>{column.required ? <em>必須</em> : column.conditional ? <em className="conditional" title={`方式が「${column.conditional}」の行で入力します`}>{column.conditional}</em> : null}</th>)}<th className="bulk-calculated-value">評価額（円）</th><th className="bulk-row-actions">操作・状態</th></tr></thead>)}
 
           <tbody onPaste={handlePaste} onKeyDown={handleTableKeyDown}>{rows.map((row, rowIndex) => {
           const renderCell = (column: BulkColumn) => {
@@ -851,15 +910,25 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
                   ? <span className="bulk-existing-badge carryover-badge" title={`${carriedOver.previous.fiscalYear}年度と同じ金額です`}>前年のまま</span>
                   : <span className="bulk-existing-badge">登録済</span>}
             </div></td>;
-          return <Fragment key={row.id}><tr className={`${isRealEstate ? "bulk-property-top-row" : ""}${row.error ? " has-error" : ""}`}>
-            <th scope={isRealEstate ? "rowgroup" : "row"} rowSpan={isRealEstate ? 2 : undefined} className="bulk-row-number">{rowIndex + 1}{row.error ? <span className="sr-only">入力エラー</span> : null}</th>
+          const movedClass = row.id === movedRow?.id ? " is-moved-row" : "";
+          return <Fragment key={row.id}><tr className={`${isRealEstate ? "bulk-property-top-row" : ""}${row.error ? " has-error" : ""}${movedClass}`}>
+            <th scope={isRealEstate ? "rowgroup" : "row"} rowSpan={isRealEstate ? 2 : undefined} className="bulk-row-number" tabIndex={-1}>
+              <div className="bulk-row-move">
+                <span>{rowIndex + 1}</span>
+                <button type="button" className="icon-button" aria-label={`${rowIndex + 1}行目を上へ移動`} title="上へ移動" disabled={saving || !isOrderableRow(row) || row === firstOrderableRow} onClick={() => moveRowUp(row.id)}><ArrowUp /></button>
+              </div>
+              {row.error ? <span className="sr-only">入力エラー</span> : null}
+            </th>
             {(isRealEstate ? columns.slice(0, propertyIdentityCount) : columns).map(renderCell)}
             {calculated}{actions}
-          </tr>{isRealEstate ? <tr className={`bulk-property-bottom-row${row.error ? " has-error" : ""}`}>{columns.slice(propertyIdentityCount).map(renderCell)}</tr> : null}{hasRecipients && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className="bulk-benefit-detail-row" id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients benefitLabel={entryType === "RETIREMENT_ALLOWANCE" ? "死亡退職金" : "死亡保険金"} currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>; })}</tbody>
+          </tr>{isRealEstate ? <tr className={`bulk-property-bottom-row${row.error ? " has-error" : ""}${movedClass}`}>{columns.slice(propertyIdentityCount).map(renderCell)}</tr> : null}{hasRecipients && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className={`bulk-benefit-detail-row${movedClass}`} id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients benefitLabel={entryType === "RETIREMENT_ALLOWANCE" ? "死亡退職金" : "死亡保険金"} currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>; })}</tbody>
         </table>
       </div>
-      <button type="button" className="button secondary bulk-add-row" onClick={() => addRow()}><Plus />新しい行を追加</button>
-      <footer><span>保存対象：編集 {savedExistingCount}件・新規 {savedNewCount}件（全{bulkEntryTypes.length}種類の合計）</span><div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="button" className="button primary" onClick={() => void submitBulk()} disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <CircleCheck />}{saving ? "保存中…" : savedNewCount > 0 && savedExistingCount === 0 ? "登録して閉じる" : "保存して閉じる"}</button></>}</div></footer>
+      <div className="bulk-entry-feedback">
+        <button type="button" className="button secondary" onClick={() => addRow()}><Plus />新しい行を追加</button>
+        <span className="bulk-move-message" role="status">{movedRow ? `${movedRow.from}行目を${movedRow.to}行目に移動しました` : ""}</span>
+      </div>
+      <footer><span>保存対象：編集 {savedExistingCount}件・新規 {savedNewCount}件（全{bulkEntryTypes.length}種類の合計）{reorderedSheets.length > 0 ? "・並び順の変更あり" : ""}</span><div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="button" className="button primary" onClick={() => void submitBulk()} disabled={saving}>{saving ? <LoaderCircle className="spin" /> : <CircleCheck />}{saving ? "保存中…" : "確定して閉じる"}</button></>}</div></footer>
     </div>
   </div></div>;
 }

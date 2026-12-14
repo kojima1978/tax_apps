@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BulkPositionModal } from "@/components/bulk-position-modal";
 import { positionInputSchema } from "@/lib/position-input";
 import { bulkEntryTypes, DETAIL_PAGES, type DetailPage } from "@/lib/position-detail-pages";
-import { categoryLabels, type BulkPositionPayload, type Position, type Snapshot } from "@/lib/portfolio-view";
+import { categoryLabels, type BulkPositionPayload, type BulkPositionRowOrder, type Position, type Snapshot } from "@/lib/portfolio-view";
 
 afterEach(cleanup);
 
@@ -110,7 +110,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = prepare();
     expect(screen.getByLabelText("1行目 受取人1の配分額").textContent).toBe("51円");
     expect(screen.getByLabelText("1行目 受取人2の配分額").textContent).toBe("50円");
-    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(positionInputSchema.safeParse(savedPayloads(onSubmit)[0].data).success).toBe(true);
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ beneficiary: "配偶者", benefitAllocations: [{ recipient: "配偶者", numerator: 1, denominator: 2 }, { recipient: "長男", numerator: 1, denominator: 2 }] });
@@ -131,7 +131,7 @@ describe("一括入力の複数受取人", () => {
     const [label, value] = kind === "合計" ? ["1行目 受取人1の分子", "2"] : kind === "重複" ? ["1行目 受取人2", "配偶者"] : kind === "分母" ? ["1行目 受取人2の分母", "0"] : ["1行目 受取人2", ""];
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "設定を閉じる" }));
-    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("配分を確認してください")).toBeTruthy();
   });
@@ -140,7 +140,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = prepare();
     fireEvent.click(screen.getByRole("button", { name: "1行目 受取人2を削除" }));
     expect((screen.getByLabelText("1行目 受取人1の分子") as HTMLInputElement).readOnly).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ benefitAllocations: [{ recipient: "配偶者", numerator: 1, denominator: 1 }] });
   });
@@ -150,14 +150,14 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = renderModal([position({ id: 9, category: "INSURANCE", name: "生命", institution: "生命", originalAmount: 1000, assetDetails: { deathBenefit: 10000, benefitAllocations: allocations } })]);
     selectEntryType("INSURANCE");
     typeIn(1, "メモ", "更新");
-    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ benefitAllocations: allocations });
   });
 });
 
 function renderModal(positions: Position[] = [], peopleNames: string[] = people, legalHeirNames: ReadonlySet<string> = heirs, fxRates: Snapshot["fxRates"] = {}, initialPage?: DetailPage) {
-  const onSubmit = vi.fn<(payloads: BulkPositionPayload[]) => Promise<boolean>>(async () => true);
+  const onSubmit = vi.fn<(payloads: BulkPositionPayload[], rowOrders: BulkPositionRowOrder[]) => Promise<boolean>>(async () => true);
   render(<BulkPositionModal snapshot={{ ...snapshotOf(positions), fxRates }} initialPage={initialPage} people={peopleNames} legalHeirNames={legalHeirNames} onClose={() => {}} onSubmit={onSubmit} saving={false} />);
   return onSubmit;
 }
@@ -176,7 +176,35 @@ const entryTab = (value: string) => screen.getByRole("tab", { name: new RegExp(`
 const selectEntryType = (value: string) => fireEvent.click(entryTab(value));
 const cell = (rowIndex: number, label: string) => screen.getByLabelText(`${rowIndex}行目 ${label}`) as HTMLInputElement;
 const typeIn = (rowIndex: number, label: string, value: string) => fireEvent.change(cell(rowIndex, label), { target: { value } });
-const save = () => fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
+const save = () => fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
+
+it("並び順だけを確定し、登録済み行の入力内容を更新しない", async () => {
+  const onSubmit = renderModal([position({ id: 7, institution: "銀行A" }), position({ id: 8, institution: "銀行B" })]);
+  const moveUp = screen.getByRole("button", { name: "2行目を上へ移動" });
+  expect(moveUp.closest("th")?.textContent).toBe("2");
+  expect(screen.queryByRole("button", { name: "2行目を下へ移動" })).toBeNull();
+  fireEvent.click(moveUp);
+  expect(cell(1, "金融機関").value).toBe("銀行B");
+  expect(cell(2, "金融機関").value).toBe("銀行A");
+  expect(cell(1, "金融機関").closest(".is-moved-row")).toBeTruthy();
+  expect(cell(2, "金融機関").closest(".is-moved-row")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("2行目を1行目に移動しました");
+  expect(screen.getByRole("button", { name: "3行目を上へ移動" })).toHaveProperty("disabled", true);
+  save();
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([], [{ previousIds: [7, 8], rows: [{ id: 8 }, { id: 7 }] }]));
+});
+
+it("新規行を登録済み行より上へ移して確定できる", async () => {
+  const onSubmit = renderModal([position({ id: 7, institution: "銀行A" })]);
+  typeIn(2, "金融機関", "銀行B");
+  typeIn(2, "残高（円）", "10000");
+  fireEvent.click(screen.getByRole("button", { name: "2行目を上へ移動" }));
+  save();
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(
+    [expect.objectContaining({ id: null })],
+    [{ previousIds: [7], rows: [{ newIndex: 0 }, { id: 7 }] }],
+  ));
+});
 
 it.each([
   ["personal-annuity", "契約名", "評価額（円）", "証券・契約番号", "ABC123", "policyNumber"],

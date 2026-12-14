@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Plus, Pencil, Trash2, X, Undo2, ArrowUp, ArrowDown, Copy, Table2 } from "lucide-react";
 import { giftAdjustmentsOf, giftAdjustmentsSchema, giftAssetSchema, giftTaxSchema, giftRegimes, type GiftAdjustments, type GiftAsset, type GiftTax } from "@/lib/gift-adjustments";
 import type { FamilyMember } from "@/lib/family";
@@ -99,15 +99,38 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
   const selectedId = mode === "new" ? added.id : mode;
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [movedId, setMovedId] = useState<string | null>(null);
   const { dialogRef, onKeyDown, requestClose, closeConfirm } = useModalDialog<HTMLDivElement>({ onClose, busy, isDirty: () => JSON.stringify(groups) !== JSON.stringify(initial), initialFocus: mode === "all" ? ".gift-add-group" : "select" });
+  useEffect(() => {
+    if (!movedId) return;
+    const personCell = dialogRef.current?.querySelector(".is-moved-row .gift-entry-person");
+    const nextControl = personCell?.querySelector<HTMLElement>(".bulk-row-move button:enabled") ?? personCell?.querySelector("select");
+    nextControl?.focus({ preventScroll: true });
+  }, [dialogRef, movedId, notice]);
   const change = (id: string, patch: Partial<Draft>) => setGroups((rows) => rows.map((row) => row.id === id ? { ...row, ...patch } : row));
   function markForDeletion(group: Draft) {
-    if (window.confirm("この行を削除しますか？ 保存すると削除が確定します。")) change(group.id, { removed: true });
+    if (!window.confirm("この行を削除しますか？ 保存すると削除が確定します。")) return;
+    if (group.id === movedId) {
+      setMovedId(null);
+      setNotice("");
+    }
+    change(group.id, { removed: true });
   }
   function copy(group: Draft, index: number) {
     const duplicate = { ...newGroup(group.year), member: group.member, regime: group.regime, value: group.value, addition: group.addition, credit: group.credit };
     setGroups((rows) => [...rows.slice(0, index + 1), duplicate, ...rows.slice(index + 1)]);
+    setMovedId(null);
     setNotice("行をコピーしました。同じ受贈者・贈与年・課税方式の行は合算して保存します。");
+  }
+  function moveDraft(id: string, neighborId: string) {
+    const from = groups.findIndex((row) => row.id === id);
+    const to = groups.findIndex((row) => row.id === neighborId);
+    if (from < 0 || to < 0) return;
+    const next = [...groups];
+    [next[from], next[to]] = [next[to], next[from]];
+    setGroups(next);
+    setMovedId(id);
+    setNotice(`${from + 1}行目を${to + 1}行目に移動しました`);
   }
   function money(label: string, value: string, update: (value: string) => void, required = true) { return <CommaNumberInput ariaLabel={label} name={label} defaultValue="" value={value} onValueChange={update} placeholder={required ? "" : "未登録"} maxFractionDigits={0} required={required} disabled={busy} />; }
   async function save(event: FormEvent) {
@@ -142,17 +165,31 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
     <header><div><h2 id="gift-editor-title">{mode === "all" ? "生前贈与・贈与税をまとめて入力" : "生前贈与・贈与税の入力"}</h2><p>{snapshot.fiscalYear}年度・人と贈与年ごとの合計</p></div><button type="button" className="icon-button" aria-label="閉じる" disabled={busy} onClick={requestClose}><X /></button></header>
     <form onSubmit={save}><div className="gift-editor-body"><p>1人・1年・課税方式ごとの合計額を1行に入力します。日付・財産別・メモの入力は不要です。加算・控除対象額は確認済みの金額を入力してください。</p>
       {!members.length ? <p role="alert">先に「親族関係」で受贈者を登録してください。</p> : null}
-      <ScrollRegion className="gift-entry-scroll" label="生前贈与・贈与税の入力表"><table className="gift-entry-table"><colgroup><col style={{width:'18%'}} /><col style={{width:'18%'}} /><col style={{width:'12%'}} /><col style={{width:'12%'}} /><col style={{width:'12%'}} /><col style={{width:'12%'}} />{mode === "all" ? <col style={{width:'12%'}} /> : null}</colgroup><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th>贈与額合計（円）</th><th>加算対象額（円）</th><th>控除対象贈与税額（円）</th>{mode === "all" ? <th>操作</th> : null}</tr></thead><tbody>
+      <ScrollRegion className="gift-entry-scroll" label="生前贈与・贈与税の入力表"><table className="gift-entry-table"><colgroup>
+        <col style={{ width: mode === "all" ? 234 : 176 }} /><col style={{ width: 180 }} /><col style={{ width: 140 }} />
+        <col style={{ width: 136 }} /><col style={{ width: 136 }} /><col style={{ width: 172 }} />
+        {mode === "all" ? <col className="gift-entry-operation" /> : null}
+      </colgroup><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th>贈与額合計（円）</th><th>加算対象額（円）</th><th>控除対象贈与税額（円）</th>{mode === "all" ? <th>操作</th> : null}</tr></thead><tbody>
       {groups.map((group, index) => {
         if (mode !== "all" && group.id !== selectedId) return null;
+        const previous = groups.findLast((row, at) => at < index && !row.removed);
         const older = group.regime === "SETTLEMENT" && group.year < snapshot.fiscalYear - 7;
         const years = [...new Set([...(older ? [] : [group.year]), ...Array.from({ length: 8 }, (_, offset) => snapshot.fiscalYear - offset).filter((year) => year >= 1900)])].sort((a, b) => b - a);
-        return <tr key={group.id}>{group.removed ? <td colSpan={7} className="gift-removed-row">{index+1}行目を削除します。<button type="button" className="button secondary" disabled={busy} onClick={() => change(group.id,{removed:false})}><Undo2 />元に戻す</button></td> : <>
-          <td><select aria-label="受贈者" value={group.member || ""} required disabled={busy} onChange={(event) => change(group.id, { member: Number(event.target.value) })}><option value="">選択してください</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></td>
+        return <tr key={group.id} className={group.id === movedId ? "is-moved-row" : undefined}>{group.removed ? <td colSpan={7} className="gift-removed-row">{index+1}行目を削除します。<button type="button" className="button secondary" disabled={busy} onClick={() => change(group.id,{removed:false})}><Undo2 />元に戻す</button></td> : <>
+          <td><div className="gift-entry-person">
+            {mode === "all" ? <div className="bulk-row-move">
+              <span>{index + 1}</span>
+              <button type="button" className="icon-button" aria-label={`${index + 1}行目を上へ移動`} title="上へ移動" disabled={busy || !previous} onClick={() => previous && moveDraft(group.id, previous.id)}><ArrowUp /></button>
+            </div> : null}
+            <select aria-label="受贈者" value={group.member || ""} required disabled={busy} onChange={(event) => change(group.id, { member: Number(event.target.value) })}><option value="">選択してください</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
+          </div></td>
           <td><select aria-label="贈与時期" value={older ? "older" : group.year} disabled={busy} onChange={(event) => change(group.id, { year: event.target.value === "older" ? snapshot.fiscalYear - 8 : Number(event.target.value) })}>{years.map((year) => <option key={year} value={year}>{period(year, snapshot.fiscalYear)}</option>)}{group.regime === "SETTLEMENT" && snapshot.fiscalYear - 8 >= 1900 ? <option value="older">7年前より前（精算課税）</option> : null}</select>{older ? <input aria-label="贈与年（西暦）" type="number" min={1900} max={snapshot.fiscalYear-8} required disabled={busy} value={group.year} onChange={(event) => change(group.id,{year:Number(event.target.value)})} /> : null}</td>
           <td><select aria-label="課税方式" value={group.regime} disabled={busy} onChange={(event) => {const regime=event.target.value as GiftAsset['regime'];change(group.id,{regime,...(regime==='CALENDAR'?{year:Math.max(group.year,snapshot.fiscalYear-7)}:{})});}}>{Object.entries(giftRegimes).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></td>
           <td>{money("贈与額合計（円）",group.value,(value)=>change(group.id,{value}))}</td><td>{money("加算対象額（円）",group.addition,(addition)=>change(group.id,{addition}))}</td><td>{money("控除対象贈与税額（円）",group.credit,(credit)=>change(group.id,{credit}),false)}</td>
-          {mode === "all" ? <td><div className="gift-entry-actions"><button type="button" className="icon-button" aria-label={`${index+1}行目をコピー`} disabled={busy} onClick={()=>copy(group,index)}><Copy /></button><button type="button" className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={busy} onClick={() => markForDeletion(group)}><Trash2 /></button></div></td> : null}
+          {mode === "all" ? <td><div className="gift-entry-actions">
+            <button type="button" className="icon-button" aria-label={`${index+1}行目をコピー`} disabled={busy} onClick={()=>copy(group,index)}><Copy /></button>
+            <button type="button" className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={busy} onClick={() => markForDeletion(group)}><Trash2 /></button>
+          </div></td> : null}
         </>}</tr>;
       })}
       </tbody></table></ScrollRegion>
@@ -160,6 +197,6 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
       {notice ? <p className="gift-tax-hint" role="status">{notice}</p> : null}
       <p className="gift-tax-hint">同じ受贈者・贈与年・課税方式の行は、贈与額・加算対象額・控除対象贈与税額をそれぞれ合算して1行に保存します。税額の空欄は未登録、該当なしは0円です。</p>
       {error ? <p role="alert" className="gift-editor-error">{error}</p> : null}
-    </div><footer><span>入力 {groups.filter(g=>!g.removed && (mode === "all" || g.id === selectedId)).length}行{groups.some(g=>g.removed)?`・削除予定 ${groups.filter(g=>g.removed).length}行`:''}</span>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" disabled={busy} onClick={requestClose}>キャンセル</button><button type="submit" className="button primary" disabled={busy}>{busy?'保存中…':'保存して閉じる'}</button></>}</footer></form>
+    </div><footer><span>入力 {groups.filter(g=>!g.removed && (mode === "all" || g.id === selectedId)).length}行{groups.some(g=>g.removed)?`・削除予定 ${groups.filter(g=>g.removed).length}行`:''}</span>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" disabled={busy} onClick={requestClose}>キャンセル</button><button type="submit" className="button primary" disabled={busy}>{busy ? "保存中…" : mode === "all" ? "確定して閉じる" : "保存して閉じる"}</button></>}</footer></form>
   </div></div>;
 }

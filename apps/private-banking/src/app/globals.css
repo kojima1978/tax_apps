@@ -547,7 +547,7 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-form-error svg { width: 17px; height: 17px; }
 .bulk-location-note { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #fde68a; border-radius: 7px; color: #67501e; background: #fffbeb; font-size: var(--font-note); line-height: 1.55; display: flex; align-items: center; gap: 8px; }
 .bulk-location-note svg { width: 17px; height: 17px; flex: 0 0 auto; }
-.bulk-table-scroll { margin-top: 14px; border: 1px solid var(--field-border); border-radius: 8px; background: white; overflow: auto; }
+.bulk-table-scroll { margin-top: 14px; border: 1px solid var(--field-border); border-radius: 8px; background: white; overflow: auto; container-type: inline-size; }
 .bulk-recipient-toggle { display: block; min-height: 28px; width: auto; max-width: 100%; margin-top: 4px; padding: 2px 7px; color: #16655d; background: #fff; border: 1px solid #cbd1d9; border-radius: 5px; font-size: var(--font-body); font-weight: 600; cursor: pointer; }
 .bulk-recipient-toggle:hover { background: #f0fdfc; border-color: #86c9c2; }
 @media (pointer: coarse), (max-width: 600px) {
@@ -577,9 +577,8 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
   .bulk-benefit-person { grid-template-columns: minmax(0, 1fr) 44px; }
   .bulk-benefit-person > label, .bulk-benefit-fraction { grid-column: 1 / -1; }
   .bulk-benefit-editor .bulk-benefit-person :is(input, select) { font-size: 16px; }
-  .bulk-position-modal .bulk-entry-table .bulk-calculated-value, .bulk-position-modal .bulk-entry-table .bulk-row-actions { position: static; }
 }
-.bulk-entry-table { min-width: max-content; width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.bulk-entry-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .bulk-entry-table th, .bulk-entry-table td { height: 44px; padding: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .bulk-entry-table thead th { position: sticky; top: 0; z-index: 3; height: 54px; padding: 4px; overflow: hidden; color: var(--slate-700); background: #f7f8f9; font-size: var(--font-note); font-weight: 700; line-height: 1.15; text-align: left; vertical-align: middle; white-space: normal; }
 .bulk-entry-table thead th > span { display: block; overflow-wrap: anywhere; }
@@ -592,7 +591,7 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-entry-table th:last-child, .bulk-entry-table td:last-child { border-right: 0; }
 /* 入力欄はセルの中に枠つきで置き、入力できる場所だと一目で分かるようにする（以前は枠も背景も無く、ただの表に見えた）。 */
 .bulk-entry-table tbody td { padding: 4px; }
-.bulk-entry-table tbody input, .bulk-entry-table tbody select { width: 100%; height: 35px; padding: 0 7px; border: 1px solid #d2d7dd; border-radius: 5px; color: var(--navy-950); background: #fff; font-size: var(--font-body); }
+.bulk-entry-table tbody input, .bulk-entry-table tbody select { display: block; width: 100%; min-width: 0; height: 35px; padding: 0 7px; border: 1px solid #d2d7dd; border-radius: 5px; color: var(--navy-950); background: #fff; font-size: var(--font-body); }
 .bulk-entry-table tbody select { padding-right: 22px; cursor: pointer; }
 /* 被保険者・受取人の欄。印は行の高さ(44px)を変えないよう select の右に固定幅で並べ、印の有無で欄幅がずれないように場所だけ常に確保する。 */
 .bulk-entry-table .bulk-person-cell { display: flex; align-items: center; gap: 3px; }
@@ -604,20 +603,23 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-entry-table tbody input:hover, .bulk-entry-table tbody select:hover { border-color: #9ca7b6; }
 .bulk-entry-table tbody input:focus, .bulk-entry-table tbody select:focus { position: relative; z-index: 2; border-color: #16a395; outline: 0; box-shadow: 0 0 0 3px #bbf7f1; }
 .bulk-entry-table tbody input[aria-invalid="true"], .bulk-entry-table tbody select[aria-invalid="true"] { border-color: #ef8e86; background-color: #fff8f7; box-shadow: 0 0 0 1px #ef8e86; }
-/* 入力中の行は薄く色づけて、横に長い表でもどの行を編集しているか見失わないようにする。固定列にも同じ色を載せる。 */
-.bulk-entry-table tbody tr:focus-within > td, .bulk-entry-table tbody tr:focus-within > th { background-color: #f1faf9; }
+/* 移動した行は入力中の行と区別する。 */
+:is(.bulk-entry-table, .gift-entry-table) tbody tr:focus-within > :is(th, td) { background-color: #f1faf9; }
 /* 選んだ方式で使わない欄。枠を消して斜線の地にし、入力欄ではないことを見た目で示す。 */
 .bulk-entry-table tbody td.is-disabled, .bulk-entry-table tbody tr:focus-within > td.is-disabled { background: repeating-linear-gradient(135deg, #f2f4f6 0 6px, #e9ecef 6px 7px); }
 .bulk-entry-table tbody td.is-disabled input { border-color: transparent; color: #8c99aa; background: transparent; cursor: not-allowed; }
 .bulk-entry-table tbody td.is-disabled input::placeholder { color: #9ca6b5; text-align: center; }
-.bulk-entry-table .bulk-row-number { position: sticky; left: 0; z-index: 2; width: 38px; min-width: 38px; color: var(--slate-500); background: #f9fafc; font-size: var(--font-note); text-align: center; }
-.bulk-entry-table thead .bulk-row-number { z-index: 5; }
-.bulk-entry-table .bulk-calculated-value { position: sticky; right: 154px; z-index: 2; width: 128px; min-width: 128px; padding: 5px 6px; background: #fbfdfd; text-align: right; box-shadow: -8px 0 14px -14px #172b3a99; }
-.bulk-entry-table thead .bulk-calculated-value { z-index: 5; text-align: right; }
+.bulk-entry-table .bulk-row-number { color: var(--slate-500); background: #f9fafc; font-size: var(--font-note); text-align: center; }
+.bulk-row-move { display: inline-flex; flex: none; align-items: center; gap: 4px; white-space: nowrap; }
+.bulk-row-move > span { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.bulk-row-move .icon-button { flex: 0 0 44px; width: 44px; height: 44px; }
+.bulk-row-move svg { width: 16px; height: 16px; }
+.bulk-entry-table .bulk-calculated-value { padding: 5px 6px; background: #fbfdfd; text-align: right; }
+.bulk-entry-table thead .bulk-calculated-value { text-align: right; }
 .bulk-entry-table .bulk-calculated-value strong { color: var(--navy-950); font-size: var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bulk-entry-table .bulk-calculated-value small { margin-top: 3px; color: #b42318; font-size: var(--font-note); line-height: 1.3; display: block; white-space: normal; }
-.bulk-entry-table .bulk-row-actions { position: sticky; right: 0; z-index: 2; width: 154px; min-width: 154px; background: #fff; text-align: center; white-space: nowrap; }
-.bulk-entry-table thead .bulk-row-actions { z-index: 5; background: #f7f8f9; }
+.bulk-entry-table .bulk-row-actions { background: #fff; text-align: center; white-space: nowrap; }
+.bulk-entry-table thead .bulk-row-actions { background: #f7f8f9; }
 .bulk-row-actions-content { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 6px; }
 .bulk-entry-table .bulk-row-actions .icon-button { width: 42px; height: 44px; }
 .bulk-entry-table .bulk-row-actions svg { width: 16px; height: 16px; }
@@ -626,10 +628,8 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-new-badge { color: #1d4ed8; background: #eff6ff; }
 /* 不動産は1件2行。各入力に見出しを添え、全項目を画面内へ収める。 */
 .bulk-property-table { width: 100%; min-width: 0; table-layout: fixed; }
-.bulk-property-number-col { width: 32px; }
-.bulk-property-value-col { width: 124px; }
-.bulk-property-table .bulk-row-number { position: static; width: auto; min-width: 0; }
-.bulk-property-table .bulk-calculated-value, .bulk-property-table .bulk-row-actions { position: static; width: auto; min-width: 0; box-shadow: none; white-space: normal; }
+.bulk-property-table .bulk-row-number { vertical-align: top; }
+.bulk-property-table .bulk-row-actions { white-space: normal; }
 .bulk-property-table tbody td { min-width: 0; padding: 7px 5px; vertical-align: bottom; }
 .bulk-property-table tbody input, .bulk-property-table tbody select { min-width: 0; height: 38px; padding-inline: 5px; font-size: var(--font-body); }
 .bulk-property-table tbody select { padding-right: 18px; }
@@ -640,17 +640,23 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-property-field-label:has(> em) { white-space: nowrap; overflow-wrap: normal; }
 .bulk-property-top-row:not(:first-child) > th, .bulk-property-top-row:not(:first-child) > td { border-top: 2px solid #94a3b8; }
 .bulk-property-bottom-row > td { background: #f8fafc; }
-@media (max-width: 900px) {
+@container (max-width: 1010px) {
   .bulk-property-table, .bulk-property-table tbody { display: block; width: 100%; }
   .bulk-property-table colgroup { display: none; }
-  .bulk-property-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bulk-property-table tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(45%, 150px), 1fr)); }
   .bulk-property-table .bulk-row-number, .bulk-property-table .bulk-calculated-value, .bulk-property-table .bulk-row-actions { grid-column: 1 / -1; }
   .bulk-property-table .bulk-row-number { padding: 5px 10px; text-align: left; }
   .bulk-property-table tbody input, .bulk-property-table tbody select { height: 44px; font-size: 14px; }
   .bulk-property-table .bulk-calculated-value { padding: 8px 12px; }
   .bulk-property-table .bulk-row-actions { border-bottom: 2px solid #94a3b8; }
 }
-.bulk-add-row { margin-top: 12px; }
+:is(.bulk-entry-table, .gift-entry-table) tbody tr.is-moved-row > :is(th, td) { background-color: #e4efff; }
+.bulk-entry-table tbody .is-moved-row > td.is-disabled { background: repeating-linear-gradient(135deg, #e4efff 0 6px, #d6e4f6 6px 7px); }
+:is(.bulk-entry-table, .gift-entry-table) tbody .is-moved-row > :first-child { box-shadow: inset 3px 0 #2563eb; }
+:is(.bulk-entry-table, .gift-entry-table) .is-moved-row .bulk-row-move > span,
+.bulk-move-message { color: #1e40af; font-weight: 700; }
+.bulk-entry-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.bulk-move-message { font-size: var(--font-body); }
 .bulk-modal-body > footer { position: sticky; bottom: 0; z-index: 6; min-height: 72px; margin: 16px -10px 0; padding: 12px 10px; border-top: 1px solid var(--line); background: #fff; box-shadow: 0 -10px 18px -18px #172b3a66; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bulk-modal-body > footer > span { color: var(--slate-600); font-size: var(--font-body); font-weight: 700; }
 .bulk-modal-body > footer > div { display: flex; gap: 9px; }
@@ -2684,15 +2690,16 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .gift-print-table { display: none; }
 .gift-tax-hint { color: var(--slate-600); font-size: var(--font-note); line-height: 1.6; }
 .gift-entry-scroll { overflow: auto; max-width: 100%; margin-bottom: 14px; }
-.gift-entry-table { width: 100%; min-width: 1100px; table-layout: fixed; border-collapse: collapse; }
+.gift-entry-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.gift-entry-operation { width: 104px; }
+.gift-entry-person { display: flex; align-items: center; gap: 6px; }
+.gift-entry-person select { flex: 1; }
 .gift-entry-actions { display: flex; gap: 0; }
 .gift-entry-actions .icon-button { flex: 0 0 44px; width: 44px; height: 44px; }
 .gift-entry-table th, .gift-entry-table td { padding: 7px; border: 1px solid var(--line); font-size: var(--font-body); vertical-align: top; }
 .gift-entry-table th { position: sticky; top: 0; background: #f4f6f8; z-index: 2; }
 .gift-entry-table :is(input, select) { width: 100%; min-width: 0; min-height: 44px; padding: 7px; border: 1px solid var(--field-border); border-radius: 5px; background: #fff; font-size: 14px; }
 .gift-entry-table input[inputmode] { text-align: right; font-variant-numeric: tabular-nums; }
-.gift-entry-table th:first-child, .gift-entry-table td:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
-.gift-entry-table th:first-child { z-index: 3; background: #f4f6f8; }
 .gift-removed-row { color: var(--slate-600); }
 .gift-removed-row button { margin-left: 14px; }
 body:has(.gift-editor-modal) .toast-region { z-index: 50; }

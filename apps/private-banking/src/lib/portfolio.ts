@@ -58,7 +58,7 @@ export async function getPortfolio(householdId?: number) {
   if (!household) throw new Error("HOUSEHOLD_NOT_FOUND");
   const snapshots = await prisma.snapshot.findMany({
     where: { householdId: household.id },
-    include: { ...giftRecordsInclude, positions: { include: { ...recipientInclude, allocations: { include: { familyMember: { select: { name: true } } }, orderBy: { id: "asc" } } }, orderBy: [{ side: "asc" }, { sortOrder: "asc" }] } },
+    include: { ...giftRecordsInclude, positions: { include: { ...recipientInclude, allocations: { include: { familyMember: { select: { name: true } } }, orderBy: { id: "asc" } } }, orderBy: [{ side: "asc" }, { sortOrder: "asc" }, { id: "asc" }] } },
     orderBy: [{ isCurrent: "desc" }, { fiscalYear: "desc" }],
   });
   const familyMembers = await prisma.familyMember.findMany({

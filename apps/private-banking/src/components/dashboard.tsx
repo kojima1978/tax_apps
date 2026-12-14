@@ -48,6 +48,7 @@ import { dateJaWithWareki, unformatNumberInput } from "@/lib/format";
 import {
   type BalanceScenario,
   type BulkPositionPayload,
+  type BulkPositionRowOrder,
   type Position,
   type PositionSection,
   type PrintSection,
@@ -253,15 +254,15 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     showToast(editingPosition ? "明細の変更を保存しました" : "明細を登録しました");
   }
 
-  async function saveBulkPositions(positions: BulkPositionPayload[]) {
+  async function saveBulkPositions(positions: BulkPositionPayload[], rowOrders: BulkPositionRowOrder[]) {
     if (!workingSnapshot) return false;
-    const { ok } = await mutate("/positions/bulk", "PATCH", { snapshotId: workingSnapshot.id, positions }, "明細を一括保存できませんでした。入力内容を確認してください。");
+    const { ok } = await mutate("/positions/bulk", "PATCH", { snapshotId: workingSnapshot.id, positions, rowOrders }, "明細を一括保存できませんでした。入力内容を確認してください。");
     if (!ok) return false;
     setBulkModalPage(null);
     await load();
     const registered = positions.filter((position) => position.id == null).length;
     const updated = positions.length - registered;
-    const changes = [registered ? `${registered}件を登録` : "", updated ? `${updated}件を更新` : ""].filter(Boolean);
+    const changes = [registered ? `${registered}件を登録` : "", updated ? `${updated}件を更新` : "", rowOrders.length ? "並び順を保存" : ""].filter(Boolean);
     showToast(`${changes.join("、")}しました`);
     return true;
   }

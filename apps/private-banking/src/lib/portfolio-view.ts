@@ -83,6 +83,10 @@ export const sectionLabels = {
   backup: "バックアップ",
 } as const satisfies Record<Section, string>;
 export type BulkPositionPayload = Record<string, unknown>;
+export type BulkPositionRowOrder = {
+  previousIds: number[];
+  rows: Array<{ id: number } | { newIndex: number }>;
+};
 export type BalanceScenario = "without-tax" | "with-tax";
 export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "position-list" | "details" | "property-plan" | "history";
 
@@ -227,7 +231,7 @@ export const fiscalYearLabel = (snapshot: Pick<Snapshot, "fiscalYear">) => `${sn
 export const fiscalYearLabelWithWareki = (snapshot: Pick<Snapshot, "fiscalYear" | "asOfDate">) =>
   `${snapshot.fiscalYear}（${eraYearWareki(snapshot.asOfDate)}）年度`;
 
-export function positionSection(position: Position): PositionSection {
+export function positionSection(position: { side: string; includedInNetWorth: boolean }): PositionSection {
   if (position.side === "ASSET") return "ASSET";
   return position.includedInNetWorth ? "LIABILITY" : "CONTINGENT";
 }

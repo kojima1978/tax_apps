@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fxRateFor, missingFxRateMessage, parseFxRates, type FxRates } from "@/lib/fx-rates";
 import { prisma } from "@/lib/prisma";
 import { writeActivityLog } from "@/lib/activity-log";
-import { assetCategories } from "@/lib/portfolio-view";
+import { assetCategories, positionSection, type BulkPositionRowOrder, type PositionSection } from "@/lib/portfolio-view";
 import {
   calculatedOriginalAmount,
   calculatedOwnershipShare,
@@ -61,7 +61,14 @@ const bulkPositionManageSchema = z.object({
   positions: z.array(z.object({
     id: z.coerce.number().int().positive().nullable().optional(),
     data: positionInputSchema,
-  })).min(1).max(100),
+  })).max(100),
+  rowOrders: z.array(z.object({
+    previousIds: z.array(z.number().int().positive()).min(1),
+    rows: z.array(z.union([
+      z.object({ id: z.number().int().positive() }).strict(),
+      z.object({ newIndex: z.number().int().nonnegative() }).strict(),
+    ])).min(2),
+  })).max(30).default([]),
 }).superRefine((data, context) => {
   const ids = new Set<number>();
   data.positions.forEach((position, index) => {
@@ -72,7 +79,51 @@ const bulkPositionManageSchema = z.object({
     const expectedSide = assetCategories.includes(position.data.category) ? "ASSET" : "LIABILITY";
     if (position.data.side !== expectedSide) context.addIssue({ code: z.ZodIssueCode.custom, path: ["positions", index, "data", "side"], message: "科目に対応する資産・負債の区分を指定してください。" });
   });
+  if (!data.positions.length && !data.rowOrders.length) context.addIssue({ code: z.ZodIssueCode.custom, path: ["positions"], message: "保存する変更がありません。" });
+  const orderedRefs = new Set<string>();
+  for (const [index, order] of data.rowOrders.entries()) {
+    const existing = new Set(order.rows.flatMap((row) => "id" in row ? [row.id] : []));
+    const invalidExisting = existing.size !== order.previousIds.length || new Set(order.previousIds).size !== existing.size || order.previousIds.some((id) => !existing.has(id));
+    let invalidRows = invalidExisting;
+    for (const row of order.rows) {
+      const ref = "id" in row ? `id:${row.id}` : `new:${row.newIndex}`;
+      if (orderedRefs.has(ref) || ("newIndex" in row && (row.newIndex >= data.positions.length || data.positions[row.newIndex].id))) invalidRows = true;
+      orderedRefs.add(ref);
+    }
+    if (invalidRows) context.addIssue({ code: z.ZodIssueCode.custom, path: ["rowOrders", index], message: "並び順の入力内容を確認してください。" });
+  }
 });
+
+class BulkOrderConflict extends Error {}
+
+async function saveRowOrders(tx: Prisma.TransactionClient, snapshotId: number, orders: BulkPositionRowOrder[], createdByIndex: Map<number, number>) {
+  const positions = await tx.position.findMany({
+    where: { snapshotId }, select: { id: true, side: true, includedInNetWorth: true, sortOrder: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  });
+  const byId = new Map(positions.map((position) => [position.id, position]));
+  const editedSections = new Map<PositionSection, typeof positions>();
+  for (const order of orders) {
+    const ids = order.rows.map((row) => "id" in row ? row.id : createdByIndex.get(row.newIndex));
+    const ordered = ids.flatMap((id) => id === undefined ? [] : byId.get(id) ?? []);
+    if (ordered.length !== ids.length) throw new BulkOrderConflict();
+    const section = positionSection(ordered[0]);
+    if (ordered.some((position) => positionSection(position) !== section)) throw new BulkOrderConflict();
+    const sectionRows = editedSections.get(section) ?? positions.filter((position) => positionSection(position) === section);
+    const previousSet = new Set(order.previousIds);
+    const currentIds = sectionRows.filter((position) => previousSet.has(position.id)).map((position) => position.id);
+    if (currentIds.length !== order.previousIds.length || currentIds.some((id, index) => order.previousIds[index] !== id)) throw new BulkOrderConflict();
+    const selected = new Set(ids);
+    let cursor = 0;
+    // 対象の行が占めている位置にだけ並べ直し、他の明細の相対順は保つ。
+    editedSections.set(section, sectionRows.map((position) => selected.has(position.id) ? ordered[cursor++] : position));
+  }
+  for (const rows of editedSections.values()) {
+    for (const [sortOrder, position] of rows.entries()) {
+      if (position.sortOrder !== sortOrder) await tx.position.update({ where: { id: position.id }, data: { sortOrder } });
+    }
+  }
+}
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
@@ -232,6 +283,7 @@ export async function PATCH(request: Request) {
     const sortOrders = new Map<string, number>();
     const updatedIds: number[] = [];
     const createdIds: number[] = [];
+    const createdByIndex = new Map<number, number>();
 
     for (const [index, position] of parsed.data.positions.entries()) {
       const data = position.data;
@@ -271,13 +323,20 @@ export async function PATCH(request: Request) {
           select: { id: true },
         });
         createdIds.push(created.id);
+        createdByIndex.set(index, created.id);
         sortOrders.set(group, sortOrder + 1);
       }
     }
+    if (parsed.data.rowOrders.length) await saveRowOrders(tx, snapshot.id, parsed.data.rowOrders, createdByIndex);
     await tx.snapshot.update({ where: { id: snapshot.id }, data: { updatedAt: new Date() } });
-    await writeActivityLog(tx, { householdId: snapshot.household.id, householdName: snapshot.household.name, clientCode: snapshot.household.clientCode, action: "UPDATE", entityType: "POSITION", entityId: snapshot.id, summary: `表で明細を${updatedIds.length}件更新・${createdIds.length}件登録` });
+    const summary = `表で明細を${updatedIds.length}件更新・${createdIds.length}件登録${parsed.data.rowOrders.length ? "・並び順を更新" : ""}`;
+    await writeActivityLog(tx, { householdId: snapshot.household.id, householdName: snapshot.household.name, clientCode: snapshot.household.clientCode, action: "UPDATE", entityType: "POSITION", entityId: snapshot.id, summary });
     return { updatedIds, createdIds };
+  }, parsed.data.rowOrders.length ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : undefined).catch((error: unknown) => {
+    if (error instanceof BulkOrderConflict || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034")) return null;
+    throw error;
   });
+  if (!result) return NextResponse.json({ error: "保存中に並び順が更新されました。画面を再読み込みして確認してください。" }, { status: 409 });
 
   return NextResponse.json({
     ...result,

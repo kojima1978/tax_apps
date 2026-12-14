@@ -9,7 +9,7 @@ const snapshot = { id: 1, fiscalYear: 2026, asOfDate: "2026-12-31", updatedAt: "
 const members = [{ id: 10, name: "受贈者" }] as FamilyMember[];
 const asset = { id: "00000000-0000-4000-8000-000000000001", name: "既存の贈与預金", giftDate: "2025-04-01", familyMemberId: 10, regime: "CALENDAR" as const, giftValueJpy: 100, additionJpy: 100, note: "既存メモ" };
 const open = () => fireEvent.click(screen.getByRole("button", { name: "生前贈与・贈与税を登録・編集" }));
-const saveButton = () => fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
+const saveButton = () => fireEvent.click(screen.getByRole("button", { name: /^(保存|確定)して閉じる$/ }));
 it("年ごとの合計を1行で入力し、受贈者IDと対応する税額を保存する", async () => {
   const save = vi.fn().mockResolvedValue(null);
   render(<GiftAdjustmentsSection snapshot={snapshot} members={members} onSave={save} />); open();
@@ -51,6 +51,21 @@ it("合計の修正は他の年を変えず、削除予定は元に戻せる", a
   confirm.mockRestore();
   fireEvent.click(screen.getByRole("button",{name:"元に戻す"}));saveButton();await waitFor(()=>expect(save).toHaveBeenCalledOnce());
   expect(save.mock.calls[0][0].assets).toContainEqual(old);expect(save.mock.calls[0][0].assets).toContainEqual({...asset,giftValueJpy:200});
+});
+it("まとめて入力で贈与の行を入れ替え、確定した順で保存する", async () => {
+  const save = vi.fn().mockResolvedValue(null);
+  const older = { ...asset, id: "00000000-0000-4000-8000-000000000002", giftDate: "2024-06-01" };
+  render(<GiftAdjustmentsSection snapshot={{ ...snapshot, giftAdjustments: { assets: [asset, older], taxes: [] } }} members={members} onSave={save} />);
+  open();
+  const moveUp = screen.getByRole("button", { name: "2行目を上へ移動" });
+  expect(moveUp.closest("td")?.querySelector('select[aria-label="受贈者"]')).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "2行目を下へ移動" })).toBeNull();
+  fireEvent.click(moveUp);
+  expect(screen.getAllByRole("combobox", { name: "受贈者" })[0].closest(".is-moved-row")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("2行目を1行目に移動しました");
+  fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0].assets.map((item: typeof asset) => item.id)).toEqual([older.id, asset.id]);
 });
 it("暦年の新規候補は当年から7年前、精算課税は古い年も指定できる", () => {
   render(<GiftAdjustmentsSection snapshot={snapshot} members={members} onSave={async()=>null}/>);open();fireEvent.click(screen.getByRole("button",{name:"入力行を追加"}));
