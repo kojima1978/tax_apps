@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Plus, Pencil, Trash2, X, Undo2, ArrowUp, ArrowDown, Copy, Table2 } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Undo2, ArrowUp, ArrowDown, Copy, GripVertical, Table2 } from "lucide-react";
 import { giftAdjustmentsOf, giftAdjustmentsSchema, giftAssetSchema, giftTaxSchema, giftRegimes, type GiftAdjustments, type GiftAsset, type GiftTax } from "@/lib/gift-adjustments";
 import type { FamilyMember } from "@/lib/family";
 import { sectionLabels, type Snapshot } from "@/lib/portfolio-view";
@@ -8,6 +8,7 @@ import { yenNumber } from "@/lib/format";
 import { CommaNumberInput } from "@/components/form-fields";
 import { ScrollRegion } from "@/components/scroll-region";
 import { useModalDialog } from "@/components/use-modal-dialog";
+import { reorderBulkRows, useBulkRowReorder } from "@/components/use-bulk-row-reorder";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 type Save = (value: GiftAdjustments) => Promise<string | null>;
 type Props = { snapshot: Snapshot; members: FamilyMember[]; onSave?: Save; detailPage?: boolean; printDetail?: boolean; navigation?: ReactNode };
@@ -83,6 +84,7 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
 }
 
 type Draft = { id: string; member: number; year: number; regime: GiftAsset["regime"]; taxId: string; credit: string; taxNote: string; assets: GiftAsset[]; assetId: string; value: string; addition: string; removed?: boolean };
+const isActiveDraft = (draft: Draft) => !draft.removed;
 const numberOf = (value: string) => value.trim() === "" ? NaN : Number(value.replace(/,/g, ""));
 const newGroup = (year: number): Draft => ({ id: crypto.randomUUID(), member: 0, year, regime: "CALENDAR", taxId: crypto.randomUUID(), credit: "", taxNote: "", assets: [], assetId: crypto.randomUUID(), value: "", addition: "" });
 function annualAssets(group: Draft): GiftAsset[] {
@@ -100,6 +102,13 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
   const [busy, setBusy] = useState(false); const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [movedId, setMovedId] = useState<string | null>(null);
+  const rowReorder = useBulkRowReorder(groups.filter(isActiveDraft).map((group) => group.id), busy, (id, target) => {
+    const change = reorderBulkRows(groups, isActiveDraft, id, target);
+    if (!change) return;
+    setGroups(change.next);
+    setMovedId(id);
+    setNotice(`${change.from}行目を${change.to}行目に移動しました`);
+  });
   const { dialogRef, onKeyDown, requestClose, closeConfirm } = useModalDialog<HTMLDivElement>({ onClose, busy, isDirty: () => JSON.stringify(groups) !== JSON.stringify(initial), initialFocus: mode === "all" ? ".gift-add-group" : "select" });
   useEffect(() => {
     if (!movedId) return;
@@ -121,16 +130,6 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
     setGroups((rows) => [...rows.slice(0, index + 1), duplicate, ...rows.slice(index + 1)]);
     setMovedId(null);
     setNotice("行をコピーしました。同じ受贈者・贈与年・課税方式の行は合算して保存します。");
-  }
-  function moveDraft(id: string, neighborId: string) {
-    const from = groups.findIndex((row) => row.id === id);
-    const to = groups.findIndex((row) => row.id === neighborId);
-    if (from < 0 || to < 0) return;
-    const next = [...groups];
-    [next[from], next[to]] = [next[to], next[from]];
-    setGroups(next);
-    setMovedId(id);
-    setNotice(`${from + 1}行目を${to + 1}行目に移動しました`);
   }
   function money(label: string, value: string, update: (value: string) => void, required = true) { return <CommaNumberInput ariaLabel={label} name={label} defaultValue="" value={value} onValueChange={update} placeholder={required ? "" : "未登録"} maxFractionDigits={0} required={required} disabled={busy} />; }
   async function save(event: FormEvent) {
@@ -163,7 +162,8 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
   }
   return <div className="modal-layer" onKeyDown={onKeyDown}><div className="modal gift-editor-modal" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gift-editor-title" aria-busy={busy}>
     <header><div><h2 id="gift-editor-title">{mode === "all" ? "生前贈与・贈与税をまとめて入力" : "生前贈与・贈与税の入力"}</h2><p>{snapshot.fiscalYear}年度・人と贈与年ごとの合計</p></div><button type="button" className="icon-button" aria-label="閉じる" disabled={busy} onClick={requestClose}><X /></button></header>
-    <form onSubmit={save}><div className="gift-editor-body"><p>1人・1年・課税方式ごとの合計額を1行に入力します。日付・財産別・メモの入力は不要です。加算・控除対象額は確認済みの金額を入力してください。</p>
+    <form onSubmit={save}><div className="gift-editor-body" data-bulk-reorder-scroll><p>1人・1年・課税方式ごとの合計額を1行に入力します。日付・財産別・メモの入力は不要です。加算・控除対象額は確認済みの金額を入力してください。</p>
+      {mode === "all" ? <span className="sr-only" id="gift-reorder-instructions">持ち手をドラッグします。キーボードではスペースでつかみ、上下キーで移動先を選び、スペースで置きます。</span> : null}
       {!members.length ? <p role="alert">先に「親族関係」で受贈者を登録してください。</p> : null}
       <ScrollRegion className="gift-entry-scroll" label="生前贈与・贈与税の入力表"><table className="gift-entry-table"><colgroup>
         <col style={{ width: mode === "all" ? 234 : 176 }} /><col style={{ width: 180 }} /><col style={{ width: 140 }} />
@@ -172,14 +172,13 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
       </colgroup><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th>贈与額合計（円）</th><th>加算対象額（円）</th><th>控除対象贈与税額（円）</th>{mode === "all" ? <th>操作</th> : null}</tr></thead><tbody>
       {groups.map((group, index) => {
         if (mode !== "all" && group.id !== selectedId) return null;
-        const previous = groups.findLast((row, at) => at < index && !row.removed);
         const older = group.regime === "SETTLEMENT" && group.year < snapshot.fiscalYear - 7;
         const years = [...new Set([...(older ? [] : [group.year]), ...Array.from({ length: 8 }, (_, offset) => snapshot.fiscalYear - offset).filter((year) => year >= 1900)])].sort((a, b) => b - a);
-        return <tr key={group.id} className={group.id === movedId ? "is-moved-row" : undefined}>{group.removed ? <td colSpan={7} className="gift-removed-row">{index+1}行目を削除します。<button type="button" className="button secondary" disabled={busy} onClick={() => change(group.id,{removed:false})}><Undo2 />元に戻す</button></td> : <>
+        return <tr key={group.id} data-bulk-sort-id={group.removed ? undefined : group.id} className={`${group.id === movedId ? "is-moved-row" : ""}${rowReorder.rowClasses(group.id, true, true)}`}>{group.removed ? <td colSpan={7} className="gift-removed-row">{index+1}行目を削除します。<button type="button" className="button secondary" disabled={busy} onClick={() => change(group.id,{removed:false})}><Undo2 />元に戻す</button></td> : <>
           <td><div className="gift-entry-person">
             {mode === "all" ? <div className="bulk-row-move">
               <span>{index + 1}</span>
-              <button type="button" className="icon-button" aria-label={`${index + 1}行目を上へ移動`} title="上へ移動" disabled={busy || !previous} onClick={() => previous && moveDraft(group.id, previous.id)}><ArrowUp /></button>
+              <button type="button" {...rowReorder.handleProps(group.id)} aria-label={`${index + 1}行目の並び替え`} title="ドラッグで並び替え" aria-describedby="gift-reorder-instructions"><GripVertical /></button>
             </div> : null}
             <select aria-label="受贈者" value={group.member || ""} required disabled={busy} onChange={(event) => change(group.id, { member: Number(event.target.value) })}><option value="">選択してください</option>{members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select>
           </div></td>

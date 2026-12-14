@@ -3,12 +3,13 @@ import { prefectureNames } from "@/lib/municipality";
 
 import { BenefitRecipientSelect } from "@/components/benefit-recipient-select";
 import { isBenefitLegalHeir, type BenefitMember } from "@/lib/benefit-recipients";
-import { AlertTriangle, ArrowUp, CircleCheck, Copy, LoaderCircle, Plus, Table2, Trash2, X } from "lucide-react";
+import { AlertTriangle, CircleCheck, Copy, GripVertical, LoaderCircle, Plus, Table2, Trash2, X } from "lucide-react";
 import { ClipboardEvent, Fragment, KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useState } from "react";
 import { BulkBenefitRecipients, benefitDraftError, benefitDrafts, benefitValues, type BulkBenefitDraft } from "@/components/bulk-benefit-recipients";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { MunicipalityDatalist, PrefectureDatalist, municipalityHintFor } from "@/components/property-location-fields";
 import { useModalDialog } from "@/components/use-modal-dialog";
+import { reorderBulkRows, useBulkRowReorder } from "@/components/use-bulk-row-reorder";
 import { personSelectOptions } from "@/lib/family";
 import { currencyOptions, fxRateFor, positionCurrencies } from "@/lib/fx-rates";
 import { decimalToFraction, formatCommaNumberInput, yen } from "@/lib/format";
@@ -358,7 +359,12 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   const [expandedRecipientRow, setExpandedRecipientRow] = useState<string | null>(null);
   const [prefectureQuery, setPrefectureQuery] = useState("");
   const rows = rowsByType[entryType];
-  const firstOrderableRow = rows.find(isOrderableRow);
+  const rowReorder = useBulkRowReorder(rows.filter(isOrderableRow).map((row) => row.id), saving, (id, target) => {
+    const change = reorderBulkRows(rows, isOrderableRow, id, target);
+    if (!change) return;
+    setRows(() => change.next);
+    setMovedRow({ id, from: change.from, to: change.to });
+  });
   const isDeposit = entryType === "DEPOSIT";
   const isStock = ["SECURITIES", "PRIVATE_SHARES"].includes(entryType);
   const isLand = entryType === "LAND";
@@ -501,7 +507,10 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   const minimumTableWidth = columns.reduce((width, column) => width + bulkColumnWidth(column), bulkRowNumberWidth + bulkValueWidth + bulkActionWidth);
 
   function changeEntryType(nextType: BulkEntryType) {
-    if (nextType !== entryType) setMovedRow(null);
+    if (nextType !== entryType) {
+      rowReorder.cancel();
+      setMovedRow(null);
+    }
     setEntryType(nextType);
     setFormError("");
   }
@@ -577,18 +586,6 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
       const index = currentRows.findIndex((row) => row.id === afterId);
       return [...currentRows.slice(0, index + 1), nextRow, ...currentRows.slice(index + 1)];
     });
-  }
-
-  function moveRowUp(rowId: number) {
-    if (saving) return;
-    const from = rows.findIndex((row) => row.id === rowId);
-    if (from < 0 || !isOrderableRow(rows[from])) return;
-    const to = rows.findLastIndex((row, index) => index < from && isOrderableRow(row));
-    if (to < 0) return;
-    const next = [...rows];
-    [next[from], next[to]] = [next[to], next[from]];
-    setRows(() => next);
-    setMovedRow({ id: rowId, from: from + 1, to: to + 1 });
   }
 
   function removeRow(rowId: number) {
@@ -832,7 +829,7 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
 
   return <div className="modal-layer" role="presentation" onKeyDown={onKeyDown}><div ref={dialogRef} tabIndex={-1} className="modal bulk-position-modal" role="dialog" aria-modal="true" aria-labelledby="bulk-modal-title">
     <header><div><h2 id="bulk-modal-title">明細をまとめて入力</h2><p>{snapshot.fiscalYear}年度・資産と負債（{bulkEntryTypes.length}種類）</p></div><button type="button" className="icon-button" aria-label="閉じる" onClick={requestClose} disabled={saving}><X /></button></header>
-    <div className="bulk-modal-body">
+    <div className="bulk-modal-body" data-bulk-reorder-scroll>
       <section className="bulk-common-settings" aria-label="共通条件">
         {onOpenFxSettings ? <button type="button" className="button secondary" onClick={onOpenFxSettings}>為替レート設定</button> : null}
         {/* 種類は絞り込みではなく入力シートの切替。どこに何件あるかを一覧できるよう、選択式ではなくタブで出す。 */}
@@ -911,20 +908,23 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
                   : <span className="bulk-existing-badge">登録済</span>}
             </div></td>;
           const movedClass = row.id === movedRow?.id ? " is-moved-row" : "";
-          return <Fragment key={row.id}><tr className={`${isRealEstate ? "bulk-property-top-row" : ""}${row.error ? " has-error" : ""}${movedClass}`}>
+          const recipientsExpanded = hasRecipients && expandedRecipientRow === `${entryType}-${row.id}`;
+          const sortableId = isOrderableRow(row) ? row.id : undefined;
+          return <Fragment key={row.id}><tr data-bulk-sort-id={sortableId} className={`${isRealEstate ? "bulk-property-top-row" : ""}${row.error ? " has-error" : ""}${movedClass}${rowReorder.rowClasses(row.id, true, !isRealEstate && !recipientsExpanded)}`}>
             <th scope={isRealEstate ? "rowgroup" : "row"} rowSpan={isRealEstate ? 2 : undefined} className="bulk-row-number" tabIndex={-1}>
               <div className="bulk-row-move">
                 <span>{rowIndex + 1}</span>
-                <button type="button" className="icon-button" aria-label={`${rowIndex + 1}行目を上へ移動`} title="上へ移動" disabled={saving || !isOrderableRow(row) || row === firstOrderableRow} onClick={() => moveRowUp(row.id)}><ArrowUp /></button>
+                <button type="button" {...rowReorder.handleProps(row.id)} aria-label={`${rowIndex + 1}行目の並び替え`} title="ドラッグで並び替え" aria-describedby="bulk-reorder-instructions"><GripVertical /></button>
               </div>
               {row.error ? <span className="sr-only">入力エラー</span> : null}
             </th>
             {(isRealEstate ? columns.slice(0, propertyIdentityCount) : columns).map(renderCell)}
             {calculated}{actions}
-          </tr>{isRealEstate ? <tr className={`bulk-property-bottom-row${row.error ? " has-error" : ""}${movedClass}`}>{columns.slice(propertyIdentityCount).map(renderCell)}</tr> : null}{hasRecipients && expandedRecipientRow === `${entryType}-${row.id}` ? <tr className={`bulk-benefit-detail-row${movedClass}`} id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients benefitLabel={entryType === "RETIREMENT_ALLOWANCE" ? "死亡退職金" : "死亡保険金"} currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>; })}</tbody>
+          </tr>{isRealEstate ? <tr data-bulk-sort-id={sortableId} className={`bulk-property-bottom-row${row.error ? " has-error" : ""}${movedClass}${rowReorder.rowClasses(row.id, false, true)}`}>{columns.slice(propertyIdentityCount).map(renderCell)}</tr> : null}{recipientsExpanded ? <tr data-bulk-sort-id={sortableId} className={`bulk-benefit-detail-row${movedClass}${rowReorder.rowClasses(row.id, false, true)}`} id={`bulk-recipients-${row.id}`}><td colSpan={columns.length + 3}><BulkBenefitRecipients benefitLabel={entryType === "RETIREMENT_ALLOWANCE" ? "死亡退職金" : "死亡保険金"} currency={row.currency} fxRate={fxRateFor(snapshot.fxRates, row.currency)} drafts={row.benefitAllocations.length ? row.benefitAllocations : benefitDrafts(soleAllocation(row.recipient, row.recipientFamilyMemberId))} benefit={row.benefit} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} rowLabel={`${rowIndex + 1}行目`} onChange={(drafts) => updateRecipients(row.id, drafts)} onClose={() => { setExpandedRecipientRow(null); dialogRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="bulk-recipients-${row.id}"]`)?.focus(); }} /></td></tr> : null}</Fragment>; })}</tbody>
         </table>
       </div>
       <div className="bulk-entry-feedback">
+        <span className="sr-only" id="bulk-reorder-instructions">持ち手をドラッグします。キーボードではスペースでつかみ、上下キーで移動先を選び、スペースで置きます。</span>
         <button type="button" className="button secondary" onClick={() => addRow()}><Plus />新しい行を追加</button>
         <span className="bulk-move-message" role="status">{movedRow ? `${movedRow.from}行目を${movedRow.to}行目に移動しました` : ""}</span>
       </div>

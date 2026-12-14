@@ -180,16 +180,19 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "確定し
 
 it("並び順だけを確定し、登録済み行の入力内容を更新しない", async () => {
   const onSubmit = renderModal([position({ id: 7, institution: "銀行A" }), position({ id: 8, institution: "銀行B" })]);
-  const moveUp = screen.getByRole("button", { name: "2行目を上へ移動" });
-  expect(moveUp.closest("th")?.textContent).toBe("2");
-  expect(screen.queryByRole("button", { name: "2行目を下へ移動" })).toBeNull();
-  fireEvent.click(moveUp);
+  const handle = screen.getByRole("button", { name: "2行目の並び替え" });
+  expect(handle.closest("th")?.textContent).toBe("2");
+  expect(screen.queryByRole("button", { name: /行目を(上|下)へ移動/ })).toBeNull();
+  fireEvent.keyDown(handle, { key: " " });
+  fireEvent.keyDown(handle, { key: "ArrowUp" });
+  expect(cell(1, "金融機関").closest(".is-drop-before")).toBeTruthy();
+  fireEvent.keyDown(handle, { key: " " });
   expect(cell(1, "金融機関").value).toBe("銀行B");
   expect(cell(2, "金融機関").value).toBe("銀行A");
   expect(cell(1, "金融機関").closest(".is-moved-row")).toBeTruthy();
   expect(cell(2, "金融機関").closest(".is-moved-row")).toBeNull();
   expect(screen.getByRole("status").textContent).toBe("2行目を1行目に移動しました");
-  expect(screen.getByRole("button", { name: "3行目を上へ移動" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "3行目の並び替え" })).toHaveProperty("disabled", true);
   save();
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([], [{ previousIds: [7, 8], rows: [{ id: 8 }, { id: 7 }] }]));
 });
@@ -198,7 +201,10 @@ it("新規行を登録済み行より上へ移して確定できる", async () =
   const onSubmit = renderModal([position({ id: 7, institution: "銀行A" })]);
   typeIn(2, "金融機関", "銀行B");
   typeIn(2, "残高（円）", "10000");
-  fireEvent.click(screen.getByRole("button", { name: "2行目を上へ移動" }));
+  const handle = screen.getByRole("button", { name: "2行目の並び替え" });
+  fireEvent.keyDown(handle, { key: " " });
+  fireEvent.keyDown(handle, { key: "ArrowUp" });
+  fireEvent.keyDown(handle, { key: " " });
   save();
   await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(
     [expect.objectContaining({ id: null })],

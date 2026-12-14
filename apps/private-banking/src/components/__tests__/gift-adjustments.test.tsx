@@ -57,10 +57,12 @@ it("まとめて入力で贈与の行を入れ替え、確定した順で保存�
   const older = { ...asset, id: "00000000-0000-4000-8000-000000000002", giftDate: "2024-06-01" };
   render(<GiftAdjustmentsSection snapshot={{ ...snapshot, giftAdjustments: { assets: [asset, older], taxes: [] } }} members={members} onSave={save} />);
   open();
-  const moveUp = screen.getByRole("button", { name: "2行目を上へ移動" });
-  expect(moveUp.closest("td")?.querySelector('select[aria-label="受贈者"]')).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "2行目を下へ移動" })).toBeNull();
-  fireEvent.click(moveUp);
+  const handle = screen.getByRole("button", { name: "2行目の並び替え" });
+  expect(handle.closest("td")?.querySelector('select[aria-label="受贈者"]')).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /行目を(上|下)へ移動/ })).toBeNull();
+  fireEvent.keyDown(handle, { key: " " });
+  fireEvent.keyDown(handle, { key: "ArrowUp" });
+  fireEvent.keyDown(handle, { key: " " });
   expect(screen.getAllByRole("combobox", { name: "受贈者" })[0].closest(".is-moved-row")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe("2行目を1行目に移動しました");
   fireEvent.click(screen.getByRole("button", { name: "確定して閉じる" }));
