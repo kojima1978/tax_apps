@@ -7,8 +7,7 @@ import type {
   InsuranceSimulationResult,
 } from '../types';
 import { INSURANCE_EXEMPT_PER_HEIR } from '../constants';
-import { formatCurrency } from './formatters';
-import { getHeirInfo, getBeneficiaryOptions, getDivisionMethodLabel } from './heirUtils';
+import { getHeirInfo, getBeneficiaryOptions } from './heirUtils';
 import { calculateDetailedInheritanceTax } from './taxCalculator';
 import { reapportionTax } from './reapportionTax';
 
@@ -194,52 +193,5 @@ export function calculateInsuranceSimulation(
   const taxSaving = current.taxResult.totalFinalTax - proposed.taxResult.totalFinalTax;
   const netProceedsDiff = proposed.totalNetProceeds - current.totalNetProceeds;
 
-  return {
-    current,
-    proposed,
-    taxSaving,
-    netProceedsDiff,
-    newPremiumTotal,
-    baseEstate: estateValue,
-    // 計算後に設定を変えても結果の見出しがずれないよう、計算時点の分割方法を控える
-    divisionMethod: getDivisionMethodLabel(composition, spouseMode),
-  };
-}
-
-/** 結論の内訳1項目（文言と、増減どちらかの色分け用の符号） */
-export interface NetProceedsTerm {
-  text: string;
-  sign: 'plus' | 'minus' | 'flat';
-}
-
-function signedAmount(value: number): string {
-  if (value > 0) return formatCurrency(value);
-  if (value < 0) return `△${formatCurrency(Math.abs(value))}`;
-  return '±0';
-}
-
-function termSign(value: number): NetProceedsTerm['sign'] {
-  return value > 0 ? 'plus' : value < 0 ? 'minus' : 'flat';
-}
-
-/**
- * 「税金を払った後に残る財産」の増減を足し算の形で見せるための内訳
- *
- * 1,000万円（保険金）＋ 90万円（節税）のように、2つの項目の合計が
- * netProceedsDiff に一致する（テストで固定している）。
- *
- * @param insuranceDiff 受け取る保険金の増 − 新たに支払う保険料
- * @param taxDiff 相続税の増減（提案 − 現在。マイナスなら節税）
- */
-export function buildNetProceedsTerms(insuranceDiff: number, taxDiff: number): NetProceedsTerm[] {
-  const taxSaving = -taxDiff;
-  return [
-    { text: `${signedAmount(insuranceDiff)}（保険金−保険料）`, sign: termSign(insuranceDiff) },
-    {
-      text: taxSaving === 0
-        ? '±0（相続税は変化なし）'
-        : `${signedAmount(taxSaving)}（${taxSaving > 0 ? '節税' : '増税'}）`,
-      sign: termSign(taxSaving),
-    },
-  ];
+  return { current, proposed, taxSaving, netProceedsDiff, newPremiumTotal, baseEstate: estateValue };
 }

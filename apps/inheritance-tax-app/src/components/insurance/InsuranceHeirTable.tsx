@@ -1,6 +1,6 @@
 import React from 'react';
 import type { InsuranceSimulationResult, InsuranceScenarioResult } from '../../types';
-import { formatCurrency, getHeirBaseAcquisition, getHeirNetProceeds, heirLabelColumn, currencyColumn, buildNetProceedsTerms } from '../../utils';
+import { formatCurrency, getHeirBaseAcquisition, getHeirNetProceeds, heirLabelColumn, currencyColumn } from '../../utils';
 import { HeirScenarioTable, type HeirColumn } from '../HeirScenarioTable';
 import { HeirNetComparisonTable } from '../HeirNetComparisonTable';
 import { CARD } from '../tableStyles';
@@ -56,17 +56,15 @@ function buildInsuranceColumns(scenario: InsuranceScenarioResult): HeirColumn[] 
 }
 
 function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult }) {
-  const { current, proposed, netProceedsDiff, newPremiumTotal } = result;
+  const { current, proposed, netProceedsDiff } = result;
   const taxDiff = proposed.taxResult.totalFinalTax - current.taxResult.totalFinalTax;
   const positive = netProceedsDiff >= 0;
-  // 残る財産の増減の内訳: 「受け取る保険金 − 支払う保険料」と「相続税の増減」の2つに分かれる
-  const insuranceDiff = (proposed.totalBenefit - current.totalBenefit) - newPremiumTotal;
-  const exemptionLimit = proposed.nonTaxableLimit;
-  const exemptionUsed = proposed.nonTaxableAmount;
-  const exemptionLeft = Math.max(0, exemptionLimit - exemptionUsed);
-  // 内訳は「1,000万円（保険金−保険料）＋ 90万円（節税）」の足し算で見せる
-  const breakdownTerms = buildNetProceedsTerms(insuranceDiff, taxDiff);
-  const termClass = { plus: 'text-green-700', minus: 'text-red-600', flat: 'text-gray-600' } as const;
+  const taxImpact = taxDiff < 0
+    ? `相続税は${formatCurrency(Math.abs(taxDiff))}減少`
+    : taxDiff > 0
+      ? `相続税は${formatCurrency(taxDiff)}増加`
+      : '相続税は変化なし';
+  const taxImpactClass = taxDiff < 0 ? 'text-green-700' : taxDiff > 0 ? 'text-red-600' : 'text-gray-600';
 
   return (
     <div className="space-y-3">
@@ -77,20 +75,9 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
             <div>
               <p className={`text-2xl font-bold ${positive ? 'text-green-700' : 'text-red-700'}`}>
                 税金を払った後に残る財産 {formatTriangleDelta(netProceedsDiff)}
-                <span className="insurance-tax-impact ml-2 text-base font-semibold text-gray-600">
-                  ＝
-                  {breakdownTerms.map((term, i) => (
-                    <React.Fragment key={term.text}>
-                      {i > 0 && <span className="mx-1">＋</span>}
-                      <span className={`ml-1 whitespace-nowrap ${termClass[term.sign]}`}>{term.text}</span>
-                    </React.Fragment>
-                  ))}
+                <span className={`insurance-tax-impact ml-2 text-base font-semibold ${taxImpactClass}`}>
+                  （{taxImpact}）
                 </span>
-              </p>
-              <p className="insurance-exemption-usage text-base font-semibold text-gray-600">
-                死亡保険金の非課税枠 {formatCurrency(exemptionLimit)} のうち
-                <strong className="mx-1 font-bold text-gray-900">{formatCurrency(exemptionUsed)}</strong>
-                を利用（残り {formatCurrency(exemptionLeft)}）
               </p>
             </div>
           </div>
@@ -111,10 +98,7 @@ export const InsuranceHeirTable: React.FC<InsuranceHeirTableProps> = ({ result }
       <h3 className="text-lg font-bold text-gray-800 mb-4">試算結果</h3>
 
       <div>
-        <h4 className="text-base font-bold text-gray-700 mb-2">
-          1. 相続人別内訳
-          <span className="insurance-division-method ml-2 text-xs font-normal text-gray-500">（{result.divisionMethod}）</span>
-        </h4>
+        <h4 className="text-base font-bold text-gray-700 mb-2">1. 相続人別内訳</h4>
         <p className="text-xs text-gray-500 mb-3">
           税引前の財産から相続税を差し引き、最後に残る財産までを確認できます。
         </p>

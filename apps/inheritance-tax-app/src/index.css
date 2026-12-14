@@ -2394,26 +2394,16 @@ tbody tr:last-child > .cash-gift-amount-cell {
   /* 見出し */
   .insurance-print h3 {
     font-size: 13px !important;
-    line-height: 1.3 !important;
     margin-bottom: 3px !important;
   }
 
-  /* h4 は .text-base を持つのでクラス付きで上書きする（型セレクタだけでは詳細度が足りない） */
-  .insurance-print h4.text-base {
-    font-size: 12px !important;
-    line-height: 1.3 !important;
-  }
-
-  /* フォントサイズ
-     Tailwind の text-* は行の高さも一緒に決めるため、font-size だけ縮めると
-     行間が画面のまま残って紙面を無駄に食う。line-height も必ず添える。 */
-  .insurance-print .text-2xl { font-size: 14px !important; line-height: 1.3 !important; }
-  .insurance-print .text-xl  { font-size: 12px !important; line-height: 1.3 !important; }
-  .insurance-print .text-lg  { font-size: 11px !important; line-height: 1.3 !important; }
-  .insurance-print .text-base { font-size: 10px !important; line-height: 1.3 !important; }
-  .insurance-print .text-sm  { font-size: 10px !important; line-height: 1.35 !important; }
-  .insurance-print .text-xs  { font-size: 9px !important; line-height: 1.35 !important; }
-  .insurance-print .text-\[10px\] { font-size: 8px !important; line-height: 1.35 !important; }
+  /* フォントサイズ */
+  .insurance-print .text-2xl { font-size: 14px !important; }
+  .insurance-print .text-xl  { font-size: 12px !important; }
+  .insurance-print .text-lg  { font-size: 11px !important; }
+  .insurance-print .text-sm  { font-size: 10px !important; }
+  .insurance-print .text-xs  { font-size: 9px !important; }
+  .insurance-print .text-\[10px\] { font-size: 8px !important; }
 
   /* 余白 */
   .insurance-print .mb-6 { margin-bottom: 3px !important; }
@@ -2579,13 +2569,6 @@ tbody tr:last-child > .cash-gift-amount-cell {
     overflow: visible;
   }
 
-  /* 合計の「残る財産」から下の比較表の見出しへ引く点線。
-     印刷では JS で測る SVG（.insurance-net-flow-connector）を使えないため、
-     印刷レイアウトで測った差分を長さと角度に直して固定している。
-     測り直し: 印字可能域（A4横 = 1009x703px）で合計セルの下端中央と見出しの
-     left+幅60%・上端の差 dx/dy を測り、width = √(dx²+dy²)、角度 = atan2(dy, dx)。
-     現在のまま: dx -60.4px / dy 69.7px、保険に加入した場合: dx -311.4px / dy 69.7px。
-     **印刷の行間・余白を変えたら必ず測り直す**（2026-12-14 に行間を直してずれた）。 */
   .insurance-print :is(.insurance-current-table, .insurance-proposed-table) tbody tr:last-child .insurance-net-proceeds-cell::after {
     content: '';
     position: absolute;
@@ -2600,13 +2583,13 @@ tbody tr:last-child > .cash-gift-amount-cell {
   }
 
   .insurance-print .insurance-current-table tbody tr:last-child .insurance-net-proceeds-cell::after {
-    width: 92.2px;
-    transform: rotate(130.9deg);
+    width: 102px;
+    transform: rotate(126deg);
   }
 
   .insurance-print .insurance-proposed-table tbody tr:last-child .insurance-net-proceeds-cell::after {
-    width: 319.1px;
-    transform: rotate(167.4deg);
+    width: 323px;
+    transform: rotate(165.2deg);
   }
 
   .insurance-print .insurance-heir-table-grid table th {
