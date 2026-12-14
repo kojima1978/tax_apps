@@ -169,6 +169,20 @@ describe('取込できる形式の案内', () => {
     expect(aiInstruction(format, { period: '2024年' })).toContain('推測で元号や西暦を付けない');
   });
 
+  it('平成・令和の混在時はCSVの日付ごとに元号を指定し、不明な行も残す', () => {
+    const text = aiInstruction(
+      { categories: [], giftThreshold: 1_000_000 },
+      { era: 'HR', period: '平成30年〜令和2年' },
+      { output: 'csv', ocrOnly: true, includeImprovement: true },
+    );
+    expect(text).toContain('平成30年〜令和2年');
+    expect(text).toContain('H30.12.28 → R1.5.7');
+    expect(text).toContain('H31.4.30 → R1.5.1');
+    expect(text).toContain('判別できない日付は元号を付けず');
+    expect(text).not.toContain('上の「分かっていること」の元号を付ける');
+    expect(text).not.toContain('HR6');
+  });
+
   it('Gemini向けExcelでは検査結果・次回依頼文案・改善ルールを指示する', () => {
     const text = aiInstruction(
       { categories: [{ name: '年金', keywords: ['年金'] }], giftThreshold: 1_000_000 },

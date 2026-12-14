@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCopy, Download, History, Save } from 'lucide-react';
 import { FileFormatGuide } from './FileFormatGuide';
-import { ERA_CHOICES, type EraChoice } from '../../../server/lib/import/eralessDates';
+import { ERA_CHOICES } from '../../../server/lib/import/eralessDates';
+import type { InstructionHint } from '../../../server/lib/import/format';
 import { aiInstruction, classificationInstruction, extractGeminiResponse, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
 import { exportFileName } from '../../../server/lib/exportFileName';
 import { reviewRules } from './ruleReview';
@@ -31,7 +32,7 @@ export function FormatGuide({ missing, caseId, open, onToggle, variant, stage, o
   const instructionRef = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
   // 指示文に足す、分かっていること（任意。依頼27）
-  const [era, setEra] = useState<EraChoice | ''>('');
+  const [era, setEra] = useState<NonNullable<InstructionHint['era']> | ''>('');
   const [period, setPeriod] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [historyVersion, setHistoryVersion] = useState('');
@@ -148,16 +149,17 @@ export function FormatGuide({ missing, caseId, open, onToggle, variant, stage, o
         </div>
         {stage === 'ocr' ? <div>
             <h2 className="font-semibold">通帳PDFと依頼文をAIに送る</h2>
-            <p className="mt-1 text-sm text-slate-600">元号が分かる場合はコピー前に選んでください。不明な場合や複数の元号が混在するときは、取込時に確認できます。</p>
+            <p className="mt-1 text-sm text-slate-600">平成と令和をまたぐ通帳は「平成・令和が混在」を選んでからコピーしてください。元号が不明な日付は取込時に確認できます。</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-[10rem_1fr]">
               <label className="text-sm">元号（任意）
-                <select id="ocrEra" className="input mt-1" value={era} onChange={(e) => { setEra(e.target.value as EraChoice | ''); setCopyStatus(null); }}>
-                  <option value="">不明・混在</option>
+                <select id="ocrEra" className="input mt-1" value={era} onChange={(e) => { setEra(e.target.value as typeof era); setCopyStatus(null); }}>
+                  <option value="">不明・指定なし</option>
+                  <option value="HR">平成・令和が混在</option>
                   {ERA_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
               </label>
               <label className="text-sm">通帳の期間（任意）
-                <input id="ocrPeriod" className="input mt-1" value={period} placeholder="例：平成30年3月〜31年4月" onChange={(e) => { setPeriod(e.target.value); setCopyStatus(null); }} />
+                <input id="ocrPeriod" className="input mt-1" value={period} placeholder={era === 'HR' ? '例：平成30年3月〜令和2年4月' : '例：平成30年3月〜31年4月'} onChange={(e) => { setPeriod(e.target.value); setCopyStatus(null); }} />
               </label>
             </div>
         </div> : <div>
