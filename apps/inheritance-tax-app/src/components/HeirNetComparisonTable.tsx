@@ -28,7 +28,7 @@ export const HeirNetComparisonTable: React.FC<HeirNetComparisonTableProps> = ({
   totalCurrentNet,
   totalProposedNet,
   totalDiff,
-  title = '相続人別 残る財産比較',
+  title = '相続人別 引き継げる財産の比較',
   description,
 }) => {
   return (
@@ -48,8 +48,8 @@ export const HeirNetComparisonTable: React.FC<HeirNetComparisonTableProps> = ({
           <thead>
             <tr className="bg-green-600 text-white">
               <th className={TH}>相続人</th>
-              <th className={`${TH} insurance-current-net-target`}>現在のまま 残る財産</th>
-              <th className={`${TH} insurance-proposed-net-target`}>保険に加入した場合 残る財産</th>
+              <th className={`${TH} insurance-current-net-target`}>現在のまま 引き継げる財産</th>
+              <th className={`${TH} insurance-proposed-net-target`}>保険に加入した場合 引き継げる財産</th>
               <th className={TH}>差額</th>
             </tr>
           </thead>

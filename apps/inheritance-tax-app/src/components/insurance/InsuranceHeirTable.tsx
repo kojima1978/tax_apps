@@ -22,7 +22,7 @@ function formatTriangleDeduction(value: number): string {
   return `△${formatCurrency(value)}`;
 }
 
-/** 残る財産にとって有利（+）なら緑、不利（−）なら赤 */
+/** 引き継げる財産にとって有利（+）なら緑、不利（−）なら赤 */
 function changeClass(favorableValue: number): string {
   if (favorableValue > 0) return 'text-green-700';
   if (favorableValue < 0) return 'text-red-600';
@@ -56,7 +56,7 @@ function buildInsuranceColumns(scenario: InsuranceScenarioResult): HeirColumn[] 
       cellClassName: 'insurance-tax-cell',
     },
     {
-      ...currencyColumn('残る財産', i => getHeirNetProceeds(scenario, i), scenario.totalNetProceeds, { bold: true }),
+      ...currencyColumn('引き継げる財産', i => getHeirNetProceeds(scenario, i), scenario.totalNetProceeds, { bold: true }),
       cellClassName: 'insurance-net-proceeds-cell',
     },
   ];
@@ -66,7 +66,7 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
   const { current, proposed, netProceedsDiff } = result;
   const taxDiff = proposed.taxResult.totalFinalTax - current.taxResult.totalFinalTax;
   const positive = netProceedsDiff >= 0;
-  // 残る財産の増減を「保険で」（受け取る保険金 − 支払う保険料）と「相続税で」（税の減少が＋）に分ける。
+  // 引き継げる財産の増減を「保険で」（受け取る保険金 − 支払う保険料）と「相続税で」（税の減少が＋）に分ける。
   // 2つを足すと netProceedsDiff に一致する。
   const taxEffect = -taxDiff;
   const insuranceEffect = netProceedsDiff - taxEffect;
@@ -79,7 +79,7 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
           <div className="mt-1 flex flex-1 flex-col gap-2">
             <div>
               <p className={`insurance-conclusion-line font-bold ${positive ? 'text-green-700' : 'text-red-700'}`}>
-                税金を払った後に残る財産 {formatTriangleDelta(netProceedsDiff)}
+                相続税を払った後に引き継げる財産 {formatTriangleDelta(netProceedsDiff)}
                 <span className="ml-2 font-semibold text-gray-600">
                   （<span className={changeClass(insuranceEffect)}>保険で{formatTriangleDelta(insuranceEffect)}</span>、<span className={changeClass(taxEffect)}>相続税で{formatTriangleDelta(taxEffect)}</span>）
                 </span>
@@ -114,7 +114,7 @@ export const InsuranceHeirTable: React.FC<InsuranceHeirTableProps> = ({ result }
           <span className="ml-2 text-xs font-normal text-gray-500">（{result.divisionMethod}）</span>
         </h4>
         <p className="text-xs text-gray-500 mb-3">
-          税引前の財産から相続税を差し引き、最後に残る財産までを確認できます。
+          税引前の財産から相続税を差し引き、最後に引き継げる財産までを確認できます。
         </p>
       </div>
 
@@ -151,8 +151,8 @@ export const InsuranceHeirTable: React.FC<InsuranceHeirTableProps> = ({ result }
 
         <div className="insurance-net-comparison-section mt-8 border-t border-gray-200 pt-5">
           <HeirNetComparisonTable
-          title="2. 相続人別 残る財産比較"
-          description="現在のままと保険に加入した場合で、税金を払った後に残る財産を比べます。"
+          title="2. 相続人別 引き継げる財産の比較"
+          description="現在のままと保険に加入した場合で、相続税を払った後に引き継げる財産を比べます。"
           heirCount={heirCount}
           getLabel={i => current.heirBreakdowns[i]?.label || ''}
           getCurrentNet={i => getHeirNetProceeds(current, i)}
