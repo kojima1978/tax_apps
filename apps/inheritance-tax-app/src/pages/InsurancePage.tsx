@@ -99,7 +99,7 @@ export const InsurancePage: React.FC = () => {
       resultSection={
         result ? (
           <div className="result-fade-in">
-            <PrintHeader title="保険金シミュレーション" />
+            <PrintHeader title="生命保険の加入効果シミュレーション" />
             <div className="space-y-4 md:space-y-6">
               <InsuranceCalculationPremise result={result} />
               <InsuranceHeirTable result={result} />

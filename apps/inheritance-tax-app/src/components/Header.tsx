@@ -23,7 +23,7 @@ import { CompanySwitcher } from '../shared/staff-directory/CompanySwitcher';
 const NAV_ITEMS = [
   { to: '/', label: '相続税計算', pageTitle: '相続税シミュレーション', icon: Calculator, group: 'calculate' },
   { to: '/comparison', label: '一次・二次相続比較', pageTitle: '一次・二次相続比較', icon: Scale, group: 'calculate' },
-  { to: '/insurance', label: '生命保険', pageTitle: '生命保険シミュレーション', icon: Shield, group: 'planning' },
+  { to: '/insurance', label: '生命保険', pageTitle: '生命保険の加入効果シミュレーション', icon: Shield, group: 'planning' },
   { to: '/cash-gift', label: '現金贈与', pageTitle: '現金贈与シミュレーション', icon: Gift, group: 'planning' },
   { to: '/real-estate', label: '賃貸不動産', pageTitle: '賃貸不動産シミュレーション', icon: Building2, group: 'planning' },
   { to: '/split', label: '遺産分割', pageTitle: '遺産分割シミュレーション', icon: Sliders, group: 'planning' },
