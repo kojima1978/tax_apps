@@ -70,6 +70,7 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
   // 2つを足すと netProceedsDiff に一致する。
   const taxEffect = -taxDiff;
   const insuranceEffect = netProceedsDiff - taxEffect;
+  const exemptionRemaining = Math.max(0, proposed.nonTaxableLimit - proposed.nonTaxableAmount);
 
   return (
     <div className="space-y-3">
@@ -85,9 +86,11 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
                 </span>
               </p>
               <p className="insurance-conclusion-line mt-1 font-semibold text-gray-700">
-                非課税枠 {formatCurrency(proposed.nonTaxableLimit)} のうち {formatCurrency(proposed.nonTaxableAmount)} を利用
+                保険金のうち {formatCurrency(proposed.nonTaxableAmount)} が非課税
                 <span className="ml-2 font-semibold text-gray-600">
-                  （残り {formatCurrency(Math.max(0, proposed.nonTaxableLimit - proposed.nonTaxableAmount))}）
+                  {exemptionRemaining > 0
+                    ? `（非課税枠 ${formatCurrency(proposed.nonTaxableLimit)}・残り ${formatCurrency(exemptionRemaining)}）`
+                    : '（非課税枠をすべて利用）'}
                 </span>
               </p>
             </div>
