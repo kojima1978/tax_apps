@@ -22,12 +22,6 @@ function formatTriangleDeduction(value: number): string {
   return `△${formatCurrency(value)}`;
 }
 
-function describeChange(subject: string, value: number): string {
-  if (value > 0) return `${subject}${formatCurrency(value)}増加`;
-  if (value < 0) return `${subject}${formatCurrency(Math.abs(value))}減少`;
-  return `${subject}の増減なし`;
-}
-
 /** 残る財産にとって有利（+）なら緑、不利（−）なら赤 */
 function changeClass(favorableValue: number): string {
   if (favorableValue > 0) return 'text-green-700';
@@ -72,12 +66,10 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
   const { current, proposed, netProceedsDiff } = result;
   const taxDiff = proposed.taxResult.totalFinalTax - current.taxResult.totalFinalTax;
   const positive = netProceedsDiff >= 0;
-  // 残る財産の増減 = 保険で増えた額（受け取る保険金 − 支払う保険料）− 相続税の増減
-  const insuranceDiff = netProceedsDiff + taxDiff;
-  const insuranceImpact = describeChange('保険金', insuranceDiff);
-  const insuranceImpactClass = changeClass(insuranceDiff);
-  const taxImpact = describeChange('相続税', taxDiff);
-  const taxImpactClass = changeClass(-taxDiff);
+  // 残る財産の増減を「保険で」（受け取る保険金 − 支払う保険料）と「相続税で」（税の減少が＋）に分ける。
+  // 2つを足すと netProceedsDiff に一致する。
+  const taxEffect = -taxDiff;
+  const insuranceEffect = netProceedsDiff - taxEffect;
 
   return (
     <div className="space-y-3">
@@ -89,7 +81,7 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
               <p className={`insurance-conclusion-line font-bold ${positive ? 'text-green-700' : 'text-red-700'}`}>
                 税金を払った後に残る財産 {formatTriangleDelta(netProceedsDiff)}
                 <span className="ml-2 font-semibold text-gray-600">
-                  （<span className={insuranceImpactClass}>{insuranceImpact}</span>、<span className={taxImpactClass}>{taxImpact}</span>）
+                  （<span className={changeClass(insuranceEffect)}>保険で{formatTriangleDelta(insuranceEffect)}</span>、<span className={changeClass(taxEffect)}>相続税で{formatTriangleDelta(taxEffect)}</span>）
                 </span>
               </p>
               <p className="insurance-conclusion-line mt-1 font-semibold text-gray-700">
