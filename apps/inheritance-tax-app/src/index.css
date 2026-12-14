@@ -2620,10 +2620,13 @@ tbody tr:last-child > .cash-gift-amount-cell {
     padding: 0 4px !important;
   }
 
+  /* 高さを決めないと幅から 109px になり、下の注記2行が A4 横の印字可能域（703px）から
+     約15px はみ出していた。90px で全体が 699px に収まる（viewBox ごと縮むので比率は保つ）。
+     表・点線・結論の位置はこの高さの影響を受けない（グラフは結論の行の中だけ）。 */
   .insurance-print .insurance-exemption-lines {
     display: block;
     width: 100%;
-    height: auto !important;
+    height: 90px !important;
     margin: 0 !important;
   }
 
