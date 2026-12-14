@@ -1,5 +1,6 @@
 import type { Heir, HeirComposition, HeirType, SpouseAcquisitionMode, BeneficiaryOption } from '../types';
-import { RANK_LABELS } from '../constants';
+import { RANK_LABELS, SPOUSE_DEDUCTION_LIMIT } from '../constants';
+import { formatCurrency } from './formatters';
 
 /**
  * 有効な相続人数を計算（代襲相続を考慮）
@@ -155,13 +156,22 @@ export function getScenarioName(composition: HeirComposition): string {
 }
 
 /**
- * 配偶者取得モードのラベルを生成
+ * 遺産の分割の方法を1行で表す（見出しへの併記用）
+ *
+ * 配偶者がいないときは取得割合の設定を使わず法定相続分で分けるため、
+ * 設定が残っていても「法定相続分どおり」と表示する。
  */
-export function getSpouseModeLabel(mode: SpouseAcquisitionMode): string {
-  switch (mode.mode) {
-    case 'legal': return '法定相続分';
-    case 'limit160m': return '1億6,000万円';
-    case 'custom': return `${mode.value.toLocaleString()}万円（カスタム）`;
+export function getDivisionMethodLabel(
+  composition: HeirComposition,
+  spouseMode: SpouseAcquisitionMode,
+): string {
+  if (!composition.hasSpouse) return '法定相続分どおりに分割';
+  switch (spouseMode.mode) {
+    case 'legal': return '法定相続分どおりに分割';
+    case 'limit160m': return `配偶者が${formatCurrency(SPOUSE_DEDUCTION_LIMIT)}まで取得`;
+    case 'custom': return spouseMode.unit === 'percent'
+      ? `配偶者が${spouseMode.value}％を取得`
+      : `配偶者が${formatCurrency(spouseMode.value)}を取得`;
   }
 }
 

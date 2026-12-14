@@ -140,6 +140,7 @@ export interface InsuranceSimulationResult {
   netProceedsDiff: number;               // 財産額の増減
   newPremiumTotal: number;               // 新規保険料合計
   baseEstate: number;                    // 元の財産額
+  divisionMethod: string;                // 分割の方法（計算時点の設定を文言で保持）
 }
 
 // ── 分割シミュレーション ──

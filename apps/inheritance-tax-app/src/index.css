@@ -2394,16 +2394,26 @@ tbody tr:last-child > .cash-gift-amount-cell {
   /* 見出し */
   .insurance-print h3 {
     font-size: 13px !important;
+    line-height: 1.3 !important;
     margin-bottom: 3px !important;
   }
 
-  /* フォントサイズ */
-  .insurance-print .text-2xl { font-size: 14px !important; }
-  .insurance-print .text-xl  { font-size: 12px !important; }
-  .insurance-print .text-lg  { font-size: 11px !important; }
-  .insurance-print .text-sm  { font-size: 10px !important; }
-  .insurance-print .text-xs  { font-size: 9px !important; }
-  .insurance-print .text-\[10px\] { font-size: 8px !important; }
+  /* h4 は .text-base を持つのでクラス付きで上書きする（型セレクタだけでは詳細度が足りない） */
+  .insurance-print h4.text-base {
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* フォントサイズ
+     Tailwind の text-* は行の高さも一緒に決めるため、font-size だけ縮めると
+     行間が画面のまま残って紙面を無駄に食う。line-height も必ず添える。 */
+  .insurance-print .text-2xl { font-size: 14px !important; line-height: 1.3 !important; }
+  .insurance-print .text-xl  { font-size: 12px !important; line-height: 1.3 !important; }
+  .insurance-print .text-lg  { font-size: 11px !important; line-height: 1.3 !important; }
+  .insurance-print .text-base { font-size: 10px !important; line-height: 1.3 !important; }
+  .insurance-print .text-sm  { font-size: 10px !important; line-height: 1.35 !important; }
+  .insurance-print .text-xs  { font-size: 9px !important; line-height: 1.35 !important; }
+  .insurance-print .text-\[10px\] { font-size: 8px !important; line-height: 1.35 !important; }
 
   /* 余白 */
   .insurance-print .mb-6 { margin-bottom: 3px !important; }
