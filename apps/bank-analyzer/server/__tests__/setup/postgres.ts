@@ -9,7 +9,7 @@
 // - PostgreSQL が見つからなければ落とす。飛ばすと「DB のテストは1件も走っていない」が
 //   成功として通ってしまう
 //
-// 置き場所: テスト用イメージ（Dockerfile の test ステージ）は apk の postgresql16 で
+// 置き場所: テスト用イメージ（Dockerfile の test ステージ）は apk の postgresql で
 // PATH にある。CI（ubuntu-latest）は /usr/lib/postgresql/<版>/bin に入っていて PATH に無い。
 
 import { execFileSync, spawnSync } from 'node:child_process';

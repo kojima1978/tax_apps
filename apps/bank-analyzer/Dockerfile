@@ -54,7 +54,7 @@ CMD ["npm", "run", "dev:all"]
 # =============================================================================
 FROM dev AS test
 USER root
-RUN apk add --no-cache postgresql16 postgresql16-contrib
+RUN apk add --no-cache postgresql postgresql-contrib
 USER node
 
 # =============================================================================
