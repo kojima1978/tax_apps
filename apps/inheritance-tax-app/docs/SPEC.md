@@ -124,7 +124,7 @@
 
 - ScenarioComparisonCard: 現状 vs 提案の比較テーブル + ハイライト4枚
 - InsuranceFlowSteps: 財産フロー（7ステップ）
-- InsuranceHeirTable: 相続人別の保険内訳 + 手取り比較
+- InsuranceHeirTable: 相続人別の保険内訳 + 手取り比較。見出し「1. 相続人別内訳」には計算時点の分割の方法を括弧書きで添える（`getDivisionMethodLabel` → `InsuranceSimulationResult.divisionMethod`）
 
 ### 2.5 現金贈与シミュレーションページ（`/cash-gift`）
 

@@ -7,7 +7,7 @@ import type {
   InsuranceSimulationResult,
 } from '../types';
 import { INSURANCE_EXEMPT_PER_HEIR } from '../constants';
-import { getHeirInfo, getBeneficiaryOptions } from './heirUtils';
+import { getHeirInfo, getBeneficiaryOptions, getDivisionMethodLabel } from './heirUtils';
 import { calculateDetailedInheritanceTax } from './taxCalculator';
 import { reapportionTax } from './reapportionTax';
 
@@ -193,5 +193,14 @@ export function calculateInsuranceSimulation(
   const taxSaving = current.taxResult.totalFinalTax - proposed.taxResult.totalFinalTax;
   const netProceedsDiff = proposed.totalNetProceeds - current.totalNetProceeds;
 
-  return { current, proposed, taxSaving, netProceedsDiff, newPremiumTotal, baseEstate: estateValue };
+  return {
+    current,
+    proposed,
+    taxSaving,
+    netProceedsDiff,
+    newPremiumTotal,
+    baseEstate: estateValue,
+    // 計算後に設定を変えても結果の見出しがずれないよう、計算時点の分割方法を控える
+    divisionMethod: getDivisionMethodLabel(composition, spouseMode),
+  };
 }

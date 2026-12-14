@@ -98,7 +98,10 @@ export const InsuranceHeirTable: React.FC<InsuranceHeirTableProps> = ({ result }
       <h3 className="text-lg font-bold text-gray-800 mb-4">試算結果</h3>
 
       <div>
-        <h4 className="text-base font-bold text-gray-700 mb-2">1. 相続人別内訳</h4>
+        <h4 className="text-base font-bold text-gray-700 mb-2">
+          1. 相続人別内訳
+          <span className="ml-2 text-xs font-normal text-gray-500">（{result.divisionMethod}）</span>
+        </h4>
         <p className="text-xs text-gray-500 mb-3">
           税引前の財産から相続税を差し引き、最後に残る財産までを確認できます。
         </p>
