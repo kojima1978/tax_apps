@@ -1550,6 +1550,24 @@ tbody tr:last-child > .cash-gift-amount-cell {
   white-space: nowrap;
 }
 
+/* 結論の2行（残る財産の増減・非課税枠の利用）は必ず1行に収める。
+   欄の幅（cqi）から文字の大きさを決め、広ければ 24px（text-2xl 相当）で止める。
+   38 は「+1億2,748万円（保険金2億3,450万円増加、相続税1億702万円増加）」級の
+   長い金額でも収まる幅（全角換算）。括弧書きは本文の 2/3（16px 相当）。 */
+.insurance-conclusion-card {
+  container-type: inline-size;
+}
+
+.insurance-conclusion-line {
+  white-space: nowrap;
+  font-size: min(1.5rem, calc(100cqi / 38));
+  line-height: 1.3;
+}
+
+.insurance-conclusion-line > span {
+  font-size: 0.667em;
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -2524,14 +2542,15 @@ tbody tr:last-child > .cash-gift-amount-cell {
     padding: 8px 10px !important;
   }
 
-  .insurance-print .insurance-conclusion-card .text-2xl {
-    font-size: 15px !important;
+  /* 1行に収める式は画面と同じ（下の .insurance-conclusion-line）。上限だけ 15px に絞り、
+     括弧書きは 11px 相当 */
+  .insurance-print .insurance-conclusion-line {
+    font-size: min(15px, calc(100cqi / 38)) !important;
     line-height: 1.25 !important;
   }
 
-  .insurance-print .insurance-tax-impact,
-  .insurance-print .insurance-exemption-usage > span {
-    font-size: 11px !important;
+  .insurance-print .insurance-conclusion-line > span {
+    font-size: 0.73em !important;
   }
 
   .insurance-print .insurance-heir-table-comparison {

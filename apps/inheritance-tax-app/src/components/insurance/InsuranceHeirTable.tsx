@@ -22,6 +22,19 @@ function formatTriangleDeduction(value: number): string {
   return `△${formatCurrency(value)}`;
 }
 
+function describeChange(subject: string, value: number): string {
+  if (value > 0) return `${subject}${formatCurrency(value)}増加`;
+  if (value < 0) return `${subject}${formatCurrency(Math.abs(value))}減少`;
+  return `${subject}の増減なし`;
+}
+
+/** 残る財産にとって有利（+）なら緑、不利（−）なら赤 */
+function changeClass(favorableValue: number): string {
+  if (favorableValue > 0) return 'text-green-700';
+  if (favorableValue < 0) return 'text-red-600';
+  return 'text-gray-600';
+}
+
 function buildInsuranceColumns(scenario: InsuranceScenarioResult): HeirColumn[] {
   const { heirBreakdowns, taxResult } = scenario;
   const totalPremiumPaid = heirBreakdowns.reduce((s, b) => s + b.premiumPaid, 0);
@@ -59,12 +72,12 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
   const { current, proposed, netProceedsDiff } = result;
   const taxDiff = proposed.taxResult.totalFinalTax - current.taxResult.totalFinalTax;
   const positive = netProceedsDiff >= 0;
-  const taxImpact = taxDiff < 0
-    ? `相続税は${formatCurrency(Math.abs(taxDiff))}減少`
-    : taxDiff > 0
-      ? `相続税は${formatCurrency(taxDiff)}増加`
-      : '相続税は変化なし';
-  const taxImpactClass = taxDiff < 0 ? 'text-green-700' : taxDiff > 0 ? 'text-red-600' : 'text-gray-600';
+  // 残る財産の増減 = 保険で増えた額（受け取る保険金 − 支払う保険料）− 相続税の増減
+  const insuranceDiff = netProceedsDiff + taxDiff;
+  const insuranceImpact = describeChange('保険金', insuranceDiff);
+  const insuranceImpactClass = changeClass(insuranceDiff);
+  const taxImpact = describeChange('相続税', taxDiff);
+  const taxImpactClass = changeClass(-taxDiff);
 
   return (
     <div className="space-y-3">
@@ -73,15 +86,15 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
           <p className={`text-xs font-medium ${positive ? 'text-green-700' : 'text-red-700'}`}>3. 結論</p>
           <div className="mt-1 flex flex-1 flex-col gap-2">
             <div>
-              <p className={`text-2xl font-bold ${positive ? 'text-green-700' : 'text-red-700'}`}>
+              <p className={`insurance-conclusion-line font-bold ${positive ? 'text-green-700' : 'text-red-700'}`}>
                 税金を払った後に残る財産 {formatTriangleDelta(netProceedsDiff)}
-                <span className={`insurance-tax-impact ml-2 text-base font-semibold ${taxImpactClass}`}>
-                  （{taxImpact}）
+                <span className="ml-2 font-semibold text-gray-600">
+                  （<span className={insuranceImpactClass}>{insuranceImpact}</span>、<span className={taxImpactClass}>{taxImpact}</span>）
                 </span>
               </p>
-              <p className="insurance-exemption-usage mt-1 text-2xl font-semibold text-gray-700">
+              <p className="insurance-conclusion-line mt-1 font-semibold text-gray-700">
                 非課税枠 {formatCurrency(proposed.nonTaxableLimit)} のうち {formatCurrency(proposed.nonTaxableAmount)} を利用
-                <span className="ml-2 text-base font-semibold text-gray-600">
+                <span className="ml-2 font-semibold text-gray-600">
                   （残り {formatCurrency(Math.max(0, proposed.nonTaxableLimit - proposed.nonTaxableAmount))}）
                 </span>
               </p>
