@@ -585,7 +585,11 @@ describe("財産目録・分割案と詳細の連携", () => {
     navigation.path = "/customers/1/positions/insurance";
     const props = { snapshot, taxBurden: () => null, onAdd: vi.fn(), onBulkManage: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(), onReorder: async () => true, saving: false };
     render(<PositionDetailsView {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "表示する列" }));
+    const columnButton = screen.getByRole("button", { name: "表示する列" });
+    const panel = screen.getByRole("table", { name: "生命保険の明細" }).closest(".category-table-panel");
+    expect(columnButton.parentElement?.nextElementSibling).toBe(panel);
+    fireEvent.click(columnButton);
+    expect(columnButton.getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByRole("checkbox", { name: "取得者を表示" })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "受取人・取り分を表示" })).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "計算根拠を表示" }));
@@ -596,6 +600,20 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(table).getByRole("columnheader", { name: "計算根拠" })).toBeTruthy();
     expect((table.querySelector('col[data-column-width="number"]') as HTMLElement).style.width).toBe("44px");
     expect((table.querySelector('col[data-column-width="name"]') as HTMLElement).style.width).toBe("260px");
+  });
+
+  it("中分類タブを科目の上に置き、選択中の分類と科目を示す", () => {
+    navigation.path = "/customers/1/positions/insurance";
+    navigation.query = "snapshot=7&position=2";
+    render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+    const tabs = screen.getByRole("navigation", { name: "中分類" });
+    const subjectSelect = screen.getByRole("combobox", { name: "科目別ページ" });
+    const subjectNav = screen.getByRole("navigation", { name: "金融資産・保険資産の科目" });
+    expect(tabs.nextElementSibling).toBe(subjectSelect.closest("label"));
+    expect(tabs.nextElementSibling?.nextElementSibling).toBe(subjectNav);
+    expect(within(tabs).getByRole("link", { name: /金融資産・保険資産/, current: "location" })).toBeTruthy();
+    expect(within(tabs).getByRole("link", { name: /^不動産/ }).getAttribute("href")).toBe("/customers/1/positions/home-real-estate-land?snapshot=7");
+    expect(within(subjectNav).getByRole("link", { name: /^生命保険/, current: "page" })).toBeTruthy();
   });
 
   it("共通の税負担計算は死亡給付金を基準にし、B/S外の保証を除外する", () => {

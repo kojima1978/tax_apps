@@ -2043,24 +2043,54 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-detail-valuation > span { font-size: var(--font-note); }
 .position-detail-valuation p { margin: 0; overflow-wrap: anywhere; }
 .position-detail-empty { padding: 30px; display: grid; justify-items: center; gap: 15px; }
-.category-table-toolbar { display: flex; align-items: flex-end; gap: 12px; justify-content: space-between; }
+.category-table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 8px; }
+.category-table-toolbar .position-result-count { margin: 0; }
+.category-table-toolbar > button { margin-inline-start: auto; }
 .detail-category-select { display: grid; gap: 5px; color: var(--slate-600); font-size: var(--font-body); min-width: 240px; }
 .detail-category-select select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--field-border); border-radius: 7px; background: white; color: var(--navy-950); font: inherit; }
 /* 広い画面は区分（上段）と科目（下段）のチップで切り替え、select は 600px 以下だけ出す。
    件数は「N件」で読ませ、0件は薄くするが押せる（明細を足す入口になるため）。 */
 .detail-category-select { display: none; }
-.detail-category-nav { display: grid; gap: 8px; margin: 12px 0; }
-.detail-group-links, .detail-category-links { display: flex; flex-wrap: wrap; gap: 6px; }
-.detail-category-links.property-category-links { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); overflow-x: auto; }
-.detail-group-links { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.detail-group-links a, .detail-category-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--slate-700); text-decoration: none; font-size: var(--font-body); }
-.detail-group-links a { font-weight: 700; }
-.detail-group-links a[aria-current] { background: var(--navy-950); border-color: var(--navy-950); color: #fff; }
+.detail-category-nav { margin: 12px 0; }
+.detail-category-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-category-links.property-category-links { display: grid; grid-template-columns: repeat(5, minmax(max-content, 168px)); overflow-x: auto; }
+.detail-category-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--slate-700); text-decoration: none; font-size: var(--font-body); }
 .detail-category-links a[aria-current="page"] { background: #f0fdfc; border-color: #22c5b5; color: #16655d; font-weight: 700; }
-.detail-group-links span, .detail-category-links span { padding: 1px 6px; border-radius: 999px; background: var(--slate-100); color: var(--slate-700); font-size: var(--font-note); font-weight: 600; }
-.detail-group-links a[aria-current] span { background: rgba(255, 255, 255, .18); color: #fff; }
-.detail-group-links a[data-empty]:not([aria-current]), .detail-category-links a[data-empty]:not([aria-current]) { border-style: dashed; color: var(--slate-500); }
-.detail-group-links a[data-empty]:not([aria-current]) span, .detail-category-links a[data-empty]:not([aria-current]) span { background: transparent; color: var(--slate-500); }
+.detail-category-links span { padding: 1px 6px; border-radius: 999px; background: var(--slate-100); color: var(--slate-700); font-size: var(--font-note); font-weight: 600; }
+.property-category-links a { gap: 4px; padding-inline: 8px; white-space: nowrap; }
+.property-category-links span { padding-inline: 4px; }
+.detail-category-links a[data-empty]:not([aria-current]) { border-style: dashed; color: var(--slate-500); }
+.detail-category-links a[data-empty]:not([aria-current]) span { background: transparent; color: var(--slate-500); }
+.detail-group-links {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  overflow-x: auto;
+  padding: 4px 4px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--slate-100);
+}
+.detail-group-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-top: 3px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: #f7f9fb;
+  color: var(--slate-700);
+  font-size: var(--font-body);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.detail-group-links a:hover { background: #fff; }
+.detail-group-links a[aria-current] { border-top-color: #16796f; background: #fff; color: #14554e; font-weight: 700; }
+.detail-group-links span { color: var(--slate-600); font-size: var(--font-note); }
+.detail-group-links a:focus-visible { outline-offset: -3px; }
 .detail-column-settings { padding: 16px; margin-block: 14px; }
 .detail-column-settings header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .detail-column-settings h2 { margin: 0; font-size: 14px; }
@@ -2091,11 +2121,12 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .category-row-actions .icon-button::after { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)) 0; }
 @media (max-width: 600px) {
   .detail-category-select { display: grid; }
-  .detail-category-nav { display: none; }
+  .detail-group-links + .detail-category-select { margin-top: 8px; }
+  .detail-category-nav.detail-category-links { display: none; }
 }
-.detail-group-links a:focus-visible, .detail-category-links a:focus-visible, .detail-category-select select:focus-visible { outline: 3px solid #86efe4; outline-offset: 2px; }
+.detail-group-links a:focus-visible { outline: 3px solid #86efe4; }
+.detail-category-links a:focus-visible, .detail-category-select select:focus-visible { outline: 3px solid #86efe4; outline-offset: 2px; }
 @media (max-width: 700px) {
-  .category-table-toolbar { flex-wrap: wrap; }
   /* 列を minmax(0, 1fr) にしないと、長い科目名の幅（16px で約300px）がそのまま列の幅になり、320px の画面で右へはみ出す。 */
   .detail-category-select { min-width: 0; width: 100%; grid-template-columns: minmax(0, 1fr); }
   .detail-category-select select { font-size: 16px; }
