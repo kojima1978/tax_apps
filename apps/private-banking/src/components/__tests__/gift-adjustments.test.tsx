@@ -43,7 +43,13 @@ it("合計の修正は他の年を変えず、削除予定は元に戻せる", a
   const save=vi.fn().mockResolvedValue(null);const old={...asset,id:"00000000-0000-4000-8000-000000000002",giftDate:"2024-06-01"};
   render(<GiftAdjustmentsSection snapshot={{...snapshot,giftAdjustments:{assets:[asset,old],taxes:[]}}} members={members} onSave={save}/>);open();
   fireEvent.change(screen.getAllByLabelText("贈与額合計（円）")[0],{target:{value:"200"}});
-  fireEvent.click(screen.getByRole("button",{name:"2行目を削除"}));fireEvent.click(screen.getByRole("button",{name:"元に戻す"}));saveButton();await waitFor(()=>expect(save).toHaveBeenCalledOnce());
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const remove = screen.getByRole("button", { name: "2行目を削除" });
+  fireEvent.click(remove);
+  expect(screen.queryByRole("button", { name: "元に戻す" })).toBeNull();
+  fireEvent.click(remove);
+  confirm.mockRestore();
+  fireEvent.click(screen.getByRole("button",{name:"元に戻す"}));saveButton();await waitFor(()=>expect(save).toHaveBeenCalledOnce());
   expect(save.mock.calls[0][0].assets).toContainEqual(old);expect(save.mock.calls[0][0].assets).toContainEqual({...asset,giftValueJpy:200});
 });
 it("暦年の新規候補は当年から7年前、精算課税は古い年も指定できる", () => {

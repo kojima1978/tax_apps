@@ -4,7 +4,7 @@ import { type FormEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PositionModal } from "@/components/position-modal";
 import { municipalityHintFor } from "@/components/property-location-fields";
-import { assetCategories, liabilityCategories, type PositionSection } from "@/lib/portfolio-view";
+import { assetCategories, liabilityCategories, type Position, type PositionSection } from "@/lib/portfolio-view";
 
 afterEach(cleanup);
 
@@ -27,6 +27,10 @@ it.each(["DEPOSIT", "SECURITIES"])("%sは名称入力を求めず、現金・預
     fireEvent.change(input, { target: { value: "スーパー定期（自由入力）" } });
     expect(new FormData(container.querySelector("form")!).get("assetDetail.accountType")).toBe("スーパー定期（自由入力）");
   }
+  const names = [...container.querySelectorAll(".position-identity-grid input:not([type=hidden]), .position-identity-grid select")].map((field) => field.getAttribute("name"));
+  expect(names.slice(0, 3)).toEqual(category === "DEPOSIT"
+    ? ["assetDetail.accountType", "institution", "assetDetail.branchName"]
+    : ["name", "assetDetail.securityType", "institution"]);
 });
 
 it("受取人を選択した時点で親族IDをフォームに保持する", () => {
@@ -46,13 +50,58 @@ function renderModal(onClose: () => void = () => {}) {
   return {
     form, submitted, container,
     summary: () => container.querySelector(".position-modal-summary strong")?.textContent,
-    submitButton: () => screen.getByRole("button", { name: "保存して閉じる" }) as HTMLButtonElement,
+    submitButton: () => screen.getByRole("button", { name: "登録して閉じる" }) as HTMLButtonElement,
   };
 }
 
 const typeIn = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe("PositionModal（明細を追加）", () => {
+  it("同じ科目の最新明細を新規登録用に複製する", () => {
+    const latest = {
+      id: 6, side: "ASSET", category: "DEPOSIT", name: "預金・現金", institution: "前の金融機関",
+      currency: "JPY", valuationFormula: "MANUAL", originalAmount: 120000, note: "定期",
+      assetDetails: { accountType: "定期預金" },
+      allocations: [{ familyMemberId: 2, numerator: 1, denominator: 1 }],
+    } as Position;
+    const positions = [
+      latest,
+      { ...latest, id: 5, institution: "以前の金融機関" },
+      { ...latest, id: 7, category: "SECURITIES", institution: "別の科目" },
+    ];
+    const submitted: Array<Record<string, FormDataEntryValue>> = [];
+    const { container } = render(
+      <PositionModal position={null} positions={positions} people={[]} legalHeirNames={new Set()} fxRates={{}} onClose={vi.fn()} saving={false}
+        onSubmit={(event) => { event.preventDefault(); submitted.push(Object.fromEntries(new FormData(event.currentTarget))); }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "前の明細を複製" }));
+    expect(submitted).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "預金・現金を追加" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "金融機関" })).toHaveProperty("value", "前の金融機関");
+    typeIn("金融機関", "新しい金融機関");
+    fireEvent.submit(container.querySelector("form")!);
+    expect(submitted[0]).toMatchObject({ institution: "新しい金融機関", "assetDetail.accountType": "定期預金", originalAmount: "120,000", allocationsJson: "[]" });
+    expect(latest.institution).toBe("前の金融機関");
+  });
+
+  it("土地の科目を変更しても、入力済みの所在地・地目・評価条件を保持する", () => {
+    const { form } = renderModal();
+    typeIn("中分類", "不動産");
+    typeIn("用途", "確認用の土地");
+    typeIn("県", "東京都");
+    typeIn(/^市区町村/, "港区");
+    typeIn("大字", "テスト町");
+    typeIn("番地", "1");
+    typeIn("地目", "RESIDENTIAL");
+    typeIn("評価額の計算方法", "LAND_MULTIPLIER");
+    typeIn("固定資産税評価額（円）", "250000");
+    typeIn("倍率", "1.4");
+    typeIn("持分の分母", "2");
+    const before = Object.fromEntries(new FormData(form));
+    typeIn("科目", "BUSINESS_REAL_ESTATE");
+    expect(Object.fromEntries(new FormData(form))).toEqual({ ...before, category: "BUSINESS_REAL_ESTATE" });
+  });
+
   it("不動産の方針・希望時期・方針メモは明細では編集しない", () => {
     const { form, submitted } = renderModal();
     fireEvent.change(screen.getByLabelText("中分類"), { target: { value: "不動産" } });
@@ -73,14 +122,18 @@ describe("PositionModal（明細を追加）", () => {
     expect(screen.getByLabelText("用途").closest("label")!.classList.contains("position-field-wide")).toBe(true);
     expect(screen.queryByLabelText("家屋番号")).toBeNull();
     typeIn("用途", "自宅マンション");
+    const prefectureInput = screen.getByLabelText("県") as HTMLInputElement;
+    typeIn("県", "東京");
+    expect([...(prefectureInput.list?.options ?? [])].map(({ value }) => value)).toEqual(["東京都"]);
     typeIn("県", "東京都");
     typeIn(/^市区町村/, "港区");
-    expect(grid.textContent).toContain("市区町村コード 13103");
+    expect(grid.textContent).not.toContain("市区町村コード");
     typeIn(/^大字/, "テスト一丁目");
     typeIn(/^番地/, "1-2");
     expect(grid.textContent).toContain("一覧・印刷での表示：東京都港区テスト一丁目1番2");
     expect(screen.queryByLabelText("所在・地番の原文")).toBeNull();
     fireEvent.change(screen.getByLabelText("資産区分"), { target: { value: "BUILDING" } });
+    expect(screen.getByLabelText("建物種類").hasAttribute("title")).toBe(false);
     typeIn("家屋番号", "1番2");
     expect(grid.textContent).toContain("東京都港区テスト一丁目1番2　家屋番号 1番2");
     fireEvent.submit(form);
@@ -88,9 +141,9 @@ describe("PositionModal（明細を追加）", () => {
   });
   it("市区町村の案内は、同じ名前が複数あるときと表に無いときを分けて知らせる", () => {
     expect(municipalityHintFor("府中市")).toMatchObject({ municipality: null, warning: true, text: "同じ名前の市区町村が複数あります（東京都府中市・広島県府中市）。都道府県から入力してください。" });
-    expect(municipalityHintFor("テスト市")).toMatchObject({ municipality: null, warning: true, text: expect.stringContaining("表に無い名前") });
-    expect(municipalityHintFor("東京都府中市")).toMatchObject({ warning: false, text: "市区町村コード 13206" });
-    expect(municipalityHintFor(" ")).toMatchObject({ warning: false, text: "市区町村コードは名前から自動で付きます。" });
+    expect(municipalityHintFor("テスト市")).toMatchObject({ municipality: null, warning: true, text: expect.stringContaining("候補にない") });
+    expect(municipalityHintFor("東京都府中市")).toMatchObject({ warning: false, text: "" });
+    expect(municipalityHintFor(" ")).toMatchObject({ warning: false, text: "" });
   });
   it.each([["テスト", "サンプル"], ["大字テスト", "字サンプル"]])("大字と小字は入力どおりに表示する：%s・%s", (town, aza) => {
     const { container } = renderModal();
@@ -408,7 +461,7 @@ describe("PositionModal（モーダルの作法）", () => {
     expect(screen.getByRole("alert").textContent).toBe("変更を保存せずに閉じますか？");
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "編集に戻る" }));
     // 確認の間は、登録のボタンを出さない（Enter で確認を飛ばして閉じる・登録するの取り違えを避ける）。
-    expect(screen.queryByRole("button", { name: "保存して閉じる" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "登録して閉じる" })).toBeNull();
   });
 
   it("「編集に戻る」で入力は残り、「変更を破棄して閉じる」で閉じる", () => {
@@ -418,7 +471,7 @@ describe("PositionModal（モーダルの作法）", () => {
     fireEvent.keyDown(container.querySelector(".modal-layer")!, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "編集に戻る" }));
     expect((screen.getByLabelText("預金種類") as HTMLInputElement).value).toBe("普通預金");
-    expect(screen.getByRole("button", { name: "保存して閉じる" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "登録して閉じる" })).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));

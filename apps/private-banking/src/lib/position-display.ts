@@ -88,7 +88,7 @@ export function positionDetailFields(p: Position): Array<[string, string]> {
   add("科目", positionCaption(p));
   add("所在地・金融機関等", institutionOrPropertyAddress(p));
   if (p.category === "DEPOSIT") { typed("accountType", "預金種類"); add("支店", d.branchName); add("口座番号（末尾）", d.accountSuffix); add("満期日", d.maturityDate); }
-  if (p.category === "SECURITIES" || p.category === "PRIVATE_SHARES") { typed("securityType", "証券種類"); add("銘柄コード", d.securityCode); add("株数・口数", p.valuationQuantity); add("単価", p.valuationUnitPrice, ` ${amountUnit}`); add("株式種類", d.shareClass); add("発行済株式数", d.totalIssuedShares); add("評価方式", d.valuationApproach); }
+  if (p.category === "SECURITIES" || p.category === "PRIVATE_SHARES") { typed("securityType", "証券種類"); add("株数・口数", p.valuationQuantity); add("単価", p.valuationUnitPrice, ` ${amountUnit}`); add("株式種類", d.shareClass); add("発行済株式数", d.totalIssuedShares); add("評価方式", d.valuationApproach); }
   if (detailGroup(p) === "property") {
     add("土地・建物", propertyTypeLabels[propertyTypeOf(p) ?? "LAND"]);
     add("地目", d.landCategory ? landCategoryByValue.get(d.landCategory)?.label ?? d.landCategory : "");

@@ -55,7 +55,7 @@ const comparableSummaryText = (text: string) => text.normalize("NFKC").replace(/
 
 function summaryFieldPriority(position: Position) {
   if (position.category === "DEPOSIT") return ["預金種類", "支店", "口座番号（末尾）", "満期日"];
-  if (position.category === "SECURITIES") return ["証券種類", "銘柄コード", "株数・口数", "単価"];
+  if (position.category === "SECURITIES") return ["証券種類", "株数・口数", "単価"];
   if (position.category === "PRIVATE_SHARES") return ["株数・口数", "単価"];
   if (["INSURANCE", "INSURANCE_RIGHTS"].includes(position.category)) return ["保険種類", "証券番号", "被保険者"];
   if (position.category === "RETIREMENT_ALLOWANCE") return ["退職金制度"];
@@ -68,7 +68,6 @@ function summaryFieldPriority(position: Position) {
 }
 
 function positionSupplement(position: Position) {
-  if (position.category === "SECURITIES") return position.currency === "JPY" && position.assetDetails?.securityCode ? [position.assetDetails.securityCode] : [];
   if (position.category === "RETIREMENT_ALLOWANCE") return [];
   if (propertyTypeOf(position) === "BUILDING") {
     const fields = positionDetailFields(position);

@@ -12,8 +12,8 @@ it("退職金は勤務先を先頭・必須表示にし、旧列設定でも制�
   expect(parsed.visible).toContain("所在地・金融機関等");
 });
 
-it.each(["deposit", "securities"])("%s の画面・印刷の列設定から名称を削除し、旧設定でも復活しない", (key) => {
-  const columns = detailColumns(DETAIL_PAGES.find((page) => page.key === key)!);
+it("現金・預金の画面・印刷の列設定から名称を削除し、旧設定でも復活しない", () => {
+  const columns = detailColumns(DETAIL_PAGES.find((page) => page.key === "deposit")!);
   expect(columns.some((column) => column.key === "name")).toBe(false);
   const parsed = parseColumnPreferences(JSON.stringify({ version: 4, order: ["name", "value"], visible: ["name", "value"], widths: { name: 150 } }), columns);
   expect(parsed.order).not.toContain("name");
@@ -21,6 +21,14 @@ it.each(["deposit", "securities"])("%s の画面・印刷の列設定から名�
   expect(parsed.widths).not.toHaveProperty("name");
 });
 
+it("有価証券は先頭に銘柄を表示し、旧設定でも銘柄コードを表示しない", () => {
+  const columns = detailColumns(DETAIL_PAGES.find((page) => page.key === "securities")!);
+  expect(columns.slice(0, 3).map(({ key }) => key)).toEqual(["name", "証券種類", "所在地・金融機関等"]);
+  const parsed = parseColumnPreferences(JSON.stringify({ version: 5, order: ["銘柄コード", "value"], visible: ["銘柄コード", "value"], widths: {} }), columns);
+  expect(parsed.order[0]).toBe("name");
+  expect(parsed.visible).toContain("name");
+  expect(parsed.order).not.toContain("銘柄コード");
+});
 describe("科目の切り替え（区分と科目の件数）", () => {
   const position = (category: string, extra: Partial<Position> = {}) => ({ side: "ASSET", category, assetDetails: {}, ...extra }) as Position;
   it("区分ごとに科目の件数と合計を出し、0件の科目も残す", () => {

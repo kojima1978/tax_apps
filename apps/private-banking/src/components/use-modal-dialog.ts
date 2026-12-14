@@ -60,10 +60,13 @@ export function useModalDialog<T extends HTMLElement>(options: PlainOptions | Gu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hasChanges = () => guard?.isDirty
+    ? guard.isDirty()
+    : hasUnsavedFormChanges(initialSnapshot.current, dialogRef.current?.querySelector("form") ?? null);
+
   const requestClose = () => {
     if (!guard || busy) return;
-    const dirty = guard.isDirty ? guard.isDirty() : hasUnsavedFormChanges(initialSnapshot.current, dialogRef.current?.querySelector("form") ?? null);
-    if (!dirty) { guard.onClose(); return; }
+    if (!hasChanges()) { guard.onClose(); return; }
     focusBeforeConfirm.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setConfirming(true);
   };
@@ -99,5 +102,5 @@ export function useModalDialog<T extends HTMLElement>(options: PlainOptions | Gu
   };
 
   const closeConfirm: ModalCloseConfirmState = { open: confirming && !busy, keepEditing, discard: () => guard?.onClose() };
-  return { dialogRef, onKeyDown, requestClose, closeConfirm };
+  return { dialogRef, onKeyDown, requestClose, closeConfirm, hasChanges };
 }

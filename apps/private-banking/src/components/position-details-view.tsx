@@ -19,7 +19,7 @@ import { type CarriedOverPositions } from "@/lib/position-trend";
 type Props = {
   snapshot: Snapshot; taxBurden: (p: Position) => number | null; carriedOver?: CarriedOverPositions | null;
   onAdd: (s: PositionSection, category?: string, propertyType?: "LAND" | "BUILDING") => void;
-  onBulkManage: () => void; onEdit: (p: Position) => void; onDelete: (p: Position) => void;
+  onBulkManage: (page: DetailPage) => void; onEdit: (p: Position) => void; onDelete: (p: Position) => void;
   onReorder: (s: PositionSection, ids: number[]) => Promise<boolean>; saving: boolean; spotlightId?: number | null;
 };
 /** No. 列と操作列の幅。並び順・操作はそれぞれ44pxのボタン2つを並べる幅。 */
@@ -32,12 +32,16 @@ export function PositionDetailNavigation({ snapshot, root, pageKey, action }: { 
   const suffix = next.size ? `?${next}` : "";
   const navigation = detailNavigation(snapshot.positions);
   const currentGroup = navigation.find((group) => group.pages.some((page) => page.key === pageKey));
+  const propertyPages = currentGroup?.label === "不動産";
+  const categoryPages = propertyPages
+    ? [...currentGroup.pages.filter((page) => page.propertyType === "LAND"), ...currentGroup.pages.filter((page) => page.propertyType === "BUILDING")]
+    : currentGroup?.pages;
   const giftCount = new Set(giftAdjustmentsOf(snapshot.giftAdjustments).assets.map((asset) => `${asset.familyMemberId}-${asset.giftDate.slice(0, 4)}-${asset.regime}`)).size;
   return <>
     <div className="category-table-toolbar"><label className="detail-category-select">科目別ページ<select aria-label="科目別ページ" value={pageKey} onChange={(event) => router.push(`${root}/${event.target.value}${suffix}`, { scroll: false })}>{navigation.map((group) => <optgroup key={group.label} label={`${group.label}（${group.count}件）`}>{group.pages.map((page) => <option key={page.key} value={page.key}>{page.label}（{page.count}件）</option>)}</optgroup>)}<optgroup label="生前贈与・贈与税"><option value="gifts">生前贈与・贈与税（{giftCount}件）</option></optgroup></select></label>{action}</div>
     <nav className="detail-category-nav" aria-label="科目の切り替え">
       <div className="detail-group-links" aria-label="中分類">{navigation.map((group) => <Link key={group.label} href={`${root}/${group.first.key}${suffix}`} scroll={false} aria-current={group === currentGroup ? "true" : undefined} data-empty={group.count === 0 ? "" : undefined}>{group.label}<span>{group.count}件</span></Link>)}<Link href={`${root}/gifts${suffix}`} scroll={false} aria-current={pageKey === "gifts" ? "page" : undefined} data-empty={giftCount === 0 ? "" : undefined}>生前贈与・贈与税<span>{giftCount}件</span></Link></div>
-      {currentGroup ? <div className="detail-category-links" aria-label={`${currentGroup.label}の科目`}>{currentGroup.pages.map((page) => <Link key={page.key} href={`${root}/${page.key}${suffix}`} scroll={false} aria-current={page.key === pageKey ? "page" : undefined} data-empty={page.count === 0 ? "" : undefined}>{page.label}<span>{page.count}件</span></Link>)}</div> : null}
+      {categoryPages ? <div className={`detail-category-links${propertyPages ? " property-category-links" : ""}`} aria-label={`${currentGroup?.label}の科目`}>{categoryPages.map((page) => <Link key={page.key} href={`${root}/${page.key}${suffix}`} scroll={false} aria-current={page.key === pageKey ? "page" : undefined} data-empty={page.count === 0 ? "" : undefined}>{page.label}<span>{page.count}件</span></Link>)}</div> : null}
     </nav>
   </>;
 }
@@ -111,7 +115,7 @@ function CategoryTable({ page, root, snapshot, taxBurden, carriedOver, onAdd, on
     return positionDetailTableValue(p, key);
   }
   return <>
-    <section className="page-heading"><div><h1>{sectionLabels.positions}</h1><p>{page.label}を登録・編集します。1件ずつ追加、または表でまとめて入力できます。</p></div><div className="page-heading-actions"><button className="button primary" onClick={add} disabled={saving}><Plus />{page.label}を追加</button><button className="button secondary" onClick={onBulkManage} disabled={saving}><Table2 />まとめて入力</button></div></section>
+    <section className="page-heading"><div><h1>{sectionLabels.positions}</h1><p>{page.label}を登録・編集します。1件ずつ追加、または表でまとめて入力できます。</p></div><div className="page-heading-actions"><button className="button primary" onClick={add} disabled={saving}><Plus />{page.label}を追加</button><button className="button secondary" onClick={() => onBulkManage(page)} disabled={saving}><Table2 />まとめて入力</button></div></section>
     <PositionDetailNavigation snapshot={snapshot} root={root} pageKey={page.key} action={<button className="button secondary" aria-expanded={settingsOpen} aria-controls="detail-column-settings" onClick={() => setSettingsOpen((v) => !v)}><Columns3 />表示する列</button>} />
     {settingsOpen ? <section id="detail-column-settings" className="panel detail-column-settings" aria-label="列の表示設定"><header><div><h2>{page.label}の列設定</h2><p>{Boolean(identityColumn) ? `${identityColumn?.label}と金額は常に表示します。` : "金額は常に表示します。"}設定は科目ごとにこのブラウザに保存します。</p></div><button className="button secondary" onClick={() => update(defaultColumns(columns))}>標準表示に戻す</button></header><div className="detail-column-options">{orderedColumns.map((c, index) => <div key={c.key} className="detail-column-option"><label><input type="checkbox" aria-label={`${c.label}を表示`} checked={preferences.visible.includes(c.key)} disabled={c.required} onChange={(e) => update({ ...preferences, visible: e.target.checked ? [...preferences.visible, c.key] : preferences.visible.filter((key) => key !== c.key) })} />{c.label}</label><label className="column-width-label">幅<input type="number" aria-label={`${c.label}の列幅`} min={90} max={600} step={10} value={preferences.widths[c.key]} onChange={(e) => { const width = Number(e.target.value); if (width >= 90 && width <= 600) update({ ...preferences, widths: { ...preferences.widths, [c.key]: width } }); }} /><span>px</span></label><button className="icon-button" aria-label={`${c.label}の列を前へ`} disabled={c.key === identityColumn?.key || index <= (Boolean(identityColumn) ? 1 : 0)} onClick={() => reorderColumn(c.key, -1)}><ArrowUp /></button><button className="icon-button" aria-label={`${c.label}の列を後ろへ`} disabled={c.key === identityColumn?.key || index === orderedColumns.length - 1} onClick={() => reorderColumn(c.key, 1)}><ArrowDown /></button></div>)}</div>{storageNotice ? <p role="status">{storageNotice}</p> : null}</section> : null}
     <p className="position-result-count">中分類：{detailPageGroup(page)} ／ {page.label}・{rows.length}件・{snapshot.fiscalYear}年度{snapshot.isCurrent ? "（現在）" : "（過年度）"}{page.section === "CONTINGENT" ? "・B/S外" : ""}{carryoverCount > 0 ? `・前年のまま${carryoverCount}件` : ""}</p>

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { fxRateFor, missingFxRateMessage, parseFxRates, type FxRates } from "@/lib/fx-rates";
 import { prisma } from "@/lib/prisma";
 import { writeActivityLog } from "@/lib/activity-log";
+import { assetCategories } from "@/lib/portfolio-view";
 import {
   calculatedOriginalAmount,
   calculatedOwnershipShare,
@@ -14,7 +15,7 @@ import {
   positionInputSchema,
 } from "@/lib/position-input";
 
-const bulkEntryCategories = new Set(["DEPOSIT", "SECURITIES", "PRIVATE_SHARES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE", "LOAN_RECEIVABLE"]);
+const bulkEntryCategories = new Set(["DEPOSIT", "SECURITIES", "PRIVATE_SHARES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE", "LOAN_RECEIVABLE"]);
 
 const findSnapshot = (id: number) => prisma.snapshot.findUnique({ where: { id }, include: { household: { select: { id: true, name: true, clientCode: true } } } });
 
@@ -68,8 +69,8 @@ const bulkPositionManageSchema = z.object({
       if (ids.has(position.id)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["positions", index, "id"], message: "同じ明細が重複しています。" });
       ids.add(position.id);
     }
-    if (position.data.side !== "ASSET") context.addIssue({ code: z.ZodIssueCode.custom, path: ["positions", index, "data", "side"], message: "表での編集・追加は資産の部のみ利用できます。" });
-    if (!bulkEntryCategories.has(position.data.category)) context.addIssue({ code: z.ZodIssueCode.custom, path: ["positions", index, "data", "category"], message: "表での編集・追加の対象外科目です。" });
+    const expectedSide = assetCategories.includes(position.data.category) ? "ASSET" : "LIABILITY";
+    if (position.data.side !== expectedSide) context.addIssue({ code: z.ZodIssueCode.custom, path: ["positions", index, "data", "side"], message: "科目に対応する資産・負債の区分を指定してください。" });
   });
 });
 
@@ -228,12 +229,7 @@ export async function PATCH(request: Request) {
   }
 
   const result = await prisma.$transaction(async (tx) => {
-    const lastPosition = await tx.position.findFirst({
-      where: { snapshotId: snapshot.id, side: "ASSET" },
-      orderBy: [{ sortOrder: "desc" }, { id: "desc" }],
-      select: { sortOrder: true },
-    });
-    let sortOrder = (lastPosition?.sortOrder ?? -1) + 1;
+    const sortOrders = new Map<string, number>();
     const updatedIds: number[] = [];
     const createdIds: number[] = [];
 
@@ -246,7 +242,7 @@ export async function PATCH(request: Request) {
       const valueJpy = Math.round(originalAmount * fxRate);
       const normalizedData = {
         ...positionData,
-          assetDetails: storedBenefitDetails(positionData.assetDetails),
+        assetDetails: storedBenefitDetails(positionData.assetDetails),
         ownershipShare: calculatedOwnershipShare(data),
         valuationMethod: normalizedValuationMethod(data),
         liquidity: liquidityForCategory(data.category),
@@ -260,12 +256,22 @@ export async function PATCH(request: Request) {
         await tx.position.update({ where: { id: position.id }, data: normalizedData });
         updatedIds.push(position.id);
       } else {
+        const group = `${normalizedData.side}-${normalizedData.includedInNetWorth}`;
+        let sortOrder = sortOrders.get(group);
+        if (sortOrder === undefined) {
+          const lastPosition = await tx.position.findFirst({
+            where: { snapshotId: snapshot.id, side: normalizedData.side, includedInNetWorth: normalizedData.includedInNetWorth },
+            orderBy: [{ sortOrder: "desc" }, { id: "desc" }],
+            select: { sortOrder: true },
+          });
+          sortOrder = (lastPosition?.sortOrder ?? -1) + 1;
+        }
         const created = await tx.position.create({
           data: { ...normalizedData, snapshotId: snapshot.id, sortOrder },
           select: { id: true },
         });
         createdIds.push(created.id);
-        sortOrder += 1;
+        sortOrders.set(group, sortOrder + 1);
       }
     }
     await tx.snapshot.update({ where: { id: snapshot.id }, data: { updatedAt: new Date() } });

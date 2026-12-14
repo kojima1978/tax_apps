@@ -6,7 +6,7 @@ import { buildingTypeByValue, buildingTypeOptions, landCategoryByValue, landCate
 
 /** 明細フォームで共通に使う入力部品。 */
 
-export function CommaNumberInput({ name, defaultValue, maxFractionDigits, placeholder, positive = false, required = true, value, onValueChange, readOnly = false, hint = "", ariaLabel, disabled = false }: { name: string; defaultValue: number | ""; maxFractionDigits: number; placeholder: string; positive?: boolean; required?: boolean; value?: string; onValueChange?: (value: string) => void; readOnly?: boolean; hint?: string; ariaLabel?: string; disabled?: boolean }) {
+export function CommaNumberInput({ name, defaultValue, maxFractionDigits, placeholder, positive = false, required = true, value, onValueChange, readOnly = false, hint = "", ariaLabel, disabled = false }: { name: string; defaultValue: number | ""; maxFractionDigits: number; placeholder?: string; positive?: boolean; required?: boolean; value?: string; onValueChange?: (value: string) => void; readOnly?: boolean; hint?: string; ariaLabel?: string; disabled?: boolean }) {
   const [displayValue, setDisplayValue] = useState(() => formatCommaNumberInput(String(defaultValue), maxFractionDigits));
   const shownValue = value === undefined ? displayValue : formatCommaNumberInput(value, maxFractionDigits);
   return <><input
@@ -63,11 +63,10 @@ export function BuildingTypeField({ defaultValue }: { defaultValue: string }) {
   const selected = buildingTypeByValue.get(value);
   const legacyValue = value && !selected ? value : "";
   return <label className="building-type-field">建物種類
-    <select name="assetDetail.buildingType" value={value} title={selected?.definition ?? ""} onChange={(event) => setValue(event.target.value)}>
+    <select name="assetDetail.buildingType" value={value} onChange={(event) => setValue(event.target.value)}>
       <option value="">未選択</option>
       {legacyValue ? <option value={legacyValue}>{legacyValue}</option> : null}
       {buildingTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
-    {selected ? <small className="building-type-definition" aria-live="polite">{selected.definition}</small> : null}
   </label>;
 }

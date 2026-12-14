@@ -44,6 +44,14 @@ const familyMembers = [
 beforeEach(() => { navigation.query = ""; navigation.path = "/customers/1/position-list"; navigation.replace.mockReset(); navigation.push.mockReset(); localStorage.clear(); });
 afterEach(cleanup);
 
+it.each(DETAIL_PAGES)("科目ページ $key のまとめて入力ボタン", (page) => {
+  navigation.path = `/customers/1/positions/${page.key}`;
+  const onBulkManage = vi.fn();
+  render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={onBulkManage} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "まとめて入力" }));
+  expect(onBulkManage).toHaveBeenCalledWith(page);
+});
+
 describe("財産目録・分割案と詳細の連携", () => {
   describe.each([false, true])("小規模宅地の評価額の2段表示（編集=%s）", (editing) => {
     it.each([
@@ -140,10 +148,10 @@ describe("財産目録・分割案と詳細の連携", () => {
   it.each([
     { category: "DEPOSIT", caption: "預金・現金", supplement: "預金種類：普通預金", editing: false },
     { category: "DEPOSIT", caption: "預金・現金", supplement: "預金種類：普通預金", editing: true },
-    { category: "SECURITIES", caption: "有価証券", supplement: "TEST-CODE", editing: false },
-    { category: "SECURITIES", caption: "有価証券", supplement: "TEST-CODE", editing: true },
+    { category: "SECURITIES", caption: "有価証券", supplement: "証券種類：上場株式", editing: false },
+    { category: "SECURITIES", caption: "有価証券", supplement: "証券種類：上場株式", editing: true },
   ] as const)("$caption は上段に科目と名称、下段に補足を表示する（編集=$editing）", ({ category, caption, supplement, editing }) => {
-    const target = position(91, { category, name: "表示確認用の名称", assetDetails: { accountType: "普通預金", securityCode: "TEST-CODE" } });
+    const target = position(91, { category, name: "表示確認用の名称", assetDetails: { accountType: "普通預金", securityType: "LISTED_STOCK", securityCode: "TEST-CODE" } });
     render(<PositionListView snapshot={{ ...snapshot, positions: [target] }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     if (editing) fireEvent.click(screen.getByRole("button", { name: "割り振りを編集" }));
     const table = screen.getByRole("table", { name: editing ? "財産目録・分割案入力" : "財産目録・分割案" });
@@ -154,6 +162,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(upper.textContent).not.toContain(supplement);
     expect(lower.textContent).not.toContain("表示確認用の名称");
     expect(within(lower).getByText(supplement)).toBeTruthy();
+    expect(within(lower).queryByText("TEST-CODE")).toBeNull();
   });
 
   it.each([
@@ -317,12 +326,13 @@ describe("財産目録・分割案と詳細の連携", () => {
     render(<PositionListView snapshot={{ ...snapshot, positions }} taxBurden={() => null} familyMembers={familyMembers} saving={false} />);
     const list = screen.getByRole("table", { name: "財産目録・分割案" });
     expect(within(list).queryByText("預金種類：当座預金")).toBeNull();
-    for (const kind of ["上場株式", "債券", "投資信託"]) expect(within(list).queryByText(`証券種類：${kind}`)).toBeNull();
+    for (const kind of ["債券", "投資信託"]) expect(within(list).queryByText(`証券種類：${kind}`)).toBeNull();
+    expect(within(list).getAllByText("証券種類：上場株式")).toHaveLength(1);
     expect(within(list).getByText("預金種類：普通預金")).toBeTruthy();
     expect(within(list).getByText("支店：事業支店")).toBeTruthy();
     expect(within(list).queryByText("資産種類：機械・設備")).toBeNull();
     expect(within(list).getByText("事業名：製造事業")).toBeTruthy();
-    for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).getByText(code)).toBeTruthy();
+    for (const code of ["TEST-0", "TEST-1", "TEST-2"]) expect(within(list).queryByText(code)).toBeNull();
     expect(within(list).getAllByText("1,000株×10円")).toHaveLength(3);
     expect(within(list).getByText("80株×12.5USD")).toBeTruthy();
     expect(within(list).queryByText("保有数量")).toBeNull();

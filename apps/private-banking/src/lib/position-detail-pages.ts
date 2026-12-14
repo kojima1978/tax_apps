@@ -1,6 +1,19 @@
 import { assetCategories, assetGroupOf, categoryLabels, liabilityCategories, positionSection, propertyTypeOf, realEstateCategories, type Position, type PositionSection } from "@/lib/portfolio-view";
 
 export type DetailPage = { key: string; label: string; category: string; section: PositionSection; propertyType?: "LAND" | "BUILDING" };
+export const bulkEntryGroups = [
+  { label: "金融資産・保険資産", types: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE"] },
+  { label: "不動産", types: ["LAND", "BUILDING"] },
+  { label: "事業関連資産", types: ["PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE"] },
+  { label: "その他資産", types: ["COLLECTIBLES"] },
+  { label: "債務・葬儀費用等", types: ["LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES", "DEPOSITS_RECEIVED"] },
+  { label: "偶発債務", types: ["GUARANTEE"] },
+] as const;
+export type BulkEntryType = typeof bulkEntryGroups[number]["types"][number];
+export const bulkEntryTypes = bulkEntryGroups.flatMap<BulkEntryType>(({ types }) => types);
+export function bulkEntryTypeForPage(page: DetailPage) {
+  return bulkEntryTypes.find((type) => type === (page.propertyType ?? page.category));
+}
 export const DETAIL_PAGES: DetailPage[] = [...assetCategories, ...liabilityCategories, "GUARANTEE"].flatMap((category) => {
   const key = category.toLowerCase().replaceAll("_", "-");
   const section: PositionSection = category === "GUARANTEE" ? "CONTINGENT" : assetCategories.includes(category) ? "ASSET" : "LIABILITY";
@@ -38,7 +51,7 @@ const detailAlignment = (key: string): DetailColumn["alignment"] => numericDetai
 const specificColumnWidth: Record<string, number> = {
   "所在地・金融機関等": 170, "受取人・取り分": 180, "小規模宅地等の区分": 160,
   "固定資産税評価額": 140, "死亡保険金": 140, "死亡退職金": 140, "発行済株式数": 130,
-  "証券番号": 120, "被保険者": 120, "銘柄コード": 120, "株数・口数": 110,
+  "証券番号": 120, "被保険者": 120, "株数・口数": 110,
   "口座番号（末尾）": 110, "満期日": 110, "土地面積": 110, "床面積": 110,
   "路線価": 120, "建物種類": 110, "株式種類": 110, "証券種類": 110,
   "預金種類": 100, "支店": 100, "地目": 90, "構造": 100, "持分": 100,
@@ -55,11 +68,12 @@ const detailColumnLabels: Record<string, string> = {
   "利率": "利率（年％）",
 };
 export function detailColumns(page: DetailPage): DetailColumn[] {
-  const specific = page.category === "DEPOSIT" ? ["所在地・金融機関等", "支店", "預金種類", "口座番号（末尾）", "満期日"]
-    : page.category === "SECURITIES" ? ["所在地・金融機関等", "証券種類", "銘柄コード", "株数・口数", "単価", "調整率"]
+  const specific = page.category === "DEPOSIT" ? ["預金種類", "所在地・金融機関等", "支店", "口座番号（末尾）", "満期日"]
+    : page.category === "SECURITIES" ? ["証券種類", "所在地・金融機関等", "株数・口数", "単価", "調整率"]
     : page.category === "PRIVATE_SHARES" ? ["所在地・金融機関等", "株式種類", "株数・口数", "単価", "発行済株式数", "評価方式"]
     : page.category === "INSURANCE" ? ["証券番号", "被保険者", "受取人・取り分"]
     : page.category === "INSURANCE_RIGHTS" ? ["証券番号", "被保険者"]
+    : page.category === "PERSONAL_ANNUITY" ? ["所在地・金融機関等", "証券番号"]
     : page.category === "RETIREMENT_ALLOWANCE" ? ["受取人・取り分"]
     : page.propertyType === "LAND" ? ["所在地・金融機関等", "地目", "土地面積", "持分", "固定資産税評価額", "路線価", "倍率", "調整率", "小規模宅地等の区分"]
     : page.propertyType === "BUILDING" ? ["所在地・金融機関等", "建物種類", "構造", "床面積", "持分", "固定資産税評価額", "倍率", "調整率"]
@@ -75,7 +89,7 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
     ...(page.category === "RETIREMENT_ALLOWANCE" ? [
       { key: "所在地・金融機関等", label: "勤務先", width: 170, alignment: "text" as const, required: true },
       { key: "name", label: "制度名・契約名", width: 130, alignment: "text" as const, defaultVisible: true },
-    ] : ["DEPOSIT", "SECURITIES"].includes(page.category) ? [] : [{ key: "name", label: page.propertyType ? "用途" : ["INSURANCE", "INSURANCE_RIGHTS"].includes(page.category) ? "保険会社" : "名称", width: 130, alignment: "text" as const, required: true }]),
+    ] : page.category === "DEPOSIT" ? [] : [{ key: "name", label: page.propertyType ? "用途" : ["INSURANCE", "INSURANCE_RIGHTS"].includes(page.category) ? "保険会社" : page.category === "SECURITIES" ? "銘柄" : page.category === "PERSONAL_ANNUITY" ? "契約名" : "名称", width: 130, alignment: "text" as const, required: true }]),
     ...specific.map((label) => ({ key: label, label: label === "所在地・金融機関等" ? page.propertyType ? "所在地" : "金融機関・相手先等" : detailColumnLabels[label] ?? label, width: specificColumnWidth[label] ?? 120, alignment: detailAlignment(label), defaultVisible: !["口座番号（末尾）", "満期日", "調整率", "小規模宅地等の区分", "発行済株式数", "評価方式"].includes(label) })),
     { key: "value", label: amountLabel, width: 110, alignment: "number", required: true },
     ...(["INSURANCE", "RETIREMENT_ALLOWANCE"].includes(page.category) ? [{ key: page.category === "INSURANCE" ? "死亡保険金" : "死亡退職金", label: page.category === "INSURANCE" ? "死亡保険金（円）" : "死亡退職金（円）", width: 140, alignment: "number" as const, defaultVisible: true }] : []),

@@ -112,7 +112,7 @@ export const unprintableSections = (snapshot: Snapshot): Partial<Record<PrintSec
 
 export const categoryLabels: Record<string, string> = {
   DEPOSIT: "預金・現金", SECURITIES: "有価証券", HOME_REAL_ESTATE: "居宅", REAL_ESTATE: "収益不動産", BUSINESS_REAL_ESTATE: "事業用不動産", IDLE_REAL_ESTATE: "遊休不動産", OTHER_REAL_ESTATE: "その他不動産",
-  PRIVATE_SHARES: "自社株", BUSINESS_ASSETS: "事業用資産", LOAN_RECEIVABLE: "貸付金", INSURANCE: "生命保険", INSURANCE_RIGHTS: "生命保険契約に関する権利", RETIREMENT_ALLOWANCE: "退職金", COLLECTIBLES: "その他資産",
+  PRIVATE_SHARES: "自社株", BUSINESS_ASSETS: "事業用資産", LOAN_RECEIVABLE: "貸付金", INSURANCE: "生命保険", INSURANCE_RIGHTS: "生命保険契約に関する権利", PERSONAL_ANNUITY: "個人年金", RETIREMENT_ALLOWANCE: "退職金", COLLECTIBLES: "その他資産",
   LOAN_HOME: "住宅ローン", LOAN_INVESTMENT_PROPERTY: "不動産投資ローン", LOAN_SECURITIES: "証券担保ローン",
   LOAN_BUSINESS: "事業用借入", LOAN_OTHER: "その他借入金", LOAN: "その他借入金",
   LEASE_OBLIGATION: "リース債務", ACCOUNTS_PAYABLE: "未払金", FUNERAL_EXPENSES: "葬儀関連費用", DEPOSITS_RECEIVED: "預り敷金・保証金", GUARANTEE: "個人保証",
@@ -190,7 +190,7 @@ export const smallLotTypeOptions = [
 // 生命保険の科目に混ぜると deemedInheritanceCategories の置き換え（B/Sの死亡保険金への差し替え・
 // 非課税枠・未入力警告）が丸ごと効いてしまい、死亡保険金が空欄なので0円に消える。
 export const assetCategoryGroups = [
-  { label: "金融資産・保険資産", categories: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE"] },
+  { label: "金融資産・保険資産", categories: ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE"] },
   { label: "不動産", categories: ["HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE"] },
   { label: "事業関連資産", categories: ["PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE"] },
   { label: "その他資産", categories: ["COLLECTIBLES"] },
@@ -458,7 +458,7 @@ export function totals(positions: Position[]) {
 export type TrendValues = ReturnType<typeof trendValues>;
 
 export function trendValues(snapshot: Snapshot) {
-  let deposits = 0, securities = 0, insurance = 0, insuranceRights = 0, retirementAllowance = 0;
+  let deposits = 0, securities = 0, insurance = 0, insuranceRights = 0, personalAnnuity = 0, retirementAllowance = 0;
   let homeRealEstate = 0, incomeRealEstate = 0, businessRealEstate = 0, idleRealEstate = 0, otherRealEstate = 0;
   let privateShares = 0, businessAssets = 0, loanReceivables = 0, otherAssets = 0;
   let loanHome = 0, loanInvestmentProperty = 0, loanSecurities = 0, loanBusiness = 0, loanOther = 0, guarantees = 0;
@@ -469,6 +469,7 @@ export function trendValues(snapshot: Snapshot) {
       else if (position.category === "SECURITIES") securities += position.valueJpy;
       else if (position.category === "INSURANCE") insurance += position.valueJpy;
       else if (position.category === "INSURANCE_RIGHTS") insuranceRights += position.valueJpy;
+      else if (position.category === "PERSONAL_ANNUITY") personalAnnuity += position.valueJpy;
       else if (position.category === "RETIREMENT_ALLOWANCE") retirementAllowance += position.valueJpy;
       else if (position.category === "HOME_REAL_ESTATE") homeRealEstate += position.valueJpy;
       else if (position.category === "REAL_ESTATE") incomeRealEstate += position.valueJpy;
@@ -493,7 +494,7 @@ export function trendValues(snapshot: Snapshot) {
       guarantees += position.valueJpy;
     }
   }
-  const financial = deposits + securities + insurance + insuranceRights + retirementAllowance;
+  const financial = deposits + securities + insurance + insuranceRights + personalAnnuity + retirementAllowance;
   const realEstate = homeRealEstate + incomeRealEstate + businessRealEstate + idleRealEstate + otherRealEstate;
   const business = privateShares + businessAssets + loanReceivables;
   const borrowings = loanHome + loanInvestmentProperty + loanSecurities + loanBusiness + loanOther;
@@ -504,7 +505,7 @@ export function trendValues(snapshot: Snapshot) {
   const liabilities = borrowings + otherLiabilities + taxes;
   const assets = financial + realEstate + business + otherAssets;
   return {
-    deposits, securities, insurance, insuranceRights, retirementAllowance, financial,
+    deposits, securities, insurance, insuranceRights, personalAnnuity, retirementAllowance, financial,
     homeRealEstate, incomeRealEstate, businessRealEstate, idleRealEstate, otherRealEstate, realEstate,
     privateShares, businessAssets, loanReceivables, business, otherAssets, assets,
     inheritanceTax, otherTaxes, taxes,
@@ -539,6 +540,7 @@ export const trendChildRows: Record<TrendGroup, TrendRow[]> = {
     { label: "有価証券", key: "securities", child: true },
     { label: "生命保険", key: "insurance", child: true },
     { label: "生命保険契約に関する権利", key: "insuranceRights", child: true },
+    { label: "個人年金", key: "personalAnnuity", child: true },
     { label: "退職金", key: "retirementAllowance", child: true },
   ],
   realEstate: [

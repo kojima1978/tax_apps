@@ -51,6 +51,10 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   const recipientError = await bindBenefitRecipients([data], household.id);
   if (recipientError) return NextResponse.json({ error: recipientError }, { status: 400 });
   const { allocations, ...positionData } = data;
+  const previousDetails = position.assetDetails as Prisma.JsonObject | null;
+  if (position.category === "SECURITIES" && data.category === "SECURITIES" && typeof previousDetails?.securityCode === "string") {
+    positionData.assetDetails.securityCode ??= previousDetails.securityCode;
+  }
   const familyMemberCount = allocations.length === 0 ? 0 : await prisma.familyMember.count({
     where: { householdId: household.id, id: { in: allocations.map((allocation) => allocation.familyMemberId) } },
   });

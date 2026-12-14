@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { normalizePropertyLocationFields } from "@/lib/municipality";
 import { propertyPlanValues } from "@/lib/property-plan";
-import { fractionTotal, manualValuationLabel, realEstateCategories, unitRateBaseLabel, unitRateCategories, valuationFromFormula } from "@/lib/portfolio-view";
+import { categoryLabels, fractionTotal, manualValuationLabel, realEstateCategories, unitRateBaseLabel, unitRateCategories, valuationFromFormula } from "@/lib/portfolio-view";
 
-const positionCategorySchema = z.enum(["DEPOSIT", "SECURITIES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE", "INSURANCE", "INSURANCE_RIGHTS", "RETIREMENT_ALLOWANCE", "COLLECTIBLES", "LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LOAN", "LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES", "DEPOSITS_RECEIVED", "GUARANTEE"]);
+const positionCategorySchema = z.enum(["DEPOSIT", "SECURITIES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE", "COLLECTIBLES", "LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LOAN", "LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES", "DEPOSITS_RECEIVED", "GUARANTEE"]);
 const valuationFormulaSchema = z.enum(["MANUAL", "STOCK", "UNIT_RATE", "LAND_ROADSIDE", "LAND_MULTIPLIER", "BUILDING"]);
 const optionalNonnegativeNumber = z.preprocess(
   (value) => value === "" || value === undefined ? null : value,
@@ -134,7 +134,7 @@ export const positionInputSchema = z.object({
 }).superRefine((data, context) => {
   if (data.category === "RETIREMENT_ALLOWANCE") {
     if (!data.institution) context.addIssue({ code: z.ZodIssueCode.custom, path: ["institution"], message: "勤務先を入力してください。" });
-  } else if (!data.name) {
+  } else if (!data.name && data.category !== "SECURITIES") {
     context.addIssue({ code: z.ZodIssueCode.custom, path: ["name"], message: "名称を入力してください。" });
   }
   const requirePositive = (value: number | null, path: string, label: string) => {
@@ -209,7 +209,7 @@ export const positionInputSchema = z.object({
       context.addIssue({ code: z.ZodIssueCode.custom, path: ["valuationFormula"], message: "建物の評価方法を選択してください。" });
     }
   }
-});
+}).transform((data) => data.category === "SECURITIES" && !data.name ? { ...data, name: categoryLabels.SECURITIES } : data);
 
 export type PositionInput = z.infer<typeof positionInputSchema>;
 
@@ -247,7 +247,7 @@ export function liquidityForCategory(category: z.infer<typeof positionCategorySc
   // 生命保険契約に関する権利は解約すればそのまま現金になるので、生命保険と同じ換金性に置く。
   if (["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS"].includes(category)) return "HIGH" as const;
   // 退職金（小規模企業共済など）は解約手当金として換金できるが、請求手続きを要するので中位に置く。
-  if (category === "RETIREMENT_ALLOWANCE") return "MEDIUM" as const;
+  if (category === "RETIREMENT_ALLOWANCE" || category === "PERSONAL_ANNUITY") return "MEDIUM" as const;
   if (category === "LOAN_RECEIVABLE" || category === "LOAN" || category.startsWith("LOAN_")) return "MEDIUM" as const;
   return "LOW" as const;
 }

@@ -25,8 +25,9 @@ export function benefitDraftError(drafts: BulkBenefitDraft[]) {
 }
 
 /** 表の行の直下で使う制御コンポーネント。閉じても配分の下書きは親の行に残す。 */
-export function BulkBenefitRecipients({ drafts, benefit, people, familyMembers = [], legalHeirNames, rowLabel, onChange, onClose, currency = "JPY", fxRate = 1 }: {
+export function BulkBenefitRecipients({ drafts, benefit, benefitLabel = "死亡保険金", people, familyMembers = [], legalHeirNames, rowLabel, onChange, onClose, currency = "JPY", fxRate = 1 }: {
   drafts: BulkBenefitDraft[]; benefit: string; people: string[]; familyMembers?: BenefitMember[]; legalHeirNames: ReadonlySet<string>; rowLabel: string;
+  benefitLabel?: string;
   onChange: (drafts: BulkBenefitDraft[]) => void; onClose: () => void;
   currency?: string; fxRate?: number | null;
 }) {
@@ -50,7 +51,7 @@ export function BulkBenefitRecipients({ drafts, benefit, people, familyMembers =
   const evenly = drafts.every((item) => Number(item.numerator) === 1 && Number(item.denominator) === drafts.length);
   const resize = (next: BulkBenefitDraft[]) => onChange(next.length === 1 || evenly ? next.map((item) => ({ ...item, numerator: "1", denominator: String(next.length) })) : next);
   return <section ref={panelRef} className="bulk-benefit-editor" aria-label={`${rowLabel}の受取人設定`}>
-    <header><div><strong>{rowLabel}の受取人設定</strong><p>死亡保険金：{contractAmountText(amount, currency)}／割合は分数で入力します。</p>{currency !== "JPY" ? <p>{fxRate === null ? "円換算レート未登録" : `円換算 ${contractAmountText(Math.round(amount * fxRate), "JPY")}`}</p> : null}</div><button type="button" className="button secondary" onClick={onClose}>設定を閉じる</button></header>
+    <header><div><strong>{rowLabel}の受取人設定</strong><p>{benefitLabel}：{contractAmountText(amount, currency)}／割合は分数で入力します。</p>{currency !== "JPY" ? <p>{fxRate === null ? "円換算レート未登録" : `円換算 ${contractAmountText(Math.round(amount * fxRate), "JPY")}`}</p> : null}</div><button type="button" className="button secondary" onClick={onClose}>設定を閉じる</button></header>
     {drafts.map((item, index) => <div className="bulk-benefit-person" key={index}>
       <label>受取人{index + 1}<BenefitRecipientSelect aria-label={`${rowLabel} 受取人${index + 1}`} selection={item} members={familyMembers} people={people} onSelect={(selected) => update(index, selected)} /><small>{item.recipient ? isBenefitLegalHeir(item, familyMembers, legalHeirNames) ? "法定相続人" : "法定相続人以外" : "親族関係に登録した方から選択"}</small></label>
       <div className="bulk-benefit-fraction"><label>分子<input aria-label={`${rowLabel} 受取人${index + 1}の分子`} inputMode="numeric" readOnly={drafts.length === 1} value={item.numerator} onChange={(event) => update(index, { numerator: formatCommaNumberInput(event.target.value, 0).replace(/,/g, "") })} /></label><span aria-hidden="true">／</span><label>分母<input aria-label={`${rowLabel} 受取人${index + 1}の分母`} inputMode="numeric" readOnly={drafts.length === 1} value={item.denominator} onChange={(event) => update(index, { denominator: formatCommaNumberInput(event.target.value, 0).replace(/,/g, "") })} /></label></div>

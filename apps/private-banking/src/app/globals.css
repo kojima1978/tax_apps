@@ -2045,6 +2045,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .detail-category-select { display: none; }
 .detail-category-nav { display: grid; gap: 8px; margin: 12px 0; }
 .detail-group-links, .detail-category-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.detail-category-links.property-category-links { display: grid; grid-template-columns: repeat(5, minmax(max-content, 1fr)); overflow-x: auto; }
 .detail-group-links { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .detail-group-links a, .detail-category-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--slate-700); text-decoration: none; font-size: var(--font-body); }
 .detail-group-links a { font-weight: 700; }

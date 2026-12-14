@@ -1,7 +1,7 @@
 "use client";
 
 
-import { AlertTriangle, Info, LoaderCircle, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, Copy, Info, LoaderCircle, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { BuildingTypeField, CommaNumberInput, LandCategoryField, OwnershipFractionInput } from "@/components/form-fields";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
@@ -105,8 +105,8 @@ function FieldNote({ summary, children }: { summary: string; children: ReactNode
 function LoanTermsFields({ details, legend }: { details: AssetDetails; legend: string }) {
   return <fieldset className="asset-detail-fieldset full"><legend>{legend}</legend><div className="asset-detail-grid">
     <label>返済期限<input type="date" name="assetDetail.repaymentDueDate" defaultValue={details.repaymentDueDate ?? ""} /></label>
-    <label>利率（年％）<CommaNumberInput name="assetDetail.interestRate" defaultValue={details.interestRate ?? ""} maxFractionDigits={4} placeholder="例：1.5" required={false} /></label>
-    <label className="wide">担保<input name="assetDetail.collateral" defaultValue={details.collateral ?? ""} placeholder="例：対象不動産、無担保" /></label>
+    <label>利率（年％）<CommaNumberInput name="assetDetail.interestRate" defaultValue={details.interestRate ?? ""} maxFractionDigits={4} required={false} /></label>
+    <label className="wide">担保<input name="assetDetail.collateral" defaultValue={details.collateral ?? ""} /></label>
   </div></fieldset>;
 }
 
@@ -249,7 +249,7 @@ function AssetSpecificFields({
   onOwnershipDenominatorChange: (value: string) => void;
   onBenefitAllocationValidChange: (valid: boolean) => void;
 }) {
-  if (realEstateCategories.includes(category)) return <fieldset key={category} className="asset-detail-fieldset full"><legend>不動産の情報</legend><div className="asset-detail-grid real-estate-detail-grid">
+  if (realEstateCategories.includes(category)) return <fieldset className="asset-detail-fieldset full"><legend>不動産の情報</legend><div className="asset-detail-grid real-estate-detail-grid">
     <label>資産区分<select name="assetDetail.propertyType" value={propertyType} onChange={(event) => onPropertyTypeChange(event.target.value)}><option value="LAND">土地</option><option value="BUILDING">建物</option></select></label>
     {propertyType === "LAND" ? <>
       <LandCategoryField defaultValue={details.landCategory ?? ""} />
@@ -286,7 +286,38 @@ function AssetSpecificFields({
 /** 区分ごとの既定科目。区分を切り替えたときと、表ごとの「追加」から開いたときの初期値を揃える。 */
 const defaultCategoryOf = (section: PositionSection) => section === "ASSET" ? "DEPOSIT" : section === "LIABILITY" ? "LOAN_OTHER" : "GUARANTEE";
 
-export function PositionModal({ position, defaultSection = "ASSET", defaultCategory, defaultPropertyType = "LAND", people, familyMembers = [], legalHeirNames, fxRates, onClose, onSubmit, saving, onOpenFxSettings, currencyCodes = positionCurrencies }: { position: Position | null; defaultSection?: PositionSection; defaultCategory?: string; defaultPropertyType?: "LAND" | "BUILDING"; people: string[]; familyMembers?: BenefitMember[]; legalHeirNames: ReadonlySet<string>; fxRates: FxRates; onClose: () => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void; saving: boolean; onOpenFxSettings?: () => void; currencyCodes?: string[] }) {
+type PositionModalProps = {
+  position: Position | null;
+  positions?: Position[];
+  defaultSection?: PositionSection;
+  defaultCategory?: string;
+  defaultPropertyType?: "LAND" | "BUILDING";
+  people: string[];
+  familyMembers?: BenefitMember[];
+  legalHeirNames: ReadonlySet<string>;
+  fxRates: FxRates;
+  onClose: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  saving: boolean;
+  onOpenFxSettings?: () => void;
+  currencyCodes?: string[];
+};
+
+export function PositionModal(props: PositionModalProps) {
+  const [duplicate, setDuplicate] = useState<{ source: Position; revision: number } | null>(null);
+  return <PositionModalForm
+    key={duplicate?.revision ?? 0}
+    {...props}
+    duplicateSource={duplicate?.source}
+    onDuplicate={(source) => setDuplicate((previous) => ({ source, revision: (previous?.revision ?? 0) + 1 }))}
+  />;
+}
+
+function PositionModalForm({ position: editingPosition, positions = [], duplicateSource, onDuplicate, defaultSection = "ASSET", defaultCategory, defaultPropertyType = "LAND", people, familyMembers = [], legalHeirNames, fxRates, onClose, onSubmit, saving, onOpenFxSettings, currencyCodes = positionCurrencies }: PositionModalProps & {
+  duplicateSource?: Position;
+  onDuplicate: (source: Position) => void;
+}) {
+  const position = editingPosition ?? duplicateSource;
   const currencyFieldId = useId();
   const initialCategory = position?.category ?? defaultCategory ?? defaultCategoryOf(defaultSection);
   const assetDetails = position?.assetDetails ?? {};
@@ -317,7 +348,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   // 開いたときのフォーカスと Tab の巡回、閉じ方。開いた直後は名称・金融機関などの最初の入力欄（区分と科目は
   // 開く前の画面で決まっていることが多いので飛ばす）。Escape・×・キャンセルはどれも requestClose を通り、
   // 開いたときから入力が変わっていれば「変更を保存せずに閉じますか？」を挟む（何も変えていなければそのまま閉じる）。
-  const { dialogRef, onKeyDown, requestClose, closeConfirm } = useModalDialog<HTMLDivElement>({
+  const { dialogRef, onKeyDown, requestClose, closeConfirm, hasChanges } = useModalDialog<HTMLDivElement>({
     onClose, busy: saving,
     initialFocus: '.position-identity-grid input:not([type="hidden"]), .position-identity-grid select',
   });
@@ -338,6 +369,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
 
   function changeCategory(nextCategory: string) {
     setCategory(nextCategory);
+    if (realEstateCategories.includes(category) && realEstateCategories.includes(nextCategory)) return;
     if (!foreignCurrencyCategories.includes(nextCategory)) setCurrency("JPY");
     if (realEstateCategories.includes(nextCategory)) setPropertyType("LAND");
     setFormula(defaultFormulaByCategory[nextCategory] ?? "MANUAL");
@@ -358,7 +390,7 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
     setFormula(nextPropertyType === "BUILDING" ? "BUILDING" : "LAND_ROADSIDE");
   }
 
-  const isEditing = position !== null;
+  const isEditing = editingPosition !== null;
   const categories: readonly string[] = section === "ASSET" ? groupCategories(group) : section === "LIABILITY" ? liabilityCategories : ["GUARANTEE"];
   const isStockCategory = ["SECURITIES", "PRIVATE_SHARES"].includes(category);
   const isSecurities = category === "SECURITIES";
@@ -369,16 +401,30 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   // 事業用資産は簿価に調整率を掛けて評価するので、同じ算式でも欄の見出しと算式の説明を「簿価」に変える。
   const unitRateLabel = unitRateBaseLabel(category);
   const isRealEstateCategory = realEstateCategories.includes(category);
+  const previousPosition = isEditing ? null : positions.reduce<Position | null>((latest, candidate) => {
+    const candidateCategory = candidate.category === "LOAN" ? "LOAN_OTHER" : candidate.category;
+    if (positionSection(candidate) !== section || candidateCategory !== category) return latest;
+    if (isRealEstateCategory && propertyTypeOf(candidate) !== propertyType) return latest;
+    return latest && latest.id > candidate.id ? latest : candidate;
+  }, null);
+
+  function duplicatePreviousPosition() {
+    if (!previousPosition || saving) return;
+    if (hasChanges() && !window.confirm("入力中の内容を、前の明細で置き換えますか？")) return;
+    const source = previousPosition.category === "LOAN" ? { ...previousPosition, category: "LOAN_OTHER" } : previousPosition;
+    onDuplicate(source);
+  }
   // 生命保険契約に関する権利も同じ保険契約なので、名称の代わりに保険会社を使い証券番号の欄を出す。
   const isInsurance = category === "INSURANCE" || category === "INSURANCE_RIGHTS";
   const typeField = section === "ASSET" ? categoryTypeFields[category] ?? null : null;
-  const nameLabel = isRealEstateCategory ? "用途" : category === "PRIVATE_SHARES" ? "会社名" : category === "LOAN_RECEIVABLE" ? "貸付金名" : category === "COLLECTIBLES" ? "資産名" : category === "RETIREMENT_ALLOWANCE" ? "制度名・契約名" : "名称";
+  const nameLabel = isRealEstateCategory ? "用途" : category === "PRIVATE_SHARES" ? "会社名" : category === "LOAN_RECEIVABLE" ? "貸付金名" : category === "COLLECTIBLES" ? "資産名" : category === "RETIREMENT_ALLOWANCE" ? "制度名・契約名" : category === "PERSONAL_ANNUITY" ? "契約名" : "名称";
   // 「所在地・金融機関等」欄の見出し。生命保険（証券番号）と不動産（所在地）はここではなく専用の欄で出す。
   // 自社株・事業用資産・貸付金にも欄を用意して、どの科目でも場所を入力できるようにする（明細一覧の同名の列に出る）。
   // その他資産だけは列に「資産種類」を出すので欄を持たない。
   const institutionLabel = category === "DEPOSIT" ? "金融機関"
-    : category === "SECURITIES" ? "証券会社・金融機関"
+    : category === "SECURITIES" ? "証券会社"
     : category === "RETIREMENT_ALLOWANCE" ? "勤務先"
+    : category === "PERSONAL_ANNUITY" ? "保険会社・取扱機関"
     : category === "PRIVATE_SHARES" ? "本店所在地"
     : category === "BUSINESS_ASSETS" ? "保管・所在場所"
     : category === "LOAN_RECEIVABLE" ? "貸付先"
@@ -419,11 +465,21 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
   const propertyMethodRow = isRealEstateCategory ? <div className="property-method-row">
     <label>評価の方式{formulaSelector}</label>
     {formula === "LAND_ROADSIDE" ? <label>路線価（円/㎡）<CommaNumberInput name="roadsideValue" defaultValue="" value={roadsideValue} onValueChange={setRoadsideValue} maxFractionDigits={2} placeholder="" positive /></label> : null}
-    {formula === "LAND_MULTIPLIER" || formula === "BUILDING" ? <label className="property-rate-field">倍率<CommaNumberInput name="valuationMultiplier" defaultValue="" value={valuationMultiplier} onValueChange={setValuationMultiplier} maxFractionDigits={6} placeholder="例：1.1" positive /></label> : null}
-    {formula !== "MANUAL" ? <label className="property-rate-field">調整率<CommaNumberInput name="adjustmentRate" defaultValue="" value={adjustmentRate} onValueChange={setAdjustmentRate} maxFractionDigits={2} placeholder="例：1.0" positive /></label> : null}
+    {formula === "LAND_MULTIPLIER" || formula === "BUILDING" ? <label className="property-rate-field">倍率<CommaNumberInput name="valuationMultiplier" defaultValue="" value={valuationMultiplier} onValueChange={setValuationMultiplier} maxFractionDigits={6} positive /></label> : null}
+    {formula !== "MANUAL" ? <label className="property-rate-field">調整率<CommaNumberInput name="adjustmentRate" defaultValue="" value={adjustmentRate} onValueChange={setAdjustmentRate} maxFractionDigits={2} positive /></label> : null}
   </div> : null;
   const calculatedResult = <div className="valuation-result"><span>算式による評価額（{amountUnit}）</span><output aria-label={`算式による評価額（${amountUnit}）`}>{formatAmount(calculatedAmount)}</output>{currency === "JPY" || fxRate === null ? null : <small>評価額（円） {yen.format(calculatedJpy)}</small>}</div>;
   const specificBeforeValuation = section === "ASSET" && category !== "LOAN_RECEIVABLE";
+  const examples = [
+    isRealEstateCategory ? `所在地　東京都 港区、番地 123番4${propertyType === "BUILDING" ? "、家屋番号 123番4" : ""}` : "",
+    ["LAND_MULTIPLIER", "BUILDING"].includes(formula) ? "倍率　1.1" : "",
+    isInsurance ? "保険会社　日本生命、証券番号　1234567890" : "",
+    isPrivateShares ? "会社名　山田産業株式会社" : "",
+    formula === "STOCK" ? "単価　2,500、株数・口数　10,000" : "",
+    formula === "UNIT_RATE" ? `${unitRateLabel}　3,000,000` : "",
+    isCalculated ? `調整率　${category === "BUSINESS_ASSETS" ? "0.7" : "1.0"}` : "",
+    category === "LOAN_RECEIVABLE" || category === "LOAN" || category.startsWith("LOAN_") ? "利率　1.5%、担保　対象不動産・無担保" : "",
+  ].filter(Boolean);
   const specificFields = section === "ASSET" ? <AssetSpecificFields
     category={category} currency={currency} fxRate={fxRate} details={assetDetails} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames}
     propertyType={propertyType} formula={formula} onPropertyTypeChange={changePropertyType}
@@ -447,18 +503,23 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
         {section === "ASSET" ? <label>中分類<select aria-label="中分類" value={group} onChange={(event) => changeGroup(event.target.value as AssetGroupLabel)}>{assetCategoryGroups.map((assetGroup) => <option key={assetGroup.label} value={assetGroup.label}>{assetGroup.label}</option>)}</select><small className="asset-detail-hint">科目の選択肢がこの中分類の中だけに絞られます。</small></label> : null}
         <label>科目<select name="category" value={category} onChange={(event) => changeCategory(event.target.value)} required>{categories.map((key) => <option key={key} value={key}>{categoryLabels[key]}</option>)}</select></label>
         </div>
+        {previousPosition ? <div className="full"><button type="button" className="button secondary" onClick={duplicatePreviousPosition} disabled={saving}><Copy />前の明細を複製</button></div> : null}
+        {duplicateSource ? <p className="asset-detail-hint full" role="status">前の明細を複製しました。内容を確認して登録してください。</p> : null}
         <fieldset className="position-identity-fieldset full"><legend>{identityLegend}</legend><div className="position-identity-grid">
         {category === "RETIREMENT_ALLOWANCE" ? <label>勤務先<input name="institution" required value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : null}
-        {!isInsurance && !isRealEstateCategory && typeField && institutionLabel ? <label>{institutionLabel}<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : null}
+        {isSecurities ? <label>銘柄<input name="name" maxLength={100} defaultValue={position?.category === "SECURITIES" && position.name !== categoryLabels.SECURITIES ? position.name : ""} /></label> : null}
+        {!isInsurance && !isRealEstateCategory && !isSecurities && category !== "DEPOSIT" && typeField && institutionLabel ? <label>{institutionLabel}<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : null}
         {typeField ? <label key={category}>{typeField.label}{category === "DEPOSIT" ? <input name={typeField.name} maxLength={100} defaultValue={assetDetailLabel("accountType", assetDetails.accountType ?? "")} /> : <select name={typeField.name} defaultValue={typeField.read(assetDetails) ?? typeField.fallback}>{Object.entries(typeField.options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}{typeField.hint ? <small className="asset-detail-hint">{typeField.hint}</small> : null}</label> : null}
-        {["DEPOSIT", "SECURITIES"].includes(category)
-          ? <input type="hidden" name="name" value={position?.name ?? categoryLabels[category]} />
+        {isSecurities ? <label>証券会社<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label>
+          : category === "DEPOSIT"
+          ? <><label>金融機関<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label><label>支店<input name="assetDetail.branchName" maxLength={100} defaultValue={assetDetails.branchName ?? ""} /></label><input type="hidden" name="name" value={position?.category === "DEPOSIT" ? position.name || categoryLabels.DEPOSIT : categoryLabels.DEPOSIT} /></>
           : isInsurance
           ? <input type="hidden" name="name" value={institution} />
-          : <label className={(typeField && !currencyInIdentity) || isPrivateShares || isRealEstateCategory ? "position-field-wide" : undefined}>{nameLabel}<input name="name" required={category !== "RETIREMENT_ALLOWANCE"} placeholder={category === "PRIVATE_SHARES" ? "例：山田産業株式会社" : ""} defaultValue={position?.name ?? ""} /></label>}
-        {isInsurance ? <label>保険会社<input name="institution" required value={institution} onChange={(event) => setInstitution(event.target.value)} placeholder="例：日本生命" /><small className="asset-detail-hint">明細の「科目・名称」にはこの保険会社名を表示します。</small></label> : null}
+          : <label className={(typeField && !currencyInIdentity) || isPrivateShares || isRealEstateCategory ? "position-field-wide" : undefined}>{nameLabel}<input name="name" required={category !== "RETIREMENT_ALLOWANCE"} defaultValue={position?.name ?? ""} /></label>}
+        {isInsurance ? <label>保険会社<input name="institution" required value={institution} onChange={(event) => setInstitution(event.target.value)} /><small className="asset-detail-hint">明細の「科目・名称」にはこの保険会社名を表示します。</small></label> : null}
         {isRealEstateCategory ? <><PropertyLocationFields details={assetDetails} propertyType={propertyType} /><input type="hidden" name="institution" value="" /></> : null}
-        {isInsurance ? <label>証券番号<input name="assetDetail.policyNumber" defaultValue={assetDetails.policyNumber ?? ""} placeholder="例：1234567890" /><small className="asset-detail-hint">明細の「所在地・金融機関等」に表示します。</small></label> : null}
+        {category === "PERSONAL_ANNUITY" ? <label>証券・契約番号<input name="assetDetail.policyNumber" maxLength={100} defaultValue={assetDetails.policyNumber ?? ""} /></label> : null}
+        {isInsurance ? <label>証券番号<input name="assetDetail.policyNumber" defaultValue={assetDetails.policyNumber ?? ""} /><small className="asset-detail-hint">明細の「所在地・金融機関等」に表示します。</small></label> : null}
         {isInsurance ? <PersonSelect key={`${category}-insured`} label="被保険者" name="assetDetail.insuredPerson" value={assetDetails.insuredPerson ?? ""} people={people} /> : null}
         {currencyInIdentity ? currencyField : null}
         {!isInsurance && !isRealEstateCategory && !typeField && category !== "RETIREMENT_ALLOWANCE" ? (institutionLabel ? <label className={isPrivateShares || category === "BUSINESS_ASSETS" ? "position-field-wide" : undefined}>{institutionLabel}<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : <input type="hidden" name="institution" value="" />) : null}
@@ -467,11 +528,11 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
         {isInsurance ? <small className="full asset-detail-hint">保険金・返戻金は選択した通貨で入力します。通貨を切り替えても入力値自体は自動変換されません。</small> : null}
         {specificBeforeValuation ? specificFields : null}
         {/* 財産目録・分割案は一覧の表で行う。明細編集では既存値をそのまま保持する。 */}
-        <input type="hidden" name="allocationsJson" value={JSON.stringify((position?.allocations ?? []).map(({ familyMemberId, numerator, denominator }) => ({ familyMemberId, numerator, denominator })))} />
+        <input type="hidden" name="allocationsJson" value={JSON.stringify((editingPosition?.allocations ?? []).map(({ familyMemberId, numerator, denominator }) => ({ familyMemberId, numerator, denominator })))} />
         <fieldset className="valuation-formula-fieldset full"><legend>{valuationLegend}</legend>{!hasFormulaChoice ? <input type="hidden" name="valuationFormula" value="MANUAL" /> : isPrivateShares ? <><input type="hidden" name="valuationFormula" value={formula} /><label className="valuation-formula-check"><input type="checkbox" checked={formula === "STOCK"} onChange={(event) => setFormula(event.target.checked ? "STOCK" : "MANUAL")} /><span><strong>単価・株数から自動計算する</strong><small>外すと評価額を直接入力できます。</small></span></label></> : (isRealEstateCategory ? propertyMethodRow : formulaSelector)}{formulaExpression && !isRealEstateCategory ? <p className="valuation-formula-expression">{formulaExpression}</p> : null}
           {isCalculated && !currencyInIdentity ? <div className="valuation-currency-row">{currencyField}</div> : null}
-          {formula === "STOCK" ? <div className="valuation-calculation-grid stock-formula"><label>単価（{amountUnit}）<CommaNumberInput name="valuationUnitPrice" defaultValue="" value={unitPrice} onValueChange={setUnitPrice} maxFractionDigits={2} placeholder="例：2,500" positive={!isPrivateShares} /></label><span aria-hidden="true">×</span><label>株数・口数<CommaNumberInput name="valuationQuantity" defaultValue="" value={quantity} onValueChange={setQuantity} maxFractionDigits={6} placeholder="例：10,000" positive /></label><span aria-hidden="true">×</span><label>調整率<CommaNumberInput name="adjustmentRate" defaultValue="" value={adjustmentRate} onValueChange={setAdjustmentRate} maxFractionDigits={2} placeholder="例：1.0" positive /></label>{calculatedResult}</div> : null}
-          {formula === "UNIT_RATE" ? <div className="valuation-calculation-grid real-estate-method-inputs"><label>{unitRateLabel}（{amountUnit}）<CommaNumberInput name="valuationUnitPrice" defaultValue="" value={unitPrice} onValueChange={setUnitPrice} maxFractionDigits={2} placeholder="例：3,000,000" positive /></label><span aria-hidden="true">×</span><label>調整率<CommaNumberInput name="adjustmentRate" defaultValue="" value={adjustmentRate} onValueChange={setAdjustmentRate} maxFractionDigits={2} placeholder={category === "BUSINESS_ASSETS" ? "例：0.7" : "例：1.0"} positive /></label></div> : null}
+          {formula === "STOCK" ? <div className="valuation-calculation-grid stock-formula"><label>単価（{amountUnit}）<CommaNumberInput name="valuationUnitPrice" defaultValue="" value={unitPrice} onValueChange={setUnitPrice} maxFractionDigits={2} positive={!isPrivateShares} /></label><span aria-hidden="true">×</span><label>株数・口数<CommaNumberInput name="valuationQuantity" defaultValue="" value={quantity} onValueChange={setQuantity} maxFractionDigits={6} positive /></label><span aria-hidden="true">×</span><label>調整率<CommaNumberInput name="adjustmentRate" defaultValue="" value={adjustmentRate} onValueChange={setAdjustmentRate} maxFractionDigits={2} positive /></label>{calculatedResult}</div> : null}
+          {formula === "UNIT_RATE" ? <div className="valuation-calculation-grid real-estate-method-inputs"><label>{unitRateLabel}（{amountUnit}）<CommaNumberInput name="valuationUnitPrice" defaultValue="" value={unitPrice} onValueChange={setUnitPrice} maxFractionDigits={2} positive /></label><span aria-hidden="true">×</span><label>調整率<CommaNumberInput name="adjustmentRate" defaultValue="" value={adjustmentRate} onValueChange={setAdjustmentRate} maxFractionDigits={2} positive /></label></div> : null}
           {/* 円建ての科目は通貨表記と円換算後の評価額を出さずに金額1行だけにする。 */}
           {/* 算式で計算するときは結果だけを見せ、同じ金額の読み取り専用欄は置かない。 */}
           {isCalculated
@@ -480,11 +541,12 @@ export function PositionModal({ position, defaultSection = "ASSET", defaultCateg
         </fieldset>
         {!specificBeforeValuation ? specificFields : null}
         <details className="full position-note-field" open={Boolean(position?.note)}><summary>メモ（任意）</summary><label><span className="sr-only">メモ</span><textarea name="note" rows={2} placeholder="評価日、根拠資料など" defaultValue={position?.note ?? ""} /></label></details>
+        {examples.length > 0 ? <div className="full"><FieldNote summary="入力例">{examples.join(" ／ ")}</FieldNote></div> : null}
       </div>
       </div>
       {/* 直接入力のときは今打った金額をそのまま読み上げるだけなので黙らせ、
           複数の欄から決まる算式のときだけ読み上げる。 */}
-      <footer><div className="position-modal-summary" aria-live={isCalculated ? "polite" : undefined}><span>{amountLabel}</span><strong>{summaryAmount === null ? "未入力" : `${formatAmount(summaryAmount)} ${amountUnit}`}</strong>{summaryJpy && !isInsurance ? <small>{summaryJpy}</small> : null}</div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="submit" className="button primary" disabled={saving || fxRate === null || !benefitAllocationValid}>{saving ? <LoaderCircle className="spin" /> : isEditing ? <Pencil /> : <Plus />}{saving ? "保存中…" : "保存して閉じる"}</button></>}</footer>
+      <footer><div className="position-modal-summary" aria-live={isCalculated ? "polite" : undefined}><span>{amountLabel}</span><strong>{summaryAmount === null ? "未入力" : `${formatAmount(summaryAmount)} ${amountUnit}`}</strong>{summaryJpy && !isInsurance ? <small>{summaryJpy}</small> : null}</div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="submit" className="button primary" disabled={saving || fxRate === null || !benefitAllocationValid}>{saving ? <LoaderCircle className="spin" /> : isEditing ? <Pencil /> : <Plus />}{saving ? (isEditing ? "保存中…" : "登録中…") : isEditing ? "保存して閉じる" : "登録して閉じる"}</button></>}</footer>
     </form>
   </div></div>;
 }

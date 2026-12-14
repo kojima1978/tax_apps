@@ -101,6 +101,9 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
   const [notice, setNotice] = useState("");
   const { dialogRef, onKeyDown, requestClose, closeConfirm } = useModalDialog<HTMLDivElement>({ onClose, busy, isDirty: () => JSON.stringify(groups) !== JSON.stringify(initial), initialFocus: mode === "all" ? ".gift-add-group" : "select" });
   const change = (id: string, patch: Partial<Draft>) => setGroups((rows) => rows.map((row) => row.id === id ? { ...row, ...patch } : row));
+  function markForDeletion(group: Draft) {
+    if (window.confirm("この行を削除しますか？ 保存すると削除が確定します。")) change(group.id, { removed: true });
+  }
   function copy(group: Draft, index: number) {
     const duplicate = { ...newGroup(group.year), member: group.member, regime: group.regime, value: group.value, addition: group.addition, credit: group.credit };
     setGroups((rows) => [...rows.slice(0, index + 1), duplicate, ...rows.slice(index + 1)]);
@@ -149,7 +152,7 @@ function GiftEditor({ mode, snapshot, members, data, onSave, onClose }: { mode: 
           <td><select aria-label="贈与時期" value={older ? "older" : group.year} disabled={busy} onChange={(event) => change(group.id, { year: event.target.value === "older" ? snapshot.fiscalYear - 8 : Number(event.target.value) })}>{years.map((year) => <option key={year} value={year}>{period(year, snapshot.fiscalYear)}</option>)}{group.regime === "SETTLEMENT" && snapshot.fiscalYear - 8 >= 1900 ? <option value="older">7年前より前（精算課税）</option> : null}</select>{older ? <input aria-label="贈与年（西暦）" type="number" min={1900} max={snapshot.fiscalYear-8} required disabled={busy} value={group.year} onChange={(event) => change(group.id,{year:Number(event.target.value)})} /> : null}</td>
           <td><select aria-label="課税方式" value={group.regime} disabled={busy} onChange={(event) => {const regime=event.target.value as GiftAsset['regime'];change(group.id,{regime,...(regime==='CALENDAR'?{year:Math.max(group.year,snapshot.fiscalYear-7)}:{})});}}>{Object.entries(giftRegimes).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></td>
           <td>{money("贈与額合計（円）",group.value,(value)=>change(group.id,{value}))}</td><td>{money("加算対象額（円）",group.addition,(addition)=>change(group.id,{addition}))}</td><td>{money("控除対象贈与税額（円）",group.credit,(credit)=>change(group.id,{credit}),false)}</td>
-          {mode === "all" ? <td><div className="gift-entry-actions"><button type="button" className="icon-button" aria-label={`${index+1}行目をコピー`} disabled={busy} onClick={()=>copy(group,index)}><Copy /></button><button type="button" className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={busy} onClick={()=>change(group.id,{removed:true})}><Trash2 /></button></div></td> : null}
+          {mode === "all" ? <td><div className="gift-entry-actions"><button type="button" className="icon-button" aria-label={`${index+1}行目をコピー`} disabled={busy} onClick={()=>copy(group,index)}><Copy /></button><button type="button" className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={busy} onClick={() => markForDeletion(group)}><Trash2 /></button></div></td> : null}
         </>}</tr>;
       })}
       </tbody></table></ScrollRegion>

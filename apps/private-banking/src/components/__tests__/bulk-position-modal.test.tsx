@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BulkPositionModal } from "@/components/bulk-position-modal";
 import { positionInputSchema } from "@/lib/position-input";
-import { type BulkPositionPayload, type Position, type Snapshot } from "@/lib/portfolio-view";
+import { bulkEntryTypes, DETAIL_PAGES, type DetailPage } from "@/lib/position-detail-pages";
+import { categoryLabels, type BulkPositionPayload, type Position, type Snapshot } from "@/lib/portfolio-view";
 
 afterEach(cleanup);
 
@@ -26,6 +27,18 @@ const snapshotOf = (positions: Position[]): Snapshot => ({
 /** 親族関係タブの登録者。配偶者と長男が法定相続人、本人（被相続人）と兄は違う。 */
 const people = ["本人", "配偶者", "長男", "兄"];
 const heirs: ReadonlySet<string> = new Set(["配偶者", "長男"]);
+
+it.each([
+  ["securities", "有価証券", undefined],
+  ["home-real-estate-land", "土地", "HOME_REAL_ESTATE"],
+  ["home-real-estate-building", "建物", "HOME_REAL_ESTATE"],
+])("選択中の科目 %s でまとめて入力を開く", (pageKey, tabLabel, propertyCategory) => {
+  const initialPage = DETAIL_PAGES.find((page) => page.key === pageKey);
+  expect(initialPage).toBeDefined();
+  renderModal([position({ originalAmount: 1000 })], people, heirs, {}, initialPage);
+  expect(screen.getByRole("tab", { selected: true }).getAttribute("aria-label")).toMatch(new RegExp(`^${tabLabel}・`));
+  if (propertyCategory) expect(screen.getByLabelText("1行目 科目")).toHaveProperty("value", propertyCategory);
+});
 
 describe("一括入力の複数受取人", () => {
   it("退職金は勤務先を必須とし、制度名・契約名が空でも保存できる", async () => {
@@ -97,7 +110,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = prepare();
     expect(screen.getByLabelText("1行目 受取人1の配分額").textContent).toBe("51円");
     expect(screen.getByLabelText("1行目 受取人2の配分額").textContent).toBe("50円");
-    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(positionInputSchema.safeParse(savedPayloads(onSubmit)[0].data).success).toBe(true);
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ beneficiary: "配偶者", benefitAllocations: [{ recipient: "配偶者", numerator: 1, denominator: 2 }, { recipient: "長男", numerator: 1, denominator: 2 }] });
@@ -118,7 +131,7 @@ describe("一括入力の複数受取人", () => {
     const [label, value] = kind === "合計" ? ["1行目 受取人1の分子", "2"] : kind === "重複" ? ["1行目 受取人2", "配偶者"] : kind === "分母" ? ["1行目 受取人2の分母", "0"] : ["1行目 受取人2", ""];
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "設定を閉じる" }));
-    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByText("配分を確認してください")).toBeTruthy();
   });
@@ -127,7 +140,7 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = prepare();
     fireEvent.click(screen.getByRole("button", { name: "1行目 受取人2を削除" }));
     expect((screen.getByLabelText("1行目 受取人1の分子") as HTMLInputElement).readOnly).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ benefitAllocations: [{ recipient: "配偶者", numerator: 1, denominator: 1 }] });
   });
@@ -137,15 +150,15 @@ describe("一括入力の複数受取人", () => {
     const onSubmit = renderModal([position({ id: 9, category: "INSURANCE", name: "生命", institution: "生命", originalAmount: 1000, assetDetails: { deathBenefit: 10000, benefitAllocations: allocations } })]);
     selectEntryType("INSURANCE");
     typeIn(1, "メモ", "更新");
-    fireEvent.click(screen.getByRole("button", { name: "保存して閉じる" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ benefitAllocations: allocations });
   });
 });
 
-function renderModal(positions: Position[] = [], peopleNames: string[] = people, legalHeirNames: ReadonlySet<string> = heirs, fxRates: Snapshot["fxRates"] = {}) {
+function renderModal(positions: Position[] = [], peopleNames: string[] = people, legalHeirNames: ReadonlySet<string> = heirs, fxRates: Snapshot["fxRates"] = {}, initialPage?: DetailPage) {
   const onSubmit = vi.fn<(payloads: BulkPositionPayload[]) => Promise<boolean>>(async () => true);
-  render(<BulkPositionModal snapshot={{ ...snapshotOf(positions), fxRates }} people={peopleNames} legalHeirNames={legalHeirNames} onClose={() => {}} onSubmit={onSubmit} saving={false} />);
+  render(<BulkPositionModal snapshot={{ ...snapshotOf(positions), fxRates }} initialPage={initialPage} people={peopleNames} legalHeirNames={legalHeirNames} onClose={() => {}} onSubmit={onSubmit} saving={false} />);
   return onSubmit;
 }
 
@@ -163,14 +176,42 @@ const entryTab = (value: string) => screen.getByRole("tab", { name: new RegExp(`
 const selectEntryType = (value: string) => fireEvent.click(entryTab(value));
 const cell = (rowIndex: number, label: string) => screen.getByLabelText(`${rowIndex}行目 ${label}`) as HTMLInputElement;
 const typeIn = (rowIndex: number, label: string, value: string) => fireEvent.change(cell(rowIndex, label), { target: { value } });
-const save = () => fireEvent.click(screen.getByText("保存して閉じる"));
+const save = () => fireEvent.click(screen.getByRole("button", { name: /^(登録|保存)して閉じる$/ }));
+
+it.each([
+  ["personal-annuity", "契約名", "評価額（円）", "証券・契約番号", "ABC123", "policyNumber"],
+  ["business-assets", "名称", "直接入力額（円）", "事業名", "テスト事業", "businessName"],
+  ["collectibles", "資産名", "直接入力額（円）", "資産種類", "ART", "otherAssetType"],
+  ["loan-home", "名称", "借入残高（円）", "返済期限", "2032-05-01", "repaymentDueDate"],
+  ["lease-obligation", "名称", "残高（円）", "契約終了日", "2032-05-01", "contractEndDate"],
+  ["accounts-payable", "名称", "残高（円）", "支払期限", "2032-05-01", "paymentDueDate"],
+  ["funeral-expenses", "名称", "残高（円）", "支払期限", "2032-05-01", "paymentDueDate"],
+  ["deposits-received", "名称", "残高（円）", "対象物件", "テスト物件", "relatedProperty"],
+  ["guarantee", "名称", "保証金額（円）", "主債務者", "テスト債務者", "principalDebtor"],
+])("%s をまとめて登録できる", async (key, name, amount, field, value, detailKey) => {
+  const page = DETAIL_PAGES.find((candidate) => candidate.key === key)!;
+  const onSubmit = renderModal([], people, heirs, {}, page);
+  expect(screen.getByRole("tab", { selected: true }).getAttribute("aria-label")).toContain(categoryLabels[page.category]);
+  if (key === "business-assets" || key === "collectibles") typeIn(1, "方式", "MANUAL");
+  typeIn(1, name, "テスト明細");
+  typeIn(1, amount, "120000");
+  typeIn(1, field, value);
+  save();
+  await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+  const { data } = savedPayloads(onSubmit)[0];
+  expect(positionInputSchema.safeParse(data).success).toBe(true);
+  expect(data).toMatchObject({ category: page.category, side: page.section === "ASSET" ? "ASSET" : "LIABILITY", originalAmount: 120000, assetDetails: { [detailKey]: value } });
+});
 
 describe("BulkPositionModal（種類タブ）", () => {
   it("タブを明細一覧と同じ中分類順に並べ、登録済み件数を出す", () => {
     renderModal([position({ id: 5, category: "INSURANCE", name: "○○生命", institution: "○○生命", originalAmount: 1_000_000, valueJpy: 1_000_000 })]);
     expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"))).toEqual([
-      "現金・預貯金・登録済み0件", "有価証券・登録済み0件", "生命保険・登録済み1件", "生命保険契約に関する権利・登録済み0件", "退職金・登録済み0件",
-      "土地・登録済み0件", "建物・登録済み0件", "自社株・登録済み0件", "貸付金・登録済み0件",
+      "現金・預貯金・登録済み0件", "有価証券・登録済み0件", "生命保険・登録済み1件", "生命保険契約に関する権利・登録済み0件", "個人年金・登録済み0件", "退職金・登録済み0件",
+      "土地・登録済み0件", "建物・登録済み0件", "自社株・登録済み0件", "事業用資産・登録済み0件", "貸付金・登録済み0件",
+      "その他資産・登録済み0件", "住宅ローン・登録済み0件", "不動産投資ローン・登録済み0件", "証券担保ローン・登録済み0件",
+      "事業用借入・登録済み0件", "その他借入金・登録済み0件", "リース債務・登録済み0件", "未払金・登録済み0件",
+      "葬儀関連費用・登録済み0件", "預り敷金・保証金・登録済み0件", "個人保証・登録済み0件",
     ]);
     // 登録済みのある種類を最初に開く。
     expect(entryTab("INSURANCE").getAttribute("aria-selected")).toBe("true");
@@ -458,7 +499,7 @@ describe("BulkPositionModal（生命保険・退職金・貸付金）", () => {
     typeIn(1, "番地", "12-3");
     typeIn(1, "家屋番号", "12番3");
     typeIn(1, "固定資産税評価額（円）", "3,000,000");
-    expect(cell(1, "市区町村").title).toContain("13103");
+    expect(cell(1, "市区町村").title).toBe("");
     save();
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(savedPayloads(onSubmit)[0].data.assetDetails).toMatchObject({ propertyType: "BUILDING", prefectureName: "東京都", municipalityName: "港区", townName: "テスト一丁目", lotNumber: "12-3", houseNumber: "12番3" });
@@ -559,13 +600,16 @@ describe("BulkPositionModal（表に列の無い項目）", () => {
     });
   });
 
-  it("外貨建ての明細は表に出さず、個別モーダルに任せる", () => {
-    // 保存は通貨をJPY・レート1で固定するので、表に出すと 100,000 USD が 100,000 円へ化ける。
-    renderModal([position({
+  it("外貨建て有価証券の通貨と原通貨額を保持する", async () => {
+    const onSubmit = renderModal([position({
       id: 10, category: "SECURITIES", name: "US Treasury", currency: "USD", valuationFormula: "MANUAL",
       originalAmount: 100_000, fxRate: 150, valueJpy: 15_000_000,
-    })]);
-    expect(entryTab("SECURITIES").getAttribute("aria-label")).toBe("有価証券・登録済み0件");
+    })], people, heirs, { USD: 150 });
+    expect(entryTab("SECURITIES").getAttribute("aria-label")).toBe("有価証券・登録済み1件");
+    typeIn(1, "メモ", "変更");
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(savedPayloads(onSubmit)[0].data).toMatchObject({ currency: "USD", originalAmount: 100000, fxRate: 150 });
   });
 });
 
@@ -595,11 +639,11 @@ describe("BulkPositionModal（保存の対象）", () => {
     renderModal();
     selectEntryType("BUILDING");
     const footer = () => screen.getByText(/^保存対象：/).textContent;
-    expect(footer()).toBe("保存対象：編集 0件・新規 0件（全9種類の合計）");
+    expect(footer()).toBe(`保存対象：編集 0件・新規 0件（全${bulkEntryTypes.length}種類の合計）`);
     // 以前は名称・金融機関・所在地の3つしか見ておらず、固定資産税評価額だけを入れた行は
     // 「新規0件」と出るのに検証でエラーになっていた。
     typeIn(1, "固定資産税評価額（円）", "8,000,000");
-    expect(footer()).toBe("保存対象：編集 0件・新規 1件（全9種類の合計）");
+    expect(footer()).toBe(`保存対象：編集 0件・新規 1件（全${bulkEntryTypes.length}種類の合計）`);
     expect(entryTab("BUILDING").getAttribute("aria-label")).toContain("未保存の編集1件");
   });
 
