@@ -2622,12 +2622,16 @@ tbody tr:last-child > .cash-gift-amount-cell {
 
   /* 高さを決めないと幅から 109px になり、下の注記2行が A4 横の印字可能域（703px）から
      約15px はみ出していた。90px で全体が 699px に収まる（viewBox ごと縮むので比率は保つ）。
-     表・点線・結論の位置はこの高さの影響を受けない（グラフは結論の行の中だけ）。 */
+     表・点線・結論の位置はこの高さの影響を受けない（グラフは結論の行の中だけ）。
+     幅を 100% のままにすると縦に合わせて縮んだ図が枠の中央に置かれ、左右に約30px ずつ
+     余白が出るので、幅は viewBox（420×160）の比から決めて右端へ寄せる。 */
   .insurance-print .insurance-exemption-lines {
     display: block;
-    width: 100%;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: 420 / 160;
     height: 90px !important;
-    margin: 0 !important;
+    margin: 0 0 0 auto !important;
   }
 
   /* A4横1枚に収める: テーブル・結論ブロックを途中で割らない */
