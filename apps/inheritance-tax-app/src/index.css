@@ -2529,7 +2529,8 @@ tbody tr:last-child > .cash-gift-amount-cell {
     line-height: 1.25 !important;
   }
 
-  .insurance-print .insurance-tax-impact {
+  .insurance-print .insurance-tax-impact,
+  .insurance-print .insurance-exemption-usage > span {
     font-size: 11px !important;
   }
 

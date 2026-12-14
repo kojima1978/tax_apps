@@ -79,6 +79,12 @@ function InsuranceResultSummary({ result }: { result: InsuranceSimulationResult 
                   （{taxImpact}）
                 </span>
               </p>
+              <p className="insurance-exemption-usage mt-1 text-2xl font-semibold text-gray-700">
+                非課税枠 {formatCurrency(proposed.nonTaxableLimit)} のうち {formatCurrency(proposed.nonTaxableAmount)} を利用
+                <span className="ml-2 text-base font-semibold text-gray-600">
+                  （残り {formatCurrency(Math.max(0, proposed.nonTaxableLimit - proposed.nonTaxableAmount))}）
+                </span>
+              </p>
             </div>
           </div>
         </div>
