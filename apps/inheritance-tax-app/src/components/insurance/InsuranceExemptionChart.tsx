@@ -108,6 +108,7 @@ export const InsuranceExemptionChart = memo(({
 
         <line x1={PLOT.left} y1={PLOT.top} x2={plotRight} y2={PLOT.top} stroke="#64748b" strokeWidth="1.2" />
         <line x1={PLOT.left} y1={PLOT.top} x2={PLOT.left} y2={plotBottom} stroke="#64748b" strokeWidth="1.2" />
+        <line x1={plotRight} y1={PLOT.top} x2={plotRight} y2={plotBottom} stroke="#64748b" strokeWidth="1.2" />
         <line x1={PLOT.left} y1={plotBottom} x2={plotRight} y2={plotBottom} stroke="#64748b" strokeWidth="1.2" />
 
         {/* 保険加入前の保険金（青の実線） */}
