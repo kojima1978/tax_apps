@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Portfolio } from "@/lib/portfolio-view";
-import { createInheritanceTaxRequest } from "@/lib/inheritance-tax-integration";
+import { createInheritanceTaxRequest, inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
+import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 
 const portfolio = {
   household: { id: 7, clientCode: "PB-000007", name: "山田 太郎", nameKana: "", birthDate: null, staffId: null, assignedStaff: "", currency: "JPY" },
@@ -356,4 +357,38 @@ it("贈与加算と年別税額をIDで集計し、B/S財産とは分けて受�
   expect(result.request.estateValueJpy).toBe(80_000_000);
   expect(result.request.giftAdjustments).toEqual([{ recipient: { kind: "heir", index: 0 }, additionJpy: 5_000_000, calendarTaxCreditJpy: 400_000, settlementTaxCreditJpy: 0 }]);
   expect(() => createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], giftAdjustments: { ...data, assets: data.assets.map(row=>({...row,familyMemberId:999})), taxes: [] } }] })).toThrow();
+});
+
+describe("inheritanceTaxStaleness（再計算が要るか）", () => {
+  const snapshot = { ...portfolio.snapshots[0], positions: [
+    { id: 1, side: "ASSET", category: "DEPOSIT", valueJpy: 80_000_000, sortOrder: 0, note: "", updatedAt: "2026-07-25T00:00:00.000Z", allocations: [] },
+    { id: 2, side: "ASSET", category: "RETIREMENT_ALLOWANCE", currency: "USD", originalAmount: 1000, fxRate: 150, valueJpy: 150_000, sortOrder: 1, assetDetails: { retirementAllowance: 20_000, benefitAllocations: [{ recipient: "山田 一郎", familyMemberId: 102, numerator: 1, denominator: 1 }] }, allocations: [] },
+  ] } as unknown as Portfolio["snapshots"][number];
+  const calculated = (target = snapshot) => {
+    const { source, request } = createInheritanceTaxRequest({ ...portfolio, snapshots: [target] } as Portfolio);
+    return { source, familyComposition: request.familyComposition, inputEstateValueJpy: request.estateValueJpy } as unknown as InheritanceTaxCalculation;
+  };
+  const staleness = (target: typeof snapshot, calculation = calculated(), planning = portfolio.planning) => inheritanceTaxStaleness({ planning, familyMembers: portfolio.familyMembers }, target, calculation);
+
+  it("計算直後と、並び替え・メモ・更新日時だけの変更では再計算を求めない", () => {
+    expect(staleness(snapshot)).toBe("fresh");
+    const touched = { ...snapshot, updatedAt: "2026-12-15T00:00:00.000Z", positions: [...snapshot.positions].reverse().map((position) => ({ ...position, note: "面談メモ", updatedAt: "2026-12-15T00:00:00.000Z" })) };
+    expect(staleness(touched)).toBe("fresh");
+  });
+
+  it("評価額・死亡退職金・受取人・レート・家族構成のどれかが変われば再計算を求める", () => {
+    const [deposit, retirement] = snapshot.positions;
+    expect(staleness({ ...snapshot, positions: [{ ...deposit, valueJpy: 90_000_000 }, retirement] })).toBe("changed");
+    expect(staleness({ ...snapshot, positions: [deposit, { ...retirement, assetDetails: { ...retirement.assetDetails, retirementAllowance: 30_000 } }] })).toBe("changed");
+    expect(staleness({ ...snapshot, positions: [deposit, { ...retirement, assetDetails: { ...retirement.assetDetails, benefitAllocations: [{ recipient: "山田 花子", familyMemberId: 101, numerator: 1, denominator: 1 }] } }] })).toBe("changed");
+    expect(staleness({ ...snapshot, positions: [deposit, { ...retirement, fxRate: 140 }] })).toBe("changed");
+    expect(staleness(snapshot, calculated(), { ...portfolio.planning, heirCount: 3 })).toBe("changed");
+  });
+
+  it("入力の控えが無い旧い計算は、合計・家族構成で比べて日時では判定しない", () => {
+    const { requestSignature: _omit, ...legacySource } = calculated().source;
+    const legacy = { ...calculated(), source: legacySource } as InheritanceTaxCalculation;
+    expect(staleness({ ...snapshot, positions: [...snapshot.positions].reverse() }, legacy)).toBe("fresh");
+    expect(staleness({ ...snapshot, positions: [{ ...snapshot.positions[0], valueJpy: 1 }, snapshot.positions[1]] }, legacy)).toBe("changed");
+  });
 });

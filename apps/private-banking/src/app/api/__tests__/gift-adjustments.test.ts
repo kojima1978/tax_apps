@@ -19,6 +19,14 @@ it("年度へ保存して旧計算を無効化し、B/S明細には触れない"
   expect(db.snapshot.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 7, updatedAt: new Date("2026-12-01T00:00:00.000Z") }, data: expect.objectContaining({ giftAdjustments: adjustments, estimatedInheritanceTax: 0, inheritanceTaxUpdatedAt: null }) }));
   expect(writeActivityLog).toHaveBeenCalledOnce();
 });
+it("中身の変わらない保存では計算結果を残す", async () => {
+  db.snapshot.findUnique.mockResolvedValue({ id: 7, householdId: 3, household: { name: "検証世帯", clientCode: "TEST" }, giftAdjustments: adjustments });
+  expect((await PUT(request())).status).toBe(200);
+  const data = db.snapshot.updateMany.mock.calls[0][0].data;
+  expect(data.giftAdjustments).toEqual(adjustments);
+  expect(data).not.toHaveProperty("inheritanceTaxCalculation");
+  expect(data).not.toHaveProperty("estimatedInheritanceTax");
+});
 it("他顧客の親族IDと同時更新を保存しない", async () => {
   db.familyMember.findMany.mockResolvedValue([]);
   expect((await PUT(request())).status).toBe(409);

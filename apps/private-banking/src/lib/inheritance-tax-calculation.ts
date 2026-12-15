@@ -85,6 +85,8 @@ const sourceSchema = z.object({
   estimatedNetEstateJpy: nonNegativeJpy,
   smallLotReductionJpy: nonNegativeJpy.optional(),
   giftAdjustmentsSignature: z.string().optional(),
+  /** 計算サービスへ送った入力の控え（inheritanceTaxRequestSignature）。再計算の要否はこれと今の入力で比べる。 */
+  requestSignature: z.string().optional(),
 });
 
 export const inheritanceTaxCalculationSchema = inheritanceTaxApiCalculationSchema.extend({

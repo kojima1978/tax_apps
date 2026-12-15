@@ -56,9 +56,11 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   await prisma.$transaction(async (tx) => {
     await tx.snapshot.update({
       where: { id: snapshot.id },
+      // 相続税の欄を書き換えたときだけ手入力の税額に置き換え、計算結果を外す。基準日・その他税金・レートだけの変更では
+      // 計算を残す（レートで評価額が変われば、再計算の要否は計算の入力の比較で出る）。
       data: parsed.data.fxRatesOnly ? { fxRates } : {
-        asOfDate, estimatedInheritanceTax, inheritanceTaxCalculation: Prisma.DbNull, otherTaxes, fxRates,
-        inheritanceTaxUpdatedAt: new Date(),
+        asOfDate, otherTaxes, fxRates,
+        ...(estimatedInheritanceTax.equals(snapshot.estimatedInheritanceTax) ? {} : { estimatedInheritanceTax, inheritanceTaxCalculation: Prisma.DbNull, inheritanceTaxUpdatedAt: new Date() }),
         ...(successionCosts === null ? {} : { successionCosts }),
       },
     });

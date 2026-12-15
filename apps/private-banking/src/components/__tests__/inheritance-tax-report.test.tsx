@@ -24,7 +24,7 @@ const calculation = {
 } as InheritanceTaxCalculation;
 
 function show(value = calculation) {
-  return render(<InheritanceTaxReport household={household} planning={planning} snapshot={snapshot} calculation={value} />);
+  return render(<InheritanceTaxReport household={household} planning={planning} familyMembers={[]} snapshot={snapshot} calculation={value} />);
 }
 
 describe("概算計算の金額と説明", () => {

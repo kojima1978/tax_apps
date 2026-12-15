@@ -2,7 +2,8 @@ import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { estimateSmallLotReduction } from "@/lib/small-lot-valuation";
 import { benefitMember, migrateLegacyBenefitDetails } from "@/lib/benefit-recipients";
 import { legalHeirMemberRoster } from "@/lib/family";
-import { businessCategories, deemedAllocations, deemedBenefit, financialCategories, realEstateCategories, splitBenefit, type Portfolio } from "@/lib/portfolio-view";
+import { businessCategories, deemedAllocations, deemedBenefit, financialCategories, realEstateCategories, splitBenefit, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
+import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 
 const JPY_PER_MAN_YEN = 10_000;
 type DeemedRecipient =
@@ -112,6 +113,41 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
   const acquisitionTotal = nonNegativeAcquisitions.reduce((sum, amount) => sum + amount, 0);
   const useActualAcquisitions = unassignedPositionCount === 0 && nonHeirAllocationCount === 0 && negativeAcquisitionCount === 0 && recipientOrder.length > 0 && acquisitionTotal > 0;
   const actualShares = nonNegativeAcquisitions.map((amount) => amount / acquisitionTotal);
+  const request = {
+    ...(giftByMember.size ? { giftAdjustments: [...giftByMember.values()] } : {}),
+    estateValueJpy: Math.floor(estateAfterSmallLot / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
+    familyComposition: {
+      hasSpouse: portfolio.planning.hasSpouse,
+      selectedRank: portfolio.planning.heirRank,
+      heirCount: portfolio.planning.heirRank === "none" ? 0 : portfolio.planning.heirCount,
+    },
+    spouseAcquisition: { mode: "legal" as const },
+    ...(useActualAcquisitions ? { actualAcquisitionShares: {
+      spouse: memberRoster.spouse ? actualShares[0] : 0,
+      heirs: actualShares.slice(memberRoster.spouse ? 1 : 0, legalMemberOrder.length),
+      others: otherRecipients.map((member, index) => ({
+        id: String(member.id),
+        label: member.name,
+        share: actualShares[legalMemberOrder.length + index],
+        specialTaxAddition: member.specialTaxAddition,
+      })),
+    }, specialTaxAdditionTargets: {
+      spouse: memberRoster.spouse?.specialTaxAddition ?? false,
+      heirs: memberRoster.heirs.map((member) => member.specialTaxAddition),
+    } } : {}),
+    ...(insuranceContracts.length > 0 ? {
+      lifeInsurance: {
+        surrenderValueJpy: Math.round(insuranceSurrenderValueJpy / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
+        contracts: insuranceContracts,
+      },
+    } : {}),
+    ...(retirementContracts.length > 0 ? {
+      retirementAllowance: {
+        surrenderValueJpy: Math.round(retirementSurrenderValueJpy / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
+        contracts: retirementContracts,
+      },
+    } : {}),
+  };
   return {
     snapshotId: current.id,
     estimatedNetEstate,
@@ -133,41 +169,54 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
       estimatedNetEstateJpy: estimatedNetEstate,
       smallLotReductionJpy,
       giftAdjustmentsSignature: JSON.stringify(gifts),
+      requestSignature: inheritanceTaxRequestSignature(request),
     },
-    request: {
-      ...(giftByMember.size ? { giftAdjustments: [...giftByMember.values()] } : {}),
-      estateValueJpy: Math.floor(estateAfterSmallLot / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
-      familyComposition: {
-        hasSpouse: portfolio.planning.hasSpouse,
-        selectedRank: portfolio.planning.heirRank,
-        heirCount: portfolio.planning.heirRank === "none" ? 0 : portfolio.planning.heirCount,
-      },
-      spouseAcquisition: { mode: "legal" as const },
-      ...(useActualAcquisitions ? { actualAcquisitionShares: {
-        spouse: memberRoster.spouse ? actualShares[0] : 0,
-        heirs: actualShares.slice(memberRoster.spouse ? 1 : 0, legalMemberOrder.length),
-        others: otherRecipients.map((member, index) => ({
-          id: String(member.id),
-          label: member.name,
-          share: actualShares[legalMemberOrder.length + index],
-          specialTaxAddition: member.specialTaxAddition,
-        })),
-      }, specialTaxAdditionTargets: {
-        spouse: memberRoster.spouse?.specialTaxAddition ?? false,
-        heirs: memberRoster.heirs.map((member) => member.specialTaxAddition),
-      } } : {}),
-      ...(insuranceContracts.length > 0 ? {
-        lifeInsurance: {
-          surrenderValueJpy: Math.round(insuranceSurrenderValueJpy / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
-          contracts: insuranceContracts,
-        },
-      } : {}),
-      ...(retirementContracts.length > 0 ? {
-        retirementAllowance: {
-          surrenderValueJpy: Math.round(retirementSurrenderValueJpy / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
-          contracts: retirementContracts,
-        },
-      } : {}),
-    },
+    request,
   };
+}
+
+/**
+ * 計算サービスへ送る入力を文字列にしたもの。計算時に source へ控え、今の入力と比べて再計算の要否を決める。
+ * 入力そのものを比べるので、並び替え・メモ・今後の方針・所在など税額に効かない編集では変わらない。
+ */
+export function inheritanceTaxRequestSignature(request: unknown) {
+  return JSON.stringify(request);
+}
+
+/**
+ * 保存済みの概算が今の登録内容と合っているか。顧客一覧の「相続税の再計算が必要」と
+ * 概算画面の注意の両方がこれ1本を見る（以前は一覧だけ更新日時で比べていて、
+ * 税額に効かない編集でも再計算を求めていた）。
+ * - fresh: 計算時と入力が同じ
+ * - changed: 明細・家族・贈与のどれかが計算の入力を変えた
+ * - rounding: 端数処理の変更前に保存した旧い計算（入力の控えが無い計算だけ起きる）
+ */
+export type InheritanceTaxStaleness = "fresh" | "changed" | "rounding";
+export function inheritanceTaxStaleness(
+  portfolio: Pick<Portfolio, "planning" | "familyMembers">,
+  snapshot: Snapshot,
+  calculation: InheritanceTaxCalculation,
+): InheritanceTaxStaleness {
+  let integration;
+  try {
+    integration = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...snapshot, isCurrent: true }] } as Portfolio);
+  } catch {
+    // 贈与の受取人が親族から外れたなど、今の内容では計算の入力を組めない。計算時から変わっている。
+    return "changed";
+  }
+  if (calculation.source.requestSignature !== undefined) {
+    return calculation.source.requestSignature === integration.source.requestSignature ? "fresh" : "changed";
+  }
+  // 入力の控えが無い旧い計算は、B/S の合計・家族構成・贈与記録で比べる（更新日時は見ない）。
+  const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
+  const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
+  if (estateBeforeCalculationUnit >= 0 && calculation.inputEstateValueJpy > estateBeforeCalculationUnit) return "rounding";
+  const { familyComposition } = integration.request;
+  const familyChanged = calculation.familyComposition.hasSpouse !== familyComposition.hasSpouse
+    || calculation.familyComposition.selectedRank !== familyComposition.selectedRank
+    || calculation.familyComposition.heirCount !== familyComposition.heirCount;
+  const balanceChanged = integration.source.totalAssetsJpy !== calculation.source.totalAssetsJpy
+    || integration.source.deductibleLiabilitiesJpy !== calculation.source.deductibleLiabilitiesJpy;
+  const giftChanged = calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== integration.source.giftAdjustmentsSignature;
+  return familyChanged || balanceChanged || giftChanged ? "changed" : "fresh";
 }

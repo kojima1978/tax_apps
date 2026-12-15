@@ -1,10 +1,10 @@
-import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { PersonName } from "@/components/person-name";
 import { compactYen, yenNumber } from "@/lib/format";
 import { taxCalcLabel, type InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import { smallLotSharedLimitNote } from "@/lib/small-lot-valuation";
-import { fiscalYearLabel, totals, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
+import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
+import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 
 // 概算の読みやすさを優先し、表示は万円未満を切り捨てる。0円と正の端数は区別する。
 function displayMoney(value: number) {
@@ -39,6 +39,7 @@ export function InheritanceTaxReport({
   household,
   snapshot,
   planning,
+  familyMembers,
   calculation,
   onRecalculate,
   recalculating,
@@ -46,16 +47,12 @@ export function InheritanceTaxReport({
   household: Portfolio["household"];
   snapshot: Snapshot;
   planning: Portfolio["planning"];
+  familyMembers: Portfolio["familyMembers"];
   calculation: InheritanceTaxCalculation;
   onRecalculate?: () => void;
   recalculating?: boolean;
 }) {
-  const currentTotals = totals(snapshot.positions);
-  const familyChanged = calculation.familyComposition.hasSpouse !== planning.hasSpouse
-    || calculation.familyComposition.selectedRank !== planning.heirRank
-    || calculation.familyComposition.heirCount !== (planning.heirRank === "none" ? 0 : planning.heirCount);
-  const balanceChanged = currentTotals.assets !== calculation.source.totalAssetsJpy
-    || currentTotals.liabilities !== calculation.source.deductibleLiabilitiesJpy;
+  const staleness = inheritanceTaxStaleness({ planning, familyMembers }, snapshot, calculation);
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
   // 計算側は対象の資産が無いと限度額を 0 で返す。説明は「500万円 × 人数」の式なので、
   // 支給なしでも式どおりの限度額を出す（非課税額そのものは計算側の値のまま）。
@@ -64,8 +61,6 @@ export function InheritanceTaxReport({
   const retirementNonTaxableLimit = nonTaxableLimit(calculation.retirementNonTaxableLimitJpy);
   const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
   const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
-  const roundingChanged = estateBeforeCalculationUnit >= 0 && inputAdjustment > 0;
-  const isStale = roundingChanged || familyChanged || balanceChanged || (calculation.source.giftAdjustmentsSignature !== undefined && calculation.source.giftAdjustmentsSignature !== JSON.stringify(giftAdjustmentsOf(snapshot.giftAdjustments)));
 
   return <section className="inheritance-tax-report" aria-labelledby="inheritance-tax-report-title">
     <header className="inheritance-tax-report-heading">
@@ -78,7 +73,7 @@ export function InheritanceTaxReport({
       </dl>
     </header>
 
-    {isStale ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>{roundingChanged ? "概算用の端数処理を切捨てに変更しました。再計算すると新しい結果に更新されます。" : "計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。"}</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
+    {staleness !== "fresh" ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>{staleness === "rounding" ? "概算用の端数処理を切捨てに変更しました。再計算すると新しい結果に更新されます。" : "計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。"}</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
 
     <div className="tax-calc-columns">
       <article className="tax-calc-statement">

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
+import { familyMemberOrder, planningOf, snapshotViewInclude, toFamilyMemberView, toSnapshotView } from "@/lib/portfolio";
 import { defaultAsOfDate, isAsOfDateForFiscalYear, parseDateOnlyUtc } from "@/lib/snapshot-date";
 import { CLIENT_QUALITY_LABELS, type ClientQualityIssue } from "@/lib/clients";
 import { writeActivityLog } from "@/lib/activity-log";
@@ -70,19 +72,15 @@ export async function GET() {
       ...clientSummarySelect,
       birthDate: true,
       updatedAt: true,
-      familyMembers: { select: { id: true, updatedAt: true } },
-      snapshots: { orderBy: { fiscalYear: "desc" }, take: 1, select: {
-        fiscalYear: true, asOfDate: true, updatedAt: true, estimatedInheritanceTax: true,
-        // 計算時刻は年度ごとに持つ。「再計算が必要」はこの年度の時刻と比べる。
-        inheritanceTaxCalculation: true, inheritanceTaxUpdatedAt: true,
-        positions: { select: { side: true, valueJpy: true, includedInNetWorth: true, updatedAt: true } },
-      } },
+      hasSpouse: true, heirRank: true, heirCount: true,
+      familyMembers: { orderBy: familyMemberOrder },
+      // 「再計算が必要」は計算の入力そのもので比べるので、概算画面と同じ形で年度を読む。
+      snapshots: { orderBy: { fiscalYear: "desc" }, take: 1, include: snapshotViewInclude },
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
   });
-  return NextResponse.json(clients.map(({ snapshots, familyMembers, birthDate, updatedAt, ...client }) => {
+  return NextResponse.json(clients.map(({ snapshots, familyMembers, birthDate, updatedAt, hasSpouse, heirRank, heirCount, ...client }) => {
     const snapshot = snapshots[0];
-    const inheritanceTaxUpdatedAt = snapshot?.inheritanceTaxUpdatedAt ?? null;
     let assets = 0;
     let registeredLiabilities = 0;
     let latestUpdate = snapshot && snapshot.updatedAt > updatedAt ? snapshot.updatedAt : updatedAt;
@@ -101,14 +99,12 @@ export async function GET() {
     if (familyMembers.length === 0) addIssue("family-missing", "critical", "family");
     if (assets === 0) addIssue("assets-missing", "critical", "positions");
     if (snapshot && !snapshot.inheritanceTaxCalculation) addIssue("tax-not-calculated", "warning", "tax");
-    else if (
-      snapshot
-      && inheritanceTaxUpdatedAt
-      && (
-        snapshot.positions.some((position) => position.updatedAt > inheritanceTaxUpdatedAt)
-        || familyMembers.some((member) => member.updatedAt > inheritanceTaxUpdatedAt)
-      )
-    ) addIssue("tax-recalculation-required", "critical", "tax");
+    else if (snapshot) {
+      // 更新日時では比べない。並び替え・メモ・今後の方針など税額に効かない編集でも日時は進むため。
+      const view = toSnapshotView(snapshot, familyMembers);
+      const portfolio = { planning: planningOf({ hasSpouse, heirRank, heirCount }, familyMembers), familyMembers: familyMembers.map(toFamilyMemberView) };
+      if (view.inheritanceTaxCalculation && inheritanceTaxStaleness(portfolio, view, view.inheritanceTaxCalculation) !== "fresh") addIssue("tax-recalculation-required", "critical", "tax");
+    }
     return {
       ...toClientSummary(client),
       latestFiscalYear: snapshot?.fiscalYear ?? null,
