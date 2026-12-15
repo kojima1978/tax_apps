@@ -93,6 +93,27 @@ describe("一括入力の複数受取人", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data).toMatchObject({ currency: "USD", originalAmount: 100, fxRate: 150 });
   });
+  it("個人年金も通貨を選んで外貨建てで保存する", async () => {
+    const onSubmit = renderModal([], people, heirs, { USD: 150 });
+    selectEntryType("PERSONAL_ANNUITY");
+    typeIn(1, "契約名", "外貨建て年金");
+    typeIn(1, "通貨", "USD");
+    typeIn(1, "評価額（USD）", "20000.5");
+    expect(document.querySelector(".bulk-calculated-value strong")?.textContent).toContain("3,000,075");
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(savedPayloads(onSubmit)[0].data).toMatchObject({ category: "PERSONAL_ANNUITY", currency: "USD", originalAmount: 20000.5, fxRate: 150 });
+  });
+  it("登録済みの外貨建て個人年金を表に出し、円建てに置き換えない", async () => {
+    const onSubmit = renderModal([position({ id: 21, category: "PERSONAL_ANNUITY", currency: "USD", name: "外貨建て年金", originalAmount: 100, fxRate: 150, valueJpy: 15000 })], people, heirs, { USD: 150 });
+    expect(entryTab("PERSONAL_ANNUITY").getAttribute("aria-label")).toBe("個人年金・登録済み1件");
+    selectEntryType("PERSONAL_ANNUITY");
+    expect(cell(1, "通貨").value).toBe("USD");
+    typeIn(1, "メモ", "変更");
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(savedPayloads(onSubmit)[0].data).toMatchObject({ currency: "USD", originalAmount: 100, fxRate: 150 });
+  });
   function prepare() {
     const onSubmit = renderModal();
     selectEntryType("INSURANCE");
@@ -168,7 +189,7 @@ const savedPayloads = (onSubmit: ReturnType<typeof renderModal>) =>
 
 /** 種類の切替。タブのラベルは件数や状態が続くので、種類名＋区切りの「・」までの前方一致で選ぶ。 */
 const entryTypeLabels: Record<string, string> = {
-  DEPOSIT: "現金・預貯金", SECURITIES: "有価証券", INSURANCE: "生命保険", INSURANCE_RIGHTS: "生命保険契約に関する権利", RETIREMENT_ALLOWANCE: "退職金",
+  DEPOSIT: "現金・預貯金", SECURITIES: "有価証券", INSURANCE: "生命保険", INSURANCE_RIGHTS: "生命保険契約に関する権利", PERSONAL_ANNUITY: "個人年金", RETIREMENT_ALLOWANCE: "退職金",
   LAND: "土地", BUILDING: "建物", PRIVATE_SHARES: "自社株", LOAN_RECEIVABLE: "貸付金",
 };
 // 「生命保険」は「生命保険契約に関する権利」の前方一致でもあるので、区切りまで含めて突き合わせる。

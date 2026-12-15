@@ -27,6 +27,7 @@ import {
   type ValuationFormula,
   buildingTypeOptions,
   categoryLabels,
+  foreignCurrencyCategories,
   landCategoryByValue,
   landCategoryOptions,
   loanCategories,
@@ -63,7 +64,7 @@ function bulkColumnWidth(column: BulkColumn) {
 
 const bulkEntryTypeLabels: Record<string, string> = { ...categoryLabels, DEPOSIT: "現金・預貯金", LAND: "土地", BUILDING: "建物" };
 const bulkLiabilityTypes = new Set(DETAIL_PAGES.filter((page) => page.section !== "ASSET").map((page) => page.category));
-const bulkForeignCurrencyTypes = new Set(["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "BUSINESS_ASSETS"]);
+const bulkForeignCurrencyTypes = new Set(foreignCurrencyCategories);
 const benefitEntryTypes = new Set(["INSURANCE", "RETIREMENT_ALLOWANCE"]);
 const currencyColumn: BulkColumn = { key: "currency", label: "通貨", width: "90px" };
 
@@ -121,6 +122,7 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
       { key: "name", label: "契約名", required: true, width: "170px" },
       { key: "institution", label: "保険会社・取扱機関", width: "170px" },
       { key: "policyNumber", label: "証券・契約番号", width: "150px" },
+      currencyColumn,
       { key: "originalAmount", label: "評価額（円）", numeric: true, required: true, width: "140px" },
       { key: "note", label: "メモ", width: "170px" },
     ],

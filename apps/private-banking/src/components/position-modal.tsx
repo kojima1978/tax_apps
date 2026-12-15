@@ -23,6 +23,7 @@ import {
   assetCategoryGroups,
   assetGroupOf,
   categoryLabels,
+  foreignCurrencyCategories,
   fractionTotal,
   splitBenefit,
   valuationFromFormula,
@@ -37,8 +38,6 @@ import {
   unitRateCategories,
 } from "@/lib/portfolio-view";
 
-/** 外貨建てで登録しうる科目。これ以外（不動産・自社株・借入金・偶発債務など）は円建てのみなので通貨欄を出さず JPY 固定にする。 */
-const foreignCurrencyCategories = ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "BUSINESS_ASSETS"];
 /** 中分類に属する科目。科目セレクトの選択肢と、中分類を切り替えたときの既定科目に使う。 */
 const groupCategories = (label: AssetGroupLabel): readonly string[] => assetCategoryGroups.find((group) => group.label === label)!.categories;
 /** 科目を選び直したときの既定の算式。ここに無い科目は金額を直接入力する。 */

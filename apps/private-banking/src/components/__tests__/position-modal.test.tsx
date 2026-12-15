@@ -206,7 +206,7 @@ describe("PositionModal（明細を追加）", () => {
     fireEvent.submit(form);
     expect(submitted[0]).toMatchObject({ category, currency: "JPY", entrySection: section });
   });
-  it.each(["DEPOSIT", "BUSINESS_ASSETS"])("%sの通貨欄を基本情報に配置し、評価方法を変えても値を保持する", (category) => {
+  it.each(["DEPOSIT", "PERSONAL_ANNUITY", "BUSINESS_ASSETS"])("%sの通貨欄を基本情報に配置し、評価方法を変えても値を保持する", (category) => {
     const { container } = render(<PositionModal position={null} defaultCategory={category} people={[]} legalHeirNames={new Set()} fxRates={{ USD: 150 }} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "USD" } });
     expect(container.querySelector(".position-identity-grid")?.contains(screen.getByLabelText("通貨"))).toBe(true);
