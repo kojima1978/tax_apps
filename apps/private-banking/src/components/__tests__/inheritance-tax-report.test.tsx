@@ -63,6 +63,12 @@ describe("概算計算の金額と説明", () => {
     expect(explanation?.textContent).not.toContain("生命保険金とは別枠で適用します。");
   });
 
+  it("計算側が限度額を 0 で返しても（保険金なし）、式どおり 500万円 × 人数を表示する", () => {
+    show({ ...calculation, insuranceNonTaxableLimitJpy: 0 });
+    const insurance = screen.getByText("① 生命保険金の非課税額").closest("li");
+    expect(insurance?.textContent).toContain("法定相続人 3人 ＝ 1,500万円");
+  });
+
   it("旧四捨五入で切り上げた保存結果は端数調整行を省き、再計算を案内する", () => {
     show({ ...calculation, inputEstateValueJpy: 98_890_000 });
     expect(screen.getByRole("alert").textContent).toContain("端数処理を切捨てに変更");

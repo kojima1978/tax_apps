@@ -57,9 +57,11 @@ export function InheritanceTaxReport({
   const balanceChanged = currentTotals.assets !== calculation.source.totalAssetsJpy
     || currentTotals.liabilities !== calculation.source.deductibleLiabilitiesJpy;
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
-  const retirementNonTaxableLimit = calculation.retirementDeathBenefitJpy > 0
-    ? calculation.retirementNonTaxableLimitJpy
-    : 5_000_000 * calculation.legalHeirCount;
+  // 計算側は対象の資産が無いと限度額を 0 で返す。説明は「500万円 × 人数」の式なので、
+  // 支給なしでも式どおりの限度額を出す（非課税額そのものは計算側の値のまま）。
+  const nonTaxableLimit = (limitJpy: number) => limitJpy > 0 ? limitJpy : 5_000_000 * calculation.legalHeirCount;
+  const insuranceNonTaxableLimit = nonTaxableLimit(calculation.insuranceNonTaxableLimitJpy);
+  const retirementNonTaxableLimit = nonTaxableLimit(calculation.retirementNonTaxableLimitJpy);
   const estateBeforeCalculationUnit = calculation.source.estimatedNetEstateJpy - smallLotReduction;
   const inputAdjustment = calculation.inputEstateValueJpy - estateBeforeCalculationUnit;
   const roundingChanged = estateBeforeCalculationUnit >= 0 && inputAdjustment > 0;
@@ -110,7 +112,7 @@ export function InheritanceTaxReport({
       <article className="tax-calc-basis">
         <h2><ShieldCheck />計算根拠</h2>
         <ol>
-          <li><strong>① 生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}。</p></li>
+          <li><strong>① 生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(insuranceNonTaxableLimit)}。</p></li>
           <li><strong>② 死亡退職金の非課税額（生命保険金とは別枠）</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(retirementNonTaxableLimit)}。</p></li>
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与の加算</strong><p>登録済みの加算対象額を相続税計算上の遺産額に含めています。</p></li> : null}
           <li><strong>③ 基礎控除額</strong><p>3,000万円 ＋ 600万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
