@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { InheritanceTaxReport } from "@/components/inheritance-tax-report";
 import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
@@ -21,6 +21,12 @@ const calculation = {
   insuranceSurrenderValueJpy: 0, insuranceDeathBenefitJpy: 0, insuranceNonTaxableLimitJpy: 15_000_000, insuranceNonTaxableAmountJpy: 0,
   retirementSurrenderValueJpy: 0, retirementDeathBenefitJpy: 0, retirementNonTaxableLimitJpy: 0, retirementNonTaxableAmountJpy: 0,
   basicDeductionJpy: 48_000_000, taxableEstateJpy: 50_880_000, totalTaxBeforeDeductionsJpy: 6_123_456, effectiveTaxRateBeforeDeductions: 6.2,
+  heirs: [
+    { id: null, label: "配偶者", type: "spouse", legalShareRatio: 0.5, legalShareAmountJpy: 25_440_000, taxOnLegalShareJpy: 3_316_000 },
+    { id: "11", label: "架空 一郎", type: "child", legalShareRatio: 0.25, legalShareAmountJpy: 12_720_000, taxOnLegalShareJpy: 1_408_000 },
+    { id: "12", label: "架空 次郎", type: "child", legalShareRatio: 0.25, legalShareAmountJpy: 12_720_000, taxOnLegalShareJpy: 1_399_456 },
+    { id: "13", label: "受遺者", type: "other", legalShareRatio: 0, legalShareAmountJpy: 0, taxOnLegalShareJpy: 0 },
+  ],
 } as InheritanceTaxCalculation;
 
 function show(value = calculation) {
@@ -67,6 +73,27 @@ describe("概算計算の金額と説明", () => {
     show({ ...calculation, insuranceNonTaxableLimitJpy: 0 });
     const insurance = screen.getByText("① 生命保険金の非課税額").closest("li");
     expect(insurance?.textContent).toContain("法定相続人 3人 ＝ 1,500万円");
+  });
+
+  it("相続税の総額は相続人ごとに法定取得額・税率・控除額・税額を表にし、合計は総額と一致する", () => {
+    show();
+    const table = screen.getByRole("table");
+    const rows = within(table).getAllByRole("row").map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent?.replace("　様", "")));
+    expect(rows).toEqual([
+      ["相続人", "法定相続分", "法定取得額", "税率", "控除額", "税額"],
+      ["配偶者", "1/2", "2,544", "15%", "50", "331"],
+      ["架空 一郎", "1/4", "1,272", "15%", "50", "140"],
+      ["架空 次郎", "1/4", "1,272", "15%", "50", "139"],
+      ["合計", "5,088", "", "612"],
+    ]);
+    expect(table.querySelector("caption")?.textContent).toBe("単位：万円");
+    expect(screen.getByText("税額 ＝ 法定取得額 × 税率 − 控除額")).toBeTruthy();
+  });
+
+  it("課税遺産総額が0円なら表を出さず、相続税がかからないと書く", () => {
+    show({ ...calculation, taxableEstateJpy: 0, totalTaxBeforeDeductionsJpy: 0 });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("課税遺産総額が0円のため、相続税はかかりません。")).toBeTruthy();
   });
 
   it("旧四捨五入で切り上げた保存結果は端数調整行を省き、再計算を案内する", () => {

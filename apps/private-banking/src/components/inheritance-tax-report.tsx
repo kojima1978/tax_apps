@@ -1,17 +1,25 @@
 import { AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { PersonName } from "@/components/person-name";
+import { ScrollRegion } from "@/components/scroll-region";
 import { compactYen, yenNumber } from "@/lib/format";
+import { legalShareTaxRows } from "@/lib/inheritance-tax-brackets";
 import { taxCalcLabel, type InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import { smallLotSharedLimitNote } from "@/lib/small-lot-valuation";
 import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
 import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 
 // 概算の読みやすさを優先し、表示は万円未満を切り捨てる。0円と正の端数は区別する。
-function displayMoney(value: number) {
+/** 万円未満を切り捨てた数字だけ（単位は呼び出し側が添える）。1万円に満たない端数だけのときはそう書く。 */
+function displayManYen(value: number) {
   const absolute = Math.abs(value);
   const sign = value < 0 ? "△" : "";
   if (absolute > 0 && absolute < 10_000) return `${sign}1万円未満`;
-  return `${sign}${yenNumber.format(Math.floor(absolute / 10_000))}万円`;
+  return `${sign}${yenNumber.format(Math.floor(absolute / 10_000))}`;
+}
+
+function displayMoney(value: number) {
+  const text = displayManYen(value);
+  return text.endsWith("未満") ? text : `${text}万円`;
 }
 
 function MoneyRow({
@@ -33,6 +41,37 @@ function MoneyRow({
     <span>{label}{rate === undefined ? null : <small className="tax-calc-rate-badge">実効税率 <b>{rate.toFixed(1)}%</b></small>}</span>
     <strong>{displayMoney(value)}</strong>
   </div>;
+}
+
+/** 相続税の総額の計算過程。相続人ごとに法定取得額へ速算表を当て、税額を合計する。 */
+function LegalShareTaxTable({ calculation }: { calculation: InheritanceTaxCalculation }) {
+  const rows = legalShareTaxRows(calculation);
+  if (calculation.taxableEstateJpy <= 0) return <p>課税遺産総額が0円のため、相続税はかかりません。</p>;
+  // 相続人ごとの内訳を持たない計算結果は無い想定だが、そのときは説明文だけにする。
+  if (rows.length === 0) return <p>課税遺産総額を法定相続分で分け、それぞれ速算表で計算して合計します。</p>;
+  return <>
+    <p>課税遺産総額を法定相続分で分け、それぞれ速算表で計算して合計します。</p>
+    <ScrollRegion label="相続税の総額の計算過程" className="table-scroll tax-calc-share-scroll"><table className="tax-calc-share-table">
+      <caption>単位：万円</caption>
+      {/* 列が狭いときだけ「法定／相続分」の切れ目で2行に折る（keep-all なので wbr 以外では折れない） */}
+      <thead><tr><th scope="col">相続人</th><th scope="col">法定<wbr />相続分</th><th scope="col">法定<wbr />取得額</th><th scope="col">税率</th><th scope="col">控除額</th><th scope="col">税額</th></tr></thead>
+      <tbody>{rows.map((row, index) => <tr key={`${row.label}-${index}`}>
+        <th scope="row">{row.named ? <PersonName name={row.label} /> : row.label}</th>
+        <td>{row.share}</td>
+        <td>{displayManYen(row.legalShareAmountJpy)}</td>
+        <td>{row.ratePercent}%</td>
+        <td>{displayManYen(row.deductionJpy)}</td>
+        <td>{displayManYen(row.taxJpy)}</td>
+      </tr>)}</tbody>
+      <tfoot><tr>
+        <th scope="row" colSpan={2}>合計</th>
+        <td>{displayManYen(rows.reduce((sum, row) => sum + row.legalShareAmountJpy, 0))}</td>
+        <td colSpan={2} />
+        <td>{displayManYen(calculation.totalTaxBeforeDeductionsJpy)}</td>
+      </tr></tfoot>
+    </table></ScrollRegion>
+    <p className="tax-calc-share-formula">税額 ＝ 法定取得額 × 税率 − 控除額</p>
+  </>;
 }
 
 export function InheritanceTaxReport({
@@ -111,7 +150,7 @@ export function InheritanceTaxReport({
           <li><strong>② 死亡退職金の非課税額（生命保険金とは別枠）</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(retirementNonTaxableLimit)}。</p></li>
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与の加算</strong><p>登録済みの加算対象額を相続税計算上の遺産額に含めています。</p></li> : null}
           <li><strong>③ 基礎控除額</strong><p>3,000万円 ＋ 600万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
-          <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
+          <li><strong>相続税の総額</strong><LegalShareTaxTable calculation={calculation} /></li>
         </ol>
         <div className="tax-calc-assumptions">
           <strong>概算の前提</strong>

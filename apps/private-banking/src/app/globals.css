@@ -1306,6 +1306,18 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-basis ol { margin: 0; padding: 8px 14px 5px; list-style: none; }
 .tax-calc-basis li { padding: 5px 2px; color: #7c2d2d; font-size: var(--font-note); font-weight: 800; }
 .tax-calc-basis li p { margin: 2px 0 0; color: var(--slate-700); font-size: var(--font-note); font-weight: 500; line-height: 1.55; }
+/* 相続税の総額の計算過程（相続人ごとの法定取得額 → 速算表 → 税額）。数字は1行に収め、氏名と2語の見出しだけ折り返す。
+   計算根拠の列は 1024px 幅の画面で 280px ほどしかないので、列幅は固定せず中身に合わせる。 */
+.tax-calc-share-scroll { margin-top: 6px; }
+.tax-calc-share-table { width: 100%; border-collapse: collapse; color: var(--slate-700); font-size: var(--font-note); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tax-calc-share-table caption { padding-bottom: 2px; color: var(--rpt-ink-sub); text-align: right; }
+.tax-calc-share-table th, .tax-calc-share-table td { padding: 4px 5px; border-bottom: 1px solid var(--rpt-rule); text-align: right; white-space: nowrap; letter-spacing: 0; }
+.tax-calc-share-table thead th { color: var(--rpt-ink-sub); background: var(--rpt-fill); border-bottom-color: var(--line); font-weight: 700; white-space: normal; word-break: keep-all; vertical-align: bottom; }
+.tax-calc-share-table thead th:first-child { text-align: left; }
+.tax-calc-share-table thead th:nth-child(2), .tax-calc-share-table tbody td:nth-child(2) { text-align: center; }
+.tax-calc-share-table th[scope="row"] { min-width: 4em; color: var(--rpt-ink); text-align: left; white-space: normal; overflow-wrap: anywhere; font-weight: 700; }
+.tax-calc-share-table tfoot th, .tax-calc-share-table tfoot td { color: var(--rpt-ink); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
+.tax-calc-basis li p.tax-calc-share-formula { margin-top: 4px; color: var(--rpt-ink-sub); }
 .tax-calc-assumptions { margin: 5px 12px 12px; padding: 9px 10px; color: #1e3a8a; background: #eff6ff; border-left: 3px solid #2563eb; }
 .tax-calc-assumptions strong { font-size: var(--font-note); }
 .tax-calc-assumptions p { margin: 3px 0 0; font-size: var(--font-note); line-height: 1.55; }
@@ -1447,7 +1459,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-api-button { flex: 1 1 auto; justify-content: center; }
   .insurance-data-note { margin-inline: 14px; }
   .table-scroll { overflow: visible; }
-  .trend-scroll, .history-list-panel .table-scroll, .properties-panel .table-scroll, .location-adopt-scroll, .position-history-body .table-scroll, .secondary-sim .table-scroll { overflow-x: auto; }
+  .trend-scroll, .history-list-panel .table-scroll, .properties-panel .table-scroll, .location-adopt-scroll, .position-history-body .table-scroll, .secondary-sim .table-scroll, .tax-calc-share-scroll { overflow-x: auto; }
   .position-history-body { padding: 12px; }
   .trend-panel .panel-header, .history-list-panel .panel-header { padding: 16px; }
   .trend-guidance { padding-inline: 16px; }
@@ -2412,6 +2424,15 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-calc-basis ol { flex: 1; padding: 1mm 2.5mm .5mm; display: flex; flex-direction: column; justify-content: space-evenly; }
   .tax-calc-basis li { padding: 1.2mm .4mm; font-size: 10px; line-height: 1.5; }
   .tax-calc-basis li p { margin-top: .5mm; font-size: 10px; line-height: 1.6; }
+  .tax-calc-share-scroll { margin-top: 1mm; overflow: visible; }
+  .tax-calc-share-table { font-size: 9px; line-height: 1.35; }
+  .tax-calc-share-table caption { padding-bottom: .3mm; font-size: 8px; }
+  /* th は全体共通の th { font-size } を持つので、表の 9px を th にも当て直す */
+  .tax-calc-share-table th, .tax-calc-share-table td { padding: .6mm 1mm; font-size: 9px; }
+  /* 紙では .report-document table td { text-align: left } が詳細度で勝つので、数字の右寄せを戻す（列見出しは紙の決まりどおり中央） */
+  .report-document .tax-calc-share-table td { text-align: right; }
+  .report-document .tax-calc-share-table tbody td:nth-child(2) { text-align: center; }
+  .tax-calc-basis li p.tax-calc-share-formula { margin-top: .8mm; font-size: 9px; }
   .tax-calc-assumptions { margin: 1mm 2.5mm 2mm; padding: 1.5mm 2mm; }
   .tax-calc-assumptions strong { font-size: 10px; }
   .tax-calc-assumptions p { margin-top: .7mm; font-size: 10px; line-height: 1.6; }
