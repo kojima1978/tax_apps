@@ -1,11 +1,11 @@
 import { PersonName } from "@/components/person-name";
 import { compactYen } from "@/lib/format";
 import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
-import { TAX_QUICK_TABLE_STEP_JPY, familyCompositionLabel, quickTableManYen, quickTableRate, type TaxQuickTable } from "@/lib/tax-quick-table";
+import { quickTableManYen, quickTableRate, type TaxQuickTable } from "@/lib/tax-quick-table";
 
 /**
  * 印刷の「相続税の早見表」。相続税シミュレーターの早見表から、概算と同じ相続人の構成で
- * 課税価格の合計額の前後21行を A4 横1ページに載せる。最も近い行に網掛けと「該当」の印。
+ * 課税価格の合計額の前後21行を A4 横1ページに載せる。最も近い行に薄い網掛け。数字は相続財産の列も含めて右寄せで、列見出しも値と同じ右寄せ。
  */
 export function TaxQuickTablePrintView({ household, snapshot, table }: {
   household: Portfolio["household"];
@@ -13,8 +13,6 @@ export function TaxQuickTablePrintView({ household, snapshot, table }: {
   table: TaxQuickTable;
 }) {
   const { hasSpouse } = table.familyComposition;
-  const first = table.rows[0].estateValueJpy;
-  const last = table.rows[table.rows.length - 1].estateValueJpy;
   return <section className="tax-quick-table-print" aria-labelledby="tax-quick-table-print-title">
     <header className="inheritance-tax-report-heading">
       <div><h1 id="tax-quick-table-print-title">相続税の早見表</h1></div>
@@ -23,17 +21,12 @@ export function TaxQuickTablePrintView({ household, snapshot, table }: {
         <div><dt>年度</dt><dd>{fiscalYearLabel(snapshot)}</dd></div>
       </dl>
     </header>
-    <dl className="report-print-assumptions">
-      <div><dt>相続人の構成</dt><dd>{familyCompositionLabel(table.familyComposition)}</dd></div>
-      <div><dt>課税価格の合計額（相続税の概算）</dt><dd>{compactYen(table.estateValueJpy)}</dd></div>
-      <div><dt>表の範囲</dt><dd>{compactYen(first)}〜{compactYen(last)}（{compactYen(TAX_QUICK_TABLE_STEP_JPY)}刻み）</dd></div>
-    </dl>
     <table className={`secondary-sim-table tax-quick-table${hasSpouse ? " tax-quick-table--spouse" : ""}`}>
       <caption className="sr-only">相続財産ごとの相続税額と負担率</caption>
       <thead>
         {hasSpouse ? <>
           <tr>
-            <th scope="col" rowSpan={2}>相続財産</th>
+            <th scope="col" rowSpan={2} className="number">相続財産</th>
             <th scope="colgroup" colSpan={3} className="tax-quick-table-group">1次相続（配偶者あり）</th>
             <th scope="colgroup" colSpan={2} className="tax-quick-table-group">2次相続（配偶者なし）</th>
           </tr>
@@ -45,7 +38,7 @@ export function TaxQuickTablePrintView({ household, snapshot, table }: {
             <th scope="col" className="number">負担率</th>
           </tr>
         </> : <tr>
-          <th scope="col">相続財産</th>
+          <th scope="col" className="number">相続財産</th>
           <th scope="col" className="number">相続税の総額<span>（万円）</span></th>
           <th scope="col" className="number">負担率</th>
         </tr>}
@@ -54,7 +47,7 @@ export function TaxQuickTablePrintView({ household, snapshot, table }: {
         {table.rows.map((row) => {
           const nearest = row.estateValueJpy === table.nearestJpy;
           return <tr key={row.estateValueJpy} className={nearest ? "secondary-sim-best" : undefined}>
-            <th scope="row">{compactYen(row.estateValueJpy)}{nearest ? <span className="secondary-sim-badge">該当</span> : null}</th>
+            <th scope="row" className="number">{compactYen(row.estateValueJpy)}</th>
             <td className={`number${hasSpouse ? "" : " emphasis"}`}>{quickTableManYen(row.totalTaxJpy)}</td>
             <td className="number">{quickTableRate(row.effectiveTaxRate)}</td>
             {hasSpouse ? <>

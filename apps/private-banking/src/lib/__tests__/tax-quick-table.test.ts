@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { familyCompositionLabel, quickTableManYen, quickTableRate, taxQuickTableRange, taxTableApiUrl } from "@/lib/tax-quick-table";
+import { quickTableManYen, quickTableRate, taxQuickTableRange, taxTableApiUrl } from "@/lib/tax-quick-table";
 
 describe("相続税の早見表の範囲", () => {
   it("課税価格に最も近い500万円刻みを中心に、上下10行ずつの21行", () => {
@@ -15,12 +15,6 @@ describe("相続税の早見表の範囲", () => {
 });
 
 describe("相続税の早見表の表示", () => {
-  it("相続人の構成はシミュレーターの早見表と同じ書き方", () => {
-    expect(familyCompositionLabel({ hasSpouse: true, selectedRank: "rank1", heirCount: 2 })).toBe("配偶者：あり ／ 相続人：子2人");
-    expect(familyCompositionLabel({ hasSpouse: false, selectedRank: "rank3", heirCount: 3 })).toBe("配偶者：なし ／ 相続人：兄弟姉妹3人");
-    expect(familyCompositionLabel({ hasSpouse: true, selectedRank: "none", heirCount: 0 })).toBe("配偶者：あり ／ 相続人：なし");
-  });
-
   it("税額は万円未満を切り捨て、負担率は小数2桁", () => {
     expect(quickTableManYen(14_525_000)).toBe("1,452");
     expect(quickTableManYen(0)).toBe("0");

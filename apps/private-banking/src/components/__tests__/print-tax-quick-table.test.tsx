@@ -19,16 +19,19 @@ const table = (hasSpouse: boolean): TaxQuickTable => ({
   rows: [195_000_000, 200_000_000, 205_000_000].map((value) => row(value, hasSpouse)),
 });
 
-it("配偶者ありは1次（総額・負担率・税額軽減後）と2次の5列、最も近い行に「該当」", () => {
+it("配偶者ありは1次（総額・負担率・税額軽減後）と2次の5列、最も近い行だけ網掛け（印の文字は出さない）", () => {
   render(<TaxQuickTablePrintView household={household} snapshot={snapshot} table={table(true)} />);
   expect(screen.getByRole("heading", { name: "相続税の早見表" })).toBeTruthy();
-  expect(screen.getByText("配偶者：あり ／ 相続人：子2人")).toBeTruthy();
-  expect(screen.getByText("1億9,500万円〜2億500万円（500万円刻み）")).toBeTruthy();
+  // 前提の欄（相続人の構成・課税価格・表の範囲）は刷らない（ユーザー指定）。
+  expect(screen.queryByText("相続人の構成")).toBeNull();
+  expect(screen.queryByText("表の範囲")).toBeNull();
   const rows = screen.getAllByRole("row");
-  const nearest = rows.find((tr) => tr.textContent?.includes("該当"));
-  expect(nearest?.className).toBe("secondary-sim-best");
-  expect(within(nearest!).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2,700", "13.50%", "1,350", "3,340", "16.70%"]);
-  expect(within(nearest!).getByRole("rowheader").textContent).toBe("2億円該当");
+  const shaded = rows.filter((tr) => tr.className === "secondary-sim-best");
+  expect(shaded).toHaveLength(1);
+  const nearest = shaded[0];
+  expect(screen.queryByText("該当")).toBeNull();
+  expect(within(nearest).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2,700", "13.50%", "1,350", "3,340", "16.70%"]);
+  expect(within(nearest).getByRole("rowheader").textContent).toBe("2億円");
 });
 
 it("配偶者なしは総額と負担率の2列だけで、2次相続の見出しを出さない", () => {

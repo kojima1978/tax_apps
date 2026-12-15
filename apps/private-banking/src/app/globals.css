@@ -1301,13 +1301,14 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .secondary-inheritance-print .secondary-sim-table thead th:first-child, .tax-quick-table-print .secondary-sim-table thead th:first-child { width: 34mm; }
   /* 早見表は21行を A4 横1ページ（印字可能域の高さ 703px）に収めるので、字と行を詰める。
      共通の印刷の表の規則に詳細度で負けないよう、節の ID から当てる。 */
-  #print-section-tax-quick-table .report-print-assumptions { margin: 2.5mm 0 2.5mm; }
-  #print-section-tax-quick-table .report-print-assumptions > div { padding-block: 1.4mm; }
-  #print-section-tax-quick-table .report-print-assumptions dd { margin-top: 0.5mm; font-size: 12px; }
+  #print-section-tax-quick-table .secondary-sim-table { margin-top: 3mm; }
   #print-section-tax-quick-table .secondary-sim-table th,
   #print-section-tax-quick-table .secondary-sim-table td { padding-block: 0.7mm; font-size: 10px; line-height: 1.3; }
   #print-section-tax-quick-table .secondary-sim-table thead th { padding-block: 1mm; font-size: 9.5px; vertical-align: middle; }
-  #print-section-tax-quick-table .secondary-sim-badge { padding: 0 5px; font-size: 8.5px; line-height: 1.3; }
+  /* 数字は相続財産の列も右寄せ。列見出しも値の位置に合わせて右寄せにする（紙の共通の「列見出しは中央」より優先。
+     1次・2次のまとまりの見出しだけは複数列にまたがるので中央）。 */
+  #print-section-tax-quick-table .secondary-sim-table tbody th { text-align: right; }
+  #print-section-tax-quick-table .secondary-sim-table thead th:not(.tax-quick-table-group) { text-align: right !important; }
   #print-section-tax-quick-table .report-print-premises { margin-top: 2.5mm; line-height: 1.5; }
   .tax-quick-table-print .secondary-sim-table thead th.tax-quick-table-group { text-align: center; border-left: 1px solid var(--rpt-rule); }
   /* 配偶者ありの表は1次・2次のまとまりの境に縦線を引く。 */

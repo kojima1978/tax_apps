@@ -53,18 +53,6 @@ export type TaxQuickTable = {
   rows: TaxQuickTableRow[];
 };
 
-const RANK_LABELS: Record<Exclude<FamilyComposition["selectedRank"], "none">, string> = {
-  rank1: "子",
-  rank2: "直系尊属",
-  rank3: "兄弟姉妹",
-};
-
-/** 早見表の条件の見出し。シミュレーターの早見表の「配偶者：あり ／ 相続人：子2人」と同じ書き方。 */
-export function familyCompositionLabel(composition: FamilyComposition) {
-  const heirs = composition.selectedRank === "none" ? "なし" : `${RANK_LABELS[composition.selectedRank]}${composition.heirCount}人`;
-  return `配偶者：${composition.hasSpouse ? "あり" : "なし"} ／ 相続人：${heirs}`;
-}
-
 /** 税額は相続税の概算と同じく万円未満を切り捨てて刷る（数字だけ。単位は見出しに置く）。 */
 export function quickTableManYen(valueJpy: number) {
   return Math.floor(valueJpy / 10_000).toLocaleString("ja-JP");
