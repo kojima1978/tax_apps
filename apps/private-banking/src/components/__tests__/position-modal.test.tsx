@@ -206,7 +206,7 @@ describe("PositionModal（明細を追加）", () => {
     fireEvent.submit(form);
     expect(submitted[0]).toMatchObject({ category, currency: "JPY", entrySection: section });
   });
-  it.each(["DEPOSIT", "PERSONAL_ANNUITY", "BUSINESS_ASSETS"])("%sの通貨欄を基本情報に配置し、評価方法を変えても値を保持する", (category) => {
+  it.each(["DEPOSIT", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE", "BUSINESS_ASSETS"])("%sの通貨欄を基本情報に配置し、評価方法を変えても値を保持する", (category) => {
     const { container } = render(<PositionModal position={null} defaultCategory={category} people={[]} legalHeirNames={new Set()} fxRates={{ USD: 150 }} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "USD" } });
     expect(container.querySelector(".position-identity-grid")?.contains(screen.getByLabelText("通貨"))).toBe(true);
@@ -226,16 +226,25 @@ describe("PositionModal（明細を追加）", () => {
     fireEvent.click(link);
     expect(onOpenFxSettings).toHaveBeenCalledOnce();
   });
-  it("外貨の解約返戻金の横に円評価額を表示し、円建てでは重複表示しない", () => {
-    const { container } = render(<PositionModal position={null} defaultCategory="INSURANCE" people={[]} legalHeirNames={new Set()} fxRates={{ USD: 150 }} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
+  it.each([["INSURANCE", "解約返戻金"], ["RETIREMENT_ALLOWANCE", "解約手当金"]])("%s: 外貨の%sの横に円評価額を表示し、円建てでは重複表示しない", (category, amountLabel) => {
+    const { container } = render(<PositionModal position={null} defaultCategory={category} people={[]} legalHeirNames={new Set()} fxRates={{ USD: 150 }} onClose={vi.fn()} onSubmit={vi.fn()} saving={false} />);
     expect(container.querySelector(".valuation-converted-field")).toBeNull();
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "USD" } });
-    typeIn("解約返戻金（USD）", "10000.5");
+    typeIn(`${amountLabel}（USD）`, "10000.5");
     expect(container.querySelector(".valuation-converted-field output")?.textContent).toBe("1,500,075");
     expect(container.querySelector(".valuation-manual-grid")?.contains(container.querySelector(".valuation-converted-field"))).toBe(true);
     expect(container.querySelector(".position-modal-summary small")).toBeNull();
     fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "JPY" } });
     expect(container.querySelector(".valuation-converted-field")).toBeNull();
+  });
+  it("外貨建て退職金は死亡退職金も契約通貨で入れ、円換算額を添えて通貨ごと送る", () => {
+    const submitted: Array<Record<string, FormDataEntryValue>> = [];
+    const { container } = render(<PositionModal position={null} defaultCategory="RETIREMENT_ALLOWANCE" people={[]} legalHeirNames={new Set()} fxRates={{ USD: 150 }} onClose={vi.fn()} onSubmit={(event) => { event.preventDefault(); submitted.push(Object.fromEntries(new FormData(event.currentTarget))); }} saving={false} />);
+    fireEvent.change(screen.getByLabelText("通貨"), { target: { value: "USD" } });
+    typeIn("死亡退職金（USD）", "20000");
+    expect(screen.getByText("死亡退職金の円換算額：3,000,000円")).toBeTruthy();
+    fireEvent.submit(container.querySelector("form")!);
+    expect(submitted[0]).toMatchObject({ category: "RETIREMENT_ALLOWANCE", currency: "USD", "assetDetail.retirementAllowance": "20,000" });
   });
   it("有価証券の通貨を銘柄情報にまとめ、計算方法を変えても一つの通貨欄と金額を送る", () => {
     const submitted: Array<Record<string, FormDataEntryValue>> = [];

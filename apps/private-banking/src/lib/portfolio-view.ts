@@ -205,9 +205,9 @@ export const assetCategories: string[] = assetCategoryGroups.flatMap((group) => 
 export const realEstateCategories: readonly string[] = assetCategoryGroups.find((group) => group.label === "不動産")!.categories;
 /**
  * 外貨建てで登録しうる科目。1件ずつの入力画面とまとめて入力の表はここだけを見て通貨欄を出す。
- * これ以外（不動産・自社株・退職金・借入金・偶発債務など）は円建てのみなので JPY 固定にする。
+ * これ以外（不動産・自社株・貸付金・その他資産・負債・偶発債務）は円建てのみなので JPY 固定にする。
  */
-export const foreignCurrencyCategories: readonly string[] = ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "BUSINESS_ASSETS"];
+export const foreignCurrencyCategories: readonly string[] = ["DEPOSIT", "SECURITIES", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE", "BUSINESS_ASSETS"];
 /** 単価×調整率で評価する科目。事業用資産は同じ算式を「簿価×調整率」と呼び替えて使う。 */
 export const unitRateCategories: readonly string[] = ["COLLECTIBLES", "BUSINESS_ASSETS"];
 /**

@@ -274,7 +274,7 @@ function AssetSpecificFields({
   if (category === "INSURANCE_RIGHTS") return <div className="full"><FieldNote summary="生命保険契約に関する権利の扱い">被相続人が保険料を負担し、被保険者が被相続人以外（配偶者・子など）の契約です。相続開始時点で保険事故が起きていないため死亡保険金は支払われず、解約返戻金相当額が<strong>本来の相続財産</strong>として課税価格に入ります。生命保険金の非課税枠（500万円 × 法定相続人数）の対象ではありません。評価額には解約返戻金相当額を入力します。</FieldNote></div>;
 
   if (category === "RETIREMENT_ALLOWANCE") return <fieldset key={category} className="asset-detail-fieldset full"><legend>死亡退職金・受取人</legend><div className="asset-detail-grid">
-    <BenefitRecipientsField benefitLabel="死亡退職金" benefitName="assetDetail.retirementAllowance" benefitDefault={String(details.retirementAllowance ?? "")} recipientName="assetDetail.retirementRecipient" allocationDefaults={allocationDefaults(details, "retirementRecipient")} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} exemptionNote="非課税枠（500万円 × 法定相続人数・生命保険金とは別枠）の対象です。" onValidChange={onBenefitAllocationValidChange} />
+    <BenefitRecipientsField benefitLabel="死亡退職金" benefitName="assetDetail.retirementAllowance" benefitDefault={String(details.retirementAllowance ?? "")} recipientName="assetDetail.retirementRecipient" allocationDefaults={allocationDefaults(details, "retirementRecipient")} people={people} familyMembers={familyMembers} legalHeirNames={legalHeirNames} exemptionNote="非課税枠（500万円 × 法定相続人数・生命保険金とは別枠）の対象です。" onValidChange={onBenefitAllocationValidChange} currency={currency} fxRate={fxRate} />
   </div><FieldNote summary="解約手当金と死亡退職金の扱い">評価額には、生存中に解約した場合の解約返戻金（解約手当金）を入力します。死亡退職金は相続税の概算にだけ反映し、資産合計には含めません。</FieldNote></fieldset>;
 
   if (category === "LOAN_RECEIVABLE") return <LoanTermsFields details={details} legend="貸付条件" />;
@@ -415,6 +415,8 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
   }
   // 生命保険契約に関する権利も同じ保険契約なので、名称の代わりに保険会社を使い証券番号の欄を出す。
   const isInsurance = category === "INSURANCE" || category === "INSURANCE_RIGHTS";
+  /** 返戻金・解約手当金と給付額を契約通貨で入れる科目。外貨では返戻金の横に円の評価額を出し、下の合計欄では重ねて出さない。 */
+  const hasBenefitAmount = isInsurance || category === "RETIREMENT_ALLOWANCE";
   const typeField = section === "ASSET" ? categoryTypeFields[category] ?? null : null;
   const nameLabel = isRealEstateCategory ? "用途" : category === "PRIVATE_SHARES" ? "会社名" : category === "LOAN_RECEIVABLE" ? "貸付金名" : category === "COLLECTIBLES" ? "資産名" : category === "RETIREMENT_ALLOWANCE" ? "制度名・契約名" : category === "PERSONAL_ANNUITY" ? "契約名" : "名称";
   // 「所在地・金融機関等」欄の見出し。生命保険（証券番号）と不動産（所在地）はここではなく専用の欄で出す。
@@ -524,7 +526,7 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
         {!isInsurance && !isRealEstateCategory && !typeField && category !== "RETIREMENT_ALLOWANCE" ? (institutionLabel ? <label className={isPrivateShares || category === "BUSINESS_ASSETS" ? "position-field-wide" : undefined}>{institutionLabel}<input name="institution" value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : <input type="hidden" name="institution" value="" />) : null}
         {!isInsurance && !isRealEstateCategory && typeField && !institutionLabel ? <input type="hidden" name="institution" value="" /> : null}
         </div></fieldset>
-        {isInsurance ? <small className="full asset-detail-hint">保険金・返戻金は選択した通貨で入力します。通貨を切り替えても入力値自体は自動変換されません。</small> : null}
+        {hasBenefitAmount ? <small className="full asset-detail-hint">{isInsurance ? "保険金・返戻金" : "死亡退職金・解約手当金"}は選択した通貨で入力します。通貨を切り替えても入力値自体は自動変換されません。</small> : null}
         {specificBeforeValuation ? specificFields : null}
         {/* 財産目録・分割案は一覧の表で行う。明細編集では既存値をそのまま保持する。 */}
         <input type="hidden" name="allocationsJson" value={JSON.stringify((editingPosition?.allocations ?? []).map(({ familyMemberId, numerator, denominator }) => ({ familyMemberId, numerator, denominator })))} />
@@ -536,7 +538,7 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
           {/* 算式で計算するときは結果だけを見せ、同じ金額の読み取り専用欄は置かない。 */}
           {isCalculated
             ? <>{formula === "STOCK" || isRealEstateCategory ? null : calculatedResult}<input type="hidden" name="originalAmount" value={String(calculatedAmount)} /></>
-            : <div className="valuation-manual-grid">{currencyInIdentity ? null : currencyField}<label className="valuation-manual-amount">{amountLabel}（{amountUnit}）<CommaNumberInput name="originalAmount" defaultValue="" value={manualAmount} onValueChange={setManualAmount} maxFractionDigits={2} placeholder="" /></label>{isInsurance && currency !== "JPY" ? <div className="valuation-converted-field"><span>評価額（円）</span><output aria-label="評価額（円）" aria-live="polite">{manualAmount === "" ? "未入力" : fxRate === null ? "円換算レート未登録" : formatAmount(Math.round(numericValue(manualAmount) * fxRate))}</output></div> : null}</div>}
+            : <div className="valuation-manual-grid">{currencyInIdentity ? null : currencyField}<label className="valuation-manual-amount">{amountLabel}（{amountUnit}）<CommaNumberInput name="originalAmount" defaultValue="" value={manualAmount} onValueChange={setManualAmount} maxFractionDigits={2} placeholder="" /></label>{hasBenefitAmount && currency !== "JPY" ? <div className="valuation-converted-field"><span>評価額（円）</span><output aria-label="評価額（円）" aria-live="polite">{manualAmount === "" ? "未入力" : fxRate === null ? "円換算レート未登録" : formatAmount(Math.round(numericValue(manualAmount) * fxRate))}</output></div> : null}</div>}
         </fieldset>
         {!specificBeforeValuation ? specificFields : null}
         <details className="full position-note-field" open={Boolean(position?.note)}><summary>メモ（任意）</summary><label><span className="sr-only">メモ</span><textarea name="note" rows={2} placeholder="評価日、根拠資料など" defaultValue={position?.note ?? ""} /></label></details>
@@ -545,7 +547,7 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
       </div>
       {/* 直接入力のときは今打った金額をそのまま読み上げるだけなので黙らせ、
           複数の欄から決まる算式のときだけ読み上げる。 */}
-      <footer><div className="position-modal-summary" aria-live={isCalculated ? "polite" : undefined}><span>{amountLabel}</span><strong>{summaryAmount === null ? "未入力" : `${formatAmount(summaryAmount)} ${amountUnit}`}</strong>{summaryJpy && !isInsurance ? <small>{summaryJpy}</small> : null}</div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="submit" className="button primary" disabled={saving || fxRate === null || !benefitAllocationValid}>{saving ? <LoaderCircle className="spin" /> : isEditing ? <Pencil /> : <Plus />}{saving ? (isEditing ? "保存中…" : "登録中…") : isEditing ? "保存して閉じる" : "登録して閉じる"}</button></>}</footer>
+      <footer><div className="position-modal-summary" aria-live={isCalculated ? "polite" : undefined}><span>{amountLabel}</span><strong>{summaryAmount === null ? "未入力" : `${formatAmount(summaryAmount)} ${amountUnit}`}</strong>{summaryJpy && !hasBenefitAmount ? <small>{summaryJpy}</small> : null}</div>{closeConfirm.open ? <ModalCloseConfirm confirm={closeConfirm} /> : <><button type="button" className="button secondary" onClick={requestClose} disabled={saving}>キャンセル</button><button type="submit" className="button primary" disabled={saving || fxRate === null || !benefitAllocationValid}>{saving ? <LoaderCircle className="spin" /> : isEditing ? <Pencil /> : <Plus />}{saving ? (isEditing ? "保存中…" : "登録中…") : isEditing ? "保存して閉じる" : "登録して閉じる"}</button></>}</footer>
     </form>
   </div></div>;
 }

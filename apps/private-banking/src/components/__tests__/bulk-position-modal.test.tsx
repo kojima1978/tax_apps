@@ -104,6 +104,17 @@ describe("一括入力の複数受取人", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
     expect(savedPayloads(onSubmit)[0].data).toMatchObject({ category: "PERSONAL_ANNUITY", currency: "USD", originalAmount: 20000.5, fxRate: 150 });
   });
+  it("退職金も通貨を選び、解約手当金・死亡退職金を契約通貨で保存する", async () => {
+    const onSubmit = renderModal([], people, heirs, { USD: 150 });
+    selectEntryType("RETIREMENT_ALLOWANCE");
+    typeIn(1, "勤務先", "外資系商事");
+    typeIn(1, "通貨", "USD");
+    typeIn(1, "解約手当金（USD）", "1000");
+    typeIn(1, "死亡退職金（USD）", "20000.5");
+    save();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(savedPayloads(onSubmit)[0].data).toMatchObject({ category: "RETIREMENT_ALLOWANCE", currency: "USD", originalAmount: 1000, fxRate: 150, assetDetails: { retirementAllowance: 20000.5 } });
+  });
   it("登録済みの外貨建て個人年金を表に出し、円建てに置き換えない", async () => {
     const onSubmit = renderModal([position({ id: 21, category: "PERSONAL_ANNUITY", currency: "USD", name: "外貨建て年金", originalAmount: 100, fxRate: 150, valueJpy: 15000 })], people, heirs, { USD: 150 });
     expect(entryTab("PERSONAL_ANNUITY").getAttribute("aria-label")).toBe("個人年金・登録済み1件");

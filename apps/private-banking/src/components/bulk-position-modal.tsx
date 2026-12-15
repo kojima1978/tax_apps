@@ -132,8 +132,10 @@ const simpleEntryConfigs: Record<SimpleEntryType, {
     nameFrom: "name",
     required: ["institution", "originalAmount"],
     columns: [
-      { key: "institution", label: "勤務先", required: true, width: "180px" },
+      // 通貨の列を足した分、勤務先を詰めて 1,400px の画面で横スクロールを出さない。
+      { key: "institution", label: "勤務先", required: true, width: "160px" },
       { key: "name", label: "制度名・契約名", width: "150px" },
+      currencyColumn,
       { key: "originalAmount", label: "解約手当金（円）", numeric: true, required: true, width: "140px" },
       { key: "benefit", label: "死亡退職金（円）", numeric: true, width: "140px" },
       { key: "recipient", label: "受取人", kind: "person", legalHeirMark: true, width: "150px" },
