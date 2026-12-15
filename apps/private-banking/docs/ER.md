@@ -34,6 +34,7 @@ erDiagram
         boolean isCurrent
         decimal estimatedInheritanceTax
         json inheritanceTaxCalculation
+        json secondaryInheritanceSimulation
         decimal otherTaxes
         decimal successionCosts
         json fxRates

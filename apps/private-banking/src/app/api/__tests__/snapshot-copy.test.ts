@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
@@ -44,6 +45,16 @@ describe("年度の作成", () => {
     expect(copied).not.toHaveProperty("snapshotId");
     expect(copied).not.toHaveProperty("createdAt");
     expect(copied.allocations.create).toEqual([{ familyMemberId: 3, role: "ACQUIRER", numerator: 1, denominator: 1 }]);
+  });
+
+  it("二次相続の試算は配偶者の固有財産だけ写し、結果は新しい年度で試算し直す", async () => {
+    const simulation = { spouseOwnAssetsJpy: 50_000_000, result: { calculatedAt: "2026-12-15T00:00:00.000Z", requestSignature: "{}", heirCount: 2, primaryEstateValueJpy: 100_000_000, recommendedPercent: 50, scenarios: [{ spouseSharePercent: 50, spouseAcquiredJpy: 1, primaryTaxJpy: 1, secondaryEstateJpy: 1, secondaryTaxJpy: 1, combinedTaxJpy: 2 }] } };
+    db.snapshot.findUnique.mockImplementation(async ({ where }) => where.id === 1 ? { id: 1, householdId: 2, fiscalYear: 2025, estimatedInheritanceTax: 0, otherTaxes: 0, successionCosts: 0, fxRates: null, secondaryInheritanceSimulation: simulation, positions: [], household: { id: 2, name: "検証", clientCode: "TEST" } } : null);
+    expect((await create("COPY")).status).toBe(201);
+    expect(db.snapshot.create.mock.calls[0][0].data.secondaryInheritanceSimulation).toEqual({ spouseOwnAssetsJpy: 50_000_000, result: null });
+    db.snapshot.create.mockClear();
+    expect((await create("BLANK")).status).toBe(201);
+    expect(db.snapshot.create.mock.calls[0][0].data.secondaryInheritanceSimulation).toBe(Prisma.DbNull);
   });
 
   it("空の年度は明細を作らない", async () => {

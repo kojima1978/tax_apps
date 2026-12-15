@@ -10,6 +10,7 @@ import type { ActivityLog, FamilyMember, Household, Position, PositionAllocation
 import { z } from "zod";
 import { type AppCurrencyInput, addableAppCurrencies, appCurrencySchema } from "@/lib/app-currencies";
 import { parseFxRates } from "@/lib/fx-rates";
+import { parseSecondaryInheritanceSimulation } from "@/lib/secondary-inheritance";
 import { normalizedValuationMethod } from "@/lib/position-input";
 import { type LineagePosition, type LineageSnapshot, assignLineageKeys } from "@/lib/position-lineage";
 import { prisma } from "@/lib/prisma";
@@ -71,6 +72,7 @@ function serializeSnapshot(snapshot: Snapshot & Parameters<typeof giftRecordsOf>
     isCurrent: snapshot.isCurrent,
     estimatedInheritanceTax: decimalText(snapshot.estimatedInheritanceTax),
     inheritanceTaxCalculation: snapshot.inheritanceTaxCalculation,
+    secondaryInheritanceSimulation: parseSecondaryInheritanceSimulation(snapshot.secondaryInheritanceSimulation),
     otherTaxes: decimalText(snapshot.otherTaxes),
     successionCosts: decimalText(snapshot.successionCosts),
     inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,
@@ -299,6 +301,8 @@ const snapshotFieldsSchema = z.object({
   isCurrent: z.boolean().default(false),
   estimatedInheritanceTax: decimalLike.default(0),
   inheritanceTaxCalculation: z.unknown().nullable().default(null),
+  // 二次相続の試算は 2026-12-15 に追加した項目。旧バックアップには無いので未保存として戻す。
+  secondaryInheritanceSimulation: z.unknown().optional(),
   otherTaxes: decimalLike.default(0),
   // 承継関連費用・計算時刻は 2026-10-27 に年度側へ移した。無ければ顧客側の値を使う。
   successionCosts: decimalLike.optional(),
@@ -503,6 +507,12 @@ function currentFiscalYearOf(snapshots: { fiscalYear: number; isCurrent: boolean
   return Math.max(...snapshots.map((snapshot) => snapshot.fiscalYear));
 }
 
+/** 形の合わない二次相続の試算（手で壊したファイルなど）は戻さず、未保存として扱う。 */
+function secondaryInheritanceSimulationData(value: unknown) {
+  const simulation = parseSecondaryInheritanceSimulation(value);
+  return simulation ? simulation as Prisma.InputJsonValue : Prisma.DbNull;
+}
+
 /** 旧バックアップは承継関連費用・計算時刻を顧客側に持つので、年度に無ければそこから引く。 */
 function snapshotData(row: SnapshotFields, household: HouseholdFields) {
   const inheritanceTaxUpdatedAt = row.inheritanceTaxUpdatedAt ?? household.inheritanceTaxUpdatedAt;
@@ -515,6 +525,7 @@ function snapshotData(row: SnapshotFields, household: HouseholdFields) {
     inheritanceTaxCalculation: row.inheritanceTaxCalculation === null
       ? Prisma.DbNull
       : row.inheritanceTaxCalculation as Prisma.InputJsonValue,
+    secondaryInheritanceSimulation: secondaryInheritanceSimulationData(row.secondaryInheritanceSimulation),
     otherTaxes: toDecimal(row.otherTaxes),
     successionCosts: toDecimal(row.successionCosts ?? household.successionCosts),
     inheritanceTaxUpdatedAt: inheritanceTaxUpdatedAt === null ? null : new Date(inheritanceTaxUpdatedAt),

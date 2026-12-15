@@ -136,6 +136,9 @@ model Snapshot {
   isCurrent               Boolean    @default(false)
   estimatedInheritanceTax Decimal    @default(0) @db.Decimal(24, 0)
   inheritanceTaxCalculation Json?
+  /// 二次相続の試算。配偶者の固有財産（入力）と最後の試算結果を年度ごとに持つ。
+  /// 形は src/lib/secondary-inheritance.ts の secondaryInheritanceSimulationSchema。
+  secondaryInheritanceSimulation Json?
   otherTaxes              Decimal    @default(0) @db.Decimal(24, 0)
   successionCosts         Decimal    @default(0) @db.Decimal(24, 0)
   /// 相続税を計算（または手で入力）した時刻。年度ごとに持つ。

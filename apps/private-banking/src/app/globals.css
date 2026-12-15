@@ -1257,19 +1257,23 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-empty-state p { margin: 0; }
 .tax-empty-state p:first-of-type { color: #323e4e; font-weight: 700; }
 .secondary-sim { margin-top: 20px; padding: 18px 20px; border: 1px solid #d5dbe3; border-radius: 12px; background: #fbfdfd; }
-.secondary-sim-heading { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
-.secondary-sim-heading svg { width: 22px; height: 22px; flex: 0 0 auto; color: #2f766f; margin-top: 2px; }
+.secondary-sim-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.secondary-sim-heading svg { width: 22px; height: 22px; flex: 0 0 auto; color: #2f766f; }
 .secondary-sim-heading h2 { margin: 0; font-size: 16px; color: #1f3a37; }
-.secondary-sim-heading p { margin: 2px 0 0; font-size: var(--font-note); color: #606e82; line-height: 1.55; }
-.secondary-sim-form { display: grid; gap: 5px; justify-items: start; }
+.secondary-sim-form { display: grid; gap: 6px; justify-items: start; }
 .secondary-sim-form label { color: var(--slate-700); font-size: var(--font-body); font-weight: 700; }
-/* 入力欄とボタンは同じ行・同じ高さ。欄の幅は万円で9,999,999（1千億円未満）が収まる長さ。 */
-.secondary-sim-controls { display: flex; align-items: stretch; gap: 10px; }
-.secondary-sim-form input { width: calc(13ch + 24px); min-width: 0; min-height: 44px; padding: 9px 11px; color: var(--slate-950); background: #fff; border: 1px solid var(--field-border); border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+/* 見出し・入力欄・単位・ボタンを1行に同じ高さで。欄の幅は万円で9,999,999（1千億円未満）が収まる長さ。 */
+.secondary-sim-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.secondary-sim-unit { color: var(--slate-700); font-size: var(--font-body); font-weight: 700; }
+.secondary-sim-controls .button { margin-left: 6px; }
+.secondary-sim-form input { width: calc(13ch + 24px); min-width: 0; box-sizing: border-box; height: 44px; padding: 0 11px; color: var(--slate-950); background: #fff; border: 1px solid var(--field-border); border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; }
 .secondary-sim-form .button { flex: 0 0 auto; min-height: 44px; }
 .secondary-sim-form small { font-size: var(--font-note); font-weight: 500; color: var(--slate-500); line-height: 1.5; }
 .secondary-sim-error { margin: 12px 0 0; padding: 9px 11px; font-size: var(--font-note); font-weight: 700; color: #9b271d; background: #fef2f2; border: 1px solid #e7b7b1; border-radius: 7px; }
 .secondary-sim-result { margin-top: 16px; }
+.secondary-sim-meta { margin: 0 0 8px; font-size: var(--font-note); color: var(--slate-500); }
+.secondary-sim-stale { margin: 0 0 10px; padding: 9px 11px; display: flex; align-items: center; gap: 7px; font-size: var(--font-note); font-weight: 700; color: #854d0e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; }
+.secondary-sim-stale svg { width: 16px; height: 16px; flex: 0 0 auto; }
 /* 列幅: 取得割合（「25% 最小」が収まる幅）だけ固定し、金額の5列は等分。
    金額は「12億3,456万円」まで1行で入る幅を下限にし、それより狭い画面では枠の中で横スクロールする。
    見出しは狭いときだけ「合計／（一次＋二次）」と括弧の前で折り返す（keep-all で語の途中では切らず、括弧の中は span で1行に保つ）。 */
@@ -1286,6 +1290,17 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .secondary-sim-best td.emphasis { color: #14534d; }
 .secondary-sim-badge { margin-left: 6px; padding: 1px 7px; font-size: var(--font-note); font-weight: 800; color: #14534d; background: #bbf7f1; border-radius: 999px; }
 .secondary-sim-note { margin: 12px 0 0; padding: 10px 12px; font-size: var(--font-note); color: #606e82; background: #f7f8fa; border: 1px solid #e2e6ec; border-radius: 8px; line-height: 1.65; }
+/* 印刷の「二次相続の試算」（A4 横1ページ）。表と読み方は画面と同じ部品。 */
+@media print {
+  .secondary-inheritance-print-assumptions { margin: 5mm 0 4mm; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--rpt-rule); }
+  .secondary-inheritance-print-assumptions > div { padding: 2.5mm 3mm; border-left: 1px solid var(--rpt-rule); }
+  .secondary-inheritance-print-assumptions > div:first-child { border-left: 0; }
+  .secondary-inheritance-print-assumptions dt { color: var(--rpt-ink-sub); font-size: 9.5px; font-weight: 700; }
+  .secondary-inheritance-print-assumptions dd { margin: 1mm 0 0; color: var(--rpt-ink); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .secondary-inheritance-print .secondary-sim-table { min-width: 0; }
+  .secondary-inheritance-print .secondary-sim-table thead th:first-child { width: 34mm; }
+  .secondary-inheritance-print-premises { margin: 4mm 0 0; padding-left: 5mm; color: var(--rpt-ink-sub); font-size: 9.5px; line-height: 1.7; }
+}
 .history-tax-rate { display: block; margin-top: 2px; font-size: var(--font-note); color: #6a7a90; font-weight: 600; white-space: nowrap; }
 .history-tax-empty { color: #919dae; font-size: var(--font-note); }
 .tax-calc-basis ol { margin: 0; padding: 8px 14px 5px; list-style: none; }
@@ -2655,7 +2670,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .secondary-sim { background: #fff; border-color: var(--rpt-rule); }
 .secondary-sim-heading svg { color: var(--rpt-ink-sub); }
 .secondary-sim-heading h2, .secondary-sim-table tbody th, .secondary-sim-table td.emphasis, .secondary-sim-best td.emphasis { color: var(--rpt-ink); }
-.secondary-sim-heading p, .secondary-sim-table thead th { color: var(--rpt-ink-sub); }
+.secondary-sim-table thead th { color: var(--rpt-ink-sub); }
 .secondary-sim-table thead th { background: var(--rpt-fill); }
 .secondary-sim-best { background: var(--rpt-fill); }
 .secondary-sim-badge { color: var(--rpt-ink); background: var(--rpt-rule); }
@@ -2919,6 +2934,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .report-document[id^="print-section-"]:not(.print-excluded-document) { counter-increment: report-document; }
   #print-section-profile-family .detail-page-heading h2::before,
   #print-section-tax-calculation .inheritance-tax-report-heading h1::before,
+  #print-section-secondary-inheritance .inheritance-tax-report-heading h1::before,
   #print-section-balance > .detail-page-heading h1::before,
   #print-section-position-list .position-list-print-title::before,
   #print-section-details .position-details-print-heading h2::before,

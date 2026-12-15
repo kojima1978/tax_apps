@@ -35,6 +35,7 @@ import { ActivityView } from "@/components/activity-view";
 import { PRINT_SECTION_META, PrintFrontMatter } from "@/components/print-front-matter";
 import { PersonFamilyPrintView } from "@/components/print-person-family";
 import { SecondaryInheritanceSimulator } from "@/components/secondary-inheritance-simulator";
+import { SecondaryInheritancePrintView } from "@/components/print-secondary-inheritance";
 import { NotFoundNotice } from "@/components/not-found-notice";
 import { usePortfolio } from "@/components/use-portfolio";
 import { ToastRegion, useToast } from "@/components/use-toast";
@@ -60,6 +61,7 @@ import {
   totals,
   unprintableSections,
 } from "@/lib/portfolio-view";
+import { secondaryInheritanceState } from "@/lib/secondary-inheritance";
 
 /** サイドバーのメニュー。key はそのまま URL の `/customers/<id>/<key>` になる。 */
 const SECTION_ICONS = {
@@ -417,7 +419,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   // 表示中の年度。?snapshot= が無効なときは現在年度にフォールバックする。
   const reportSnapshot = workingSnapshot ?? current;
   // 中身が無い様式は印刷の対象から外す（いまは相続税が未計算のときだけ）。
-  const printUnavailable = unprintableSections(reportSnapshot);
+  const secondaryState = secondaryInheritanceState(portfolio, reportSnapshot);
+  const printUnavailable = unprintableSections(reportSnapshot, secondaryState);
   // ブラウザの印刷（Ctrl+P）はダイアログを通らないので、表示中の画面に対応する様式だけが対象になる。
   const naturalPrintSection = printSectionForSection(section);
   const currentPrintSection: PrintSection | null = naturalPrintSection && !printUnavailable[naturalPrintSection] ? naturalPrintSection : null;
@@ -479,11 +482,12 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
                 <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxApiStatus === "loading"} />
-                {section === "tax" && portfolio.planning.hasSpouse && portfolio.planning.heirRank === "rank1" ? <SecondaryInheritanceSimulator householdId={portfolio.household.id} /> : null}
+                {section === "tax" && secondaryState !== "unavailable" ? <SecondaryInheritanceSimulator key={reportSnapshot.id} householdId={portfolio.household.id} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} onSaved={load} /> : null}
               </>
               : section === "tax" ? <div className="tax-empty-state" role="note"><Calculator /><p>まだ相続税の概算を計算していません。</p><p>上のボタンから、表示年度のB/S・親族関係・贈与記録をもとに概算税額を計算できます。</p></div>
               : null}
           </div> : null}
+          {printIncludes("secondary-inheritance") && reportSnapshot.secondaryInheritanceSimulation?.result ? <div id="print-section-secondary-inheritance" className="report-document print-only-document"><SecondaryInheritancePrintView household={portfolio.household} snapshot={reportSnapshot} simulation={{ ...reportSnapshot.secondaryInheritanceSimulation, result: reportSnapshot.secondaryInheritanceSimulation.result }} /></div> : null}
           {(section === "balance" || printIncludes("balance")) ? (
             <div id="print-section-balance" className={`report-document ${section !== "balance" ? "print-only-document" : ""} ${printIncludes("balance") ? "" : "print-excluded-document"}`}>
               <section className="page-heading detail-page-heading">

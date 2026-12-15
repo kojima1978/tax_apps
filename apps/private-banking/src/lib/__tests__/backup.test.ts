@@ -128,3 +128,21 @@ it("旧住所のバックアップも復元時に5項目へ移行し、原文を
   const saved = positionData(restoredPosition({ category: "HOME_REAL_ESTATE", assetDetails: { propertyType: "LAND", propertyAddress: "東京都港区大字テスト字サンプル1番2", propertyPlan: "KEEP" } }));
   expect(saved.assetDetails).toEqual({ propertyType: "LAND", prefectureName: "東京都", municipalityName: "港区", municipalityCode: "13103", townName: "大字テスト", aza: "字サンプル", lotNumber: "1番2", propertyPlan: "KEEP" });
 });
+
+describe("バックアップの復元：二次相続の試算", () => {
+  const snapshotOf = (extra: Record<string, unknown>) => householdBackupSchema.parse({
+    schemaVersion: 1,
+    kind: "household",
+    household: { clientCode: "TEST-1", name: "テスト" },
+    snapshots: [{ label: "現状", asOfDate: "2026-04-01", fiscalYear: 2026, positions: [], ...extra }],
+  }).snapshots[0];
+
+  it("項目の無い旧バックアップも取り込める（未試算として戻す）", () => {
+    expect(snapshotOf({}).secondaryInheritanceSimulation).toBeUndefined();
+  });
+
+  it("保存した固有財産と結果をそのまま持ち運ぶ", () => {
+    const simulation = { spouseOwnAssetsJpy: 50_000_000, result: null };
+    expect(snapshotOf({ secondaryInheritanceSimulation: simulation }).secondaryInheritanceSimulation).toEqual(simulation);
+  });
+});

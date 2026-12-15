@@ -140,11 +140,11 @@ describe("印刷の対象", () => {
     }
   });
 
-  it("選べないのは相続税が未計算のときだけ（年度比較は年度が1つでも選べる）", () => {
+  it("選べないのは相続税が未計算・二次相続が未試算のときだけ（年度比較は年度が1つでも選べる）", () => {
     const calculated = { inheritanceTaxCalculation: {} } as unknown as Snapshot;
     const notCalculated = { inheritanceTaxCalculation: null } as unknown as Snapshot;
-    expect(unprintableSections(calculated)).toEqual({});
-    expect(Object.keys(unprintableSections(notCalculated))).toEqual(["tax-calculation"]);
+    expect(unprintableSections(calculated, "fresh")).toEqual({});
+    expect(Object.keys(unprintableSections(notCalculated, "fresh"))).toEqual(["tax-calculation"]);
   });
 });
 

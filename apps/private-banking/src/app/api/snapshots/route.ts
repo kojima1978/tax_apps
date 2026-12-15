@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assetDetailsWithRecipients, giftRecordsInclude, giftRecordsOf, recipientInclude } from "@/lib/normalized-estate-records";
 import { parseFxRates } from "@/lib/fx-rates";
+import { carryOverSecondaryInheritanceSimulation } from "@/lib/secondary-inheritance";
 import { prisma } from "@/lib/prisma";
 import { defaultAsOfDate, isAsOfDateForFiscalYear, parseDateOnlyUtc } from "@/lib/snapshot-date";
 import { writeActivityLog } from "@/lib/activity-log";
@@ -90,6 +91,10 @@ export async function POST(request: Request) {
           // 明細を引き継ぐときは、その明細に焼き込まれたレートと年度設定がずれないよう円換算レートも一緒に引き継ぐ。
           giftAdjustments: creationMode === "COPY" ? giftRecordsOf(source) as Prisma.InputJsonValue : Prisma.DbNull,
           fxRates: creationMode === "COPY" ? parseFxRates(source.fxRates) : Prisma.DbNull,
+          // 二次相続の試算は配偶者の固有財産だけ引き継ぐ。結果は前提（B/S）が変わるので新しい年度で試算し直す。
+          secondaryInheritanceSimulation: creationMode === "COPY"
+            ? (carryOverSecondaryInheritanceSimulation(source.secondaryInheritanceSimulation) as Prisma.InputJsonValue | null) ?? Prisma.DbNull
+            : Prisma.DbNull,
           ...(creationMode === "COPY" ? { positions: {
             create: source.positions.map(
               // ID と日時は作り直す。系統キー（lineageKey）は残りの項目と一緒に写し、前年の明細とつなぐ。

@@ -2,6 +2,7 @@ import { Prisma, type BenefitRecipient, type FamilyMember, type Position as Posi
 import { familyComposition, type AcquisitionReason, type DisabilityCategory, type FamilyMember as FamilyMemberView, type Relationship } from "@/lib/family";
 import { parseFxRates, positionCurrencies } from "@/lib/fx-rates";
 import { parseInheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
+import { parseSecondaryInheritanceSimulation } from "@/lib/secondary-inheritance";
 import type { Position, ValuationFormula } from "@/lib/portfolio-view";
 import { assetDetailsWithRecipients, giftRecordsInclude, giftRecordsOf, recipientInclude } from "@/lib/normalized-estate-records";
 import { prisma } from "@/lib/prisma";
@@ -96,6 +97,7 @@ export const toSnapshotView = (snapshot: SnapshotRecord, familyMembers: FamilyMe
   isCurrent: snapshot.isCurrent,
   estimatedInheritanceTax: toNumber(snapshot.estimatedInheritanceTax),
   inheritanceTaxCalculation: parseInheritanceTaxCalculation(snapshot.inheritanceTaxCalculation),
+  secondaryInheritanceSimulation: parseSecondaryInheritanceSimulation(snapshot.secondaryInheritanceSimulation),
   otherTaxes: toNumber(snapshot.otherTaxes),
   successionCosts: toNumber(snapshot.successionCosts),
   inheritanceTaxUpdatedAt: snapshot.inheritanceTaxUpdatedAt?.toISOString() ?? null,

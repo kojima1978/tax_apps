@@ -3,6 +3,7 @@ import type { GiftAdjustments } from "@/lib/gift-adjustments";
 import type { FamilyMember } from "@/lib/family";
 import type { FxRates } from "@/lib/fx-rates";
 import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
+import type { SecondaryInheritanceSimulation, SecondaryInheritanceState } from "@/lib/secondary-inheritance";
 import { propertyLocationText } from "@/lib/property-location";
 
 /** 画面側で扱うポートフォリオの型。API (`/api/portfolio`) のレスポンスと対応する。 */
@@ -51,6 +52,7 @@ export type BenefitAllocation = { recipient: string; familyMemberId?: number; nu
 export type Snapshot = {
   id: number; label: string; asOfDate: string; fiscalYear: number; isCurrent: boolean;
   estimatedInheritanceTax: number; inheritanceTaxCalculation: InheritanceTaxCalculation | null;
+  secondaryInheritanceSimulation?: SecondaryInheritanceSimulation | null;
   otherTaxes: number; successionCosts: number; inheritanceTaxUpdatedAt: string | null;
   giftAdjustments?: GiftAdjustments;
   fxRates: FxRates; updatedAt: string; positions: Position[];
@@ -88,7 +90,7 @@ export type BulkPositionRowOrder = {
   rows: Array<{ id: number } | { newIndex: number }>;
 };
 export type BalanceScenario = "without-tax" | "with-tax";
-export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "position-list" | "details" | "property-plan" | "history";
+export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "secondary-inheritance" | "position-list" | "details" | "property-plan" | "history";
 
 /** 画面に対応する印刷の様式。対応する様式が無い画面（バックアップ）は null。 */
 export const printSectionForSection = (section: Section): PrintSection | null =>
@@ -110,9 +112,16 @@ export const printSectionForSection = (section: Section): PrintSection | null =>
  * 比べる相手が無いことも報告の中身なので、推移表は常に3期ぶんの列で刷り、登録の無い期は
  * 全行に「データなし」と出す。表の下の注記（history-view.tsx の `trend-print-note`）は紙だけ。
  */
-export const unprintableSections = (snapshot: Snapshot): Partial<Record<PrintSection, string>> => ({
+export const unprintableSections = (snapshot: Snapshot, secondaryState: SecondaryInheritanceState): Partial<Record<PrintSection, string>> => ({
   ...(snapshot.inheritanceTaxCalculation ? {} : { "tax-calculation": "計算後に選択可" }),
+  // 二次相続は前提が変わった試算を刷らない（数字が今の B/S と合わない）。判定は secondaryInheritanceState 1本。
+  ...(secondaryState === "fresh" ? {} : { "secondary-inheritance": SECONDARY_UNPRINTABLE_REASON[secondaryState] }),
 });
+const SECONDARY_UNPRINTABLE_REASON = {
+  unavailable: "配偶者と子がいる場合に選択可",
+  none: "試算後に選択可",
+  changed: "試算し直した後に選択可",
+} as const satisfies Record<Exclude<SecondaryInheritanceState, "fresh">, string>;
 
 export const categoryLabels: Record<string, string> = {
   DEPOSIT: "預金・現金", SECURITIES: "有価証券", HOME_REAL_ESTATE: "居宅", REAL_ESTATE: "収益不動産", BUSINESS_REAL_ESTATE: "事業用不動産", IDLE_REAL_ESTATE: "遊休不動産", OTHER_REAL_ESTATE: "その他不動産",
