@@ -367,17 +367,61 @@ function BasisOptions({ name, options, setOption }: { name: string; options: Sum
         checked={options.showZeroProfit}
         onChange={(checked) => setOption(ZERO_PROFIT_FIELD, toStoredFlag(checked))}
       />
-      <OptionCheckNumber
-        id={`${name}-assumed-profit`}
-        label="「利益〇〇〇千円の場合」を併記"
-        hint="直前期の年利益金額"
-        unit="千円"
-        checked={options.showAssumedProfit}
-        onCheck={(checked) => setOption(ASSUMED_PROFIT_OFF_FIELD, toStoredFlag(checked))}
-        value={options.assumedProfitText}
-        onChange={(value) => setOption(ASSUMED_PROFIT_FIELD, formatAssumedProfit(value))}
-      />
+      <AssumedProfitOption id={`${name}-assumed-profit`} options={options} setOption={setOption} />
     </>
+  );
+}
+
+function AssumedProfitOption({ id, options, setOption }: { id: string; options: SummaryOptions; setOption: SetOption }) {
+  return (
+    <OptionCheckNumber
+      id={id}
+      label="想定利益で試算"
+      hint="直前期の年利益金額"
+      unit="千円"
+      checked={options.showAssumedProfit}
+      onCheck={(checked) => setOption(ASSUMED_PROFIT_OFF_FIELD, toStoredFlag(checked))}
+      value={options.assumedProfitText}
+      onChange={(value) => setOption(ASSUMED_PROFIT_FIELD, formatAssumedProfit(value))}
+    />
+  );
+}
+
+function ProfitComparison({ basis, options, setOption }: { basis: ValuationBasis; options: SummaryOptions; setOption: SetOption }) {
+  const rows = [{ label: '現在', value: basis.gensoku }];
+  if (options.showZeroProfit) rows.push({ label: '利益0円の場合', value: basis.gensokuZeroProfit });
+  if (options.showAssumedProfit && options.assumedProfit !== null) {
+    rows.push({ label: assumedProfitCase(options.assumedProfit), value: basis.gensokuAssumed });
+  }
+  return (
+    <div className="summary-price-group no-print">
+      <h3 className="summary-forecast-subhead" id="summary-profit-comparison">利益を変えたときの株価</h3>
+      <AssumedProfitOption id="summary-scenario-assumed-profit" options={options} setOption={setOption} />
+      <p className="summary-price-group-note">直前期の年利益金額を千円単位で入力すると、1株当たりの評価額と現在との差を確認できます。</p>
+      <div className="summary-table-scroll">
+        <table className="summary-table" aria-labelledby="summary-profit-comparison">
+          <thead>
+            <tr>
+              <th scope="col">利益の条件</th>
+              <th scope="col" className="summary-holders-num">相続税評価額（原則的評価方式）</th>
+              <th scope="col" className="summary-holders-num">現在との差</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, value }, index) => {
+              const diff = index === 0 || value === null || basis.gensoku === null ? null : value - basis.gensoku;
+              return (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  <td className="summary-holders-num">{yenOrDash(value)}</td>
+                  <td className="summary-holders-num"><DiffCell diff={diff} rate={diff === null || !basis.gensoku ? null : diff / basis.gensoku * 100} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -487,6 +531,7 @@ export function ClientSummaryPage({ getField, updateField, onBack, onPrint, onOp
   const note = getField('table1_1', '_summary_advisor_note');
   const setOption = (field: string, value: string) => updateField('table1_1', field, value);
   const bases = filterBases(report.bases, options.basis);
+  const inheritanceBasis = bases.find((basis) => basis.key === 'inheritance');
   const showAssumedProfit = isAssumedProfitVisible(options);
   const holderColumns = holderColumnsOf(bases, options);
   const priceRows = PRICE_ROWS.filter((row) => isRowVisible(row, options));
@@ -709,8 +754,9 @@ export function ClientSummaryPage({ getField, updateField, onBack, onPrint, onOp
               <span>1株当たり</span>
             </div>
             <SectionTools sectionKey="scenarios" options={options} setOption={setOption}>
-              <small>評価ベース・「利益0の場合」・想定利益の切替は株価一覧の設定で行います。</small>
+              <small>評価ベースと「利益0の場合」の切替は株価一覧の設定で行います。</small>
             </SectionTools>
+            {inheritanceBasis && <ProfitComparison basis={inheritanceBasis} options={options} setOption={setOption} />}
             {PRICE_GROUPS.filter((group) => group.key !== 'current').map(renderPriceGroup)}
             <GeneralCompanySimulation getField={getField} bases={bases} />
           </section>
