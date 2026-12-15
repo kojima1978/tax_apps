@@ -2,7 +2,8 @@
 
 import { useCallback } from 'react';
 import { Download, Loader2 } from 'lucide-react';
-import { FormData, CalculationResult } from '@/lib/types';
+import type { CalculationResult } from '@/lib/types';
+import { requireBenchmark, type BenchmarkForm } from '@/lib/similar-industry';
 import { formatSen, formatYen } from '@/lib/utils';
 import { toWareki } from '@/lib/date-utils';
 import { exportFileName } from '@/lib/export-filename';
@@ -11,12 +12,13 @@ import { useExcelExport } from '@/hooks/useExcelExport';
 import { BTN } from '@/lib/button-styles';
 
 interface Props {
-  formData: FormData;
+  formData: BenchmarkForm;
   result: CalculationResult;
 }
 
 export default function ResultsExcelExport({ formData, result }: Props) {
   const exportFn = useCallback(async () => {
+    const benchmark = requireBenchmark(formData);
     const [ExcelJS, { saveAs }] = await Promise.all([
       import('exceljs').then(m => m.default),
       import('file-saver'),
@@ -90,6 +92,7 @@ export default function ResultsExcelExport({ formData, result }: Props) {
     const BASIC_INFO_ROWS: [string, string][] = [
       ['医療法人名', formData.companyName || ''],
       ['年度', reiwa],
+      ['類似業種データの参照年度', `${toWareki(benchmark.fiscal_year)}年度`],
       ['医療法人規模', result.companySize],
       ['評価方式', result.evaluationMethod],
     ];

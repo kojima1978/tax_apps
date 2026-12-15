@@ -5,6 +5,7 @@ import { toWareki, generateYearRange } from '@/lib/date-utils';
 import { BTN } from '@/lib/button-styles';
 import { UserOption, CompanyOption } from '@/lib/types';
 import { fetchList } from '@/lib/utils';
+import { BenchmarkError, loadBenchmark } from '@/lib/similar-industry';
 
 type Props = {
     fiscalYear: string;
@@ -29,13 +30,7 @@ export default function Step0BasicInfo({
     const [users, setUsers] = useState<UserOption[]>([]);
     const [companies, setCompanies] = useState<CompanyOption[]>([]);
     const [registeredYears, setRegisteredYears] = useState<string[]>([]);
-    const [selectedYearData, setSelectedYearData] = useState<{
-        profit_per_share: number;
-        net_asset_per_share: number;
-        average_stock_price: number;
-        is_fallback?: boolean;
-        fallback_year?: string;
-    } | null>(null);
+    const [yearCheck, setYearCheck] = useState<{ year: string; status: 'ready' | 'missing' | 'unknown' } | null>(null);
 
     const handleNavigation = (path: string) => {
         if (onBeforeNavigate) {
@@ -45,31 +40,6 @@ export default function Step0BasicInfo({
     };
 
     const yearOptions = generateYearRange();
-
-    // 選択された年度のデータを取得
-    const fetchYearData = async (year: string) => {
-        if (!year) {
-            setSelectedYearData(null);
-            return;
-        }
-        try {
-            const response = await fetch(`/medical/api/similar-industry?fiscalYear=${year}`);
-            if (response.ok) {
-                const data = await response.json();
-                // フォールバックデータの場合は「未登録」扱い
-                if (data.is_fallback) {
-                    setSelectedYearData(null);
-                } else if (data.profit_per_share !== 0 || data.net_asset_per_share !== 0 || data.average_stock_price !== 0) {
-                    setSelectedYearData(data);
-                } else {
-                    setSelectedYearData(null);
-                }
-            }
-        } catch (error) {
-            console.error('年度データの取得に失敗しました:', error);
-            setSelectedYearData(null);
-        }
-    };
 
     useEffect(() => {
         fetchList<UserOption[]>('/medical/api/users', setUsers);
@@ -86,8 +56,16 @@ export default function Step0BasicInfo({
     }, []);
 
     useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        fetchYearData(fiscalYear);
+        if (!fiscalYear) return;
+        const controller = new AbortController();
+        void loadBenchmark(fiscalYear, controller.signal).then(() => {
+            if (!controller.signal.aborted) setYearCheck({ year: fiscalYear, status: 'ready' });
+        }, (error: unknown) => {
+            if (!controller.signal.aborted) {
+                setYearCheck({ year: fiscalYear, status: error instanceof BenchmarkError && error.kind === 'missing' ? 'missing' : 'unknown' });
+            }
+        });
+        return () => controller.abort();
     }, [fiscalYear]);
 
     return (
@@ -154,14 +132,12 @@ export default function Step0BasicInfo({
                                             );
                                         })}
                                     </select>
-                                    {fiscalYear && selectedYearData && (
-                                        <div className="text-xs text-black font-bold">
-                                            ✓ データ登録済み
-                                        </div>
-                                    )}
-                                    {fiscalYear && !selectedYearData && (
-                                        <div className="text-xs text-gray-500 font-bold">
-                                            ⚠ データ未登録
+                                    {fiscalYear && (
+                                        <div className="text-xs text-black font-bold" role="status">
+                                            {yearCheck?.year !== fiscalYear ? '確認中…' :
+                                                yearCheck.status === 'ready' ? '✓ データ登録済み' :
+                                                yearCheck.status === 'missing' ? '⚠ データ未登録（試算不可）' :
+                                                '⚠ データを確認できません（試算不可）'}
                                         </div>
                                     )}
                                 </div>

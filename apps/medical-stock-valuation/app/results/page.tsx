@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, BookOpen, Save, FileText, Calculator, FileJson, Printer } from 'lucide-react';
 import { FormData, CalculationResult } from '@/lib/types';
 import { calculateEvaluation } from '@/lib/calculations';
+import { BenchmarkError, isEvaluationYear, loadValuationBenchmark, type BenchmarkForm } from '@/lib/similar-industry';
 import { useSaveValuation } from '@/hooks/useSaveValuation';
 import { validateBasicInfo, formatSen, formatYen } from '@/lib/utils';
 import { toWareki } from '@/lib/date-utils';
@@ -37,40 +38,44 @@ export default function Results() {
   const router = useRouter();
   const toast = useToast();
   const [result, setResult] = useState<CalculationResult | null>(null);
-  const [formData, setFormData] = useState<FormData | null>(null);
+  const [formData, setFormData] = useState<BenchmarkForm | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [settingsYear, setSettingsYear] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const { saveOverwrite } = useSaveValuation();
   const [modalOpen, setModalOpen] = useState<'similar' | 'netAsset' | 'perShare' | null>(null);
 
   useEffect(() => {
-    const loadDataAndCalculate = async () => {
-      let savedData: string | null = null;
-      try { savedData = localStorage.getItem('formData'); } catch { /* private browsing */ }
-      if (savedData) {
-        const data: FormData = JSON.parse(savedData);
+    const controller = new AbortController();
 
-        if (data.fiscalYear) {
-          try {
-            const response = await fetch(`/medical/api/similar-industry?fiscalYear=${data.fiscalYear}`);
-            if (response.ok) {
-              data.similarIndustryData = await response.json();
-            }
-          } catch (error) {
-            console.error('類似業種データの取得に失敗:', error);
-          }
+    async function loadDataAndCalculate() {
+      let inputYear: string | null = null;
+      try {
+        const savedData = localStorage.getItem('formData');
+        if (!savedData) {
+          setLoadError('試算する入力データがありません。入力画面から試算を実行してください。');
+          return;
         }
-
-        setFormData(data);
-
-        try {
-          setResult(calculateEvaluation(data));
-        } catch (error) {
-          console.error('Calculation error:', error);
+        const input: FormData = JSON.parse(savedData);
+        inputYear = isEvaluationYear(input?.fiscalYear) ? input.fiscalYear : null;
+        const data = await loadValuationBenchmark(input, controller.signal);
+        const calculation = calculateEvaluation(data);
+        if (!controller.signal.aborted) {
+          setFormData(data);
+          setResult(calculation);
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setLoadError(error instanceof BenchmarkError ? error.message : '評価額を計算できませんでした。入力内容をご確認ください。');
+        if (error instanceof BenchmarkError && (error.kind === 'missing' || error.kind === 'invalid')) {
+          setSettingsYear(inputYear);
         }
       }
-    };
+    }
 
-    loadDataAndCalculate();
-  }, []);
+    void loadDataAndCalculate();
+    return () => controller.abort();
+  }, [attempt]);
 
   const saveToDatabase = async () => {
     if (!formData) {
@@ -92,16 +97,27 @@ export default function Results() {
     const saveResult = await saveOverwrite(formData);
     if (saveResult.success) {
       toast.success('データをデータベースに保存しました');
-      try {
-        const savedData = localStorage.getItem('formData');
-        if (savedData) {
-          setFormData(JSON.parse(savedData));
-        }
-      } catch { /* ignore */ }
+      setFormData({ ...formData, id: saveResult.id });
     } else {
       toast.error('データの保存に失敗しました。再度お試しください');
     }
   };
+
+  if (loadError) {
+    return <section className="card">
+      <h1>試算を実行できません</h1>
+      <p role="alert">{loadError} 評価結果・印刷・Excel出力は行いません。</p>
+      <div className="no-print flex flex-wrap gap-3">
+        <Link href="/" className={BTN}>入力画面に戻る</Link>
+        {settingsYear ? <Link href={`/similar-industry-settings?year=${encodeURIComponent(settingsYear)}`} className={BTN}>類似業種データ設定</Link> : null}
+        <button type="button" className={BTN} onClick={() => {
+          setLoadError(null);
+          setSettingsYear(null);
+          setAttempt(value => value + 1);
+        }}>再試行</button>
+      </div>
+    </section>;
+  }
 
   if (!result || !formData) {
     return (
@@ -260,21 +276,21 @@ export default function Results() {
               <td className="text-right">{formatYen(result.perShareSimilarIndustryValue)}</td>
             </tr>
             <tr>
-              <td className="pl-6">類似業種の{formData?.fiscalYear ? `${toWareki(formData.fiscalYear)}年度` : '令和6年度'}平均株価</td>
+              <td className="pl-6">類似業種の{toWareki(formData.similarIndustryData.fiscal_year)}年度平均株価</td>
               <td className="text-right">
-                {formData?.similarIndustryData?.average_stock_price ?? 532}円
+                {formData.similarIndustryData.average_stock_price}円
               </td>
             </tr>
             <tr>
               <td className="pl-6">類似業種の利益</td>
               <td className="text-right">
-                {formData?.similarIndustryData?.profit_per_share ?? 51}円
+                {formData.similarIndustryData.profit_per_share}円
               </td>
             </tr>
             <tr>
               <td className="pl-6">類似業種の純資産</td>
               <td className="text-right">
-                {formData?.similarIndustryData?.net_asset_per_share ?? 395}円
+                {formData.similarIndustryData.net_asset_per_share}円
               </td>
             </tr>
             <tr>
@@ -303,7 +319,7 @@ export default function Results() {
         </table>
 
         <p className="text-sm text-gray-600 mt-4">
-          ※ 類似業種の株価等は、選択した年度に対応するデータを使用しています。データがない場合はデフォルト値（令和6年度）を使用します。
+          ※ 類似業種の株価等は、{toWareki(formData.similarIndustryData.fiscal_year)}年度の登録データを使用しています。
         </p>
       </div>
 

@@ -48,6 +48,8 @@ export default function Home() {
       localStorage.setItem('formData', JSON.stringify(formData));
     } catch (error) {
       console.error('localStorage書き込みに失敗:', error);
+      f.toast.error('入力データを試算画面に渡せませんでした。');
+      return;
     }
     router.push('/results');
   };

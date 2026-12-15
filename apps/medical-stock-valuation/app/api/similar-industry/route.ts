@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db';
 import { withErrorHandler } from '@/lib/api-utils';
+import { isBenchmarkForYear, isEvaluationYear } from '@/lib/similar-industry';
 
 export async function GET(request: NextRequest) {
   return withErrorHandler(async () => {
@@ -9,35 +10,20 @@ export async function GET(request: NextRequest) {
     const fiscalYear = searchParams.get('fiscalYear');
     const showInactive = searchParams.get('showInactive') === 'true';
 
-    if (fiscalYear) {
+    if (fiscalYear !== null) {
+      if (!isEvaluationYear(fiscalYear)) {
+        return NextResponse.json({ error: '年度が正しくありません' }, { status: 400 });
+      }
       // 特定年度のデータを取得（有効なデータのみ）
       const data = db
         .prepare('SELECT * FROM similar_industry_data WHERE fiscal_year = ? AND is_active = 1')
         .get(fiscalYear);
 
       if (!data) {
-        // データが見つからない場合は令和6年度（2024）のデータをフォールバックとして使用
-        const defaultData = db
-          .prepare('SELECT * FROM similar_industry_data WHERE fiscal_year = ? AND is_active = 1')
-          .get('2024');
-
-        if (defaultData) {
-          // 2024年度のデータが存在する場合、それを使用（fiscal_yearは元のまま）
-          return NextResponse.json({
-            ...defaultData,
-            fiscal_year: fiscalYear,
-            is_fallback: true, // フォールバックであることを示すフラグ
-            fallback_year: '2024',
-          });
-        } else {
-          // 2024年度のデータも存在しない場合は0を返す
-          return NextResponse.json({
-            fiscal_year: fiscalYear,
-            profit_per_share: 0,
-            net_asset_per_share: 0,
-            average_stock_price: 0,
-          });
-        }
+        return NextResponse.json({ error: '選択した年度の類似業種データは未登録です' }, { status: 404 });
+      }
+      if (!isBenchmarkForYear(data, fiscalYear)) {
+        return NextResponse.json({ error: '選択した年度の類似業種データが不正です' }, { status: 422 });
       }
 
       return NextResponse.json(data);
@@ -65,13 +51,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (
-      profit_per_share === undefined ||
-      net_asset_per_share === undefined ||
-      average_stock_price === undefined
-    ) {
+    if (!isBenchmarkForYear({ fiscal_year, profit_per_share, net_asset_per_share, average_stock_price }, fiscal_year)) {
       return NextResponse.json(
-        { error: 'すべての項目を入力してください' },
+        { error: '年度は西暦4桁、平均株価・利益・純資産は0より大きい数値を入力してください' },
         { status: 400 }
       );
     }
@@ -115,13 +97,9 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    if (
-      profit_per_share === undefined ||
-      net_asset_per_share === undefined ||
-      average_stock_price === undefined
-    ) {
+    if (!isBenchmarkForYear({ fiscal_year, profit_per_share, net_asset_per_share, average_stock_price }, fiscal_year)) {
       return NextResponse.json(
-        { error: 'すべての項目を入力してください' },
+        { error: '年度は西暦4桁、平均株価・利益・純資産は0より大きい数値を入力してください' },
         { status: 400 }
       );
     }

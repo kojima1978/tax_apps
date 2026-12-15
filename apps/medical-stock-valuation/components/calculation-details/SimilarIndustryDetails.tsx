@@ -1,4 +1,5 @@
 import { FormData } from '@/lib/types';
+import { isBenchmarkForYear } from '@/lib/similar-industry';
 import { toWareki } from '@/lib/date-utils';
 import { formatYen } from '@/lib/utils';
 import { calculatePerShareValue, calculateComparisonRatio, calculateAverageRatio } from '@/lib/calculations';
@@ -11,11 +12,8 @@ interface SimilarIndustryDetailsProps {
 }
 
 export default function SimilarIndustryDetails({ formData, totalShares, sizeMultiplier }: SimilarIndustryDetailsProps) {
-  const similarData = formData.similarIndustryData || {
-    profit_per_share: 0,
-    net_asset_per_share: 0,
-    average_stock_price: 0,
-  };
+  const similarData = formData.similarIndustryData;
+  if (!isBenchmarkForYear(similarData, formData.fiscalYear)) return null;
 
   const A = similarData.average_stock_price;
   const C = similarData.profit_per_share;
@@ -50,7 +48,7 @@ export default function SimilarIndustryDetails({ formData, totalShares, sizeMult
       <div>
         <h4 className="font-bold mb-2">【類似業種の数値】</h4>
         <DetailTable>
-          <DetailRow label={`A：類似業種の${formData?.fiscalYear ? `${toWareki(formData.fiscalYear)}年度` : '令和6年度'}平均株価`} value={formatYen(A)} />
+          <DetailRow label={`A：類似業種の${toWareki(similarData.fiscal_year)}年度平均株価`} value={formatYen(A)} />
           <DetailRow label="C：類似業種の1口あたり利益" value={formatYen(C)} />
           <DetailRow label="D：類似業種の1口あたり純資産" value={formatYen(D)} />
         </DetailTable>

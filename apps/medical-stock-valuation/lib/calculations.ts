@@ -1,4 +1,5 @@
-import { FormData, CalculationResult } from './types';
+import type { FormData, CalculationResult, SimilarIndustryData } from './types';
+import { requireBenchmark } from './similar-industry';
 import {
   SHARE_DENOMINATION,
   CORPORATE_TAX_RATE,
@@ -169,14 +170,9 @@ export function determineCompanySize(
 function calculateSimilarIndustryValue(
   formData: FormData,
   sizeMultiplier: number,
-  totalShares: number
+  totalShares: number,
+  similarData: SimilarIndustryData
 ): { value: number; specialCompanyType: string } {
-  // 類似業種データを使用（登録されていない場合は0）
-  const similarData = formData.similarIndustryData || {
-    profit_per_share: 0,
-    net_asset_per_share: 0,
-    average_stock_price: 0,
-  };
 
   const A = similarData.average_stock_price; // 類似業種の平均株価
   // B (配当) is unused/0 for medical corporations
@@ -318,6 +314,7 @@ function calculateFinalValue(
  * 評価額を計算する
  */
 export function calculateEvaluation(formData: FormData): CalculationResult {
+  const benchmark = requireBenchmark(formData);
   // 会社規模の判定
   const companySizeResult = determineCompanySize(
     formData.employees,
@@ -338,7 +335,8 @@ export function calculateEvaluation(formData: FormData): CalculationResult {
   const similarIndustryResult = calculateSimilarIndustryValue(
     formData,
     companySizeResult.sizeMultiplier,
-    totalShares
+    totalShares,
+    benchmark
   );
 
   const S = similarIndustryResult.value;
