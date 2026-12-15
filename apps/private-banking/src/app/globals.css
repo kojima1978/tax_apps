@@ -1261,18 +1261,21 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .secondary-sim-heading svg { width: 22px; height: 22px; flex: 0 0 auto; color: #2f766f; margin-top: 2px; }
 .secondary-sim-heading h2 { margin: 0; font-size: 16px; color: #1f3a37; }
 .secondary-sim-heading p { margin: 2px 0 0; font-size: var(--font-note); color: #606e82; line-height: 1.55; }
-.secondary-sim-form { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
-.secondary-sim-form label { flex: 1 1 240px; min-width: 0; color: var(--slate-700); font-size: var(--font-body); font-weight: 700; }
-.secondary-sim-form input { width: 100%; min-height: 44px; margin-top: 5px; padding: 9px 11px; color: var(--slate-950); background: #fff; border: 1px solid var(--field-border); border-radius: 6px; font-variant-numeric: tabular-nums; }
-.secondary-sim-form label small { display: block; margin-top: 4px; font-size: var(--font-note); font-weight: 500; color: var(--slate-500); line-height: 1.5; }
-.secondary-sim-form .button { flex: 0 0 auto; }
+.secondary-sim-form { display: grid; gap: 5px; justify-items: start; }
+.secondary-sim-form label { color: var(--slate-700); font-size: var(--font-body); font-weight: 700; }
+/* 入力欄とボタンは同じ行・同じ高さ。欄の幅は万円で9,999,999（1千億円未満）が収まる長さ。 */
+.secondary-sim-controls { display: flex; align-items: stretch; gap: 10px; }
+.secondary-sim-form input { width: calc(13ch + 24px); min-width: 0; min-height: 44px; padding: 9px 11px; color: var(--slate-950); background: #fff; border: 1px solid var(--field-border); border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.secondary-sim-form .button { flex: 0 0 auto; min-height: 44px; }
+.secondary-sim-form small { font-size: var(--font-note); font-weight: 500; color: var(--slate-500); line-height: 1.5; }
 .secondary-sim-error { margin: 12px 0 0; padding: 9px 11px; font-size: var(--font-note); font-weight: 700; color: #9b271d; background: #fef2f2; border: 1px solid #e7b7b1; border-radius: 7px; }
 .secondary-sim-result { margin-top: 16px; }
 .secondary-sim-table { width: 100%; border-collapse: collapse; font-size: var(--font-body); }
 .secondary-sim-table th, .secondary-sim-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 .secondary-sim-table thead th { color: #606e82; font-size: var(--font-note); font-weight: 700; background: #f4f6f8; }
 .secondary-sim-table td.number, .secondary-sim-table th.number { text-align: right; font-variant-numeric: tabular-nums; }
-.secondary-sim-table tbody th { font-weight: 800; color: #1f3a37; }
+/* 行見出しだけ地の色が付くと行がずれて見えるので、地は行（最小の行の網掛け）に任せる。 */
+.secondary-sim-table tbody th { font-weight: 800; color: #1f3a37; background: transparent; }
 .secondary-sim-table td.emphasis { font-weight: 800; color: #1f3a37; }
 .secondary-sim-best { background: #f0fdfc; }
 .secondary-sim-best td.emphasis { color: #14534d; }
@@ -1424,7 +1427,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-api-button { flex: 1 1 auto; justify-content: center; }
   .insurance-data-note { margin-inline: 14px; }
   .table-scroll { overflow: visible; }
-  .trend-scroll, .history-list-panel .table-scroll, .properties-panel .table-scroll, .location-adopt-scroll, .position-history-body .table-scroll { overflow-x: auto; }
+  .trend-scroll, .history-list-panel .table-scroll, .properties-panel .table-scroll, .location-adopt-scroll, .position-history-body .table-scroll, .secondary-sim .table-scroll { overflow-x: auto; }
   .position-history-body { padding: 12px; }
   .trend-panel .panel-header, .history-list-panel .panel-header { padding: 16px; }
   .trend-guidance { padding-inline: 16px; }

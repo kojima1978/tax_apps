@@ -3,7 +3,7 @@
 import { LoaderCircle, Repeat2, TrendingDown } from "lucide-react";
 import { useState } from "react";
 import { API_BASE } from "@/lib/api";
-import { compactYen } from "@/lib/format";
+import { compactYen, formatCommaNumberInput } from "@/lib/format";
 import { ScrollRegion } from "@/components/scroll-region";
 
 type Scenario = {
@@ -40,7 +40,7 @@ export function SecondaryInheritanceSimulator({ householdId }: { householdId: nu
     setStatus("loading");
     setError("");
     try {
-      const spouseOwnAssetsJpy = Math.round((Number(spouseOwnAssetsMan.replace(/,/g, "")) || 0) * JPY_PER_MAN_YEN);
+      const spouseOwnAssetsJpy = (Number(spouseOwnAssetsMan.replace(/,/g, "")) || 0) * JPY_PER_MAN_YEN;
       const response = await fetch(`${API_BASE}/inheritance-tax-secondary`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -68,20 +68,27 @@ export function SecondaryInheritanceSimulator({ householdId }: { householdId: nu
       </div>
     </header>
 
-    <div className="secondary-sim-form">
-      <label>配偶者の固有財産（万円）
+    {/* 入力欄と「試算する」は同じ行に高さをそろえて並べ、説明はその下に置く（説明の分だけボタンが下へずれないように）。 */}
+    <form className="secondary-sim-form" onSubmit={(event) => { event.preventDefault(); void simulate(); }}>
+      <label htmlFor="secondary-sim-spouse-assets">配偶者の固有財産（万円）</label>
+      <div className="secondary-sim-controls">
         <input
+          id="secondary-sim-spouse-assets"
+          type="text"
           inputMode="numeric"
+          autoComplete="off"
+          maxLength={11}
           value={spouseOwnAssetsMan}
-          onChange={(event) => setSpouseOwnAssetsMan(event.target.value.replace(/[^0-9,]/g, ""))}
+          onChange={(event) => setSpouseOwnAssetsMan(formatCommaNumberInput(event.target.value, 0))}
           placeholder="例：5,000"
+          aria-describedby="secondary-sim-spouse-assets-hint"
         />
-        <small>配偶者自身がすでに保有する財産（今回のB/Sとは別）。二次相続の遺産にこの額を加えて試算します。</small>
-      </label>
-      <button type="button" className="button primary" onClick={() => void simulate()} disabled={status === "loading"}>
-        {status === "loading" ? <LoaderCircle className="spin" /> : <TrendingDown />}{status === "loading" ? "試算中" : "試算する"}
-      </button>
-    </div>
+        <button type="submit" className="button primary" disabled={status === "loading"}>
+          {status === "loading" ? <LoaderCircle className="spin" /> : <TrendingDown />}{status === "loading" ? "試算中" : "試算する"}
+        </button>
+      </div>
+      <small id="secondary-sim-spouse-assets-hint">配偶者自身がすでに保有する財産（今回のB/Sとは別）。二次相続の遺産にこの額を加えて試算します。</small>
+    </form>
 
     {error ? <p className="secondary-sim-error" role="alert">{error}</p> : null}
 
