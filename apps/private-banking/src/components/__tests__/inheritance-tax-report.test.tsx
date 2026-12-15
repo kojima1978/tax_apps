@@ -58,7 +58,8 @@ describe("概算計算の金額と説明", () => {
     expect(screen.getByText("① 生命保険金の非課税額")).toBeTruthy();
     const explanation = screen.getByText("② 死亡退職金の非課税額（生命保険金とは別枠）").closest("li");
     expect(explanation?.textContent).toContain("法定相続人 3人 ＝ 1,500万円");
-    expect(explanation?.textContent).toContain("実際の非課税額：0万円");
+    expect(screen.queryAllByText(/実際の非課税額/)).toHaveLength(0);
+    expect(screen.queryByText(/申告税額・各人の納付税額/)).toBeNull();
     expect(explanation?.textContent).not.toContain("生命保険金とは別枠で適用します。");
   });
 

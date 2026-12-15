@@ -37,16 +37,21 @@ function PrintCategoryTable({ page, rows, taxBurden }: { page: DetailPage; rows:
   const visible = preferences.order
     .map((key) => columns.find((column) => column.key === key))
     .filter((column): column is typeof columns[number] => column !== undefined && column.key !== "method" && (preferences.visible.includes(column.key) || column.key === "formula"));
+  // 保存した列順でも、計算根拠の直前は評価額と同じ幅にする。
+  const beforeFormula = visible[visible.findIndex((column) => column.key === "formula") - 1];
   const fixedWidths: Record<string, number> = { name: 12, value: 11, formula: 23 };
+  if (beforeFormula) fixedWidths[beforeFormula.key] = fixedWidths.value;
   const numberWidth = 3;
   const fixedTotal = visible.reduce((sum, column) => sum + (fixedWidths[column.key] ?? 0), 0);
   const flexible = visible.filter((column) => fixedWidths[column.key] === undefined);
   const flexibleWidth = flexible.reduce((sum, column) => sum + preferences.widths[column.key], 0);
-  // 印刷では数値入りの計算根拠を標準表示し、名称・評価額とともに全科目で幅をそろえる。
-  // 残りの幅は、入力画面で保存した各列の幅比率を維持して配分する。
-  const printWidth = (key: string) => flexible.length === 0
-    ? (fixedWidths[key] / fixedTotal) * (100 - numberWidth)
-    : fixedWidths[key] ?? (preferences.widths[key] / flexibleWidth) * (100 - fixedTotal - numberWidth);
+  const remaining = 100 - fixedTotal - numberWidth;
+  // 可変列がない場合は名称（名称が使えなければ計算根拠）に余白を回す。
+  if (!flexible.length) {
+    const expandName = beforeFormula?.key !== "name" && visible.some((column) => column.key === "name");
+    fixedWidths[expandName ? "name" : "formula"] += remaining;
+  }
+  const printWidth = (key: string) => fixedWidths[key] ?? (preferences.widths[key] / flexibleWidth) * remaining;
   return <section className="position-detail-print-section">
     <header><h3>{detailPageGroup(page)} ／ {page.label}</h3><span>{rows.length}件</span></header>
     <table className="position-detail-print-table" data-category={page.category} data-property-type={page.propertyType}>
