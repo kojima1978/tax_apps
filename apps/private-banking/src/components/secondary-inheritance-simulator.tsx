@@ -102,7 +102,7 @@ export function SecondaryInheritanceSimulator({ householdId }: { householdId: nu
             <th scope="col" className="number">一次の相続税</th>
             <th scope="col" className="number">二次の遺産額</th>
             <th scope="col" className="number">二次の相続税</th>
-            <th scope="col" className="number">合計（一次＋二次）</th>
+            <th scope="col" className="number">合計<span>（一次＋二次）</span></th>
           </tr></thead>
           <tbody>{result.scenarios.map((scenario) => {
             const recommended = scenario.spouseSharePercent === result.recommendedPercent;

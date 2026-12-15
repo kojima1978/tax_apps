@@ -1270,9 +1270,14 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .secondary-sim-form small { font-size: var(--font-note); font-weight: 500; color: var(--slate-500); line-height: 1.5; }
 .secondary-sim-error { margin: 12px 0 0; padding: 9px 11px; font-size: var(--font-note); font-weight: 700; color: #9b271d; background: #fef2f2; border: 1px solid #e7b7b1; border-radius: 7px; }
 .secondary-sim-result { margin-top: 16px; }
-.secondary-sim-table { width: 100%; border-collapse: collapse; font-size: var(--font-body); }
+/* 列幅: 取得割合（「25% 最小」が収まる幅）だけ固定し、金額の5列は等分。
+   金額は「12億3,456万円」まで1行で入る幅を下限にし、それより狭い画面では枠の中で横スクロールする。
+   見出しは狭いときだけ「合計／（一次＋二次）」と括弧の前で折り返す（keep-all で語の途中では切らず、括弧の中は span で1行に保つ）。 */
+.secondary-sim-table { width: 100%; min-width: 640px; border-collapse: collapse; table-layout: fixed; font-size: var(--font-body); }
+.secondary-sim-table thead th:first-child { width: 128px; }
+.secondary-sim-table thead th span { white-space: nowrap; }
 .secondary-sim-table th, .secondary-sim-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
-.secondary-sim-table thead th { color: #606e82; font-size: var(--font-note); font-weight: 700; background: #f4f6f8; }
+.secondary-sim-table thead th { white-space: normal; word-break: keep-all; vertical-align: bottom; color: #606e82; font-size: var(--font-note); font-weight: 700; background: #f4f6f8; }
 .secondary-sim-table td.number, .secondary-sim-table th.number { text-align: right; font-variant-numeric: tabular-nums; }
 /* 行見出しだけ地の色が付くと行がずれて見えるので、地は行（最小の行の網掛け）に任せる。 */
 .secondary-sim-table tbody th { font-weight: 800; color: #1f3a37; background: transparent; }
