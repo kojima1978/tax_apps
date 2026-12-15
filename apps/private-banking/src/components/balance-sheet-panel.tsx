@@ -99,6 +99,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
       <p className="bs-valuation-note">※ {taxIncluded ? subtitle : "保険は解約返戻金で表示しています。"}</p>
       {taxIncluded ? <p className="bs-financial-tax-formula" role="note" aria-label="金融資産・保険資産と税金の差額"><span>{compactYen(view.displayedAssets.financial)}</span><span>−</span><span>{compactYen(view.displayedTaxes)}</span><span>＝</span><strong>{compactYen(financialRemainder)}</strong></p> : null}
       <p className="guarantee-note" role="note">※ 個人保証残高（B/S外）：<strong>{compactYen(guarantees)}</strong></p>
+      <span className="bs-detail-link-note">内訳は次ページをご覧ください。</span>
     </div>
     <section className="bs-detail-page" aria-label={`${reportTitle}の内訳`}>
         <header className="bs-detail-heading"><h2>{reportTitle}内訳</h2><span>内訳　2 / 2</span></header>

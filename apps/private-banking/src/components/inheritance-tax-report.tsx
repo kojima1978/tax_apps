@@ -110,8 +110,8 @@ export function InheritanceTaxReport({
       <article className="tax-calc-basis">
         <h2><ShieldCheck />計算根拠</h2>
         <ol>
-          <li><strong>① 生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}。<br />実際の非課税額：{compactYen(calculation.insuranceNonTaxableAmountJpy)}（対象となる保険金が上限）。</p></li>
-          <li><strong>② 死亡退職金の非課税額（生命保険金とは別枠）</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(retirementNonTaxableLimit)}。<br />実際の非課税額：{compactYen(calculation.retirementNonTaxableAmountJpy)}（対象となる退職金が上限）。</p></li>
+          <li><strong>① 生命保険金の非課税額</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.insuranceNonTaxableLimitJpy)}。</p></li>
+          <li><strong>② 死亡退職金の非課税額（生命保険金とは別枠）</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(retirementNonTaxableLimit)}。</p></li>
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与の加算</strong><p>登録済みの加算対象額を相続税計算上の遺産額に含めています。</p></li> : null}
           <li><strong>③ 基礎控除額</strong><p>3,000万円 ＋ 600万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
           <li><strong>相続税の総額</strong><p>課税遺産総額を法定相続分で按分し、各法定取得額に速算税率を適用して合計。</p></li>
@@ -120,7 +120,6 @@ export function InheritanceTaxReport({
           <strong>概算の前提</strong>
           <p>B/S登録額に基づく、2割加算・各種税額控除前の総額です。</p>
           <p>小規模宅地等の特例：{smallLotReduction > 0 ? "選択宅地に概算適用" : "未適用"}</p>
-          <p>※ 申告税額・各人の納付税額ではありません。</p>
         </div>
       </article>
     </div>

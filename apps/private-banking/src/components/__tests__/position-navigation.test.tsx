@@ -642,6 +642,21 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect((table.querySelector('col[data-column="number"]') as HTMLElement).style.width).toBe("3%");
   });
 
+  it.each([false, true])("印刷では計算根拠の左隣を全科目でそろえる（列を削減=%s）", (minimal) => {
+    if (minimal) localStorage.setItem("pb.position-columns.v1.insurance", JSON.stringify({
+      version: 5, order: ["name", "value", "死亡保険金", "formula"], visible: ["name", "value", "死亡保険金"],
+    }));
+    const { container } = render(<PositionDetailsPrintView snapshot={snapshot} taxBurden={() => null} />);
+    const tables = container.querySelectorAll("table");
+    expect(tables.length).toBeGreaterThan(1);
+    for (const table of tables) {
+      const cols = [...table.querySelectorAll("col")];
+      const index = cols.findIndex((col) => col.dataset.column === "formula");
+      expect(cols[index - 1].style.width).toBe("11%");
+      expect(cols.reduce((sum, col) => sum + parseFloat(col.style.width), 0)).toBeCloseTo(100);
+    }
+  });
+
   it("印刷詳細に貸付・負債・保証の追加情報と長文を表示する", async () => {
     const rows = [
       position(20, { category: "LOAN_RECEIVABLE", name: "長期貸付金", assetDetails: { repaymentDueDate: "2035-12-31", interestRate: 1.2345, collateral: "東京都千代田区所在の土地建物および附属設備一式（第一順位抵当権設定済み）" } }),
