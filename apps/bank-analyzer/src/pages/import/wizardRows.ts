@@ -44,6 +44,7 @@ export type AccountFields = {
 export const EMPTY_ACCOUNT: AccountFields = { bankName: '', branchName: '', accountType: '', accountNumber: '' };
 
 export type EditRow = {
+  fromFile?: boolean;
   key: number;
   // 確認画面で取込対象から外した行。元データと修正内容は残す
   excluded: boolean;
@@ -82,6 +83,7 @@ export type EditRow = {
 };
 
 export type EditFile = {
+  aiClassified?: boolean;
   key: number;
   filename: string;
   isSplit: boolean;
@@ -176,6 +178,7 @@ export function toEditFiles(previews: ParsedPreviewFile[]): EditFile[] {
       category: r.category ?? '',
       categoryOrigin: r.category ? 'csv' : 'auto',
       sourceCategory: r.category || r.unknownCategory || null,
+      fromFile: true,
       autoCategory: r.autoCategory ?? null,
       unknownCategory: r.unknownCategory ?? null,
       memo: r.memo ?? '',
@@ -238,7 +241,8 @@ export const toCommitFile = (f: EditFile) => ({
   openingBalance: f.openingBalance,
   rows: f.rows
     .filter((r) => !r.excluded && !isBlankRow(r))
-    .map(({ date, description, amountOut, amountIn, balance, category, categoryOrigin, unknownCategory, memo, flagged }) => ({
+    .map(({ date, description, amountOut, amountIn, balance, category, categoryOrigin, unknownCategory, memo, flagged, fromFile, sourceCategory }) => ({
+      ...(f.aiClassified && fromFile ? { aiCategory: sourceCategory || '未分類' } : {}),
       date,
       description,
       amountOut,

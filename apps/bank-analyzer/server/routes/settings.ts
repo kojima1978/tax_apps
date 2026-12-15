@@ -19,10 +19,61 @@ import {
   saveQuestionTemplates,
 } from '../services/settings.js';
 import { fail, ok, readBody } from './common.js';
+import { aiReviewGroups, automaticSources, changeReview, ReviewConflict } from '../services/aiReview.js';
+import { currentOcrPrompt, getAiPromptHistory, saveAiPromptVersion } from '../services/ocrPrompt.js';
+import { STANDARD_CATEGORIES } from '../lib/categories.js';
 
 // /cases の下に置かないのは、案件を探すミドルウェア（'/:caseId/*'）が当たるため（backupImportRouter と同じ）
 export function settingsRouter(db: PrismaClient) {
   const r = new Hono();
+
+  r.get('/ai-review/history', async (c) => {
+    const onlyAi = c.req.query('scope') !== 'unclassified';
+    const changes = await db.classificationChange.findMany({
+      where: {
+        ...(onlyAi ? { transaction: { aiCategory: { not: null } } } : { oldCategory: '未分類' }),
+        source: { notIn: automaticSources },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { transactionIdentifier: true, transactionDescription: true, oldCategory: true, newCategory: true,
+        createdAt: true, revertedAt: true, source: true, transaction: { select: { aiCategory: true } } },
+    });
+    return ok(c, { changes: changes.map(({ transactionIdentifier, transaction, ...change }) =>
+      ({ ...change, id: String(transactionIdentifier), original: transaction?.aiCategory ?? '' })) });
+  });
+
+  r.get('/ai-review', async (c) => {
+    const [{ groups, unresolved }, history, patterns] = await Promise.all([
+      aiReviewGroups(db), getAiPromptHistory(db, 'classification'), getGlobalPatterns(db),
+    ]);
+    return ok(c, {
+      groups: groups.map(({ ids: _ids, fingerprint: _fingerprint, ...group }) => group),
+      unresolved, current: currentOcrPrompt(history),
+      categories: [...new Set([...STANDARD_CATEGORIES, ...patterns.keys()])],
+    });
+  });
+
+  r.post('/ai-review', async (c) => {
+    const { keys, action, rules, version } = await readBody(c);
+    if (!Array.isArray(keys) || !keys.length || !keys.every(k => typeof k === 'string')) return fail(c, '候補を選択してください。');
+    try {
+      if (action === 'save') {
+        if (typeof rules !== 'string' || !rules.trim() || rules.trim().length > 20000) return fail(c, 'ルールは1〜20,000文字で入力してください。');
+        await saveAiPromptVersion(db, 'classification', rules, 'AI分類の改善から保存', async (tx, current) => {
+          if (current !== version) throw new ReviewConflict();
+          await changeReview(tx, keys, 'applied');
+        });
+      } else if (action === 'hold' || action === 'ignored' || action === 'new') {
+        await db.$transaction(tx => changeReview(tx, keys, action), { isolationLevel: 'RepeatableRead' });
+      } else return fail(c, '操作を確認してください。');
+      return ok(c);
+    } catch (err) {
+      if (err instanceof ReviewConflict || (isRecord(err) && err.code === 'P2034')) {
+        return fail(c, '候補またはルールが更新されています。再読み込みして確認してください。', 409);
+      }
+      throw err;
+    }
+  });
 
   r.get('/', async (c) => {
     const [settings, patterns, questionTemplates] = await Promise.all([getAppSettings(db), getGlobalPatterns(db), getQuestionTemplates(db)]);

@@ -225,7 +225,7 @@ export function ImportWizardPage() {
         `/cases/${caseId}/import/parse`,
         form,
       );
-      wizard.setFiles(toEditFiles(res.files));
+      wizard.setFiles(toEditFiles(res.files).map(file => ({ ...file, aiClassified: method === 'ai' })));
       setCategories(res.categories);
       setAccountPeriods(res.accountPeriods);
       setParsedFrom(picked);
@@ -413,6 +413,15 @@ export function ImportWizardPage() {
                   ? <span className="rounded bg-amber-50 px-2 py-1 text-xs text-amber-900">口座番号が未入力</span>
                   : <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-900">{f.detected ? '口座番号を自動検出' : '入力済み'}</span>}
               </div>
+              <label className="mb-3 flex items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                <input type="checkbox" className="mt-1" checked={!!f.aiClassified} onChange={(e) => {
+                  const aiClassified = e.target.checked;
+                  wizard.setFiles(list => list.map(file => file.key === f.key ? { ...file, aiClassified } : file));
+                }} />
+                <span>AIが分類したCSVです
+                  <span className="block text-xs text-slate-600">元の分類を記録し、修正した取引を「設定 → AI分類の改善」に集計します。分類欄が空の場合は未分類として扱います。</span>
+                </span>
+              </label>
               <AccountForm
                 compact
                 idPrefix={`acc-${i}`}

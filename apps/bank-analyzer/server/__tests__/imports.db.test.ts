@@ -35,6 +35,52 @@ const account = (accountNumber: string) => ({ bankName: '架空銀行', branchNa
 const rowsOf = (caseId: bigint) =>
   db().transaction.findMany({ where: { caseId }, orderBy: { id: 'asc' }, include: { account: true } });
 
+it('AIの元分類を取込後も保持し、選んだ修正だけをルールと同時に反映する', async () => {
+  const { caseId } = await seedCase(db());
+  const base = { description: 'シゼイ', amountOut: '1000', aiCategory: '未分類' };
+  const res = await call('POST', `/${caseId}/import/commit`, { files: [{ account: account('1234567'), rows: [
+    { ...base, date: '2025-04-01', category: '税金' },
+    { ...base, date: '2025-04-02' },
+    { ...base, date: '2025-04-03' },
+    { ...base, date: '2025-04-04', aiCategory: 'その他', category: '生活費' },
+    { ...base, date: '2025-04-05', aiCategory: undefined, category: '税金' },
+  ] }] });
+  expect(res.json.imported).toBe(5);
+  const review = async (body?: Json) => {
+    const result = await createApp(db()).request(BASE_PATH + '/api/settings/ai-review', {
+      method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    return { status: result.status, ...await result.json() as Json } as Json;
+  };
+  const before = await review();
+  expect(before.unresolved).toBe(2);
+  const rows = await rowsOf(caseId);
+  const manual = await call('POST', `/${caseId}/categories/update`, { txId: Number(rows[1]!.id), category: '税金' });
+  expect(manual.json.count).toBe(1);
+  const history = async (scope: string) => {
+    const result = await createApp(db()).request(BASE_PATH + '/api/settings/ai-review/history?scope=' + scope);
+    return (await result.json() as Json).changes;
+  };
+  expect(await history('ai')).toHaveLength(3);
+  expect(await history('unclassified')).toHaveLength(2);
+  const data = await review();
+  expect(data.groups).toHaveLength(2);
+  expect(data.groups[0]).toMatchObject({ original: '未分類', category: '税金', count: 2, conflict: true });
+  expect(data.groups[0].ids).toBeUndefined();
+  const save = { action: 'save', version: data.current.version, rules: 'シゼイは税金', keys: [data.groups[0].key] };
+  expect((await review({ ...save, keys: [before.groups[0].key] })).status).toBe(409);
+  expect((await review({ action: 'hold', keys: [data.groups[1].key] })).status).toBe(200);
+  expect((await review(save)).status).toBe(200);
+  expect((await review(save)).status).toBe(409);
+  const after = await review();
+  expect(after.groups.map((g: Json) => g.status)).toEqual(['applied', 'hold']);
+  expect(after.current.rules).toBe(save.rules);
+  expect((await call('GET', `/${caseId}/import/format`)).json.classificationPrompt.currentRules).toBe(save.rules);
+  await call('POST', `/${caseId}/history/undo`, { changeGroup: manual.json.changeGroup });
+  expect((await history('ai'))[0]).toMatchObject({ oldCategory: '未分類', newCategory: '税金', revertedAt: expect.any(String) });
+  expect((await review()).unresolved).toBe(2);
+});
+
 describe('プレビュー', () => {
   it('ファイルを読み、既存の取引との重複に印を付ける（書き込まない）', async () => {
     const { caseId } = await seedCase(db(), '架空 太郎', [

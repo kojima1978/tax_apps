@@ -21,6 +21,8 @@ export type BackupRow = {
   is_transfer: boolean;
   transfer_to: string | null;
   category: string;
+  aiCategory?: string | null;
+  aiReview?: string | null;
   classification_score: number;
   is_flagged: boolean;
   memo: string | null;
@@ -85,6 +87,7 @@ export async function deleteByRange(db: PrismaClient, caseId: bigint, startId: n
       is_transfer: t.isTransfer,
       transfer_to: t.transferTo,
       category: t.category,
+      ...(t.aiCategory ? { aiCategory: t.aiCategory, aiReview: t.aiReview } : {}),
       classification_score: t.classificationScore,
       is_flagged: t.isFlagged,
       memo: t.memo,
@@ -149,6 +152,8 @@ export async function restoreDeletionBackup(
           isTransfer: r.is_transfer,
           transferTo: r.transfer_to,
           category: r.category,
+          aiCategory: r.aiCategory ?? null,
+          aiReview: r.aiReview ?? null,
           classificationScore: r.classification_score,
           isFlagged: r.is_flagged,
           memo: r.memo,

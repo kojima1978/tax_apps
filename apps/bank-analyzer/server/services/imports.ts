@@ -34,6 +34,8 @@ import {
 import { buildDuplicateWarning, buildExistingIndex, markDuplicates, type DedupFields, type DuplicateMark, type DuplicateWarning } from '../lib/dedup.js';
 import { normalizeText } from '../lib/text.js';
 import { selectRowsToCommit, type CommitAccount, type CommitRow } from '../lib/wizard.js';
+import { randomUUID } from 'node:crypto';
+import { currentOperatorName } from '../operator.js';
 import { toDateString, toId } from '../json.js';
 import { lockCase, type Tx } from './classificationHistory.js';
 import { getAppSettings, getClassifierSettings, mergePatterns } from './settings.js';
@@ -137,12 +139,22 @@ async function insertRows(tx: Tx, caseId: bigint, rows: ImportRow[]): Promise<{ 
       isLarge: isLargeAmount(r.amountOut, r.amountIn, settings.largeAmountThreshold),
       // CSV・AIが明示した分類だけを確定する。アプリの判定は取込前の候補表示に留める。
       category: decided[i]!.source === 'csv' ? decided[i]!.category : UNCATEGORIZED,
+      aiCategory: r.aiCategory ?? null,
       memo: r.memo || null,
       isFlagged: r.flagged === true,
     });
   }
   // createManyAndReturn は送った並びで返す（PostgreSQL の INSERT … RETURNING）
   const created = await tx.transaction.createManyAndReturn({ data, select: { id: true } });
+  // 確認画面での修正も履歴に残す。取込自体の取消は範囲削除で行う。
+  const changeGroup = randomUUID();
+  const corrections = data.flatMap((item, i) => {
+    if (!item.aiCategory || item.aiCategory === item.category) return [];
+    const id = created[i]!.id;
+    return [{ caseId, transactionId: id, transactionIdentifier: id, transactionDescription: item.description ?? '',
+      oldCategory: item.aiCategory, newCategory: item.category, source: 'ai_import', changeGroup, operatorName: currentOperatorName() }];
+  });
+  if (corrections.length) await tx.classificationChange.createMany({ data: corrections });
   await markTransfers(tx, caseId, settings);
   const learning = new Map<string, PatternLearningCandidate>();
   for (const [i, r] of rows.entries()) {

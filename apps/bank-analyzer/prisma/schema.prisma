@@ -97,6 +97,8 @@ model Transaction {
   isTransfer          Boolean   @default(false) @map("is_transfer")
   transferTo          String?   @map("transfer_to") @db.VarChar(255)
   category            String    @default("未分類") @db.VarChar(100)
+  aiCategory          String?   @map("ai_category") @db.VarChar(100)
+  aiReview            String?   @map("ai_review")
   classificationScore Int       @default(0) @map("classification_score")
   isFlagged           Boolean   @default(false) @map("is_flagged")
   memo                String?

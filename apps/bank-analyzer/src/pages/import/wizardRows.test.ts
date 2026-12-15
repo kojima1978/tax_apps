@@ -117,6 +117,13 @@ describe('duplicateWarning', () => {
 });
 
 describe('分類・メモ・付箋（依頼24）', () => {
+  it('AI指定のファイルから読んだ行だけ修正前の分類を送る', () => {
+    const source = { ...row(1, null), fromFile: true };
+    const f = file([patchRow(source, { category: '税金' }), { ...source, sourceCategory: '生活費' }, row(2, null)]);
+    expect(toCommitFile(f).rows[0]).not.toHaveProperty('aiCategory');
+    expect(toCommitFile({ ...f, aiClassified: true }).rows.map(r => r.aiCategory)).toEqual(['未分類', '生活費', undefined]);
+  });
+
   const file = (rows: EditRow[]): EditFile => ({
     key: 1,
     filename: '架空.csv',

@@ -17,6 +17,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, Coins, MessageSquareText, Save, Search, Settings as SettingsIcon, Tags } from 'lucide-react';
 import { Breadcrumb } from '../components/Layout';
+import { Sparkles } from 'lucide-react';
+import { AiReview } from './import/AiReview';
 import { useNotice } from '../components/Notice';
 import { useApiData } from '../hooks/useApiData';
 import { ApiError, api, errorMessage } from '../lib/api';
@@ -246,19 +248,21 @@ export function SettingsPage() {
   const [analysisDirty, setAnalysisDirty] = useState(false);
   const [patternsDirty, setPatternsDirty] = useState(false);
   const [questionsDirty, setQuestionsDirty] = useState(false);
+  const [aiDirty, setAiDirty] = useState(false);
   const notice = useNotice();
   const sections = [
     ['analysis', '分析条件', SettingsIcon, analysisDirty],
     ['patterns', '分類パターン', Tags, patternsDirty],
+    ['ai', 'AI分類の改善', Sparkles, aiDirty],
     ['questions', '質問文', MessageSquareText, questionsDirty],
   ] as const;
   const active = sections.find(([key]) => key === params.get('section'))?.[0] ?? 'analysis';
   useEffect(() => {
-    if (!analysisDirty && !questionsDirty) return;
+    if (!analysisDirty && !questionsDirty && !aiDirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [analysisDirty, questionsDirty]);
+  }, [analysisDirty, questionsDirty, aiDirty]);
 
   const savePatterns = async (changes: PatternChange[]) => {
     const res = await api.post<{ savedCount: number }>('/settings/patterns/bulk', { changes });
@@ -286,7 +290,7 @@ export function SettingsPage() {
       {loading && !data && <p className="py-8 text-center text-slate-500">読み込み中…</p>}
       {data && (
         <>
-          <div className="grid grid-cols-[1fr_1.3fr_1fr] gap-1 sm:flex sm:gap-2" role="group" aria-label="設定の種類">
+          <div className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:gap-2" role="group" aria-label="設定の種類">
             {sections.map(([key, label, Icon, dirty]) => (
               <button key={key} type="button" aria-label={label} aria-pressed={key === active} aria-controls={`panel-${key}`}
                 className={`btn max-sm:flex-col max-sm:gap-0.5 max-sm:px-1 max-sm:text-xs ${key === active ? 'btn-primary' : 'btn-secondary'}`}
@@ -306,6 +310,9 @@ export function SettingsPage() {
             <p className="text-sm text-slate-600">特定の案件だけに使うキーワードは、案件の「分類候補」で登録できます。</p>
             <PatternManager globalPatterns={data.patterns} categories={[...STANDARD_CATEGORIES]} save={savePatterns}
               onDirty={setPatternsDirty} onSaved={refreshPatterns} />
+          </div>
+          <div id="panel-ai" hidden={active !== 'ai'}>
+            {(active === 'ai' || aiDirty) && <AiReview onDirty={setAiDirty} />}
           </div>
           <div id="panel-questions" hidden={active !== 'questions'}>
             <QuestionTemplatesForm templates={data.questionTemplates} onDirty={setQuestionsDirty}

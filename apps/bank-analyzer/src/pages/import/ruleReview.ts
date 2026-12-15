@@ -3,7 +3,8 @@ import { extractImprovementResponse } from '../../../server/lib/import/format';
 const lines = (text: string) => new Set(text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
 const containsTable = (text: string) => text.split('\n').some((line) => {
   const columns = line.split(/[,\t|]/).map((value) => value.trim().replace(/^"|"$/g, ''));
-  return columns.includes('日付') && columns.includes('摘要') && columns.length >= 4;
+  return columns.includes('摘要') && columns.length >= 4 &&
+    (columns.includes('日付') || columns.includes('AIの元分類'));
 });
 
 // 見出しなしのルールも受け付けるため、抽出後に取引表が残っていないか確認する。

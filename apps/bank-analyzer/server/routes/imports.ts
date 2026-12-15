@@ -61,11 +61,13 @@ function parseRow(v: Record<string, unknown>): Parsed<CommitRow> {
 
 // 分類・メモ・付箋（依頼24）。どれも任意で、おかしな値は無いものとして扱う（取込を止めない）。
 // 分類名が使えるかは登録のときに設定と照らす（知らない名前は自動分類へ）
-type OptionalFields = Pick<CommitRow, 'category' | 'memo' | 'flagged' | 'categorySource'>;
+type OptionalFields = Pick<CommitRow, 'category' | 'memo' | 'flagged' | 'categorySource' | 'aiCategory'>;
 const CATEGORY_SOURCES: ReadonlySet<unknown> = new Set(['csv', 'manual', 'remap']);
 
 function optionalFields(v: Record<string, unknown>): OptionalFields {
   const out: OptionalFields = {};
+  const original = optionalText(v.aiCategory);
+  if (original && original.length <= MAX_CATEGORY) out.aiCategory = original;
   const category = typeof v.category === 'string' ? v.category.trim() : '';
   if (category && category.length <= MAX_CATEGORY) {
     out.category = category;

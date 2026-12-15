@@ -182,6 +182,7 @@ export type CommitAccount = {
 };
 
 export type CommitRow = {
+  aiCategory?: string;
   date: string;
   description: string | null;
   amountOut: number;

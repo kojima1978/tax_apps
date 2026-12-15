@@ -37,7 +37,8 @@ export async function getAiPromptHistory(db: PrismaClient, kind: AiPromptKind): 
   return parse((await db.appSetting.findUnique({ where: { key: KEYS[kind] }, select: { value: true } }))?.value);
 }
 
-export async function saveAiPromptVersion(db: PrismaClient, kind: AiPromptKind, rules: string, note: string): Promise<OcrPromptHistory> {
+export async function saveAiPromptVersion(db: PrismaClient, kind: AiPromptKind, rules: string, note: string,
+  beforeSave?: (tx: Prisma.TransactionClient, currentVersion: number) => Promise<void>): Promise<OcrPromptHistory> {
   const key = KEYS[kind];
   const clean = rules.trim();
   if (!clean) throw new Error('次回から追加するルールを入力してください。');
@@ -46,6 +47,7 @@ export async function saveAiPromptVersion(db: PrismaClient, kind: AiPromptKind, 
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`analyzer_appsetting:${key}`}))`;
     const history = parse((await tx.appSetting.findUnique({ where: { key }, select: { value: true } }))?.value);
+    await beforeSave?.(tx, history.currentVersion);
     const version = Math.max(...history.versions.map((v) => v.version)) + 1;
     const next: OcrPromptHistory = {
       currentVersion: version,
@@ -53,7 +55,7 @@ export async function saveAiPromptVersion(db: PrismaClient, kind: AiPromptKind, 
     };
     await tx.appSetting.upsert({ where: { key }, create: { key, value: next as unknown as Prisma.InputJsonValue }, update: { value: next as unknown as Prisma.InputJsonValue } });
     return next;
-  });
+  }, beforeSave ? { isolationLevel: 'RepeatableRead' } : undefined);
 }
 
 export const getOcrPromptHistory = (db: PrismaClient) => getAiPromptHistory(db, 'ocr');

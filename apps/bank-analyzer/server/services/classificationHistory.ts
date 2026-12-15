@@ -110,7 +110,7 @@ export async function undoLatest(db: PrismaClient, caseId: bigint, changeGroup: 
     await lockCase(tx, caseId);
     const latest = await tx.$queryRaw<{ change_group: string }[]>`
       SELECT change_group::text FROM analyzer_classificationchange
-      WHERE case_id = ${caseId} AND reverted_at IS NULL
+      WHERE case_id = ${caseId} AND reverted_at IS NULL AND source <> 'ai_import'
       ORDER BY created_at DESC, id DESC LIMIT 1
       FOR UPDATE`;
     if (latest[0]?.change_group !== group) {
@@ -184,7 +184,7 @@ const MULTIPLE = '複数分類';
 
 export async function latestSummary(db: PrismaClient | Tx, caseId: bigint): Promise<LatestSummary | null> {
   const latest = await db.classificationChange.findFirst({
-    where: { caseId, revertedAt: null },
+    where: { caseId, revertedAt: null, source: { not: 'ai_import' } },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { changeGroup: true },
   });

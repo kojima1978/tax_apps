@@ -46,6 +46,17 @@ const groups: { title: string; icon: typeof FileUp; topics: Topic[] }[] = [
         link: { label: 'PDFの処理手順を開く', to: '/import#import-format-guide', inCase: true },
       },
       {
+        id: 'ai-review', title: '分類の変更履歴を出力し、AIの依頼文を改善する',
+        steps: [
+          'PDFをAIで処理した場合は、口座確認で「AIが分類したCSVです」が選択されます。外部で分類したCSVでは手動で選択します。',
+          '通常どおり分類を修正します。「設定 → AI分類の改善 → 変更履歴をCSV出力」で、未分類からの変更やAI取込みの修正履歴を確認できます。',
+          '全案件に使える修正例を選び、出力用の摘要から個人名などを除いて改善用プロンプトをコピーします。',
+          'AIの回答を貼り付け、追加と削除を確認して「次回用に保存」を押します。',
+        ],
+        note: '同じ摘要でも分類が異なる場合は、共通ルールにできるか確認してください。保存したルールは次回の分類依頼から使われます。',
+        link: { label: 'AI分類の改善を開く', to: '/settings?section=ai', inCase: false },
+      },
+      {
         id: 'direct', title: '取引を直接入力する',
         steps: [
           '登録先の口座を選び、日付、摘要、出金または入金を入力します。残高も入力すると計算上の残高と比較できます。',
