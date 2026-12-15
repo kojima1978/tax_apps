@@ -80,14 +80,14 @@ describe("概算計算の金額と説明", () => {
     const table = screen.getByRole("table");
     const rows = within(table).getAllByRole("row").map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent?.replace("　様", "")));
     expect(rows).toEqual([
-      ["相続人", "法定相続分", "法定取得額", "税率", "控除額", "税額"],
+      ["相続人", "法定相続分", "法定相続分に応ずる取得金額", "税率", "控除額", "税額"],
       ["配偶者", "1/2", "2,544", "15%", "50", "331"],
       ["架空 一郎", "1/4", "1,272", "15%", "50", "140"],
       ["架空 次郎", "1/4", "1,272", "15%", "50", "139"],
-      ["合計", "5,088", "", "612"],
+      ["合計", "", "5,088", "", "", "612"],
     ]);
     expect(table.querySelector("caption")?.textContent).toBe("単位：万円");
-    expect(screen.getByText("税額 ＝ 法定取得額 × 税率 − 控除額")).toBeTruthy();
+    expect(screen.queryByText(/税額 ＝/)).toBeNull();
   });
 
   it("課税遺産総額が0円なら表を出さず、相続税がかからないと書く", () => {

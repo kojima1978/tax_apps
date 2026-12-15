@@ -53,10 +53,17 @@ function LegalShareTaxTable({ calculation }: { calculation: InheritanceTaxCalcul
     <p>課税遺産総額を法定相続分で分け、それぞれ速算表で計算して合計します。</p>
     <ScrollRegion label="相続税の総額の計算過程" className="table-scroll tax-calc-share-scroll"><table className="tax-calc-share-table">
       <caption>単位：万円</caption>
-      {/* 列が狭いときだけ「法定／相続分」の切れ目で2行に折る（keep-all なので wbr 以外では折れない） */}
-      <thead><tr><th scope="col">相続人</th><th scope="col">法定<wbr />相続分</th><th scope="col">法定<wbr />取得額</th><th scope="col">税率</th><th scope="col">控除額</th><th scope="col">税額</th></tr></thead>
+      <colgroup>
+        <col className="tax-calc-heir-col" />
+        <col className="tax-calc-share-col" />
+        <col className="tax-calc-acquisition-col" />
+        <col className="tax-calc-rate-col" />
+        <col className="tax-calc-deduction-col" />
+        <col className="tax-calc-amount-col" />
+      </colgroup>
+      <thead><tr><th scope="col">相続人</th><th scope="col">法定<wbr />相続分</th><th scope="col">法定相続分に<wbr />応ずる<wbr />取得金額</th><th scope="col">税率</th><th scope="col">控除額</th><th scope="col">税額</th></tr></thead>
       <tbody>{rows.map((row, index) => <tr key={`${row.label}-${index}`}>
-        <th scope="row">{row.named ? <PersonName name={row.label} /> : row.label}</th>
+        <th scope="row">{row.named ? <span className="tax-calc-heir-name"><PersonName name={row.label} /></span> : row.label}</th>
         <td>{row.share}</td>
         <td>{displayManYen(row.legalShareAmountJpy)}</td>
         <td>{row.ratePercent}%</td>
@@ -64,13 +71,14 @@ function LegalShareTaxTable({ calculation }: { calculation: InheritanceTaxCalcul
         <td>{displayManYen(row.taxJpy)}</td>
       </tr>)}</tbody>
       <tfoot><tr>
-        <th scope="row" colSpan={2}>合計</th>
+        <th scope="row">合計</th>
+        <td />
         <td>{displayManYen(rows.reduce((sum, row) => sum + row.legalShareAmountJpy, 0))}</td>
-        <td colSpan={2} />
+        <td />
+        <td />
         <td>{displayManYen(calculation.totalTaxBeforeDeductionsJpy)}</td>
       </tr></tfoot>
     </table></ScrollRegion>
-    <p className="tax-calc-share-formula">税額 ＝ 法定取得額 × 税率 − 控除額</p>
   </>;
 }
 

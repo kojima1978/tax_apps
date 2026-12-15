@@ -12,7 +12,7 @@ import type { Portfolio, Snapshot } from "@/lib/portfolio-view";
 
 const JPY_PER_MAN_YEN = 10_000;
 /** 一次相続で配偶者が取得する割合の試算パターン。 */
-export const SPOUSE_SHARE_PERCENTS = [0, 25, 50, 75, 100] as const;
+export const SPOUSE_SHARE_PERCENTS = [0, 10, 20, 30, 40, 50, 75, 100] as const;
 /** 配偶者の固有財産の上限（1千億円）。入力欄は万円で7桁まで。 */
 export const MAX_SPOUSE_OWN_ASSETS_JPY = 100_000_000_000;
 

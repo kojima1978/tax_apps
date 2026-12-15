@@ -43,14 +43,14 @@ beforeEach(() => {
   vi.stubGlobal("fetch", taxApi);
 });
 
-it("表示中の年度の B/S で5パターン試算し、固有財産と結果をその年度へ保存する", async () => {
+it("表示中の年度の B/S で8パターン試算し、固有財産と結果をその年度へ保存する", async () => {
   const response = await POST(request({}));
   expect(response.status).toBe(200);
   const { simulation } = await response.json();
   expect(simulation.spouseOwnAssetsJpy).toBe(50_000_000);
   expect(simulation.result.primaryEstateValueJpy).toBe(200_000_000);
-  expect(simulation.result.scenarios.map((row: { spouseSharePercent: number }) => row.spouseSharePercent)).toEqual([0, 25, 50, 75, 100]);
-  expect(simulation.result.scenarios[2]).toMatchObject({ spouseAcquiredJpy: 100_000_000, secondaryEstateJpy: 150_000_000, primaryTaxJpy: 10_000_000, secondaryTaxJpy: 15_000_000, combinedTaxJpy: 25_000_000 });
+  expect(simulation.result.scenarios.map((row: { spouseSharePercent: number }) => row.spouseSharePercent)).toEqual([0, 10, 20, 30, 40, 50, 75, 100]);
+  expect(simulation.result.scenarios).toContainEqual(expect.objectContaining({ spouseSharePercent: 50, spouseAcquiredJpy: 100_000_000, secondaryEstateJpy: 150_000_000, primaryTaxJpy: 10_000_000, secondaryTaxJpy: 15_000_000, combinedTaxJpy: 25_000_000 }));
   const past = { ...portfolio, snapshots: portfolio.snapshots.map((row) => ({ ...row, isCurrent: row.id === 2 })) };
   expect(simulation.result.requestSignature).toBe(createInheritanceTaxRequest(past as unknown as Portfolio).source.requestSignature);
   expect(db.snapshot.updateMany).toHaveBeenCalledWith({ where: { id: 2, updatedAt: new Date("2026-12-01T00:00:00.000Z") }, data: { secondaryInheritanceSimulation: simulation } });

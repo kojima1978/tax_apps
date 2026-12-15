@@ -5,17 +5,17 @@ import { useState } from "react";
 import { API_BASE } from "@/lib/api";
 import { compactYen, formatCommaNumberInput } from "@/lib/format";
 import type { Portfolio, Snapshot } from "@/lib/portfolio-view";
-import { combinedTaxSpread, secondaryInheritanceState, type SecondaryInheritanceResult } from "@/lib/secondary-inheritance";
+import { combinedTaxSpread, secondaryInheritanceState, SPOUSE_SHARE_PERCENTS, type SecondaryInheritanceResult } from "@/lib/secondary-inheritance";
 import { ScrollRegion } from "@/components/scroll-region";
 
 const JPY_PER_MAN_YEN = 10_000;
 const calculatedAtFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" });
 
-/** 試算した日時（画面・印刷で同じ書き方）。 */
-export const secondaryCalculatedAtLabel = (result: SecondaryInheritanceResult) => calculatedAtFormat.format(new Date(result.calculatedAt));
+const secondaryCalculatedAtLabel = (result: SecondaryInheritanceResult) => calculatedAtFormat.format(new Date(result.calculatedAt));
 
 /** 配偶者の取得割合ごとの一次・二次の相続税。画面と印刷で同じ表を使う。 */
 export function SecondaryScenarioTable({ result }: { result: SecondaryInheritanceResult }) {
+  const scenarios = [...result.scenarios].sort((a, b) => b.spouseSharePercent - a.spouseSharePercent);
   return <table className="secondary-sim-table">
     <caption className="sr-only">配偶者取得割合ごとの一次・二次相続税の概算</caption>
     <thead><tr>
@@ -26,7 +26,7 @@ export function SecondaryScenarioTable({ result }: { result: SecondaryInheritanc
       <th scope="col" className="number">二次の相続税</th>
       <th scope="col" className="number">合計<span>（一次＋二次）</span></th>
     </tr></thead>
-    <tbody>{result.scenarios.map((scenario) => {
+    <tbody>{scenarios.map((scenario) => {
       const recommended = scenario.spouseSharePercent === result.recommendedPercent;
       return <tr key={scenario.spouseSharePercent} className={recommended ? "secondary-sim-best" : undefined}>
         <th scope="row">{scenario.spouseSharePercent}%{recommended ? <span className="secondary-sim-badge">最小</span> : null}</th>
@@ -71,6 +71,9 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
   const spouseOwnAssetsJpy = (Number(spouseOwnAssetsMan.replace(/,/g, "")) || 0) * JPY_PER_MAN_YEN;
   // 入力欄を書き換えたが、まだ試算していない（表は前回の固有財産で計算したもの）。
   const inputChanged = Boolean(result) && saved?.spouseOwnAssetsJpy !== spouseOwnAssetsJpy;
+  const sharePatternsChanged = result !== null && SPOUSE_SHARE_PERCENTS.some(
+    (percent) => !result.scenarios.some((scenario) => scenario.spouseSharePercent === percent),
+  );
 
   async function simulate() {
     if (status === "loading") return;
@@ -133,6 +136,10 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
         <span>{state === "changed"
           ? "試算後にB/S・家族情報・贈与記録が変更されています。「試算し直す」で最新の内容に更新してください。"
           : "入力した固有財産はまだ試算に反映されていません。「試算し直す」を押すと保存されます。"}</span>
+      </p> : null}
+      {sharePatternsChanged ? <p className="secondary-sim-stale" role="note">
+        <AlertTriangle />
+        <span>「試算し直す」を押すと、0％から50％までを10％刻みで試算できます。</span>
       </p> : null}
       <ScrollRegion className="table-scroll" label="配偶者の取得割合ごとの相続税の概算">
         <SecondaryScenarioTable result={result} />

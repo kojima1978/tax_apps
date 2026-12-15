@@ -1292,7 +1292,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .secondary-sim-note { margin: 12px 0 0; padding: 10px 12px; font-size: var(--font-note); color: #606e82; background: #f7f8fa; border: 1px solid #e2e6ec; border-radius: 8px; line-height: 1.65; }
 /* 印刷の「二次相続の試算」（A4 横1ページ）。表と読み方は画面と同じ部品。 */
 @media print {
-  .secondary-inheritance-print-assumptions { margin: 5mm 0 4mm; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--rpt-rule); }
+  .secondary-inheritance-print-assumptions { margin: 5mm 0 4mm; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--rpt-rule); }
   .secondary-inheritance-print-assumptions > div { padding: 2.5mm 3mm; border-left: 1px solid var(--rpt-rule); }
   .secondary-inheritance-print-assumptions > div:first-child { border-left: 0; }
   .secondary-inheritance-print-assumptions dt { color: var(--rpt-ink-sub); font-size: 9.5px; font-weight: 700; }
@@ -1306,18 +1306,23 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-basis ol { margin: 0; padding: 8px 14px 5px; list-style: none; }
 .tax-calc-basis li { padding: 5px 2px; color: #7c2d2d; font-size: var(--font-note); font-weight: 800; }
 .tax-calc-basis li p { margin: 2px 0 0; color: var(--slate-700); font-size: var(--font-note); font-weight: 500; line-height: 1.55; }
-/* 相続税の総額の計算過程（相続人ごとの法定取得額 → 速算表 → 税額）。数字は1行に収め、氏名と2語の見出しだけ折り返す。
-   計算根拠の列は 1024px 幅の画面で 280px ほどしかないので、列幅は固定せず中身に合わせる。 */
+/* 氏名と取得金額に幅を配分し、狭い表示では数値の桁数に合わせて列幅を調整する。 */
 .tax-calc-share-scroll { margin-top: 6px; }
 .tax-calc-share-table { width: 100%; border-collapse: collapse; color: var(--slate-700); font-size: var(--font-note); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tax-calc-heir-col { width: 21%; }
+.tax-calc-share-col { width: 17%; }
+.tax-calc-acquisition-col { width: 23%; }
+.tax-calc-rate-col { width: 11%; }
+.tax-calc-deduction-col { width: 13%; }
+.tax-calc-amount-col { width: 15%; }
 .tax-calc-share-table caption { padding-bottom: 2px; color: var(--rpt-ink-sub); text-align: right; }
-.tax-calc-share-table th, .tax-calc-share-table td { padding: 4px 5px; border-bottom: 1px solid var(--rpt-rule); text-align: right; white-space: nowrap; letter-spacing: 0; }
-.tax-calc-share-table thead th { color: var(--rpt-ink-sub); background: var(--rpt-fill); border-bottom-color: var(--line); font-weight: 700; white-space: normal; word-break: keep-all; vertical-align: bottom; }
+.tax-calc-share-table th, .tax-calc-share-table td { padding: 4px 3px; border-bottom: 1px solid var(--rpt-rule); text-align: right; white-space: nowrap; letter-spacing: 0; }
+.tax-calc-share-table thead th { color: var(--rpt-ink-sub); background: var(--rpt-fill); border-bottom-color: var(--line); font-weight: 700; white-space: normal; word-break: keep-all; vertical-align: middle; }
 .tax-calc-share-table thead th:first-child { text-align: left; }
 .tax-calc-share-table thead th:nth-child(2), .tax-calc-share-table tbody td:nth-child(2) { text-align: center; }
-.tax-calc-share-table th[scope="row"] { min-width: 4em; color: var(--rpt-ink); text-align: left; white-space: normal; overflow-wrap: anywhere; font-weight: 700; }
-.tax-calc-share-table tfoot th, .tax-calc-share-table tfoot td { color: var(--rpt-ink); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
-.tax-calc-basis li p.tax-calc-share-formula { margin-top: 4px; color: var(--rpt-ink-sub); }
+.tax-calc-share-table th[scope="row"] { min-width: 4em; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.tax-calc-share-table tbody th { color: inherit; background: transparent; font-weight: inherit; }
+.tax-calc-share-table tfoot th, .tax-calc-share-table tfoot td { color: var(--rpt-ink); background: var(--rpt-fill); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
 .tax-calc-assumptions { margin: 5px 12px 12px; padding: 9px 10px; color: #1e3a8a; background: #eff6ff; border-left: 3px solid #2563eb; }
 .tax-calc-assumptions strong { font-size: var(--font-note); }
 .tax-calc-assumptions p { margin: 3px 0 0; font-size: var(--font-note); line-height: 1.55; }
@@ -2429,10 +2434,13 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .tax-calc-share-table caption { padding-bottom: .3mm; font-size: 8px; }
   /* th は全体共通の th { font-size } を持つので、表の 9px を th にも当て直す */
   .tax-calc-share-table th, .tax-calc-share-table td { padding: .6mm 1mm; font-size: 9px; }
-  /* 紙では .report-document table td { text-align: left } が詳細度で勝つので、数字の右寄せを戻す（列見出しは紙の決まりどおり中央） */
-  .report-document .tax-calc-share-table td { text-align: right; }
+  /* 見出しと数字は画面と同じ位置に揃える。 */
+  .report-document .tax-calc-share-table thead th, .report-document .tax-calc-share-table td { text-align: right; }
+  .report-document .tax-calc-share-table thead th:first-child { text-align: left; }
+  .report-document .tax-calc-share-table thead th:nth-child(2),
   .report-document .tax-calc-share-table tbody td:nth-child(2) { text-align: center; }
-  .tax-calc-basis li p.tax-calc-share-formula { margin-top: .8mm; font-size: 9px; }
+  .tax-calc-heir-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  .tax-calc-heir-name .print-honorific { white-space: nowrap; }
   .tax-calc-assumptions { margin: 1mm 2.5mm 2mm; padding: 1.5mm 2mm; }
   .tax-calc-assumptions strong { font-size: 10px; }
   .tax-calc-assumptions p { margin-top: .7mm; font-size: 10px; line-height: 1.6; }
@@ -2829,7 +2837,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 
 /* 紙のテーブルの列見出しだけ中央に揃える。タイトル・本文・金額の配置は各帳票のまま。 */
 @media print {
-  .report-document thead th { text-align: center !important; }
+  .report-document :where(table:not(.tax-calc-share-table)) thead th { text-align: center !important; }
 }
 
 .gift-record-table .gift-actions-column { width: 100px; min-width: 100px; text-align: center; }

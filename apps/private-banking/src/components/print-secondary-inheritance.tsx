@@ -1,5 +1,5 @@
 import { PersonName } from "@/components/person-name";
-import { SecondaryScenarioNote, SecondaryScenarioTable, secondaryCalculatedAtLabel } from "@/components/secondary-inheritance-simulator";
+import { SecondaryScenarioNote, SecondaryScenarioTable } from "@/components/secondary-inheritance-simulator";
 import { compactYen } from "@/lib/format";
 import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 import type { SecondaryInheritanceSimulation } from "@/lib/secondary-inheritance";
@@ -26,7 +26,6 @@ export function SecondaryInheritancePrintView({ household, snapshot, simulation 
       <div><dt>一次の遺産額（課税価格の基礎）</dt><dd>{compactYen(result.primaryEstateValueJpy)}</dd></div>
       <div><dt>配偶者の固有財産</dt><dd>{compactYen(simulation.spouseOwnAssetsJpy)}</dd></div>
       <div><dt>二次相続の相続人</dt><dd>子 {result.heirCount}人</dd></div>
-      <div><dt>試算日</dt><dd>{secondaryCalculatedAtLabel(result)}</dd></div>
     </dl>
     <SecondaryScenarioTable result={result} />
     <SecondaryScenarioNote result={result} />
