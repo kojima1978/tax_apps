@@ -35,6 +35,8 @@ import { ActivityView } from "@/components/activity-view";
 import { PRINT_SECTION_META, PrintFrontMatter } from "@/components/print-front-matter";
 import { PersonFamilyPrintView } from "@/components/print-person-family";
 import { SecondaryInheritanceSimulator } from "@/components/secondary-inheritance-simulator";
+import { TaxQuickTablePrintView } from "@/components/print-tax-quick-table";
+import { useTaxQuickTable } from "@/components/use-tax-quick-table";
 import { SecondaryInheritancePrintView } from "@/components/print-secondary-inheritance";
 import { NotFoundNotice } from "@/components/not-found-notice";
 import { usePortfolio } from "@/components/use-portfolio";
@@ -124,6 +126,13 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
       : selectedSnapshot,
     [selectedSnapshot, pendingDeleteId],
   );
+  const quickTable = useTaxQuickTable({
+    householdId,
+    snapshotId: workingSnapshot?.id,
+    calculatedAt: workingSnapshot?.inheritanceTaxCalculation?.calculatedAt,
+    // 印刷ダイアログを開いている間と、選んで印刷している間だけ要る。
+    enabled: printGuideOpen || Boolean(printSections?.has("tax-quick-table")),
+  });
   const summary = useMemo(() => totals(workingSnapshot?.positions ?? []), [workingSnapshot]);
   const successionAssets = useMemo(() => successionAssetTotals(workingSnapshot?.positions ?? []), [workingSnapshot]);
   // 非課税枠の判定に使う法定相続人の氏名。受取人を選ぶだけで判定できるよう、入力欄では持たせない。
@@ -420,7 +429,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   const reportSnapshot = workingSnapshot ?? current;
   // 中身が無い様式は印刷の対象から外す（いまは相続税が未計算のときだけ）。
   const secondaryState = secondaryInheritanceState(portfolio, reportSnapshot);
-  const printUnavailable = unprintableSections(reportSnapshot, secondaryState);
+  const printUnavailable = unprintableSections(reportSnapshot, secondaryState, quickTable.state);
   // ブラウザの印刷（Ctrl+P）はダイアログを通らないので、表示中の画面に対応する様式だけが対象になる。
   const naturalPrintSection = printSectionForSection(section);
   const currentPrintSection: PrintSection | null = naturalPrintSection && !printUnavailable[naturalPrintSection] ? naturalPrintSection : null;
@@ -488,6 +497,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
               : null}
           </div> : null}
           {printIncludes("secondary-inheritance") && reportSnapshot.secondaryInheritanceSimulation?.result ? <div id="print-section-secondary-inheritance" className="report-document print-only-document"><SecondaryInheritancePrintView household={portfolio.household} snapshot={reportSnapshot} simulation={{ ...reportSnapshot.secondaryInheritanceSimulation, result: reportSnapshot.secondaryInheritanceSimulation.result }} /></div> : null}
+          {printIncludes("tax-quick-table") && quickTable.table ? <div id="print-section-tax-quick-table" className="report-document print-only-document"><TaxQuickTablePrintView household={portfolio.household} snapshot={reportSnapshot} table={quickTable.table} /></div> : null}
           {(section === "balance" || printIncludes("balance")) ? (
             <div id="print-section-balance" className={`report-document ${section !== "balance" ? "print-only-document" : ""} ${printIncludes("balance") ? "" : "print-excluded-document"}`}>
               <section className="page-heading detail-page-heading">

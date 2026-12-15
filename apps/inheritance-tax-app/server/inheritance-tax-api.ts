@@ -38,20 +38,23 @@ const deemedAssetSchema = z.object({
   })).max(100),
 });
 
+/** 相続人の構成。相続税の計算と早見表の API で共用する。 */
+export const familyCompositionSchema = z.object({
+  hasSpouse: z.boolean(),
+  selectedRank: rankSchema,
+  heirCount: z.number().int().min(0).max(20),
+}).superRefine((value, context) => {
+  if (value.selectedRank === 'none' && value.heirCount !== 0) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['heirCount'], message: 'selectedRankがnoneの場合、heirCountは0にしてください。' });
+  }
+  if (value.selectedRank !== 'none' && value.heirCount < 1) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['heirCount'], message: '相続順位を指定する場合、heirCountは1以上にしてください。' });
+  }
+});
+
 const requestSchema = z.object({
   estateValueJpy: jpySchema,
-  familyComposition: z.object({
-    hasSpouse: z.boolean(),
-    selectedRank: rankSchema,
-    heirCount: z.number().int().min(0).max(20),
-  }).superRefine((value, context) => {
-    if (value.selectedRank === 'none' && value.heirCount !== 0) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ['heirCount'], message: 'selectedRankがnoneの場合、heirCountは0にしてください。' });
-    }
-    if (value.selectedRank !== 'none' && value.heirCount < 1) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ['heirCount'], message: '相続順位を指定する場合、heirCountは1以上にしてください。' });
-    }
-  }),
+  familyComposition: familyCompositionSchema,
   spouseAcquisition: z.union([
     z.object({ mode: z.literal('legal') }),
     z.object({ mode: z.literal('limit160m') }),
@@ -133,7 +136,7 @@ const requestSchema = z.object({
 });
 
 export type InheritanceTaxApiRequest = z.infer<typeof requestSchema>;
-type FamilyCompositionInput = InheritanceTaxApiRequest['familyComposition'];
+export type FamilyCompositionInput = z.infer<typeof familyCompositionSchema>;
 type DeemedAssetInput = z.infer<typeof deemedAssetSchema>;
 type RecipientInput = z.infer<typeof recipientSchema>;
 
@@ -152,7 +155,7 @@ function createHeirs(type: HeirType, count: number): Heir[] {
   }));
 }
 
-function createComposition(input: FamilyCompositionInput): HeirComposition {
+export function createComposition(input: FamilyCompositionInput): HeirComposition {
   const heirs = input.selectedRank === 'none' ? [] : createHeirs(heirTypeByRank[input.selectedRank], input.heirCount);
   return {
     hasSpouse: input.hasSpouse,

@@ -175,6 +175,7 @@ docker compose exec inheritance-tax-app npm run lint
 | --- | --- | --- |
 | `GET` | `/inheritance-tax-app/api/health` | ヘルスチェック（healthcheck が使う） |
 | `POST` | `/inheritance-tax-app/api/calculate` | 相続税の計算 |
+| `POST` | `/inheritance-tax-app/api/tax-table` | 早見表（`/table`）の一部 |
 
 ```http
 POST /inheritance-tax-app/api/calculate
@@ -250,6 +251,22 @@ Content-Type: application/json
 - `retirementNonTaxableAmountJpy` / `retirementTaxableDeathBenefitJpy`: 死亡退職金の同項目
 - `divisibleEstateJpy`: 課税価格の合計額のうち、按分する部分（受取人へ帰属させた分を除いた額）
 - `heirs`: 相続人ごとの取得額、控除額、最終税額（`deemedBenefitJpy` / `deemedNonTaxableJpy` / `deemedTaxableJpy` に、その人へ帰属させた死亡保険金・死亡退職金の内訳が入ります）
+
+### 早見表の一部
+
+`POST /inheritance-tax-app/api/tax-table` は、画面の早見表（`/table`）と同じ行を指定した範囲だけ返します（private-banking の印刷「相続税の早見表」が使う）。行は画面と共通の `src/utils/taxTableRows.ts` で作るので、同じ相続人の構成なら画面の表と数字が一致します。
+
+```json
+{
+  "familyComposition": { "hasSpouse": true, "selectedRank": "rank1", "heirCount": 2 },
+  "fromEstateValueJpy": 150000000,
+  "toEstateValueJpy": 250000000
+}
+```
+
+- 金額は円で、500万円刻み（`stepJpy`）。1回に返すのは61行まで
+- `rows[]` は `estateValueJpy`（相続財産）・`totalTaxJpy`（相続税の総額）・`effectiveTaxRate`（負担率%）・`taxAfterSpouseDeductionJpy`（配偶者が法定相続分を取得したときの配偶者の税額軽減後）・`secondary`（配偶者がいるときだけ。同じ遺産額で配偶者を除いた構成の `totalTaxJpy` / `effectiveTaxRate`。それ以外は `null`）
+- 認証・エラーの形・`no-store` は相続税計算 API と同じ
 
 エラーは `{ "error": "..." }` の形で返します。
 

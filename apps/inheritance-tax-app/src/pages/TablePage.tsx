@@ -13,7 +13,8 @@ import type { HeirComposition, TaxCalculationResult } from '../types';
 import type { BracketAnalysisRow } from '../utils';
 import { TABLE_CONFIG, createDefaultComposition, RANK_LABELS } from '../constants';
 import { TABLE_CAUTIONS } from '../constants/cautionMessages';
-import { calculateInheritanceTax, calculateBracketAnalysis, getHeirInfo } from '../utils';
+import { calculateBracketAnalysis, getHeirInfo } from '../utils';
+import { buildTaxTableRows, taxTableValues } from '../utils/taxTableRows';
 import { buildTableConditionLabel } from '../utils/tableConditionLabel';
 import {
   ALL_TABLE_PRINT_SECTION_IDS,
@@ -50,17 +51,11 @@ export const TablePage: React.FC = () => {
   }, []);
 
   const handleCalculate = useCallback(() => {
-    const tableData: TaxCalculationResult[] = [];
-    const bracketData: BracketAnalysisRow[] = [];
-    const secondaryTableData: TaxCalculationResult[] = [];
-    const noSpouseComposition: HeirComposition = { ...composition, hasSpouse: false };
-    for (let value = TABLE_CONFIG.MIN_VALUE; value <= maxValue; value += TABLE_CONFIG.STEP) {
-      tableData.push(calculateInheritanceTax(value, composition));
-      bracketData.push(calculateBracketAnalysis(value, composition));
-      if (composition.hasSpouse) {
-        secondaryTableData.push(calculateInheritanceTax(value, noSpouseComposition));
-      }
-    }
+    const values = taxTableValues(TABLE_CONFIG.MIN_VALUE, maxValue);
+    const rows = buildTaxTableRows(composition, values);
+    const tableData = rows.map((row) => row.primary);
+    const secondaryTableData = rows.flatMap((row) => (row.secondary ? [row.secondary] : []));
+    const bracketData: BracketAnalysisRow[] = values.map((value) => calculateBracketAnalysis(value, composition));
     setResults({ tableData, bracketData, secondaryTableData, composition });
   }, [maxValue, composition]);
 

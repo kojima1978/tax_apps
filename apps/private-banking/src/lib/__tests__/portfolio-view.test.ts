@@ -140,11 +140,14 @@ describe("印刷の対象", () => {
     }
   });
 
-  it("選べないのは相続税が未計算・二次相続が未試算のときだけ（年度比較は年度が1つでも選べる）", () => {
+  it("選べないのは相続税が未計算・二次相続が未試算・早見表が未読込のときだけ（年度比較は年度が1つでも選べる）", () => {
     const calculated = { inheritanceTaxCalculation: {} } as unknown as Snapshot;
     const notCalculated = { inheritanceTaxCalculation: null } as unknown as Snapshot;
-    expect(unprintableSections(calculated, "fresh")).toEqual({});
-    expect(Object.keys(unprintableSections(notCalculated, "fresh"))).toEqual(["tax-calculation"]);
+    expect(unprintableSections(calculated, "fresh", "ready")).toEqual({});
+    expect(Object.keys(unprintableSections(notCalculated, "fresh", "ready"))).toEqual(["tax-calculation", "tax-quick-table"]);
+    // 早見表は概算がある年度だけ。行を読み込み中・読めなかったときは理由を添えて選べない。
+    expect(unprintableSections(calculated, "fresh", "loading")).toEqual({ "tax-quick-table": "読み込み中" });
+    expect(unprintableSections(calculated, "fresh", "error")).toEqual({ "tax-quick-table": "計算サービスに接続できません" });
   });
 });
 

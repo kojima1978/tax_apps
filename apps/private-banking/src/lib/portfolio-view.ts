@@ -90,7 +90,7 @@ export type BulkPositionRowOrder = {
   rows: Array<{ id: number } | { newIndex: number }>;
 };
 export type BalanceScenario = "without-tax" | "with-tax";
-export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "secondary-inheritance" | "position-list" | "details" | "property-plan" | "history";
+export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "secondary-inheritance" | "tax-quick-table" | "position-list" | "details" | "property-plan" | "history";
 
 /** 画面に対応する印刷の様式。対応する様式が無い画面（バックアップ）は null。 */
 export const printSectionForSection = (section: Section): PrintSection | null =>
@@ -112,11 +112,19 @@ export const printSectionForSection = (section: Section): PrintSection | null =>
  * 比べる相手が無いことも報告の中身なので、推移表は常に3期ぶんの列で刷り、登録の無い期は
  * 全行に「データなし」と出す。表の下の注記（history-view.tsx の `trend-print-note`）は紙だけ。
  */
-export const unprintableSections = (snapshot: Snapshot, secondaryState: SecondaryInheritanceState): Partial<Record<PrintSection, string>> => ({
+export const unprintableSections = (snapshot: Snapshot, secondaryState: SecondaryInheritanceState, quickTableState: TaxQuickTableState): Partial<Record<PrintSection, string>> => ({
   ...(snapshot.inheritanceTaxCalculation ? {} : { "tax-calculation": "計算後に選択可" }),
   // 二次相続は前提が変わった試算を刷らない（数字が今の B/S と合わない）。判定は secondaryInheritanceState 1本。
   ...(secondaryState === "fresh" ? {} : { "secondary-inheritance": SECONDARY_UNPRINTABLE_REASON[secondaryState] }),
+  // 早見表は相続税の概算の条件で作るので、概算が無ければ選べない。行は印刷ダイアログを開いたときに取りに行く。
+  ...(!snapshot.inheritanceTaxCalculation ? { "tax-quick-table": "計算後に選択可" } : quickTableState === "ready" ? {} : { "tax-quick-table": QUICK_TABLE_UNPRINTABLE_REASON[quickTableState] }),
 });
+/** 印刷の「相続税の早見表」の行の読み込み状況。 */
+export type TaxQuickTableState = "ready" | "loading" | "error";
+const QUICK_TABLE_UNPRINTABLE_REASON = {
+  loading: "読み込み中",
+  error: "計算サービスに接続できません",
+} as const satisfies Record<Exclude<TaxQuickTableState, "ready">, string>;
 const SECONDARY_UNPRINTABLE_REASON = {
   unavailable: "配偶者と子がいる場合に選択可",
   none: "試算後に選択可",

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
 import { calculateInheritanceTaxApi } from './inheritance-tax-api';
+import { calculateTaxTableApi } from './tax-table-api';
 
 const app = express();
 const port = Number(process.env.APP_PORT ?? 3004);
@@ -32,6 +33,16 @@ app.post(`${basePath}/api/calculate`, authorize, (request, response, next) => {
   try {
     response.setHeader('Cache-Control', 'no-store');
     response.json(calculateInheritanceTaxApi(request.body));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// 早見表の一部（private-banking の印刷「相続税の早見表」が使う）。
+app.post(`${basePath}/api/tax-table`, authorize, (request, response, next) => {
+  try {
+    response.setHeader('Cache-Control', 'no-store');
+    response.json(calculateTaxTableApi(request.body));
   } catch (error) {
     next(error);
   }

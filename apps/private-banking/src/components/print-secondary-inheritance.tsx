@@ -22,14 +22,14 @@ export function SecondaryInheritancePrintView({ household, snapshot, simulation 
         <div><dt>年度</dt><dd>{fiscalYearLabel(snapshot)}</dd></div>
       </dl>
     </header>
-    <dl className="secondary-inheritance-print-assumptions">
+    <dl className="report-print-assumptions">
       <div><dt>一次の遺産額（課税価格の基礎）</dt><dd>{compactYen(result.primaryEstateValueJpy)}</dd></div>
       <div><dt>配偶者の固有財産</dt><dd>{compactYen(simulation.spouseOwnAssetsJpy)}</dd></div>
       <div><dt>二次相続の相続人</dt><dd>子 {result.heirCount}人</dd></div>
     </dl>
     <SecondaryScenarioTable result={result} />
     <SecondaryScenarioNote result={result} />
-    <ul className="secondary-inheritance-print-premises">
+    <ul className="report-print-premises">
       <li>一次相続は表示年度のB/S・親族関係・贈与記録による相続税の概算と同じ条件で、配偶者の取得割合だけを変えて計算しています。</li>
       <li>二次相続の遺産額は「配偶者の固有財産＋一次で配偶者が取得した財産」（1万円単位）とし、子だけが法定相続分で相続するものとしています。</li>
       <li>二次相続までの財産の増減、相次相続控除、配偶者居住権、二次相続時の生命保険などは考慮していません。</li>

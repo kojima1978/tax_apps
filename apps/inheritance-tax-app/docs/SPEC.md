@@ -11,7 +11,7 @@
 ### 動作環境
 
 - モダンブラウザ（Chrome, Edge, Firefox, Safari）
-- Docker コンテナ上で動作（ポート: 3004, basePath: `/inheritance-tax-app`）。Express 5 のサーバーが画面を配信し（dev は Vite をミドルウェアとして組み込む）、外部アプリ向けの相続税計算 API（`POST /api/calculate`、README 参照）も受け持つ。画面の計算はブラウザ内で完結し、API は呼ばない
+- Docker コンテナ上で動作（ポート: 3004, basePath: `/inheritance-tax-app`）。Express 5 のサーバーが画面を配信し（dev は Vite をミドルウェアとして組み込む）、外部アプリ向けの相続税計算 API（`POST /api/calculate`）と早見表の一部を返す API（`POST /api/tax-table`、画面の早見表と同じ `taxTableRows.ts` で行を作る。README 参照）も受け持つ。画面の計算はブラウザ内で完結し、API は呼ばない
 
 ## 2. 画面仕様
 

@@ -94,9 +94,9 @@ describe("secondaryInheritanceState（保存済みの試算が今の内容と合
 describe("印刷の「二次相続の試算」", () => {
   it("前提どおりの試算があるときだけ選べ、それ以外は理由を返す", () => {
     const calculated = { inheritanceTaxCalculation: {} } as unknown as Snapshot;
-    expect(unprintableSections(calculated, "fresh")).toEqual({});
-    expect(unprintableSections(calculated, "none")).toEqual({ "secondary-inheritance": "試算後に選択可" });
-    expect(unprintableSections(calculated, "changed")).toEqual({ "secondary-inheritance": "試算し直した後に選択可" });
-    expect(unprintableSections(calculated, "unavailable")).toEqual({ "secondary-inheritance": "配偶者と子がいる場合に選択可" });
+    expect(unprintableSections(calculated, "fresh", "ready")).toEqual({});
+    expect(unprintableSections(calculated, "none", "ready")).toEqual({ "secondary-inheritance": "試算後に選択可" });
+    expect(unprintableSections(calculated, "changed", "ready")).toEqual({ "secondary-inheritance": "試算し直した後に選択可" });
+    expect(unprintableSections(calculated, "unavailable", "ready")).toEqual({ "secondary-inheritance": "配偶者と子がいる場合に選択可" });
   });
 });
