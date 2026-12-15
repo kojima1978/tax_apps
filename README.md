@@ -468,6 +468,14 @@ Windows の bind mount ではコンテナ内にファイル変更の通知が届
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd)/apps/<アプリ名>:/work" -w /work node:22-alpine sh -c "npm install --package-lock-only"
 ```
 
+CI のテストの依存も、各アプリの Docker のビルドも、`package-lock.json` の版をそのまま入れます（`npm ci`）。全アプリが lock を持ちます ── 2026-12-16 に上流が未公開の版へ依存する版（`@babel/core` 7.29.20 → `@babel/helpers ^7.29.20`）を出し、lock の無かった bank-analyzer・stock-valuation-form は CI もビルドも落ちました。
+
+上流の公開がこのように壊れている最中に lock を作り直すときは、壊れる前の時刻を上限にします（`--before` より後に出た版は選ばれません）。
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd)/apps/<アプリ名>:/work" -w /work node:22-alpine sh -c "npm install --package-lock-only --before=2026-12-15T15:00:00Z"
+```
+
 ### Next.js Turbopack のクラッシュ
 
 Next.js 16 の Turbopack が開発モードのコンパイル時にクラッシュする場合（private-banking, inheritance-case-management。portal は静的出力なので該当しない）:

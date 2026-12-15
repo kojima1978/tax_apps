@@ -55,20 +55,18 @@ jobs:
       - uses: actions/checkout@v4
 
       # Dockerfile 側の ARG NODE_VERSION=22 に合わせる。
+      # 全アプリが package-lock.json を持つ（無いと npm ci も cache も失敗する）。
+      # lock の無いアプリが上流の壊れた公開をそのまま拾って落ちたため（2026-12-16、
+      # @babel/core 7.29.20 → 未公開の @babel/helpers ^7.29.20）、npm install へ
+      # 逃がす分岐は置かない。
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
 
-      # stock-valuation-form だけ package-lock.json を持たないので ci が使えない。
-      # setup-node の cache は lock ファイルが前提なのでここでは使わない
-      # （lock 無しのアプリで must-have なファイルが無いと失敗する）。
       - name: Install
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install --no-audit --no-fund
-          fi
+        run: npm ci --no-audit --no-fund
 
       # Prisma を使うアプリだけ。private-banking は postinstall で済むので
       # --if-present で該当しないアプリを素通りさせる。

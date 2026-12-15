@@ -17,9 +17,21 @@ ARG APP_PORT=3007
 FROM node:${NODE_VERSION}-alpine AS deps
 RUN apk upgrade --no-cache && apk add --no-cache libc6-compat
 WORKDIR /app
-COPY package.json ./
+# 依存はロックファイルの版で入れる（npm ci）。2026-12-16 に上流が未公開の版へ
+# 依存する版（@babel/core 7.29.20 → @babel/helpers ^7.29.20）を出し、lock の
+# 無かったこのアプリはビルドも CI もその版を取りに行って落ちた。
+# lock の作り直しはルートの README「npm ci の lockfile エラー」の手順で。
+COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=npm-bank-analyzer,target=/root/.npm \
-    npm install
+    npm ci && \
+    # npm ci はロックファイルの os/cpu だけで絞り込む。lockfileVersion 3 には
+    # libc フィールドが無く（npm 10.9 でも書き出さない）、musl 用と glibc 用の
+    # ネイティブバイナリが両方入る。Alpine(musl) では glibc 用は使われないので消す。
+    # 同じ RUN 層で消さないとイメージは縮まない。どれも devDependencies 側なので
+    # 本番（--omit=dev）には最初から入らない。
+    rm -rf node_modules/@rollup/rollup-linux-x64-gnu \
+           node_modules/lightningcss-linux-x64-gnu \
+           node_modules/@tailwindcss/oxide-linux-x64-gnu
 COPY prisma ./prisma
 RUN npx prisma generate
 
@@ -81,9 +93,9 @@ RUN apk upgrade --no-cache && \
 ENV NODE_ENV=production TZ=Asia/Tokyo PORT=${APP_PORT}
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=npm-bank-analyzer-prod,target=/root/.npm \
-    npm install --omit=dev
+    npm ci --omit=dev
 COPY prisma ./prisma
 RUN npx prisma generate
 
