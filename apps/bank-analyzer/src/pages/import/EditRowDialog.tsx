@@ -3,9 +3,10 @@ import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { chainBalance } from '../../../server/lib/balance';
 import { Dialog } from '../../components/Dialog';
 import { num } from '../../lib/format';
-import { RefDateBadge } from '../analysis/txParts';
+import { RefDateBadge, TransactionDate } from '../analysis/txParts';
+import { amountCell } from './amountCell';
 import { patchRow, type PreviewEdit, type RowPatch } from './useWizardFiles';
-import { hasOpenIssues, isBlankRow, validateEdit, type EditFile } from './wizardRows';
+import { hasOpenIssues, isBlankRow, validateEdit, withNeighbors, type EditFile } from './wizardRows';
 
 type Props = {
   file: EditFile;
@@ -45,6 +46,8 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
     return last ? last.balance ?? last.calcBalance : file.openingBalance;
   }, [file, original.key, edit.position]);
   const balance = chainBalance([validation], opening)[0]!;
+  // 前後2行（日付が読めないとき、どの取引かを特定する手がかり）
+  const neighbors = useMemo(() => withNeighbors(file.rows, [index], 2), [file.rows, index]);
   const changed = Object.keys(edit.patch).length > 0 || edit.position !== index || edit.insert > 0 || edit.accept;
   const choices = categories && original.category && !categories.includes(original.category) ? [original.category, ...categories] : categories;
   const issues = hasOpenIssues(row);
@@ -68,6 +71,30 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
   </>}>
     <div className="space-y-4 text-sm [overflow-wrap:anywhere]">
       <p className="text-slate-600">{file.filename}{row.excluded && <strong className="ml-2">取込対象外</strong>}</p>
+      {neighbors.length > 1 && <details open={!!original.rawDate || !original.date} className="rounded border border-slate-200">
+        <summary className="cursor-pointer px-3 py-2 font-medium text-slate-700">前後の取引</summary>
+        <div className="overflow-x-auto border-t border-slate-200">
+          <table className="w-full min-w-[30rem] text-xs" aria-label="前後の取引">
+            <thead className="bg-slate-50 text-slate-600"><tr>
+              <th className="px-2 py-1 text-left font-medium">行</th><th className="px-2 py-1 text-left font-medium">日付</th><th className="px-2 py-1 text-left font-medium">摘要</th>
+              <th className="px-2 py-1 text-right font-medium">出金</th><th className="px-2 py-1 text-right font-medium">入金</th>
+              {file.hasBalance && <th className="px-2 py-1 text-right font-medium">残高</th>}
+            </tr></thead>
+            <tbody>{neighbors.map(({ index: at, hit }) => {
+              // 編集中の行は入力中の値で出す
+              const r = hit ? row : file.rows[at]!;
+              return <tr key={r.key} className={hit ? 'bg-blue-50 font-semibold text-slate-900' : 'border-t border-slate-100 text-slate-600'} aria-current={hit || undefined}>
+                <td className="whitespace-nowrap px-2 py-1 tabular-nums">{num(at + 1)}{hit && '（この行）'}</td>
+                <td className="px-2 py-1"><TransactionDate date={r.date} referenceDate={referenceDate} empty={r.rawDate || '－'} /></td>
+                <td className="max-w-[12rem] truncate px-2 py-1" title={r.description}>{r.description || '－'}</td>
+                <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{amountCell(r.amountOut)}</td>
+                <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{amountCell(r.amountIn)}</td>
+                {file.hasBalance && <td className="whitespace-nowrap px-2 py-1 text-right tabular-nums">{amountCell(r.balance)}</td>}
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      </details>}
       <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
         <div className="min-w-0">
           <label className="label" htmlFor="edit-date">日付</label>

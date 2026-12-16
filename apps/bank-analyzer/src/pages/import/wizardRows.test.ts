@@ -12,8 +12,11 @@ import {
   patternLearningCandidates,
   reviewCounts,
   toCommitFile,
+  toDuplicateCheckFile,
+  duplicateCheckTarget,
   toEditFiles,
   validateEdit,
+  withNeighbors,
   unknownCategories,
   unreadableFlagCount,
   type EditFile,
@@ -216,6 +219,16 @@ describe('分類・メモ・付箋（依頼24）', () => {
     expect(toCommitFile(file([included, excluded])).rows).toHaveLength(1);
     expect(patternLearningCandidates([file([included, excluded])]).map((candidate) => candidate.description)).toEqual(['摘要1']);
   });
+
+  it('重複の判定には入力エラーの行を送らない（日付が読めない行1つで判定全体が止まらないように）', () => {
+    const unreadable = { ...row(2, null), date: '', rawDate: '2024/0４/1?' };
+    const badAmount = { ...row(3, null), amountOut: '1,0O0' };
+    const rows = [row(1, null), unreadable, badAmount, row(4, null)];
+    expect(toDuplicateCheckFile(file(rows)).rows.map((r) => r.description)).toEqual(['摘要1', '摘要4']);
+    expect(rows.filter(duplicateCheckTarget).map((r) => r.description)).toEqual(['摘要1', '摘要4']);
+    // 取込に送る行は変えない（エラーの行は確定の前に画面で止める）
+    expect(toCommitFile(file(rows)).rows).toHaveLength(4);
+  });
 });
 
 describe('問題の行（依頼26）', () => {
@@ -337,5 +350,37 @@ describe('元号の無い日付をまとめて直す（依頼27）', () => {
       eraless(4, '6-8'),
     ];
     expect(eraTargets(rows)).toEqual([]);
+  });
+});
+
+describe('withNeighbors（前後の取引）', () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1, null));
+  const view = (entries: ReturnType<typeof withNeighbors>) =>
+    entries.map((e) => `${e.gapBefore ? '|' : ''}${e.index}${e.hit ? '*' : ''}`).join(' ');
+
+  it('該当行の前後を指定の行数だけ添え、離れた塊の間に切れ目を入れる', () => {
+    expect(view(withNeighbors(rows(10), [2, 7], 1))).toBe('1 2* 3 |6 7* 8');
+  });
+
+  it('近い該当行の前後は重ねて1つの塊にする', () => {
+    expect(view(withNeighbors(rows(10), [2, 4], 1))).toBe('1 2* 3 4* 5');
+  });
+
+  it('先頭・末尾では有る分だけ出す', () => {
+    expect(view(withNeighbors(rows(4), [0, 3], 2))).toBe('0* 1 2 3*');
+    expect(view(withNeighbors(rows(5), [0], 2))).toBe('0* 1 2');
+  });
+
+  it('未入力の行は前後に数えず飛ばし、切れ目にもしない', () => {
+    const list = rows(6);
+    list[1] = blankRow('');
+    list[4] = blankRow('');
+    expect(view(withNeighbors(list, [2], 1))).toBe('0 2* 3');
+  });
+
+  it('該当行が未入力でも近い取引を前後に出す', () => {
+    const list = rows(5);
+    list[2] = blankRow('');
+    expect(view(withNeighbors(list, [2], 1))).toBe('1 2* 3');
   });
 });

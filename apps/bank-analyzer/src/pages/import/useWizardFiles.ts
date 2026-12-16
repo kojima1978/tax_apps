@@ -3,7 +3,7 @@
 
 import { useCallback, useState } from 'react';
 import type { DuplicateMark, DuplicateWarning } from '../../../server/lib/dedup';
-import { blankRow, isBlankRow, type AccountFields, type EditFile, type EditRow } from './wizardRows';
+import { blankRow, duplicateCheckTarget, type AccountFields, type EditFile, type EditRow } from './wizardRows';
 
 export type DuplicateCheck = { marks: DuplicateMark[]; warning: DuplicateWarning | null };
 
@@ -129,12 +129,12 @@ export function useWizardFiles() {
   );
 
   // POST /cases/:id/import/check の結果を当てる。送ったときと同じ並び（ファイル・行）で返ってくる。
-  // 未入力の行は送っていない（toCommitFile）ので飛ばして数える
+  // 未入力の行・入力エラーの行は送っていない（toDuplicateCheckFile）ので飛ばして数える
   const applyDuplicateCheck = useCallback((results: DuplicateCheck[]) => {
     setFiles((list) =>
       list.map((f, i) => {
         const result = results[i];
-        const filled = f.rows.filter((r) => !r.excluded && !isBlankRow(r));
+        const filled = f.rows.filter(duplicateCheckTarget);
         if (!result || result.marks.length !== filled.length) return f;
         const marks = new Map(filled.map((r, j) => [r.key, result.marks[j]!]));
         return {

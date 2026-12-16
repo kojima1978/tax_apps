@@ -43,6 +43,7 @@ import {
   patternLearningCandidates,
   reviewCounts,
   toCommitFile,
+  toDuplicateCheckFile,
   toEditFiles,
   unknownCategories,
   unreadableFlagCount,
@@ -244,7 +245,7 @@ export function ImportWizardPage() {
   // 判定し直せなくても先へは進める（確定時にサーバがもう一度判定する）
   const checkDuplicates = async (files: typeof wizard.files) => {
     try {
-      const res = await api.post<{ files: DuplicateCheck[] }>(`/cases/${caseId}/import/check`, { files: files.map(toCommitFile) });
+      const res = await api.post<{ files: DuplicateCheck[] }>(`/cases/${caseId}/import/check`, { files: files.map(toDuplicateCheckFile) });
       wizard.applyDuplicateCheck(res.files);
       setCheckFailed(false);
     } catch {

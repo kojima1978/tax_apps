@@ -235,12 +235,18 @@ export function checkRows(rows: EditRow[], hasBalance: boolean, opening: number 
 const categorySourceOf = (origin: CategoryOrigin, unknown: string | null) =>
   unknown !== null ? 'remap' : origin === 'csv' ? 'csv' : 'manual';
 
-export const toCommitFile = (f: EditFile) => ({
+const commitTarget = (r: EditRow) => !r.excluded && !isBlankRow(r);
+// 重複の判定（POST /cases/:id/import/check）に送る行: 取込に送る行のうち、入力エラーの無い行だけ。
+// 日付が読めない行が1行あるだけで判定全体が 400 になり「重複を確認できませんでした」になっていた。
+// エラーの行は直すまで取り込めないので、直したあと判定し直す（確定時にもサーバが判定する）
+export const duplicateCheckTarget = (r: EditRow) => commitTarget(r) && validateEdit(r).error === null;
+
+const buildCommitFile = (f: EditFile, target: (r: EditRow) => boolean) => ({
   account: f.account,
   // 取込の結果の残高のつながりの出発点（取込の中身には使わない）
   openingBalance: f.openingBalance,
   rows: f.rows
-    .filter((r) => !r.excluded && !isBlankRow(r))
+    .filter(target)
     .map(({ date, description, amountOut, amountIn, balance, category, categoryOrigin, unknownCategory, memo, flagged, fromFile, sourceCategory }) => ({
       ...(f.aiClassified && fromFile ? { aiCategory: sourceCategory || '未分類' } : {}),
       date,
@@ -254,6 +260,10 @@ export const toCommitFile = (f: EditFile) => ({
       ...(flagged ? { flagged } : {}),
     })),
 });
+
+// map にそのまま渡せるよう引数は1つ（2つ目に添字が入らないように）
+export const toCommitFile = (f: EditFile) => buildCommitFile(f, commitTarget);
+export const toDuplicateCheckFile = (f: EditFile) => buildCommitFile(f, duplicateCheckTarget);
 
 // 知らない分類名ごとの行数（手順3の「知らない分類」の欄）。chosen は読み替え先（'' = 未分類）
 export function unknownCategories(files: readonly EditFile[]): { name: string; count: number; chosen: string }[] {
@@ -364,4 +374,30 @@ export function applyEra(files: readonly EditFile[], fileKey: number, rowKeys: R
           }),
         },
   );
+}
+
+// 前後の取引（日付の読み取りエラーなどで、どの取引かを特定する手がかり）。
+// 未入力の行は取引でないので数えず飛ばす。hits は該当行の位置（昇順）、span は前後それぞれの行数。
+// 返すのは表示する行の位置の並び。hit でない行が「前後の行」、gapBefore は直前の表示行との間に行を飛ばしたか
+export type NeighborEntry = { index: number; hit: boolean; gapBefore: boolean };
+
+export function withNeighbors(rows: EditRow[], hits: number[], span: number): NeighborEntry[] {
+  const filled = rows.flatMap((r, i) => (isBlankRow(r) ? [] : [i]));
+  const order = new Map(filled.map((index, n) => [index, n]));
+  const hitSet = new Set(hits);
+  const shown = new Set(hits);
+  for (const hit of hits) {
+    // 該当行が未入力でも、前後は近い取引から数える
+    let n = order.get(hit) ?? filled.findIndex((i) => i > hit);
+    if (n === -1) n = filled.length;
+    const self = order.has(hit) ? 1 : 0;
+    for (const i of filled.slice(Math.max(0, n - span), n)) shown.add(i);
+    for (const i of filled.slice(n + self, n + self + span)) shown.add(i);
+  }
+  const sorted = [...shown].sort((a, b) => a - b);
+  return sorted.map((index, k) => {
+    const prev = sorted[k - 1];
+    const gapBefore = prev !== undefined && rows.slice(prev + 1, index).some((r) => !isBlankRow(r));
+    return { index, hit: hitSet.has(index), gapBefore };
+  });
 }

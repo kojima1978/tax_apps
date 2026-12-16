@@ -28,7 +28,7 @@ import { saveLastImport, type LastImport } from './import/lastImport';
 import { ConfirmDialog } from '../components/Dialog';
 import { Menu } from '../components/Menu';
 import { useWizardFiles, type DuplicateCheck } from './import/useWizardFiles';
-import { blankRow, checkRows, duplicateWarning, EMPTY_ACCOUNT, newKey, NO_FILE_REVIEW, toCommitFile, type EditFile } from './import/wizardRows';
+import { blankRow, checkRows, duplicateWarning, EMPTY_ACCOUNT, newKey, NO_FILE_REVIEW, toCommitFile, toDuplicateCheckFile, type EditFile } from './import/wizardRows';
 
 const INITIAL_ROWS = 3;
 const FIELDS = [
@@ -130,7 +130,7 @@ export function DirectInputPage() {
     if (!file || !ready()) return;
     setBusy('check');
     try {
-      const res = await api.post<{ files: DuplicateCheck[] }>(`/cases/${caseId}/import/check`, { files: [toCommitFile(file)] });
+      const res = await api.post<{ files: DuplicateCheck[] }>(`/cases/${caseId}/import/check`, { files: [toDuplicateCheckFile(file)] });
       sheet.applyDuplicateCheck(res.files);
       setCheckedOnce(true);
     } catch (e) {

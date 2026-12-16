@@ -7,19 +7,15 @@ import { Dialog } from '../../components/Dialog';
 import { num } from '../../lib/format';
 import { TransactionDate } from '../analysis/txParts';
 import { useScrollToListStart } from '../../hooks/useScrollToListStart';
+import { amountCell } from './amountCell';
 import { EditRowDialog } from './EditRowDialog';
 import { accountLabel } from './AccountForm';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
 import type { WizardFiles } from './useWizardFiles';
-import { duplicateWarning, matchesPreview, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
+import { duplicateWarning, matchesPreview, withNeighbors, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
 
 const PAGE_SIZE = 100;
 const BADGE = 'inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
-const amount = (value: string, unit = '') => {
-  if (!value.trim()) return '－';
-  const parsed = parseAmountValue(value.trim(), '金額', null);
-  return parsed.ok ? num(parsed.value) + unit : value;
-};
 
 function RowStatus({ row, skipDuplicates }: { row: CheckedRow; skipDuplicates: boolean }) {
   if (row.excluded) return <span className={`${BADGE} bg-slate-200 text-slate-700`}>対象外</span>;
@@ -63,18 +59,25 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
   const listStart = useRef<HTMLElement>(null);
   const [editingKey, setEditingKey] = useState<number | null>(null);
   const [deleteKey, setDeleteKey] = useState<number | null>(null);
+  const reviewMode = categories !== undefined;
   const matching = useMemo(() => rows.flatMap((row, index) =>
     matchesPreview(row, filter, skipDuplicates) ? [{ row, rowNumber: index + 1 }] : []
   ), [rows, filter, skipDuplicates]);
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   useScrollToListStart(currentPage, undefined, listStart);
-  const shown = matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const shown = useMemo(() => matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE), [matching, currentPage]);
+  // 絞り込み中は該当行の前後1行も薄く添える（日付が読めない行がどの取引かを特定する手がかり）。
+  // 対象外の一覧には添えない。前後の行は該当の数・ページ送りに数えない
+  const withContext = filter === 'review' || filter === 'balance' || filter === 'duplicate';
+  const entries = useMemo(() => withContext
+    ? withNeighbors(rows, shown.map(({ rowNumber }) => rowNumber - 1), 1)
+    : shown.map(({ rowNumber }) => ({ index: rowNumber - 1, hit: true, gapBefore: false })), [rows, shown, withContext]);
+  const columnCount = 6 + (reviewMode ? 1 : 0) + (file.hasBalance ? 1 : 0) + (categories ? 1 : 0);
   const editing = rows.find((row) => row.key === editingKey);
   const editingIndex = editing ? rows.indexOf(editing) : -1;
   const deleting = rows.find((row) => row.key === deleteKey);
   const warning = useMemo(() => duplicateWarning(rows), [rows]);
-  const reviewMode = categories !== undefined;
   const excluded = rows.filter((row) => row.excluded && !row.blank).length;
   const duplicateKeys = useMemo(() => rows.filter((row) => row.dup && !row.excluded && !row.blank).map((row) => row.key), [rows]);
 
@@ -106,11 +109,27 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
           </colgroup>
           <thead><tr>{reviewMode && <th>取込</th>}<th>状態</th><th>日付</th><th>摘要</th><th className="text-right">出金</th><th className="text-right">入金</th>{file.hasBalance && <th className="text-right">残高</th>}{categories && <th>分類</th>}<th>操作</th></tr></thead>
           <tbody>
-            {shown.map(({ row, rowNumber }) => {
+            {entries.map(({ index, hit, gapBefore }) => {
+              const row = rows[index]!;
+              const rowNumber = index + 1;
+              const gap = gapBefore && <tr key={`gap-${row.key}`} aria-hidden="true" className="max-lg:!block"><td colSpan={columnCount} className="h-2 bg-slate-100 p-0 max-lg:block" /></tr>;
+              if (!hit) return [gap, <tr key={row.key} className="bg-white text-slate-500">
+                {reviewMode && <td className="max-lg:hidden" />}
+                <td><span className="mr-1 text-xs tabular-nums lg:block">{num(rowNumber)}行目</span><span className="text-xs">前後の行</span></td>
+                <td className="col-span-2 text-xs [&>span]:max-w-full [&>span]:whitespace-normal [overflow-wrap:anywhere]">
+                  <TransactionDate date={row.date} referenceDate={era?.referenceDate ?? null} empty={row.rawDate || '－'} />
+                </td>
+                <td className="col-span-2 [overflow-wrap:anywhere]"><div className="lg:truncate" title={row.description}>{row.description || '－'}</div></td>
+                <td className="text-right tabular-nums lg:whitespace-nowrap"><span className="mr-2 text-xs lg:hidden">出金</span>{amountCell(row.amountOut)}</td>
+                <td className="text-right tabular-nums lg:whitespace-nowrap"><span className="mr-2 text-xs lg:hidden">入金</span>{amountCell(row.amountIn)}</td>
+                {file.hasBalance && <td className="text-right tabular-nums lg:whitespace-nowrap"><span className="mr-2 text-xs lg:hidden">残高</span>{amountCell(row.balance)}</td>}
+                {categories && <td className="text-xs max-lg:hidden">{row.category || '未分類'}</td>}
+                <td className="col-span-2"><button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditingKey(row.key)} aria-label={`${rowNumber}行目（前後の行）を編集`}>編集</button></td>
+              </tr>];
               const restoreCategory = !row.category && [row.previousCategory, row.sourceCategory]
                 .find(name => name && categories?.includes(name));
               const needsReview = matchesPreview(row, 'review', skipDuplicates);
-              return <tr key={row.key} className={needsReview ? 'bg-red-50' : row.excluded || (skipDuplicates && row.dup) ? 'bg-slate-50 text-slate-500' : row.isBalanceError ? 'bg-amber-50' : undefined}>
+              return [gap, <tr key={row.key} className={needsReview ? 'bg-red-50' : row.excluded || (skipDuplicates && row.dup) ? 'bg-slate-50 text-slate-500' : row.isBalanceError ? 'bg-amber-50' : undefined}>
                 {reviewMode && <td>
                   {!row.blank && <button
                     type="button"
@@ -132,9 +151,9 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                   {!row.error && needsReview && <p className="text-xs text-red-800">{row.issues.join(' ／ ')}</p>}
                   {!row.excluded && row.isBalanceError && <BalanceDifference row={row} />}
                 </td>
-                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amount(row.amountOut)}</td>
-                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amount(row.amountIn)}</td>
-                {file.hasBalance && <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}><span className="mr-2 text-xs text-slate-600 lg:hidden">残高</span>{amount(row.balance)}</td>}
+                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amountCell(row.amountOut)}</td>
+                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amountCell(row.amountIn)}</td>
+                {file.hasBalance && <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}><span className="mr-2 text-xs text-slate-600 lg:hidden">残高</span>{amountCell(row.balance)}</td>}
                 {categories && <td>
                   <div className="text-xs font-medium [overflow-wrap:anywhere]">
                     {row.category || '未分類'}
@@ -155,9 +174,9 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                     <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setDeleteKey(row.key)} aria-label={`${rowNumber}行目を削除`}>削除</button>
                   </div>
                 </td>
-              </tr>;
+              </tr>];
             })}
-            {rows.length === 0 && <tr><td colSpan={6 + (reviewMode ? 1 : 0) + (file.hasBalance ? 1 : 0) + (categories ? 1 : 0)} className="py-6 text-center text-slate-500">行がありません。</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={columnCount} className="py-6 text-center text-slate-500">行がありません。</td></tr>}
           </tbody>
         </table>
       </div>
@@ -205,7 +224,7 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
               ].map(([label, value]) => value?.trim() && (
                 <div key={label} className="flex justify-between gap-3 pt-1">
                   <dt className="shrink-0 text-slate-600">{label}</dt>
-                  <dd className="text-right font-medium">{amount(value, '円')}</dd>
+                  <dd className="text-right font-medium">{amountCell(value, '円')}</dd>
                 </div>
               ))}
             </dl>}
