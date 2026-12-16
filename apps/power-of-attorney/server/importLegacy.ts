@@ -4,12 +4,14 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { closeDb, getDb } from './db.js';
 import { runMasterMigrations } from './masterMigrations.js';
+import { OFFICE_SCHEMA_MIGRATION } from './officeSchema.js';
 
 const TABLES = ['poa_matter_master', 'poa_principals', 'poa_deceased', 'poa_deceased_heirs', 'audit_logs', 'app_migrations'] as const;
 type Table = typeof TABLES[number];
 const AUDIT_FILTER = " WHERE target_type IN ('poa_matter', 'poa_principal', 'poa_deceased')";
 const MIGRATION_FILTER = " WHERE name GLOB '*-poa-*' OR name GLOB 'poa-*'";
 const IMPORT_MARK = 'import-power-of-attorney-from-resources';
+const DESTINATION_MIGRATIONS = ' WHERE name <> ?';
 
 const identifier = (value: string) => '"' + value.replaceAll('"', '""') + '"';
 const columns = (db: Database.Database, table: Table) =>
@@ -51,7 +53,10 @@ export function importLegacy(sourcePath: string): Record<Table, number> {
 
       const dest = getDb();
       return dest.transaction(() => {
-        if (TABLES.some((table) => dest.prepare(`SELECT 1 FROM ${identifier(table)} LIMIT 1`).get())) {
+        const existingData = TABLES.some((table) => table === 'app_migrations'
+          ? dest.prepare(`SELECT 1 FROM app_migrations${DESTINATION_MIGRATIONS} LIMIT 1`).get(OFFICE_SCHEMA_MIGRATION)
+          : dest.prepare(`SELECT 1 FROM ${identifier(table)} LIMIT 1`).get());
+        if (existingData) {
           throw new Error('移行先にデータがあります。重複や上書きを避けるため中止しました。');
         }
         if (legacyName) dest.exec("ALTER TABLE poa_principals ADD COLUMN deceased_name TEXT NOT NULL DEFAULT ''");
@@ -69,7 +74,9 @@ export function importLegacy(sourcePath: string): Record<Table, number> {
           const rows = source.prepare(`SELECT ${colList} FROM ${identifier(table)}${filter}`).raw(true).safeIntegers(true);
           let count = 0;
           for (const row of rows.iterate() as Iterable<unknown[]>) { insert.run(...row); count++; }
-          const actual = dest.prepare(`SELECT COUNT(*) FROM ${identifier(table)}`).pluck().get();
+          const actual = table === 'app_migrations'
+            ? dest.prepare(`SELECT COUNT(*) FROM app_migrations${DESTINATION_MIGRATIONS}`).pluck().get(OFFICE_SCHEMA_MIGRATION)
+            : dest.prepare(`SELECT COUNT(*) FROM ${identifier(table)}`).pluck().get();
           if (actual !== count) throw new Error(`移行件数の不一致: ${table}`);
           counts[table] = count;
         }

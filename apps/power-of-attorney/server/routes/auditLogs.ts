@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { getDb, type AuditTargetType } from '../db.js';
 
+const AUDIT_TARGETS = ['poa_matter', 'poa_principal', 'poa_deceased', 'financial_institution'];
+const TARGET_PLACEHOLDERS = AUDIT_TARGETS.map(() => '?').join(', ');
+
 type AuditLogRow = {
   id: number;
   target_type: AuditTargetType;
@@ -31,10 +34,10 @@ export function createAuditLogsRouter(): Router {
   router.get('/', (req, res) => {
     const targetType = req.query.targetType;
     const action = req.query.action;
-    const clauses: string[] = ["target_type IN ('poa_matter', 'poa_principal', 'poa_deceased')"];
-    const params: string[] = [];
+    const clauses = [`target_type IN (${TARGET_PLACEHOLDERS})`];
+    const params = [...AUDIT_TARGETS];
 
-    if (targetType === 'poa_matter' || targetType === 'poa_principal' || targetType === 'poa_deceased') {
+    if (typeof targetType === 'string' && AUDIT_TARGETS.includes(targetType)) {
       clauses.push('target_type = ?');
       params.push(targetType);
     }
@@ -52,7 +55,7 @@ export function createAuditLogsRouter(): Router {
   });
 
   router.get('/:id', (req, res) => {
-    const row = getDb().prepare("SELECT * FROM audit_logs WHERE id = ? AND target_type IN ('poa_matter', 'poa_principal', 'poa_deceased')").get(req.params.id) as AuditLogRow | undefined;
+    const row = getDb().prepare(`SELECT * FROM audit_logs WHERE id = ? AND target_type IN (${TARGET_PLACEHOLDERS})`).get(req.params.id, ...AUDIT_TARGETS) as AuditLogRow | undefined;
     if (!row) {
       res.status(404).json({ error: '操作履歴が見つかりません' });
       return;

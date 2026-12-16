@@ -1,36 +1,121 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { ClipboardList, Database, FilePenLine, History, Home, Landmark, Menu, MessageSquarePlus, X, type LucideIcon } from 'lucide-react';
 import { PowerOfAttorneyPage } from '@/components/PowerOfAttorneyPage';
 import { PoaPrincipalsPage } from '@/components/PoaPrincipalsPage';
 import { PoaMatterMasterPage } from '@/components/PoaMatterMasterPage';
 import { AuditLogPage } from '@/components/AuditLogPage';
+import { FinancialProceduresPage } from '@/components/FinancialProceduresPage';
+import { ImprovementRequestsPage } from '@/components/ImprovementRequestsPage';
 import { OperatorPicker } from '@/shared/staff-directory/OperatorPicker';
 import './globals.css';
 
+const APP_PAGES = [
+  { to: '/', label: '委任状を作成', shortLabel: '作成', icon: FilePenLine },
+  { to: '/principals', label: '被相続人・委任者DB', shortLabel: '人物DB', icon: Database },
+  { to: '/matters', label: '委任事項マスタ', shortLabel: '委任事項', icon: ClipboardList },
+  { to: '/financial-procedures', label: '金融機関手続きDB', shortLabel: '金融機関', icon: Landmark },
+  { to: '/improvements', label: '改善依頼', shortLabel: '改善依頼', icon: MessageSquarePlus },
+  { to: '/history', label: '操作履歴', shortLabel: '操作履歴', icon: History },
+] as const;
+
+function ManagementPage({ title, description, icon: Icon, children }: { title: string; description: string; icon: LucideIcon; children: ReactNode }) {
+  return (
+    <>
+      <header className="poa-header poa-management-heading flex items-center px-4 py-3">
+        <h1 className="flex items-center gap-2 text-lg font-bold"><Icon className="h-5 w-5 text-emerald-700" aria-hidden="true" />{title}</h1>
+      </header>
+      <main className="poa-management-content mx-auto w-full max-w-[1100px] px-4 py-4 md:px-8 md:py-6">
+        <p className="mb-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{description}</p>
+        {children}
+      </main>
+    </>
+  );
+}
+
 function App() {
   const [dirty, setDirty] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  const confirmNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!dirty || event.currentTarget.getAttribute('aria-current') === 'page'
+      || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!window.confirm('未保存の入力があります。画面を切り替えますか？')) {
+      event.preventDefault();
+    } else {
+      setDirty(false);
+    }
+  };
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
-      <nav className="no-print flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-slate-200 bg-white px-4 py-3 text-sm font-semibold" aria-label="委任状メニュー">
-        <a href="/" className="text-slate-500 hover:underline">ポータル</a>
-        <a href="/power-of-attorney/">委任状を作る</a>
-        <a href="/power-of-attorney/principals">被相続人・委任者DB</a>
-        <a href="/power-of-attorney/matters">委任事項</a>
-        <a href="/power-of-attorney/history">操作履歴</a>
-        <div className="ml-auto"><OperatorPicker usage="委任状の操作履歴に名前が残ります" /></div>
-      </nav>
+    <div className="poa-app min-h-screen text-slate-800 dark:text-slate-200">
+      <aside className="poa-app-nav no-print" aria-label="主要メニュー">
+        <div className="poa-brand">
+          <span className="poa-brand-icon"><FilePenLine aria-hidden="true" /></span>
+          <span className="lg:sr-only">委任状</span>
+        </div>
+        <div className="poa-operator">
+          <OperatorPicker usage="委任状の操作履歴に名前が残ります" />
+          <span className="hidden lg:block" aria-hidden="true">操作者</span>
+        </div>
+        <button type="button" className="poa-secondary flex min-h-11 min-w-11 items-center justify-center rounded-lg lg:hidden" aria-label={menuOpen ? 'メニューを閉じる' : '画面メニューを開く'} aria-expanded={menuOpen} aria-controls="poa-app-pages" onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
+        <nav id="poa-app-pages" className={`poa-app-links ${menuOpen ? 'grid' : 'hidden'} lg:flex`} aria-label="委任状メニュー">
+          {APP_PAGES.map(({ to, label, shortLabel, icon: Icon }) => {
+            const opensNewTab = pathname === '/' && (to === '/financial-procedures' || to === '/improvements');
+            return (
+              <NavLink
+                key={to}
+                className="poa-menu-item"
+                to={to}
+                end={to === '/'}
+                aria-label={label}
+                title={opensNewTab ? `${label}を別タブで開く` : label}
+                target={opensNewTab ? '_blank' : undefined}
+                rel={opensNewTab ? 'noopener' : undefined}
+                onClick={(event) => {
+                  if (!opensNewTab) confirmNavigation(event);
+                  if (!event.defaultPrevented) setMenuOpen(false);
+                }}
+              >
+                <Icon aria-hidden="true" />
+                <span>{shortLabel}</span>
+              </NavLink>
+            );
+          })}
+          <a className="poa-menu-item poa-mobile-portal lg:hidden" href="/"><Home aria-hidden="true" /><span>ポータル</span></a>
+        </nav>
+        <a className="poa-menu-item poa-desktop-portal hidden lg:flex" href="/"><Home aria-hidden="true" /><span>ポータル</span></a>
+      </aside>
       <Routes>
         <Route path="/" element={<PowerOfAttorneyPage />} />
-        <Route path="/principals" element={<PoaPrincipalsPage />} />
-        <Route path="/matters" element={<main className="mx-auto max-w-5xl p-4"><header className="mb-4 flex flex-wrap justify-between gap-3"><h1 className="text-xl font-bold">委任事項マスタ</h1></header><PoaMatterMasterPage onDirtyChange={setDirty} /></main>} />
-        <Route path="/history" element={<main className="mx-auto max-w-5xl p-4"><AuditLogPage /></main>} />
+        <Route path="/principals" element={
+          <ManagementPage icon={Database} title="被相続人・委任者DB" description="委任状に呼び出す被相続人や委任者を検索・登録し、相続人との関係を管理します。ここでの変更は相続税案件管理には反映されません。">
+            <PoaPrincipalsPage />
+          </ManagementPage>
+        } />
+        <Route path="/matters" element={
+          <ManagementPage icon={ClipboardList} title="委任事項マスタ" description="委任状で使う全社共通の定型文を編集し、印刷順や提出先ごとの選択項目を設定します。">
+            <PoaMatterMasterPage onDirtyChange={setDirty} />
+          </ManagementPage>
+        } />
+        <Route path="/history" element={
+          <ManagementPage icon={History} title="操作履歴" description="委任者、被相続人、委任事項、金融機関の変更を時系列で確認できます。">
+            <AuditLogPage />
+          </ManagementPage>
+        } />
+        <Route path="/financial-procedures" element={<FinancialProceduresPage />} />
+        <Route path="/improvements" element={<ImprovementRequestsPage onDirtyChange={setDirty} />} />
         <Route path="*" element={<main className="p-6"><h1>ページが見つかりません</h1><NavLink to="/">委任状に戻る</NavLink></main>} />
       </Routes>
     </div>

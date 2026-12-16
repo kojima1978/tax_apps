@@ -110,7 +110,17 @@ label:has(input[type="file"]:focus-visible) {
   }
 }
 
+.resource-pdf-page { margin: 0 auto 16px; background: white; box-shadow: 0 1px 6px #0002; }
+.resource-pdf-page canvas { display: block; width: 100%; height: auto; }
+
 @media print {
+  body:has(.resource-preview) { overflow: visible !important; }
+  body:has(.resource-preview) #root { display: none !important; }
+  .resource-preview { position: static !important; display: block !important; background: white !important; }
+  .resource-preview-scroll { overflow: visible !important; padding: 0 !important; }
+  .resource-pdf-pages { max-width: none !important; }
+  .resource-pdf-page { margin: 0 !important; box-shadow: none !important; break-after: page; break-inside: avoid; }
+  .resource-pdf-page:last-child { break-after: auto; }
   .no-print { display: none !important; }
   body { background: #fff; color: #171717; print-color-adjust: exact; }
 }

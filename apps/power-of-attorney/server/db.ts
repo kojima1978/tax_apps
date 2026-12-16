@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
+import { migrateOfficeSchema } from './officeSchema.js';
 
 const DB_PATH = process.env.DATABASE_PATH ?? path.resolve('data', 'power-of-attorney.sqlite');
 
@@ -14,7 +15,14 @@ export function getDb(): Database.Database {
   db.pragma('journal_mode = WAL');
   db.pragma('busy_timeout = 5000');
   db.pragma('foreign_keys = ON');
-  initSchema(db);
+  try {
+    initSchema(db);
+    migrateOfficeSchema(db);
+  } catch (error) {
+    db.close();
+    db = null;
+    throw error;
+  }
   return db;
 }
 
@@ -44,6 +52,39 @@ export function checkDbHealth(): string | null {
 
 export function initSchema(d: Database.Database): void {
   d.exec(`
+    CREATE TABLE IF NOT EXISTS financial_institutions (
+      id           INTEGER PRIMARY KEY,
+      name_key     TEXT NOT NULL UNIQUE,
+      version      INTEGER NOT NULL DEFAULT 1,
+      details_json TEXT NOT NULL,
+      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS financial_procedure_pdfs (
+      id             INTEGER PRIMARY KEY,
+      institution_id INTEGER NOT NULL REFERENCES financial_institutions(id),
+      procedure_type TEXT NOT NULL,
+      filename       TEXT NOT NULL,
+      content        BLOB NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS improvement_requests (
+      id          INTEGER PRIMARY KEY,
+      app         TEXT NOT NULL,
+      title       TEXT NOT NULL,
+      description TEXT NOT NULL,
+      reporter    TEXT NOT NULL DEFAULT '',
+      status      TEXT NOT NULL DEFAULT '未対応',
+      response    TEXT NOT NULL DEFAULT '',
+      version     INTEGER NOT NULL DEFAULT 1,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS improvement_images (
+      id           INTEGER PRIMARY KEY,
+      request_id   INTEGER NOT NULL REFERENCES improvement_requests(id),
+      mime_type    TEXT NOT NULL,
+      content      BLOB NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_improvement_images_request ON improvement_images(request_id);
     CREATE TABLE IF NOT EXISTS audit_logs (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       target_type  TEXT NOT NULL,
@@ -150,7 +191,7 @@ export type PoaDeceasedRow = {
   deleted_at: string | null;
 };
 
-export type AuditTargetType = 'poa_matter' | 'poa_principal' | 'poa_deceased';
+export type AuditTargetType = 'poa_matter' | 'poa_principal' | 'poa_deceased' | 'financial_institution';
 export type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
 
 export function writeAuditLog(entry: {

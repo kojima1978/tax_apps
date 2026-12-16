@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PowerOfAttorneySheet } from '@/utils/powerOfAttorney/record';
 import { PowerOfAttorneySheetView } from '@/components/powerOfAttorney/PowerOfAttorneySheetView';
 
@@ -28,10 +28,8 @@ function useFitScale(zoom: Zoom) {
   return { ref, scale };
 }
 
-// 上の帯の下端からこれだけ下までに上端が来た紙を「いま見ている紙」とする
-const ACTIVE_LINE_OFFSET_PX = 100;
 // 紙へ移動したとき、上の帯の下に空ける隙間
-const JUMP_GAP_PX = 12;
+const JUMP_GAP_PX = 8;
 
 /** 上の帯の高さ。紙のボタンが折り返したり注意が出たりで変わるので見張る */
 function useHeight(ref: RefObject<HTMLDivElement | null>) {
@@ -44,36 +42,6 @@ function useHeight(ref: RefObject<HTMLDivElement | null>) {
     return () => observer.disconnect();
   }, [ref]);
   return height;
-}
-
-/**
- * いま見ている紙＝上端が上の帯のすぐ下の線を越えた紙のうち最後のもの。
- * 「見えている紙の先頭」で選ぶと、移動した直後も前の紙の下端が帯の裏に残っていて前の紙のままになる
- */
-function useActiveSheet(sheets: PowerOfAttorneySheet[], toolbarRef: RefObject<HTMLDivElement | null>) {
-  const [active, setActive] = useState<string | null>(null);
-  const keys = sheets.map((sheet) => sheet.key).join('|');
-  useEffect(() => {
-    const order = keys.split('|');
-    const update = () => {
-      const line = (toolbarRef.current?.getBoundingClientRect().bottom ?? 0) + ACTIVE_LINE_OFFSET_PX;
-      let current = order[0] ?? null;
-      order.forEach((key) => {
-        const top = document.getElementById(sheetDomId(key))?.getBoundingClientRect().top;
-        if (top !== undefined && top <= line) current = key;
-      });
-      setActive(current);
-    };
-    update();
-    // 横並びではプレビューの枠が、縦積みでは窓がスクロールするので、捕捉段階でどちらも拾う
-    window.addEventListener('scroll', update, { capture: true, passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update, { capture: true });
-      window.removeEventListener('resize', update);
-    };
-  }, [keys, toolbarRef]);
-  return active;
 }
 
 /**
@@ -96,81 +64,107 @@ const ScaledSheet = ({ sheet, scale }: { sheet: PowerOfAttorneySheet; scale: num
 };
 
 /**
- * 画面の右側：刷る紙の一覧。上の帯で枚数・紙への移動・倍率を出し、
- * 印刷できない理由（notice）もここに出す（ボタンの title だけでは気づけない）
+ * 画面の右側：刷る紙の一覧。上の帯で枚数・紙への移動・倍率を出す
  */
-export const PreviewPane = ({ sheets, notice }: { sheets: PowerOfAttorneySheet[]; notice?: ReactNode }) => {
+export const PreviewPane = ({ sheets, onBackToForm }: { sheets: PowerOfAttorneySheet[]; onBackToForm: () => void }) => {
   const [zoom, setZoom] = useState<Zoom>('fit');
+  const [visibleKey, setVisibleKey] = useState<string>();
   const { ref, scale } = useFitScale(zoom);
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const active = useActiveSheet(sheets, toolbarRef);
   const toolbarHeight = useHeight(toolbarRef);
 
-  const jump = (key: string) => document.getElementById(sheetDomId(key))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  useEffect(() => {
+    const pages = ref.current;
+    const toolbar = toolbarRef.current;
+    const preview = toolbar?.parentElement;
+    if (!pages || !toolbar || !preview) return;
+    const updateVisiblePage = () => {
+      const top = Math.max(0, toolbar.getBoundingClientRect().bottom);
+      let mostVisible = 0;
+      let key: string | undefined;
+      for (const page of pages.querySelectorAll<HTMLElement>('[data-sheet-key]')) {
+        const { top: pageTop, bottom } = page.getBoundingClientRect();
+        const visible = Math.min(bottom, window.innerHeight) - Math.max(pageTop, top);
+        if (visible > mostVisible) {
+          mostVisible = visible;
+          key = page.dataset.sheetKey;
+        }
+      }
+      if (key) setVisibleKey(key);
+    };
+    const observer = new ResizeObserver(updateVisiblePage);
+    observer.observe(pages);
+    observer.observe(toolbar);
+    preview.addEventListener('scroll', updateVisiblePage, { passive: true });
+    window.addEventListener('scroll', updateVisiblePage, { passive: true });
+    window.addEventListener('resize', updateVisiblePage);
+    return () => {
+      observer.disconnect();
+      preview.removeEventListener('scroll', updateVisiblePage);
+      window.removeEventListener('scroll', updateVisiblePage);
+      window.removeEventListener('resize', updateVisiblePage);
+    };
+  }, [ref]);
+
+  const currentSheet = sheets.find((sheet) => sheet.key === visibleKey) ?? sheets[0];
+  const jump = (key: string) => {
+    setVisibleKey(key);
+    document.getElementById(sheetDomId(key))?.scrollIntoView({ block: 'start' });
+  };
 
   return (
-    <div className="flex-1 min-w-0 bg-slate-100 dark:bg-slate-900 lg:overflow-y-auto print:bg-transparent print:overflow-visible">
+    <section id="poa-preview" tabIndex={-1} aria-labelledby="poa-preview-title" className="poa-preview flex-1 min-w-0 lg:overflow-y-auto print:overflow-visible">
       {/* 縦積みのときは画面の見出しが上に貼り付くので、こちらは横並びのときだけ貼り付ける */}
-      <div ref={toolbarRef} className="no-print z-[5] space-y-1.5 border-b border-slate-200 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 lg:sticky lg:top-0">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="text-sm font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-            印刷イメージ <span className="font-normal text-slate-500 dark:text-slate-400">{sheets.length}枚</span>
-          </span>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="紙へ移動">
-            {sheets.map((sheet) => (
-              <button
-                key={sheet.key}
-                type="button"
-                onClick={() => jump(sheet.key)}
-                aria-current={active === sheet.key ? 'true' : undefined}
-                className={`min-h-9 cursor-pointer rounded-full border px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
-                  active === sheet.key
-                    ? 'bg-emerald-700 border-emerald-700 text-white'
-                    : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {sheet.label}
-              </button>
-            ))}
-          </div>
-          <div className="ml-auto flex overflow-hidden rounded-lg border border-slate-300 dark:border-slate-600" role="group" aria-label="表示の大きさ">
+      <div ref={toolbarRef} className="poa-preview-toolbar no-print z-[5] px-4 py-2.5 sm:px-6 lg:sticky lg:top-0 lg:py-1">
+        <div className="flex flex-wrap items-center gap-2.5 lg:flex-nowrap">
+          <h2 id="poa-preview-title" className="mr-auto whitespace-nowrap text-sm font-bold">プレビュー</h2>
+          <button type="button" onClick={onBackToForm} className="ml-auto min-h-11 rounded-lg px-2 text-sm font-semibold text-emerald-800 underline underline-offset-2 focus-visible:outline-2 dark:text-emerald-300 lg:hidden">
+            入力に戻る
+          </button>
+          {sheets.length > 1 ? (
+            <select
+              aria-label="プレビューのページへ移動"
+              value={currentSheet.key}
+              onChange={(event) => jump(event.target.value)}
+              className="poa-secondary min-h-11 min-w-0 max-w-full grow truncate rounded-lg px-3 text-sm sm:grow-0"
+            >
+              {sheets.map((sheet, index) => <option key={sheet.key} value={sheet.key}>{sheet.label}　{index + 1} / {sheets.length}</option>)}
+            </select>
+          ) : currentSheet ? (
+            <span className="poa-sheet-count truncate text-xs">{currentSheet.label}　1 / 1</span>
+          ) : null}
+          <div className="poa-zoom flex shrink-0 gap-0.5 rounded-lg p-1" role="group" aria-label="表示の大きさ">
             {ZOOM_OPTIONS.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={zoom === option.value}
                 onClick={() => setZoom(option.value)}
-                className={`min-h-9 cursor-pointer px-3 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 ${
-                  zoom === option.value
-                    ? 'bg-slate-700 dark:bg-slate-200 text-white dark:text-slate-900'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
+                className="min-h-9 cursor-pointer whitespace-nowrap rounded-md px-2.5 text-xs font-semibold"
               >
                 {option.label}
               </button>
             ))}
           </div>
         </div>
-        {notice}
       </div>
 
       {/* 印刷ではスクロール領域にしない（overflow があると2枚目以降が切れる） */}
-      <div className="p-4 md:p-6 overflow-x-auto print:p-0 print:overflow-visible">
+      <div className="poa-preview-canvas overflow-x-auto p-4 md:px-8 lg:px-4 lg:pt-2 print:p-0 print:overflow-visible">
         <div ref={ref} className="space-y-6 print:space-y-0">
           {sheets.map((sheet) => (
             <div
               key={sheet.key}
               id={sheetDomId(sheet.key)}
               data-sheet-key={sheet.key}
-              className="poa-page space-y-1 w-fit mx-auto print:w-auto print:mx-0"
-              style={{ scrollMarginTop: toolbarHeight + JUMP_GAP_PX }}
+              className="poa-page w-fit mx-auto print:w-auto print:mx-0"
+              style={{ scrollMarginTop: `calc(var(--poa-mobile-header, 0px) + ${toolbarHeight + JUMP_GAP_PX}px)` }}
             >
-              <p className="no-print text-xs font-medium text-slate-500 dark:text-slate-400">{sheet.label}</p>
               <ScaledSheet sheet={sheet} scale={scale} />
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 };

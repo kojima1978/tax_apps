@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Clock3, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clock3 } from 'lucide-react';
 
 type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
-type AuditTargetType = 'poa_matter' | 'poa_principal' | 'poa_deceased';
+type AuditTargetType = 'poa_matter' | 'poa_principal' | 'poa_deceased' | 'financial_institution';
 
 type AuditLog = {
   id: number;
@@ -34,6 +34,7 @@ const TARGET_LABELS: Record<AuditTargetType, string> = {
   poa_matter: '委任事項',
   poa_principal: '委任者',
   poa_deceased: '被相続人',
+  financial_institution: '金融機関手続き',
 };
 
 // 委任事項は無効化ではなく本当に消す。委任者・被相続人はゴミ箱へ移す
@@ -113,16 +114,15 @@ export const AuditLogPage = () => {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <section aria-label="操作履歴" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section aria-label="変更履歴一覧" className="poa-card">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />操作履歴</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">委任事項・委任者・被相続人の変更を時系列で保存しています。履歴は編集・削除できません。</p>
+          <h2 className="text-base font-bold">変更履歴一覧</h2>
         </div>
         <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
           <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">対象
             <select value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className="min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-              <option value="all">すべて</option><option value="poa_matter">委任事項</option><option value="poa_principal">委任者</option><option value="poa_deceased">被相続人</option>
+              <option value="all">すべて</option><option value="poa_matter">委任事項</option><option value="poa_principal">委任者</option><option value="poa_deceased">被相続人</option><option value="financial_institution">金融機関手続き</option>
             </select>
           </label>
           <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">操作

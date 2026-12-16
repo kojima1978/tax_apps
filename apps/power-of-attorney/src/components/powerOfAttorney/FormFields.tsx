@@ -14,7 +14,7 @@ export const KIND_OPTIONS: { value: PrincipalInput['kind']; label: string }[] = 
 
 /** DB の画面の「開く」リンクなど、見出しの右に置くものは action に渡す */
 export const Section = ({ id, step, title, children, note, action }: { id?: string; step?: string; title: string; children: ReactNode; note?: ReactNode; action?: ReactNode }) => (
-  <section id={id} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 dark:border-slate-700 dark:bg-slate-800">
+  <section id={id} tabIndex={id ? -1 : undefined} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 dark:border-slate-700 dark:bg-slate-800">
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2.5">
         {step ? (

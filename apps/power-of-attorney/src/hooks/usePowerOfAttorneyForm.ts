@@ -482,7 +482,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     if (subject === 'deceased') check('deceased', deceased.birthInput);
     if (documents !== 'messenger') {
       principals.forEach((p) => p.kind === 'individual' && check(`principal-${p.id}`, p.birthInput));
-      if (subAgent) check('subAgent', subAgent.birthInput);
+      if (documents !== 'principal' && subAgent) check('subAgent', subAgent.birthInput);
     }
     return errors;
   }, [subject, documents, deceased.birthInput, principals, subAgent]);

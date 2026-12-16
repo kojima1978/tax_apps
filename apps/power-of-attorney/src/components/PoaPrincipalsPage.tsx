@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileSignature, Home, Pencil, Plus, RotateCcw, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { FileSignature, Pencil, Plus, RotateCcw, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { useDeceasedSearch } from '@/hooks/useDeceasedSearch';
 import { usePrincipalSearch } from '@/hooks/usePrincipalSearch';
 import { inputClass } from '@/components/powerOfAttorney/FormFields';
@@ -44,8 +44,8 @@ const KIND_FILTERS: { value: KindFilter; label: string }[] = [
   { value: 'corporate', label: '法人' },
 ];
 
-const rowButtonClass = 'inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded hover:bg-slate-100 dark:hover:bg-slate-700';
-const toolbarButtonClass = 'flex items-center gap-1 px-3 py-1.5 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700';
+const rowButtonClass = 'poa-quiet inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium';
+const toolbarButtonClass = 'poa-secondary poa-choice inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold';
 const thClass = 'text-left font-medium px-3 py-2 whitespace-nowrap';
 const nameButtonClass = 'text-left font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400';
 // 名前は1文字ずつ折り返すと読めないので、狭い画面では表ごと横へ流す
@@ -92,8 +92,8 @@ const Toolbar = ({
   onCreate: () => void;
   children?: ReactNode;
 }) => (
-  <div className="flex flex-wrap items-center gap-3">
-    <label className="relative flex-1 min-w-[220px] max-w-md">
+  <div className="flex flex-wrap items-center gap-2">
+    <label className="relative min-w-0 basis-full sm:max-w-md sm:flex-1">
       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
       <input className={`${inputClass} pl-8 pr-8`} value={query} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onQuery(e.target.value)} />
       {query && (
@@ -113,7 +113,7 @@ const Toolbar = ({
       <button
         type="button"
         onClick={onCreate}
-        className="flex items-center gap-1 px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-sm font-bold"
+        className="poa-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-bold"
       >
         <Plus className="w-4 h-4" /> 新しく登録
       </button>
@@ -221,7 +221,7 @@ const NameCell = ({ name, nameKana, onEdit }: { name: string; nameKana: string; 
 type TabProps = { query: string; onQuery: (query: string) => void };
 
 // 委任者の行から開いた被相続人。検索は相続人の名前も拾うので、同じ名前で引くと別の人も並ぶ。どれを開いたかは色で示す
-const focusRowClass = 'bg-emerald-50/70 dark:bg-emerald-900/20';
+const focusRowClass = 'poa-focused-row';
 
 const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number | null }) => {
   const [showDeleted, setShowDeleted] = useState(false);
@@ -262,9 +262,9 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
       <ListSummary count={deceasedList.length} loaded={status === 'ok' || deceasedList.length > 0} showDeleted={showDeleted} onLeaveTrash={toggleDeleted} />
 
-      <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-x-auto">
+      <div className="poa-table overflow-x-auto rounded-lg">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-900/50 text-xs text-slate-500 dark:text-slate-400">
+          <thead className="text-xs">
             <tr>
               <th className={thClass}>被相続人</th>
               <th className={thClass}>相続人（委任者）</th>
@@ -423,7 +423,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
         onToggleDeleted={toggleDeleted}
         onCreate={() => setEditing('new')}
       >
-        <div role="radiogroup" aria-label="区分で絞る" className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-sm">
+        <div role="radiogroup" aria-label="区分で絞る" className="flex flex-wrap gap-1 text-sm">
           {KIND_FILTERS.map(({ value, label }) => (
             <button
               key={value}
@@ -431,12 +431,10 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
               role="radio"
               aria-checked={kindFilter === value}
               onClick={() => setKindFilter(value)}
-              className={`px-3 py-1.5 font-medium whitespace-nowrap ${
-                kindFilter === value ? 'bg-emerald-700 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-              }`}
+              className="poa-choice min-h-10 cursor-pointer whitespace-nowrap rounded-lg px-2.5 font-medium"
             >
               {label}
-              {loaded && <span className={`ml-1 text-xs ${kindFilter === value ? 'text-emerald-100' : 'text-slate-400'}`}>{kindCount(value)}</span>}
+              {loaded && <span className="ml-1 text-xs">{kindCount(value)}</span>}
             </button>
           ))}
         </div>
@@ -444,9 +442,9 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
       <ListSummary count={shown.length} loaded={loaded} showDeleted={showDeleted} onLeaveTrash={toggleDeleted} />
 
-      <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-x-auto">
+      <div className="poa-table overflow-x-auto rounded-lg">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 dark:bg-slate-900/50 text-xs text-slate-500 dark:text-slate-400">
+          <thead className="text-xs">
             <tr>
               <th className={thClass}>氏名・法人名</th>
               <th className={thClass}>区分</th>
@@ -542,45 +540,28 @@ export const PoaPrincipalsPage = () => {
   };
 
   return (
-    <div className="w-full">
-      <div className="sticky top-0 z-10 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
-        <div className="max-w-[1100px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            {/* PCは固定サイドバーを使う。サイドバーが消える狭い画面だけ戻り先を表示する。 */}
-            <nav className="flex items-center gap-1 lg:hidden" aria-label="戻り先">
-              <a href="/" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400" title="ポータルに戻る" aria-label="ポータルに戻る">
-                <Home className="h-5 w-5" aria-hidden="true" />
-              </a>
-              <Link to="/" className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400" title="委任状に戻る">
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span className="text-sm font-medium">委任状に戻る</span>
-              </Link>
-            </nav>
-            <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">委任状のDB</h1>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-[1100px] mx-auto p-4 md:px-8 md:py-6 space-y-4">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          委任状を作るときに呼び出すための控えです。相続税案件管理とは連動しません（ここで直しても案件管理は変わりません）。
-        </p>
-
-        <div role="tablist" aria-label="DBの種類" className="grid max-w-md grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900/60">
+    <div className="poa-card space-y-4">
+        <div role="tablist" aria-label="DBの種類" className="poa-tabs flex">
           {TABS.map(({ value, label }) => {
             const active = tab === value;
             return (
               <button
                 key={value}
+                id={`poa-db-tab-${value}`}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-controls="poa-db-panel"
+                tabIndex={active ? 0 : -1}
                 onClick={() => show(value)}
-                className={`min-h-11 px-3 text-sm font-bold rounded-lg ${
-                  active
-                    ? 'bg-white text-emerald-800 shadow-sm dark:bg-slate-700 dark:text-emerald-300'
-                    : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
+                onKeyDown={(event) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                  event.preventDefault();
+                  const next = event.key === 'Home' || (event.key !== 'End' && value === 'people') ? 'deceased' : 'people';
+                  show(next);
+                  document.getElementById(`poa-db-tab-${next}`)?.focus();
+                }}
+                className="min-h-12 cursor-pointer px-4 text-sm font-semibold"
               >
                 {label}
               </button>
@@ -588,14 +569,13 @@ export const PoaPrincipalsPage = () => {
           })}
         </div>
 
-        <div role="tabpanel" className="space-y-4">
+        <div id="poa-db-panel" role="tabpanel" aria-labelledby={`poa-db-tab-${tab}`} className="space-y-4">
           {tab === 'deceased' ? (
             <DeceasedTab query={query} focusId={focusId} onQuery={(q) => show('deceased', q)} />
           ) : (
             <PeopleTab query={query} onQuery={(q) => show('people', q)} onOpenDeceased={(deceased) => show('deceased', deceased.name, false, deceased.id)} />
           )}
         </div>
-      </div>
     </div>
   );
 };

@@ -1,0 +1,292 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { ExternalLink, FileText, Landmark, Pencil, Plus, Upload } from 'lucide-react';
+import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
+import { FinancialPdfPreview } from './FinancialPdfPreview';
+import {
+  INSTITUTION_TYPES, PROCEDURE_FIELDS, PROCEDURE_TYPES, REGIONS, emptyInstitution, emptyProcedure,
+  type Institution, type InstitutionInput, type ProcedureType,
+} from '@/constants/financialProcedures';
+
+const API = '/power-of-attorney/api/financial-procedures';
+const FIELD = 'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
+const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
+const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
+type Pdf = { id: number; procedureType: ProcedureType; filename: string };
+
+async function request<T>(path = '', init?: RequestInit): Promise<T> {
+  const response = await fetch(API + path, init);
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) throw new Error(data?.error ?? '処理できませんでした。時間をおいてお試しください。');
+  return data as T;
+}
+
+const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s/g, '');
+
+export function FinancialProceduresPage() {
+  const [records, setRecords] = useState<Institution[]>([]);
+  const [selectedId, setSelectedId] = useState<number>();
+  const [query, setQuery] = useState('');
+  const [region, setRegion] = useState('');
+  const [kind, setKind] = useState('');
+  const [type, setType] = useState<ProcedureType>('balance');
+  const [draft, setDraft] = useState<InstitutionInput | Institution>();
+  const [pdfs, setPdfs] = useState<Pdf[]>([]);
+  const [preview, setPreview] = useState<Pdf>();
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const load = async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError('');
+    try { setRecords(await request<Institution[]>('', { signal })); }
+    catch (err) { if (!signal?.aborted) setError((err as Error).message); }
+    finally { if (!signal?.aborted) setLoading(false); }
+  };
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  const filtered = records.filter((item) =>
+    (!region || item.region === region) && (!kind || item.kind === kind) &&
+    normalize(`${item.name} ${item.aliases}`).includes(normalize(query))
+  );
+  const current = records.find(({ id }) => id === selectedId) ?? filtered[0];
+  const currentId = current?.id;
+  useEffect(() => {
+    const controller = new AbortController();
+    setPdfs([]);
+    setPreview(undefined);
+    setPdfError('');
+    if (currentId === undefined) return;
+    setPdfLoading(true);
+    request<Pdf[]>(`/${currentId}/pdfs`, { signal: controller.signal })
+      .then(setPdfs)
+      .catch((err: Error) => { if (!controller.signal.aborted) setPdfError(err.message); })
+      .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
+    return () => controller.abort();
+  }, [currentId]);
+
+  useEffect(() => {
+    if (!draft) return;
+    const preventLeave = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', preventLeave);
+    return () => window.removeEventListener('beforeunload', preventLeave);
+  }, [draft]);
+
+  const edit = (value: InstitutionInput | Institution) => {
+    setError('');
+    setMessage('');
+    setDraft(value);
+  };
+  const select = (id: number) => {
+    if (draft && !window.confirm('編集中の内容を取り消して、別の金融機関を開きますか？')) return;
+    setSelectedId(id);
+    setDraft(undefined);
+    setError('');
+    setMessage('');
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      document.getElementById('financial-detail')?.scrollIntoView({ block: 'start' });
+    }
+  };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft || busy) return;
+    const existing = 'id' in draft ? draft : null;
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await request<Institution>(existing ? `/${existing.id}` : '', {
+        method: existing ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', ...selectedOperatorHeaders() },
+        body: JSON.stringify(draft),
+      });
+      setRecords((items) => existing ? items.map((item) => item.id === saved.id ? saved : item) : [...items, saved]);
+      setSelectedId(saved.id);
+      setDraft(undefined);
+      setMessage('保存しました。');
+    } catch (err) { setError((err as Error).message); }
+    finally { setBusy(false); }
+  };
+
+  const addPdf = async (file: File) => {
+    if (currentId === undefined || busy) return;
+    setBusy(true);
+    setPdfError('');
+    const data = new FormData();
+    data.append('pdf', file);
+    data.append('procedureType', type);
+    try {
+      const pdf = await request<Pdf>(`/${currentId}/pdfs`, { method: 'POST', body: data });
+      setPdfs((items) => [...items, pdf]);
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setBusy(false); }
+  };
+
+  const pdfUrl = (pdf: Pdf) => `${API}/${currentId}/pdfs/${pdf.id}`;
+  const deletePdf = async (pdf: Pdf) => {
+    if (!window.confirm(`「${pdf.filename}」を削除しますか？`)) return;
+    setBusy(true);
+    setPdfError('');
+    try {
+      await request(`/${currentId}/pdfs/${pdf.id}`, { method: 'DELETE' });
+      setPdfs((items) => items.filter(({ id }) => id !== pdf.id));
+      if (preview?.id === pdf.id) setPreview(undefined);
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setBusy(false); }
+  };
+
+  const procedure = (draft ?? current)?.procedures[type];
+  const visiblePdfs = pdfs.filter((pdf) => pdf.procedureType === type);
+
+  return (
+    <>
+      <header className="poa-header poa-management-heading flex flex-wrap items-center justify-between gap-2 px-4 py-1.5">
+        <h1 className="flex items-center gap-2 text-lg font-bold"><Landmark className="h-5 w-5 text-emerald-700" aria-hidden="true" />金融機関手続きDB</h1>
+        <button type="button" className={PRIMARY} disabled={busy || !!draft} onClick={() => {
+          setType('balance');
+          edit(emptyInstitution());
+          if (window.matchMedia('(max-width: 767px)').matches) document.getElementById('financial-detail')?.scrollIntoView({ block: 'start' });
+        }}><Plus className="h-4 w-4" aria-hidden="true" />金融機関を登録</button>
+      </header>
+    <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
+      <p className="text-sm text-slate-600">残高証明書、入出金明細、名義変更に必要な書類と確認先を探せます。</p>
+      <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
+        <aside aria-label="金融機関一覧" className="poa-card min-w-0 space-y-3">
+          <label className="block text-sm font-medium">金融機関名・旧名で検索<input className={`${FIELD} mt-1`} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="min-w-0 text-sm">地域<select className={`${FIELD} mt-1`} value={region} onChange={(event) => setRegion(event.target.value)}><option value="">すべて</option>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label className="min-w-0 text-sm">業態<select className={`${FIELD} mt-1`} value={kind} onChange={(event) => setKind(event.target.value)}><option value="">すべて</option>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+            <p>{loading ? '読み込み中…' : `${filtered.length}件`}</p>
+            <button type="button" className="min-h-9 cursor-pointer underline disabled:opacity-50" disabled={loading || !!draft} onClick={() => void load()}>一覧を読み直す</button>
+          </div>
+          <ul className="max-h-64 space-y-1 overflow-y-auto md:max-h-[65vh]">
+            {filtered.map((item) => (
+              <li key={item.id}>
+                <button type="button" aria-current={currentId === item.id ? 'true' : undefined} disabled={busy} onClick={() => select(item.id)} className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 aria-current:bg-emerald-50 aria-current:ring-1 aria-current:ring-inset aria-current:ring-emerald-700">
+                  <span className="block font-semibold">{item.name}</span>
+                  <span className="text-xs text-slate-600">{item.region} · {item.kind}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <section id="financial-detail" aria-label="金融機関の手続き詳細" className="poa-card min-w-0 space-y-4">
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
+          {!current && !draft && <p className="text-sm text-slate-600">金融機関を検索するか、新しく登録してください。</p>}
+          {(current || draft) && (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="break-words text-lg font-bold">{draft && !('id' in draft) ? '金融機関の新規登録' : current?.name}</h2>
+                  {current && !draft && <>
+                    <p className="text-sm text-slate-600">{current.region} · {current.kind} · {current.nameCheckedOn ? `名称確認日 ${current.nameCheckedOn}` : '名称未確認'}</p>
+                    {current.aliases && <p className="mt-1 text-sm text-slate-600">別名・旧名 {current.aliases}</p>}
+                    {current.website && <a className={LINK} href={current.website} target="_blank" rel="noopener noreferrer">金融機関の公式サイト <ExternalLink size={14} aria-hidden="true" /></a>}
+                  </>}
+                </div>
+                {current && !draft && <button type="button" className={BUTTON} onClick={() => edit(current)}><Pencil size={15} aria-hidden="true" />登録内容を編集</button>}
+              </div>
+              <div role="group" aria-label="相続手続きの種類" className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+                {PROCEDURE_TYPES.map((item) => (
+                  <button key={item.id} type="button" aria-pressed={type === item.id} onClick={() => { setType(item.id); setPreview(undefined); }} className="min-h-10 cursor-pointer rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              {draft ? (
+                <form className="space-y-4" onSubmit={save}>
+                  <fieldset disabled={busy} className="space-y-4">
+                    <details open={!('id' in draft)} className="rounded-lg bg-slate-50 p-3">
+                      <summary className="cursor-pointer text-sm font-semibold">金融機関の基本情報</summary>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <label className="text-sm">金融機関名<input required maxLength={120} className={FIELD} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+                        <label className="text-sm">別名・旧名<input maxLength={300} className={FIELD} value={draft.aliases} onChange={(event) => setDraft({ ...draft, aliases: event.target.value })} /></label>
+                        <label className="text-sm">地域<select className={FIELD} value={draft.region} onChange={(event) => setDraft({ ...draft, region: event.target.value as InstitutionInput['region'] })}>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
+                        <label className="text-sm">業態<select className={FIELD} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as InstitutionInput['kind'] })}>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
+                        <label className="text-sm">公式サイト<input type="url" className={FIELD} value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} /></label>
+                        <label className="text-sm">名称確認日<input type="date" className={FIELD} value={draft.nameCheckedOn} onChange={(event) => setDraft({ ...draft, nameCheckedOn: event.target.value })} /></label>
+                      </div>
+                    </details>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {PROCEDURE_FIELDS.map(({ key, label }, index) => {
+                        const update = (value: string) => setDraft({ ...draft, procedures: { ...draft.procedures, [type]: { ...(procedure ?? emptyProcedure()), [key]: value } } });
+                        return <label key={key} className="block text-sm font-medium">{label}
+                          {index < 4
+                            ? <textarea rows={3} maxLength={2000} className={`${FIELD} mt-1`} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />
+                            : <input type={key === 'checkedOn' ? 'date' : key.endsWith('Url') ? 'url' : 'text'} maxLength={2000} className={`${FIELD} mt-1`} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />}
+                        </label>;
+                      })}
+                    </div>
+                    <p className="text-xs text-slate-600">PDFは保存したあと、該当の手続きから添付できます。</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="submit" className={PRIMARY}>{busy ? '保存中…' : '保存'}</button>
+                      <button type="button" className={BUTTON} onClick={() => { setDraft(undefined); setError(''); }}>キャンセル</button>
+                    </div>
+                  </fieldset>
+                </form>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${procedure.checkedOn}` : procedure || visiblePdfs.length ? '手続き情報は未確認' : '手続き情報は未登録'}</p>
+                  {current && <details className="text-xs text-slate-600">
+                    <summary className="cursor-pointer">連携用UUID</summary>
+                    <dl className="mt-2 grid gap-2 sm:grid-cols-[auto_1fr]">
+                      <dt>金融機関</dt><dd className="break-all font-mono">{current.uuid}</dd>
+                      <dt>{PROCEDURE_TYPES.find(({ id }) => id === type)?.label}</dt><dd className="break-all font-mono">{current.procedureRefs[type].uuid}</dd>
+                    </dl>
+                  </details>}
+                  {procedure && <dl className="grid gap-3 sm:grid-cols-2">
+                    {PROCEDURE_FIELDS.filter(({ key }) => key !== 'checkedOn' && !!procedure[key]).map(({ key, label }) => (
+                      <div key={key} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm">
+                        <dt className="font-semibold">{label}</dt>
+                        <dd className="mt-1 whitespace-pre-wrap break-words">{key.endsWith('Url') ? <a className={LINK} href={procedure[key]} target="_blank" rel="noopener noreferrer">リンクを開く <ExternalLink size={14} aria-hidden="true" /></a> : procedure[key]}</dd>
+                      </div>
+                    ))}
+                  </dl>}
+                  <div className="space-y-2 border-t border-slate-200 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold">添付PDF</h3>
+                      <label className={`${BUTTON} focus-within:outline-2`}><Upload size={15} aria-hidden="true" />PDFを添付<input aria-label="PDFを添付" className="sr-only" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = '';
+                        if (file) void addPdf(file);
+                      }} /></label>
+                    </div>
+                    {pdfError && <p role="alert" className="text-sm text-red-700">{pdfError}</p>}
+                    {pdfLoading && <p className="text-sm text-slate-600">読み込み中…</p>}
+                    {!pdfLoading && !visiblePdfs.length && <p className="text-sm text-slate-600">添付されたPDFはありません。</p>}
+                    <ul className="space-y-1">
+                      {visiblePdfs.map((pdf) => (
+                        <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
+                          <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.filename}をプレビュー</button>
+                          <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
+                        </li>
+                      ))}
+                    </ul>
+                    {preview && <FinancialPdfPreview
+                      resource={{ id: preview.id, title: preview.filename, filename: preview.filename }}
+                      previewUrl={pdfUrl(preview)}
+                      downloadUrl={pdfUrl(preview)}
+                      onClose={() => setPreview(undefined)}
+                    />}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+    </>
+  );
+}

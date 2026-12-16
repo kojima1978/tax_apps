@@ -1,0 +1,262 @@
+import { Router, type Request, type Response } from 'express';
+import { randomUUID } from 'node:crypto';
+import multer from 'multer';
+import {
+  INSTITUTION_TYPES, PROCEDURE_FIELDS, PROCEDURE_TYPES, REGIONS, emptyInstitution, emptyProcedure,
+  type Institution, type InstitutionInput, type Procedure, type ProcedureRef, type ProcedureType,
+} from '../../src/constants/financialProcedures.js';
+import { getDb, writeAuditLog } from '../db.js';
+import { INSTITUTION_SEEDS } from '../financialInstitutionSeeds.js';
+
+type InstitutionRow = Omit<Institution, 'procedures' | 'procedureRefs'>;
+type ProcedureRow = Procedure & ProcedureRef & { institutionId: number; type: ProcedureType };
+const INSTITUTION_SELECT = `SELECT id, uuid, name, aliases, region, kind, website, version,
+  name_checked_on AS nameCheckedOn, updated_at AS updatedAt FROM financial_institutions`;
+const PROCEDURE_SELECT = `SELECT id, uuid, institution_id AS institutionId, procedure_type AS type,
+  documents, submission, fees, notes, form_url AS formUrl, source_url AS sourceUrl, contact, checked_on AS checkedOn FROM financial_procedures`;
+
+const nameKey = (value: string) => value.normalize('NFKC').replace(/\s/g, '').toLowerCase();
+
+function toInstitution(row: InstitutionRow, rows: ProcedureRow[]): Institution {
+  const procedureRefs = {} as Institution['procedureRefs'];
+  const procedures: Institution['procedures'] = {};
+  for (const { id, uuid, type, institutionId: _institutionId, ...fields } of rows) {
+    procedureRefs[type] = { id, uuid };
+    if (Object.values(fields).some(Boolean)) procedures[type] = fields;
+  }
+  return { ...row, procedures, procedureRefs };
+}
+
+function readInstitution(row: InstitutionRow): Institution {
+  const procedures = getDb().prepare(`${PROCEDURE_SELECT} WHERE institution_id = ?`).all(row.id) as ProcedureRow[];
+  return toInstitution(row, procedures);
+}
+
+function insertInstitution(details: InstitutionInput): number {
+  const db = getDb();
+  const result = db.prepare(`
+    INSERT INTO financial_institutions (uuid, name_key, name, aliases, region, kind, website, name_checked_on)
+    VALUES (@uuid, @nameKey, @name, @aliases, @region, @kind, @website, @nameCheckedOn)
+    ON CONFLICT(name_key) DO NOTHING
+  `).run({ ...details, uuid: randomUUID(), nameKey: nameKey(details.name) });
+  if (!result.changes) return 0;
+  const id = Number(result.lastInsertRowid);
+  const insert = db.prepare('INSERT INTO financial_procedures (uuid, institution_id, procedure_type) VALUES (?, ?, ?)');
+  for (const type of PROCEDURE_TYPES) insert.run(randomUUID(), id, type.id);
+  return id;
+}
+
+function saveProcedures(id: number, procedures: InstitutionInput['procedures']): void {
+  const update = getDb().prepare(`
+    UPDATE financial_procedures SET documents = @documents, submission = @submission, fees = @fees, notes = @notes,
+      form_url = @formUrl, source_url = @sourceUrl, contact = @contact, checked_on = @checkedOn
+    WHERE institution_id = @id AND procedure_type = @type
+  `);
+  for (const { id: type } of PROCEDURE_TYPES) {
+    update.run({ ...(procedures[type] ?? emptyProcedure()), id, type });
+  }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('入力の形式が正しくありません。');
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown, max = 2000): string {
+  if (typeof value !== 'string' || value.length > max) throw new Error(`文字は${max}字以内で入力してください。`);
+  return value.trim();
+}
+
+function url(value: string): string {
+  if (!value) return '';
+  const parsed = URL.canParse(value) ? new URL(value) : null;
+  if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error('URLは有効な http:// または https:// の形式で入力してください。');
+  }
+  return value;
+}
+
+function date(value: string): string {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new Error('確認日を正しく入力してください。');
+  }
+  return value;
+}
+
+function parseDetails(body: Record<string, unknown>): InstitutionInput {
+  const name = text(body.name, 120);
+  const region = REGIONS.find((item) => item === body.region);
+  const kind = INSTITUTION_TYPES.find((item) => item === body.kind);
+  if (!name || !region || !kind) throw new Error('金融機関名・地域・業態を入力してください。');
+
+  const procedures: InstitutionInput['procedures'] = {};
+  const rawProcedures = record(body.procedures);
+  for (const { id, label } of PROCEDURE_TYPES) {
+    if (rawProcedures[id] === undefined) continue;
+    const raw = record(rawProcedures[id]);
+    const entry = emptyProcedure();
+    for (const { key } of PROCEDURE_FIELDS) entry[key] = text(raw[key]);
+    entry.formUrl = url(entry.formUrl);
+    entry.sourceUrl = url(entry.sourceUrl);
+    entry.checkedOn = date(entry.checkedOn);
+    if (entry.checkedOn && !entry.sourceUrl && !entry.contact) {
+      throw new Error(`${label}の確認日を入れる場合は、公式案内のURLか確認先を入力してください。`);
+    }
+    if (Object.values(entry).some(Boolean)) procedures[id] = entry;
+  }
+  return {
+    name, region, kind, procedures, aliases: text(body.aliases, 300),
+    website: url(text(body.website)), nameCheckedOn: date(text(body.nameCheckedOn, 10)),
+  };
+}
+
+export function seedFinancialInstitutions(): void {
+  const db = getDb();
+  const migration = 'financial-institution-candidates-v1';
+  db.transaction(() => {
+    if (db.prepare('SELECT 1 FROM app_migrations WHERE name = ?').get(migration)) return;
+    for (const [region, kind, names] of INSTITUTION_SEEDS) {
+      for (const candidate of names.split('、')) {
+        const [name, aliases = ''] = candidate.split('|');
+        const details = { ...emptyInstitution(), name, aliases, region, kind };
+        insertInstitution(details);
+      }
+    }
+    db.prepare('INSERT INTO app_migrations (name) VALUES (?)').run(migration);
+  }).immediate();
+}
+
+function actorFrom(req: Request): string | undefined {
+  const actor = req.header('x-operator-name');
+  if (!actor) return undefined;
+  try { return decodeURIComponent(actor); } catch { return actor; }
+}
+
+function save(req: Request, res: Response, id?: number): void {
+  let details: InstitutionInput;
+  let body: Record<string, unknown>;
+  try {
+    body = record(req.body);
+    details = parseDetails(body);
+  } catch (error) {
+    res.status(400).json({ error: (error as Error).message });
+    return;
+  }
+  const db = getDb();
+  const find = db.prepare(`${INSTITUTION_SELECT} WHERE id = ?`);
+  const normalized = nameKey(details.name);
+  const result = db.transaction(() => {
+    const previous = id === undefined ? undefined : find.get(id) as InstitutionRow | undefined;
+    if (id !== undefined && !previous) return { status: 404, error: '金融機関が見つかりません。' };
+    if (previous && previous.version !== body.version) {
+      return { status: 409, error: '別の利用者が更新しました。入力を控えてから、一覧を読み直してください。' };
+    }
+    const duplicate = db.prepare('SELECT id FROM financial_institutions WHERE name_key = ?').get(normalized) as { id: number } | undefined;
+    if (duplicate && duplicate.id !== id) return { status: 409, error: '同じ名前の金融機関が登録されています。' };
+
+    const before = previous ? readInstitution(previous) : undefined;
+    const savedId = id ?? insertInstitution(details);
+    if (previous) {
+      db.prepare(`
+        UPDATE financial_institutions SET name_key = @nameKey, name = @name, aliases = @aliases, region = @region, kind = @kind,
+          website = @website, name_checked_on = @nameCheckedOn, version = version + 1, updated_at = datetime('now') WHERE id = @id
+      `).run({ ...details, nameKey: normalized, id: savedId });
+    }
+    saveProcedures(savedId, details.procedures);
+    const saved = readInstitution(find.get(savedId) as InstitutionRow);
+    writeAuditLog({
+      targetType: 'financial_institution', targetId: savedId, targetName: saved.name,
+      action: previous ? 'update' : 'create', actor: actorFrom(req),
+      before, after: saved,
+    });
+    return { status: previous ? 200 : 201, saved };
+  }).immediate();
+  res.status(result.status).json(result.saved ?? { error: result.error });
+}
+
+export function createFinancialProceduresRouter(): Router {
+  const router = Router();
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 1 } }).single('pdf');
+  router.get('/', (_req, res) => {
+    const db = getDb();
+    const rows = db.prepare(`${INSTITUTION_SELECT} ORDER BY id`).all() as InstitutionRow[];
+    const groups = new Map<number, ProcedureRow[]>();
+    for (const item of db.prepare(PROCEDURE_SELECT).all() as ProcedureRow[]) {
+      const group = groups.get(item.institutionId) ?? [];
+      group.push(item);
+      groups.set(item.institutionId, group);
+    }
+    res.json(rows.map((row) => toInstitution(row, groups.get(row.id) ?? [])));
+  });
+  router.get('/by-uuid/:uuid', (req, res) => {
+    const row = getDb().prepare(`${INSTITUTION_SELECT} WHERE uuid = ?`).get(req.params.uuid) as InstitutionRow | undefined;
+    if (!row) { res.sendStatus(404); return; }
+    res.json(readInstitution(row));
+  });
+  router.get('/procedures/:uuid', (req, res) => {
+    const db = getDb();
+    const procedure = db.prepare(`${PROCEDURE_SELECT} WHERE uuid = ?`).get(req.params.uuid) as ProcedureRow | undefined;
+    if (!procedure) { res.sendStatus(404); return; }
+    const institutionUuid = db.prepare('SELECT uuid FROM financial_institutions WHERE id = ?').pluck().get(procedure.institutionId);
+    res.json({ ...procedure, institutionUuid });
+  });
+  router.post('/', (req, res) => save(req, res));
+  router.put('/:id', (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+      res.status(404).json({ error: '金融機関が見つかりません。' });
+      return;
+    }
+    save(req, res, id);
+  });
+  router.get('/:id/pdfs', (req, res) => {
+    res.json(getDb().prepare(`
+      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename
+      FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON p.id = pdf.procedure_id
+      WHERE p.institution_id = ? ORDER BY pdf.id
+    `).all(req.params.id));
+  });
+  router.post('/:id/pdfs', (req, res) => {
+    upload(req, res, (error: unknown) => {
+      const file = req.file;
+      if (error || !file || file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+        res.status(400).json({ error: '12MB以内のPDFを1つ選んでください。' });
+        return;
+      }
+      const type = PROCEDURE_TYPES.find(({ id }) => id === req.body.procedureType);
+      if (!type) {
+        res.status(400).json({ error: '手続きを選んでください。' });
+        return;
+      }
+      const db = getDb();
+      const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, type.id);
+      if (!procedureId) {
+        res.status(404).json({ error: '金融機関が見つかりません。' });
+        return;
+      }
+      const original = Buffer.from(file.originalname, 'latin1').toString('utf8');
+      const filename = (original.includes('\uFFFD') ? file.originalname : original).replace(/[\u0000-\u001f]/g, '').slice(0, 180);
+      const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content) VALUES (?, ?, ?)')
+        .run(procedureId, filename || '書類.pdf', file.buffer);
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: filename || '書類.pdf' });
+    });
+  });
+  router.get('/:id/pdfs/:pdfId', (req, res) => {
+    const pdf = getDb().prepare(`
+      SELECT pdf.content FROM financial_procedure_pdfs AS pdf
+      JOIN financial_procedures AS p ON p.id = pdf.procedure_id WHERE p.institution_id = ? AND pdf.id = ?
+    `)
+      .get(req.params.id, req.params.pdfId) as { content: Buffer } | undefined;
+    if (!pdf) { res.sendStatus(404); return; }
+    res.set({ 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }).type('application/pdf').send(pdf.content);
+  });
+  router.delete('/:id/pdfs/:pdfId', (req, res) => {
+    const result = getDb().prepare(`
+      DELETE FROM financial_procedure_pdfs WHERE procedure_id IN (SELECT id FROM financial_procedures WHERE institution_id = ?) AND id = ?
+    `).run(req.params.id, req.params.pdfId);
+    res.sendStatus(result.changes ? 204 : 404);
+  });
+  return router;
+}

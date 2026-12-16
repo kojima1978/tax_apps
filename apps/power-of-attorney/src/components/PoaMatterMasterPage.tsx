@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, Plus, RotateCcw, Save, ScrollText, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import {
   MATTER_PRESETS,
   PURPOSES,
@@ -9,6 +9,7 @@ import {
   type Purpose,
 } from '@/constants/powerOfAttorneyMatters';
 import { MatterMasterError, fetchMatterMaster, saveMatterMaster } from '@/utils/powerOfAttorney/matterMasterApi';
+import { inputClass } from '@/components/powerOfAttorney/FormFields';
 
 const createId = (): string => {
   if (typeof crypto.randomUUID === 'function') return `matter-${crypto.randomUUID()}`;
@@ -43,6 +44,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
 
   const dirty = master !== null && JSON.stringify(master) !== savedJson;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const accept = useCallback((loaded: MatterMaster & { version: number }) => {
     const next = { matters: loaded.matters, presets: loaded.presets };
@@ -132,21 +134,19 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   };
 
   const disabled = status !== 'idle' || master === null;
-  const iconButtonClass = 'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800 sm:min-h-9 sm:min-w-9';
-  const outlineButtonClass = 'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-950';
+  const iconButtonClass = 'poa-quiet inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:min-w-9';
+  const secondaryButtonClass = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 
   return (
-    <section role="tabpanel" aria-label="委任事項" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <section aria-labelledby="poa-matter-list-heading" className="poa-card">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold"><ScrollText className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />委任事項</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            委任状の「１．」の下に刷る定型文です（全社共通）。上から順に刷るので、足すときは近い事項の隣へ動かしてください。
-          </p>
+          <h2 id="poa-matter-list-heading" className="text-base font-bold">定型文一覧</h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">一覧の上から順に印刷します。</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={discard} disabled={disabled || !dirty} className={outlineButtonClass}><RotateCcw className="h-4 w-4" />取り消す</button>
-          <button type="button" onClick={() => void save()} disabled={disabled || !dirty} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" />保存</button>
+          <button type="button" onClick={discard} disabled={disabled || !dirty} className={secondaryButtonClass}><RotateCcw className="h-4 w-4" />取り消す</button>
+          <button type="button" onClick={() => void save()} disabled={disabled || !dirty} className="poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" />保存</button>
         </div>
       </div>
 
@@ -166,11 +166,11 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
               <div key={purpose}>
                 <h3 className="text-base font-bold">{PURPOSE_LABELS[purpose]}<span className="ml-2 text-sm font-normal text-slate-500">{list.length}件</span></h3>
                 <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{PURPOSE_NOTES[purpose]}</p>
-                <ol className="mt-3 space-y-3">
+                <ol className="poa-matter-list mt-3">
                   {list.map((matter, index) => (
-                    <li key={matter.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                    <li key={matter.id} className="py-3">
                       <div className="flex items-start gap-3">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{index + 1}</span>
+                        <span className="shrink-0 pt-2 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
                         <div className="min-w-0 flex-1 space-y-2">
                           <label className="sr-only" htmlFor={`poa-matter-${matter.id}`}>{PURPOSE_LABELS[purpose]}の{index + 1}番目の文面</label>
                           <textarea
@@ -179,7 +179,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                             value={matter.text}
                             onChange={(event) => setMatters(purpose, (current) => current.map((item) => item.id === matter.id ? { ...item, text: event.target.value } : item))}
                             disabled={disabled}
-                            className={`w-full rounded-lg border bg-white px-3 py-2 text-sm leading-6 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 ${matter.text.trim() ? 'border-slate-300 dark:border-slate-600' : 'border-red-400 dark:border-red-500'}`}
+                            className={`${inputClass} leading-6 ${matter.text.trim() ? '' : 'border-red-500 dark:border-red-500'}`}
                           />
                           {purpose === 'inheritance' ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -193,7 +193,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                                     aria-pressed={active}
                                     disabled={disabled}
                                     onClick={() => togglePreset(preset.id, matter.id)}
-                                    className={`cursor-pointer rounded-full border px-2.5 py-1 font-medium transition-colors disabled:cursor-not-allowed ${active ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700'}`}
+                                    className="poa-choice min-h-9 cursor-pointer rounded-lg px-2.5 font-medium disabled:cursor-not-allowed"
                                   >
                                     {preset.label}
                                   </button>
@@ -211,7 +211,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                     </li>
                   ))}
                 </ol>
-                <button type="button" onClick={() => addMatter(purpose)} disabled={disabled} className={`${outlineButtonClass} mt-3`}><Plus className="h-4 w-4" />{PURPOSE_LABELS[purpose]}の事項を足す</button>
+                <button type="button" onClick={() => addMatter(purpose)} disabled={disabled} className={`${secondaryButtonClass} mt-2`}><Plus className="h-4 w-4" />{PURPOSE_LABELS[purpose]}の事項を足す</button>
               </div>
             );
           })}

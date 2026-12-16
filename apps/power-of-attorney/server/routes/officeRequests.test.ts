@@ -1,0 +1,161 @@
+import express from 'express';
+import Database from 'better-sqlite3';
+import { mkdtempSync, rmSync } from 'node:fs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { emptyInstitution, emptyProcedure, type Institution } from '../../src/constants/financialProcedures.js';
+import type { ImprovementChange, ImprovementRequest } from '../../src/constants/improvementRequests.js';
+
+let server: Server;
+let workDir: string;
+let base: string;
+let db: typeof import('../db.js');
+
+beforeEach(async () => {
+  workDir = mkdtempSync(join(tmpdir(), 'office-requests-'));
+  process.env.DATABASE_PATH = join(workDir, 'resources.sqlite');
+  vi.resetModules();
+  db = await import('../db.js');
+  const { createFinancialProceduresRouter, seedFinancialInstitutions } = await import('./financialProcedures.js');
+  const { createImprovementsRouter } = await import('./improvements.js');
+  seedFinancialInstitutions();
+  seedFinancialInstitutions();
+  const app = express();
+  app.use(express.json());
+  app.use('/financial', createFinancialProceduresRouter());
+  app.use('/requests', createImprovementsRouter());
+  server = await new Promise<Server>((resolve) => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterEach(async () => {
+  await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+  db.closeDb();
+  delete process.env.DATABASE_PATH;
+  rmSync(workDir, { recursive: true, force: true });
+});
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+const operator = { 'x-operator-id': '42', 'x-operator-name': encodeURIComponent('架空 花子') };
+
+it('金融機関の候補を重複なく登録し、確認情報・PDFを保存する', async () => {
+  const seeded = await (await fetch(base + '/financial')).json() as Institution[];
+  expect(seeded.filter((item) => item.name === '阿波銀行')).toHaveLength(1);
+  expect(seeded.find((item) => item.name === '阿波銀行')?.procedures).toEqual({});
+
+  const transactions = { ...emptyProcedure(), documents: '例の必要書類', checkedOn: '2026-12-17' };
+  const institution = { ...emptyInstitution(), name: '試験銀行', procedures: { transactions } };
+  expect((await fetch(base + '/financial', json('POST', institution))).status).toBe(400);
+  transactions.sourceUrl = 'https://example.invalid/form';
+  const response = await fetch(base + '/financial', json('POST', institution));
+  expect(response.status).toBe(201);
+  const created = await response.json() as Institution;
+  expect(created.uuid).toMatch(/^[0-9a-f-]{36}$/);
+  const procedure = created.procedureRefs.transactions;
+  expect(await (await fetch(base + `/financial/procedures/${procedure.uuid}`)).json()).toMatchObject({
+    id: procedure.id, institutionId: created.id, institutionUuid: created.uuid, documents: transactions.documents,
+  });
+  const path = `/financial/${created.id}`;
+  expect((await fetch(base + path, json('PUT', { ...created, aliases: '別名' }))).status).toBe(200);
+  expect(await (await fetch(base + `/financial/by-uuid/${created.uuid}`)).json()).toMatchObject({
+    id: created.id, aliases: '別名', procedureRefs: { transactions: procedure },
+  });
+  expect((await fetch(base + path, json('PUT', created))).status).toBe(409);
+
+  const form = new FormData();
+  form.append('procedureType', 'transactions');
+  form.append('pdf', new Blob(['%PDF-1.7\n']), 'example.pdf');
+  const saved = await (await fetch(base + path + '/pdfs', { method: 'POST', body: form })).json() as { id: number };
+  const pdf = await fetch(base + path + `/pdfs/${saved.id}`);
+  expect(pdf.headers.get('Content-Type')).toBe('application/pdf');
+  expect(pdf.headers.get('Content-Disposition')).toBe('inline');
+  expect(await pdf.text()).toBe('%PDF-1.7\n');
+  expect((await fetch(base + `/financial/999/pdfs/${saved.id}`)).status).toBe(404);
+});
+
+it('改善依頼の本文と画像を編集し、操作者と前後の内容を版ごとに保存する', async () => {
+  const form = new FormData();
+  form.append('title', '表示の改善');
+  form.append('description', 'テスト依頼');
+  form.append('images', new Blob(['<svg/>']), 'invalid.svg');
+  expect((await fetch(base + '/requests', { method: 'POST', body: form })).status).toBe(400);
+  expect((await fetch(base + '/requests', { method: 'POST', headers: operator, body: form })).status).toBe(400);
+  expect(await (await fetch(base + '/requests')).json()).toEqual([]);
+  const imageBlob = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])]);
+  form.set('images', imageBlob, 'example.png');
+  const submitted = await fetch(base + '/requests', { method: 'POST', headers: operator, body: form });
+  expect(submitted.status).toBe(201);
+  const item = await submitted.json() as ImprovementRequest;
+  expect(item.app).toBe('委任状作成');
+  expect(item.status).toBe('未対応');
+  expect(item.reporterId).toBe(42);
+  expect(item.uuid).toMatch(/^[0-9a-f-]{36}$/);
+  const image = await fetch(base + `/requests/${item.id}/images/${item.images[0]}`);
+  expect(image.headers.get('Content-Type')).toBe('image/png');
+  const path = `/requests/${item.id}`;
+  const edit = new FormData();
+  for (const [key, value] of Object.entries({ title: '更新した件名', description: '更新した内容', status: '対応中', response: '調査中', version: String(item.version), retainedImageIds: '[]' })) edit.set(key, value);
+  edit.set('images', imageBlob, 'new.png');
+  const editor = { 'x-operator-id': '86', 'x-operator-name': encodeURIComponent('架空 太郎') };
+  const updated = await fetch(base + path, { method: 'PUT', headers: editor, body: edit });
+  expect(updated.status).toBe(200);
+  const after = await updated.json() as ImprovementRequest;
+  expect(after).toMatchObject({ uuid: item.uuid, title: '更新した件名', description: '更新した内容', status: '対応中', reporterId: 42, version: item.version + 1 });
+  expect(after.images).toHaveLength(1);
+  expect(after.images[0]).not.toBe(item.images[0]);
+  expect((await fetch(base + path + `/images/${item.images[0]}`)).status).toBe(200);
+  expect((await fetch(base + path, { method: 'PUT', headers: editor, body: edit })).status).toBe(409);
+  const history = await (await fetch(base + path + '/history')).json() as ImprovementChange[];
+  expect(history).toHaveLength(2);
+  expect(history[0]).toMatchObject({
+    operatorId: 86, operatorName: '架空 太郎', action: 'update',
+    before: { title: item.title, images: item.images }, after: { title: after.title, images: after.images },
+  });
+  expect(history[1]).toMatchObject({ operatorId: 42, action: 'create', before: null });
+});
+
+it('旧アプリのPDF・依頼画像・操作履歴を保持して一度だけ移す', async () => {
+  const { importOfficeData } = await import('../importOfficeData.js');
+  const { migrateOfficeSchema } = await import('../officeSchema.js');
+  const source = new Database(':memory:');
+  const target = new Database(':memory:');
+  db.initSchema(source);
+  db.initSchema(target);
+  try {
+    const bankId = 37;
+    const details = { ...emptyInstitution(), name: '旧銀行', procedures: { transactions: { ...emptyProcedure(), notes: '旧注意事項' } } };
+    source.prepare('INSERT INTO financial_institutions (id, name_key, version, details_json) VALUES (?, ?, 3, ?)').run(bankId, '旧銀行', JSON.stringify(details));
+    const pdf = Buffer.from('%PDF-1.7');
+    source.prepare('INSERT INTO financial_procedure_pdfs (id, institution_id, procedure_type, filename, content) VALUES (54, ?, ?, ?, ?)').run(bankId, 'balance', 'test.pdf', pdf);
+    const request = source.prepare("INSERT INTO improvement_requests (id, app, title, description, reporter, status) VALUES (91, '委任状作成', '依頼', '内容', '旧登録者', '対応中')").run();
+    const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    source.prepare('INSERT INTO improvement_images (request_id, mime_type, content) VALUES (?, ?, ?)').run(request.lastInsertRowid, 'image/png', bytes);
+    source.prepare("INSERT INTO audit_logs (target_type, target_id, target_name, action) VALUES ('financial_institution', ?, '金融機関', 'update')").run(String(bankId));
+    expect(importOfficeData(source, target)).toMatchObject({
+      financial_procedure_pdfs: 1, improvement_requests: 1, improvement_images: 1, financialInstitutionAudits: 1,
+    });
+    migrateOfficeSchema(target);
+    expect(importOfficeData(source, target)).toEqual({ alreadyImported: true });
+    expect(target.prepare('SELECT content FROM financial_procedure_pdfs').pluck().get()).toEqual(pdf);
+    expect(target.prepare('SELECT content FROM improvement_images').pluck().get()).toEqual(bytes);
+    expect(target.prepare('SELECT status FROM improvement_requests').pluck().get()).toBe('対応中');
+    expect(target.prepare('SELECT id, uuid, name, version FROM financial_institutions').get()).toMatchObject({ id: bankId, name: '旧銀行', version: 3, uuid: expect.any(String) });
+    const uuid = target.prepare('SELECT uuid FROM financial_procedures WHERE procedure_type = ?').pluck().get('transactions');
+    migrateOfficeSchema(target);
+    expect(target.prepare('SELECT id, uuid, notes FROM financial_procedures WHERE procedure_type = ?').get('transactions')).toMatchObject({ uuid, notes: '旧注意事項' });
+    expect(target.prepare('SELECT id FROM financial_procedure_pdfs').pluck().get()).toBe(54);
+    expect(target.prepare('SELECT id, reporter, reporter_id FROM improvement_requests').get()).toEqual({ id: 91, reporter: '旧登録者', reporter_id: null });
+    expect(target.prepare('SELECT request_id, action, operator_id FROM improvement_request_history').get()).toEqual({ request_id: 91, action: 'baseline', operator_id: null });
+    expect(target.pragma('foreign_key_check')).toEqual([]);
+  } finally {
+    source.close();
+    target.close();
+  }
+});

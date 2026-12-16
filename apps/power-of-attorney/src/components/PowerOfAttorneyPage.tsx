@@ -1,6 +1,7 @@
-import { useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CircleAlert, Database, ExternalLink, FileSignature, Plus, Printer, Trash2, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, Trash2, UserRound } from 'lucide-react';
 import {
   usePowerOfAttorneyForm,
   type DateMode,
@@ -60,18 +61,12 @@ const PRINT_OPTIONS: { value: 'print' | 'blank'; label: string }[] = [
   { value: 'blank', label: '空欄（手書き）' },
 ];
 
-const WORKFLOW_NAV = [
-  { id: 'poa-settings', label: '基本設定' },
-  { id: 'poa-principals', label: '委任者' },
-  { id: 'poa-matters', label: '委任事項' },
-  { id: 'poa-agent', label: '受任者' },
-] as const;
-const MESSENGER_WORKFLOW_NAV = [
-  WORKFLOW_NAV[0],
-  WORKFLOW_NAV[1],
-  WORKFLOW_NAV[3],
-  { id: 'poa-staff', label: '使者' },
-] as const;
+type InputTab = 'settings' | 'principals' | 'matters' | 'agent';
+
+const jumpTo = (target: HTMLElement | null) => {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'start' });
+};
 
 // 文字だけのボタンは小さい（16px）ので、スマホ幅でだけ押せる高さ（44px）を取る
 const touchClass = 'min-h-11 sm:min-h-0';
@@ -116,9 +111,54 @@ export const PowerOfAttorneyPage = () => {
   // 委任者DBから選んだ人を入れる先（欄の id か、欄を足す 'new'）
   const [principalPickerTarget, setPrincipalPickerTarget] = useState<number | 'new' | null>(null);
   const [editingMatter, setEditingMatter] = useState<string | null>(null);
+  const [inputTab, setInputTab] = useState<InputTab>('settings');
+  const formRef = useRef<HTMLDivElement>(null);
+  const panelScrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    const root = header?.parentElement;
+    if (!header || !root) return;
+    const observer = new ResizeObserver(() => root.style.setProperty('--poa-header-height', `${header.offsetHeight}px`));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   const errorCount = Object.keys(form.birthErrors).length;
   const { company } = form;
   const isMessenger = form.documents === 'messenger';
+  const hasStaff = form.documents !== 'principal';
+  const tabs: { id: InputTab; label: string }[] = [
+    { id: 'settings', label: '基本設定' },
+    { id: 'principals', label: '委任者' },
+    ...(!isMessenger ? [{ id: 'matters' as const, label: '委任事項' }] : []),
+    { id: 'agent', label: isMessenger ? '証明者・使者' : hasStaff ? '受任者・復代理人' : '受任者' },
+  ];
+  const activeTab = isMessenger && inputTab === 'matters' ? 'settings' : inputTab;
+
+  const selectTab = (tab: InputTab) => {
+    if (activeTab === tab) return;
+    setInputTab(tab);
+    if (panelScrollRef.current) panelScrollRef.current.scrollTop = 0;
+    const formTop = formRef.current?.getBoundingClientRect().top;
+    const headerBottom = headerRef.current?.getBoundingClientRect().bottom;
+    if (formTop !== undefined && headerBottom !== undefined && formTop < headerBottom) {
+      formRef.current?.scrollIntoView({ block: 'start' });
+    }
+  };
+  const handleTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': next = (index + 1) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    const tab = tabs[next].id;
+    selectTab(tab);
+    document.getElementById(`poa-tab-${tab}`)?.focus();
+  };
 
   // 委任者の欄に入ったら、その人の紙をプレビューに出す（同じ欄の中を移る間は動かさない）
   const revealedSlot = useRef<number | null>(null);
@@ -136,6 +176,17 @@ export const PowerOfAttorneyPage = () => {
     errorCount > 0 ? `日付の誤りを直してください（${errorCount}か所）` : !isMessenger && form.matters.length === 0 ? '委任事項を選んでください' : '';
 
   const handlePrint = () => {
+    if (printBlocker) {
+      const target = errorCount > 0
+        ? formRef.current?.querySelector<HTMLElement>('fieldset [aria-invalid="true"]')
+        : document.getElementById('poa-matters');
+      if (!target) return;
+      const panel = target.closest<HTMLElement>('[role="tabpanel"]');
+      const tab = tabs.find(({ id }) => panel?.id === `poa-panel-${id}`);
+      if (tab && tab.id !== activeTab) flushSync(() => setInputTab(tab.id));
+      jumpTo(target);
+      return;
+    }
     // PDF に保存するときの既定のファイル名は document.title から付く
     const previous = document.title;
     const subject = form.subject === 'deceased' ? form.deceased.name : form.principals[0]?.name ?? '';
@@ -147,50 +198,53 @@ export const PowerOfAttorneyPage = () => {
   return (
     // 広い画面では入力とプレビューを左右に並べ、それぞれの中だけをスクロールさせる
     // （ページごとスクロールすると、下の入力欄を触っている間プレビューが関係ない紙へ流れる）
-    <div className="poa-root w-full lg:h-screen lg:flex lg:flex-col print:block print:h-auto">
+    <div className="poa-root w-full lg:flex lg:min-h-0 lg:flex-1 lg:flex-col print:block">
       <style>{POA_PAGE_STYLE}</style>
-      <div className="no-print sticky top-0 z-10 border-b border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800 lg:static lg:shrink-0">
+      <header ref={headerRef} className="poa-header no-print sticky top-0 z-10 lg:static lg:shrink-0">
         {/* 狭い画面では右のボタンを次の行へ回す（横へはみ出すと画面ごと横スクロールになる） */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:px-4 lg:flex lg:py-2.5">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 sm:px-6 lg:flex lg:gap-x-3 lg:px-4 lg:py-1.5">
           <div className="flex min-w-0 items-center gap-x-3">
             <a href="/inheritance-tax-docs/" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400 lg:hidden" aria-label="書類リストに戻る" title="書類リストに戻る">
               <ArrowLeft className="h-4 w-4" />
             </a>
-            <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:flex">
-              <FileSignature className="h-5 w-5" aria-hidden="true" />
-            </div>
             <div className="min-w-0">
-              <h1 className="whitespace-nowrap text-lg font-bold text-slate-900 dark:text-slate-100">
+              <h1 className="flex items-center gap-2 whitespace-nowrap text-xl font-bold tracking-tight sm:text-2xl lg:text-lg">
+                <FilePenLine className="hidden h-5 w-5 text-emerald-700 lg:block" aria-hidden="true" />
                 <span className="sm:hidden">委任状</span>
                 <span className="hidden sm:inline">委任状を作る</span>
               </h1>
-              <p className="hidden text-xs text-slate-500 dark:text-slate-400 xl:block">入力内容を右の印刷イメージで確認できます</p>
             </div>
           </div>
           {/* 受任者（＝この会社）を切り替える */}
-          <div className="col-span-2 min-w-0 w-full lg:col-span-1 lg:w-auto">
+          <div className={`poa-company min-w-0 lg:order-1 lg:ml-auto ${printBlocker ? 'col-span-1' : 'col-span-2'}`}>
             <CompanyField />
           </div>
-          <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 lg:col-auto lg:row-auto lg:ml-auto lg:gap-2">
-            <a
-              href={POA_DIRECTORY_URL}
-              target="_blank"
-              rel="noopener"
-              title="被相続人DB・委任者DBを別のタブで開く（この画面の入力は消えません）"
-              aria-label="被相続人・委任者DBを開く"
-              className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 sm:px-3"
-            >
-              <Database className="w-4 h-4" aria-hidden="true" />
-              <span className="sm:hidden">DB</span>
-              <span className="hidden sm:inline">DB（被相続人・委任者）</span>
+          {printBlocker && (
+            <p id="poa-print-status" role="status" className={`flex max-w-36 items-center justify-end gap-1 text-xs font-medium leading-snug lg:order-2 lg:max-w-none ${errorCount ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`}>
+              <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <button type="button" onClick={handlePrint} className="min-h-9 text-left underline underline-offset-2">{printBlocker}</button>
+            </p>
+          )}
+          <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 lg:order-3 lg:col-auto lg:row-auto">
+            <a href="/power-of-attorney/financial-procedures" target="_blank" rel="noopener" aria-label="金融機関手続きDB" title="金融機関手続きDBを別タブで開く" className="poa-secondary flex min-h-11 min-w-11 items-center justify-center rounded-lg lg:hidden">
+              <Landmark className="h-4 w-4 shrink-0" aria-hidden="true" />
             </a>
             <button
               type="button"
+              onClick={() => jumpTo(document.getElementById('poa-preview'))}
+              aria-label="プレビューへ"
+              title="プレビューへ"
+              className="poa-secondary flex min-h-11 min-w-11 items-center justify-center rounded-lg lg:hidden"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               onClick={handlePrint}
-              disabled={Boolean(printBlocker)}
               title={printBlocker || '印刷（PDF に保存する場合は送信先で「PDF に保存」）'}
               aria-label="印刷・PDF"
-              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 py-2 text-sm font-bold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-400 sm:px-4"
+              aria-describedby={printBlocker ? 'poa-print-status' : undefined}
+              className="poa-primary flex min-h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-bold sm:px-4"
             >
               <Printer className="w-4 h-4" aria-hidden="true" />
               <span className="sm:hidden">印刷</span>
@@ -198,384 +252,394 @@ export const PowerOfAttorneyPage = () => {
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="flex flex-col lg:flex-row lg:flex-1 lg:min-h-0 print:block">
-        <div className="no-print w-full space-y-4 border-slate-200 p-4 dark:border-slate-700 lg:w-[480px] lg:shrink-0 lg:overflow-y-auto lg:border-r xl:w-[500px]">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-            <div className="flex items-center gap-2 text-sm font-bold text-emerald-900 dark:text-emerald-200">
-              <FileSignature className="h-4 w-4" aria-hidden="true" />
-              入力する順番
-            </div>
-            <nav className="mt-2 grid grid-cols-4 gap-1" aria-label="委任状の入力項目">
-              {(isMessenger ? MESSENGER_WORKFLOW_NAV : WORKFLOW_NAV).map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                  className="min-h-11 cursor-pointer rounded-lg px-1.5 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
-                >
-                  <span className="block text-[10px] font-bold opacity-70">{index + 1}</span>
-                  {item.label}
-                </button>
-              ))}
-            </nav>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              入力内容は保存されません。繰り返し使う人は、各欄の「DBに登録」で残せます。
-            </p>
-            {printBlocker ? (
-              <p role="status" className="mt-2 flex items-start gap-1.5 border-t border-emerald-200 pt-2 text-xs font-medium leading-relaxed text-red-700 dark:border-emerald-900 dark:text-red-400">
-                <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                印刷前の確認：{printBlocker}
-              </p>
-            ) : null}
-          </div>
-
-          <Section id="poa-settings" step="1" title="作る書類">
-            <RadioGroup label="資料が必要な人" name="subject" options={SUBJECT_OPTIONS} value={form.subject} onChange={form.setSubject} />
-            <RadioGroup label="書類" name="documents" options={form.purpose === 'inheritance' ? INHERITANCE_DOCUMENT_OPTIONS : DOCUMENT_OPTIONS} value={form.documents} onChange={form.setDocuments} />
-            {!isMessenger && <><RadioGroup
-              label="委任者の住所・生年月日"
-              name="details"
-              options={PRINT_OPTIONS}
-              value={form.printDetails ? 'print' : 'blank'}
-              onChange={(v) => form.setPrintDetails(v === 'print')}
-            />
-            <RadioGroup label="委任者の氏名（個人）" name="name-mode" options={NAME_MODE_OPTIONS} value={form.nameMode} onChange={form.setNameMode} /></>}
-            <RadioGroup label={isMessenger ? '証明日' : '委任日（両方の書類に同じ日付）'} name="date" options={DATE_OPTIONS} value={form.dateMode} onChange={form.setDateMode} />
-            {form.dateMode === 'pick' && (
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="date"
-                    aria-label={isMessenger ? '証明日' : '委任日'}
-                    className={`${inputClass} !w-44`}
-                    value={form.dateIso}
-                    onChange={(e) => form.setDateIso(e.target.value)}
-                  />
-                  {form.date && <span className="text-sm text-slate-700 dark:text-slate-200">{form.date}</span>}
-                </div>
-                {!form.date && <p className="text-xs text-amber-700 dark:text-amber-400">日付を選ぶまでは空欄で刷ります。</p>}
-              </div>
-            )}
-          </Section>
-
-          {form.subject === 'deceased' && (
-            <Section title="亡くなった方" action={<DirectoryLink tab="deceased" />}>
-              <div className="flex justify-end">
-                <button type="button" onClick={() => setDeceasedPickerOpen(true)} className={linkButtonClass}>
-                  <Database className="w-3.5 h-3.5" /> DBから選ぶ
-                </button>
-              </div>
-              <TextField label="氏名" value={form.deceased.name} onChange={(name) => form.updateDeceased({ name })} />
-              <WarekiDateField
-                label="生年月日"
-                value={form.deceased.birthInput}
-                error={form.birthErrors.deceased}
-                onChange={(birthInput) => form.updateDeceased({ birthInput })}
-              />
-              <DeceasedDirectoryRow
-                deceased={form.deceased}
-                principals={form.principals}
-                saving={form.savingDeceased}
-                hasBirthError={Boolean(form.birthErrors.deceased)}
-                message={form.deceasedMessage}
-                onSave={() => void form.saveDeceasedToDirectory()}
-                onUnlink={form.unlinkDeceased}
-              />
-            </Section>
-          )}
-
-          <Section id="poa-principals" step="2" title={PRINCIPALS_TITLE[form.subject]} note={isMessenger ? '入力した委任者名を証明書の本文に記載します。' : '1人につき1組（委任状と復代理委任状）を刷ります。'} action={<DirectoryLink tab="people" />}>
-            {form.principals.map((principal, index) => (
-              <div
-                key={principal.id}
-                onFocus={() => revealSheetsOf(index)}
-                onBlur={leaveSlot}
-                className="rounded border border-slate-200 dark:border-slate-700 p-3 space-y-2"
+      <div className="poa-workspace flex flex-col lg:flex-1 lg:flex-row lg:min-h-0 print:block">
+        <div ref={formRef} className="poa-form no-print w-full lg:flex lg:min-h-0 lg:w-[clamp(450px,40vw,600px)] lg:shrink-0 lg:flex-col">
+          <div className="poa-tabs sticky z-[6] flex overflow-x-auto px-3 sm:px-5 lg:static lg:shrink-0 lg:px-6" role="tablist" aria-label="委任状の入力項目">
+            {tabs.map((item, index) => (
+              <button
+                key={item.id}
+                id={`poa-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === item.id}
+                aria-controls={`poa-panel-${item.id}`}
+                tabIndex={activeTab === item.id ? 0 : -1}
+                onClick={() => selectTab(item.id)}
+                onKeyDown={(event) => handleTabKey(event, index)}
+                className="min-h-12 grow cursor-pointer whitespace-nowrap px-2 text-xs font-semibold sm:px-3 sm:text-sm"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{index + 1}人目</span>
-                  <div className="flex items-center gap-3">
-                    <button type="button" onClick={() => setPrincipalPickerTarget(principal.id)} className={linkButtonClass}>
-                      <Database className="w-3.5 h-3.5" /> DBから選ぶ
-                    </button>
-                    {form.principals.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => form.removePrincipal(principal.id)}
-                        className={`flex items-center gap-1 ${touchClass} text-xs text-slate-500 hover:text-red-600`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> 外す
-                      </button>
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div ref={panelScrollRef} className="p-3 sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-6">
+            <div id="poa-panel-settings" role="tabpanel" aria-labelledby="poa-tab-settings" tabIndex={0} hidden={activeTab !== 'settings'} className="poa-input-panel space-y-4">
+                <p className="poa-form-intro text-xs leading-relaxed">
+                入力内容は保存されません。人物情報は各欄の「DBに登録」で保存できます。
+              </p>
+              <Section id="poa-settings" title="作る書類">
+                <RadioGroup label="資料が必要な人" name="subject" options={SUBJECT_OPTIONS} value={form.subject} onChange={form.setSubject} />
+                <RadioGroup label="書類" name="documents" options={form.purpose === 'inheritance' ? INHERITANCE_DOCUMENT_OPTIONS : DOCUMENT_OPTIONS} value={form.documents} onChange={form.setDocuments} />
+                <details className="poa-output-settings">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
+                    印字・日付の設定
+                    <ChevronDown className="ml-auto h-4 w-4" aria-hidden="true" />
+                  </summary>
+                  <div className="space-y-3 px-3 pb-3">
+                    {!isMessenger && <><RadioGroup
+                      label="委任者の住所・生年月日"
+                      name="details"
+                      options={PRINT_OPTIONS}
+                      value={form.printDetails ? 'print' : 'blank'}
+                      onChange={(v) => form.setPrintDetails(v === 'print')}
+                    />
+                    <RadioGroup label="委任者の氏名（個人）" name="name-mode" options={NAME_MODE_OPTIONS} value={form.nameMode} onChange={form.setNameMode} /></>}
+                    <RadioGroup label={isMessenger ? '証明日' : '委任日（両方の書類に同じ日付）'} name="date" options={DATE_OPTIONS} value={form.dateMode} onChange={form.setDateMode} />
+                    {form.dateMode === 'pick' && (
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="date"
+                            aria-label={isMessenger ? '証明日' : '委任日'}
+                            className={`${inputClass} !w-44`}
+                            value={form.dateIso}
+                            onChange={(e) => form.setDateIso(e.target.value)}
+                          />
+                          {form.date && <span className="text-sm text-slate-700 dark:text-slate-200">{form.date}</span>}
+                        </div>
+                        {!form.date && <p className="text-xs text-amber-700 dark:text-amber-400">日付を選ぶまでは空欄で刷ります。</p>}
+                      </div>
                     )}
                   </div>
-                </div>
-                {/* 存命の個人・法人は区分が決まっている。相続人は法人の受遺者もいるので選べる */}
-                {!form.forcedKind && (
-                  <RadioGroup
-                    label="区分"
-                    name={`kind-${principal.id}`}
-                    options={KIND_OPTIONS}
-                    value={principal.kind}
-                    onChange={(kind) => form.updatePrincipal(principal.id, { kind })}
-                  />
-                )}
-                <TextField label="住所" value={principal.address} onChange={(address) => form.updatePrincipal(principal.id, { address })} />
-                <TextField
-                  label={principal.kind === 'corporate' ? '法人名' : '氏名'}
-                  value={principal.name}
-                  onChange={(name) => form.updatePrincipal(principal.id, { name })}
-                />
-                {principal.kind === 'corporate' ? (
-                  <TextField
-                    label="代表者（役職と氏名）"
-                    value={principal.representative}
-                    placeholder="代表取締役 山田太郎"
-                    onChange={(representative) => form.updatePrincipal(principal.id, { representative })}
-                  />
-                ) : (
+                </details>
+              </Section>
+
+            </div>
+            <div id="poa-panel-principals" role="tabpanel" aria-labelledby="poa-tab-principals" tabIndex={0} hidden={activeTab !== 'principals'} className="poa-input-panel space-y-4">
+              {form.subject === 'deceased' && (
+                <Section title="亡くなった方" action={<DirectoryLink tab="deceased" />}>
+                  <div className="flex justify-end">
+                    <button type="button" onClick={() => setDeceasedPickerOpen(true)} className={linkButtonClass}>
+                      <Database className="w-3.5 h-3.5" /> DBから選ぶ
+                    </button>
+                  </div>
+                  <TextField label="氏名" value={form.deceased.name} onChange={(name) => form.updateDeceased({ name })} />
                   <WarekiDateField
                     label="生年月日"
-                    value={principal.birthInput}
-                    error={form.birthErrors[`principal-${principal.id}`]}
-                    onChange={(birthInput) => form.updatePrincipal(principal.id, { birthInput })}
+                    value={form.deceased.birthInput}
+                    error={form.birthErrors.deceased}
+                    onChange={(birthInput) => form.updateDeceased({ birthInput })}
                   />
-                )}
-                <PrincipalDirectoryRow
-                  principal={principal}
-                  saving={form.savingSlotId === principal.id}
-                  busy={form.savingSlotId !== null}
-                  hasBirthError={Boolean(form.birthErrors[`principal-${principal.id}`])}
-                  message={form.directoryMessage?.slotId === principal.id ? form.directoryMessage : null}
-                  onSave={() => void form.saveToDirectory(principal.id)}
-                  onUnlink={() => form.unlinkRecord(principal.id)}
-                />
-              </div>
-            ))}
-            {form.directoryMessage?.slotId === null && (
-              <p role="status" className="text-xs text-red-600 dark:text-red-400">{form.directoryMessage.text}</p>
-            )}
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              <button
-                type="button"
-                onClick={form.addPrincipal}
-                className={`flex items-center gap-1 ${touchClass} text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline`}
-              >
-                <Plus className="w-4 h-4" /> 委任者を足す
-              </button>
-              <button
-                type="button"
-                onClick={() => setPrincipalPickerTarget('new')}
-                className={`flex items-center gap-1 ${touchClass} text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline`}
-              >
-                <Database className="w-4 h-4" /> DBから選んで足す
-              </button>
-            </div>
-          </Section>
+                  <DeceasedDirectoryRow
+                    deceased={form.deceased}
+                    principals={form.principals}
+                    saving={form.savingDeceased}
+                    hasBirthError={Boolean(form.birthErrors.deceased)}
+                    message={form.deceasedMessage}
+                    onSave={() => void form.saveDeceasedToDirectory()}
+                    onUnlink={form.unlinkDeceased}
+                  />
+                </Section>
+              )}
 
-          {!isMessenger && <Section
-            id="poa-matters"
-            step="3"
-            title="委任事項"
-            note={form.purpose === 'inheritance' ? '提出先を選ぶと、そこで要る事項に印が付きます（後から1つずつ付け外しできます）。' : undefined}
-            action={
-              <button
-                type="button"
-                onClick={form.selectAllMatters}
-                disabled={form.availableMatters.every(({ id }) => form.selection[id]?.checked)}
-                className={linkButtonClass}
-              >
-                すべて選択
-              </button>
-            }
-          >
-            {form.masterStatus === 'fallback' && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                委任事項マスタを読み込めなかったため、初期の文面を出しています（定型文への登録はできません）。
-              </p>
-            )}
-            {form.purpose === 'inheritance' && (
-              <div className="flex flex-wrap gap-2">
-                {MATTER_PRESETS.map((preset) => {
-                  const active = form.activePresetIds.includes(preset.id);
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => form.togglePresetById(preset.id)}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-full border transition-colors ${
-                        active
-                          ? 'bg-emerald-700 border-emerald-700 text-white'
-                          : 'border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <ul className="space-y-2">
-              {form.availableMatters.map((matter) => {
-                const state = form.selection[matter.id];
-                const editing = editingMatter === matter.id;
-                const edited = Boolean(state?.text.trim());
-                const registrable = form.masterStatus === 'ok' && Boolean(editedText(matter, form.selection));
-                return (
-                  <li key={matter.id} className="text-sm">
-                    <label className="flex items-start gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={state?.checked ?? false}
-                        onChange={(e) => form.updateMatter(matter.id, { checked: e.target.checked })}
-                        className="mt-1 accent-emerald-600"
-                      />
-                      <span className={state?.checked ? '' : 'text-slate-500 dark:text-slate-400'}>
-                        {state?.text.trim() || matter.text}
-                        {edited && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">（直した文面）</span>}
-                      </span>
-                    </label>
-                    <div className="ml-6 mt-1 flex gap-3 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => setEditingMatter(editing ? null : matter.id)}
-                        aria-expanded={editing}
-                        aria-controls={editing ? `matter-text-${matter.id}` : undefined}
-                        className={`${touchClass} text-emerald-700 dark:text-emerald-400 hover:underline`}
-                      >
-                        {editing ? '閉じる' : '文面を直す'}
-                      </button>
-                      {edited && (
-                        <button
-                          type="button"
-                          onClick={() => form.updateMatter(matter.id, { text: '' })}
-                          className={`${touchClass} text-slate-500 hover:underline`}
-                        >
-                          ひな形に戻す
+              <Section id="poa-principals" title={PRINCIPALS_TITLE[form.subject]} note={isMessenger ? '入力した委任者名を証明書の本文に記載します。' : form.documents === 'both' ? '委任者1人につき2枚印刷します。' : '委任者1人につき1枚印刷します。'} action={<DirectoryLink tab="people" />}>
+                {form.principals.map((principal, index) => (
+                  <div
+                    key={principal.id}
+                    onFocus={() => revealSheetsOf(index)}
+                    onBlur={leaveSlot}
+                    className="space-y-3 py-3 [&+&]:border-t [&+&]:border-slate-200 dark:[&+&]:border-slate-700"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{index + 1}人目</span>
+                      <div className="flex items-center gap-3">
+                        <button type="button" onClick={() => setPrincipalPickerTarget(principal.id)} className={linkButtonClass}>
+                          <Database className="w-3.5 h-3.5" /> DBから選ぶ
                         </button>
-                      )}
-                      {registrable && (
-                        <button
-                          type="button"
-                          disabled={form.registering}
-                          onClick={() => {
-                            if (window.confirm(REGISTER_CONFIRM)) void form.registerEditedMatter(matter.id);
-                          }}
-                          className={`${touchClass} text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-50`}
-                        >
-                          この文面を定型文に登録
-                        </button>
-                      )}
+                        {form.principals.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => form.removePrincipal(principal.id)}
+                            className={`flex items-center gap-1 ${touchClass} text-xs text-slate-500 hover:text-red-600`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> 外す
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    {editing && (
-                      <textarea
-                        id={`matter-text-${matter.id}`}
-                        aria-label="委任事項の文面"
-                        className={`${inputClass} ml-6 mt-1 w-[calc(100%-1.5rem)]`}
-                        rows={3}
-                        value={state?.text || matter.text}
-                        onChange={(e) =>
-                          form.updateMatter(matter.id, { text: e.target.value === matter.text ? '' : e.target.value })
-                        }
+                    {/* 存命の個人・法人は区分が決まっている。相続人は法人の受遺者もいるので選べる */}
+                    {!form.forcedKind && (
+                      <RadioGroup
+                        label="区分"
+                        name={`kind-${principal.id}`}
+                        options={KIND_OPTIONS}
+                        value={principal.kind}
+                        onChange={(kind) => form.updatePrincipal(principal.id, { kind })}
                       />
                     )}
-                  </li>
-                );
-              })}
-            </ul>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">その他の委任事項（1行に1つ）</span>
-              <textarea
-                className={inputClass}
-                rows={3}
-                value={form.extraMatters}
-                onChange={(e) => form.setExtraMatters(e.target.value)}
-              />
-            </label>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              {form.masterStatus === 'ok' && splitExtraMatters(form.extraMatters).length > 0 && (
-                <button
-                  type="button"
-                  disabled={form.registering}
-                  onClick={() => {
-                    if (window.confirm(REGISTER_CONFIRM)) void form.registerExtraMatters();
-                  }}
-                  className={`${touchClass} font-medium text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-50`}
-                >
-                  この文面を定型文に登録
-                </button>
-              )}
-              <Link to="/matters" className={`inline-flex items-center ${touchClass} text-slate-500 hover:underline`}>
-                定型文の並び替え・削除はマスタ管理で
-              </Link>
-            </div>
-            {form.registerMessage && (
-              <p
-                role="status"
-                className={`text-xs ${form.registerMessage.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {form.registerMessage.text}
-              </p>
-            )}
-            {form.matters.length === 0 && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">委任事項が1つも選ばれていません。</p>
-            )}
-          </Section>}
-          <Section id="poa-agent" step="4" title={isMessenger ? '証明者（見出しの会社）' : '受任者（見出しの会社）'}>
-            <dl className="text-sm grid grid-cols-[5rem_1fr] gap-y-1">
-              <dt className="text-slate-500">法人名</dt>
-              <dd>{company.name}</dd>
-              <dt className="text-slate-500">所在地</dt>
-              <dd>{company.address || <span className="text-slate-400">未登録</span>}</dd>
-              <dt className="text-slate-500">代表者</dt>
-              <dd>{company.representative || <span className="text-amber-700 dark:text-amber-400">未登録</span>}</dd>
-            </dl>
-            {!company.representative && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
-                代表者は社員台帳の会社一覧で登録します（
-                <a href={COMPANY_DIRECTORY_URL} target="_blank" rel="noopener" className="underline">
-                  会社一覧を開く
-                </a>
-                ）。登録してこの画面に戻ると反映されます（入力中の内容はそのまま）。
-              </p>
-            )}
-          </Section>
+                    <TextField label="住所" value={principal.address} onChange={(address) => form.updatePrincipal(principal.id, { address })} />
+                    <TextField
+                      label={principal.kind === 'corporate' ? '法人名' : '氏名'}
+                      value={principal.name}
+                      onChange={(name) => form.updatePrincipal(principal.id, { name })}
+                    />
+                    {principal.kind === 'corporate' ? (
+                      <TextField
+                        label="代表者（役職と氏名）"
+                        value={principal.representative}
+                        placeholder="代表取締役 山田太郎"
+                        onChange={(representative) => form.updatePrincipal(principal.id, { representative })}
+                      />
+                    ) : (
+                      <WarekiDateField
+                        label="生年月日"
+                        value={principal.birthInput}
+                        error={form.birthErrors[`principal-${principal.id}`]}
+                        onChange={(birthInput) => form.updatePrincipal(principal.id, { birthInput })}
+                      />
+                    )}
+                    <PrincipalDirectoryRow
+                      principal={principal}
+                      saving={form.savingSlotId === principal.id}
+                      busy={form.savingSlotId !== null}
+                      hasBirthError={Boolean(form.birthErrors[`principal-${principal.id}`])}
+                      message={form.directoryMessage?.slotId === principal.id ? form.directoryMessage : null}
+                      onSave={() => void form.saveToDirectory(principal.id)}
+                      onUnlink={() => form.unlinkRecord(principal.id)}
+                    />
+                  </div>
+                ))}
+                {form.directoryMessage?.slotId === null && (
+                  <p role="status" className="text-xs text-red-600 dark:text-red-400">{form.directoryMessage.text}</p>
+                )}
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <button
+                    type="button"
+                    onClick={form.addPrincipal}
+                    className={`flex items-center gap-1 ${touchClass} text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline`}
+                  >
+                    <Plus className="w-4 h-4" /> 委任者を足す
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrincipalPickerTarget('new')}
+                    className={`flex items-center gap-1 ${touchClass} text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline`}
+                  >
+                    <Database className="w-4 h-4" /> DBから選んで足す
+                  </button>
+                </div>
+              </Section>
 
-          {form.documents !== 'principal' && (
-            <Section id="poa-staff" title={isMessenger ? '使者（社員台帳から）' : '復代理人（社員台帳から）'}>
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-50 dark:hover:bg-slate-700"
+            </div>
+            {!isMessenger && <div id="poa-panel-matters" role="tabpanel" aria-labelledby="poa-tab-matters" tabIndex={0} hidden={activeTab !== 'matters'} className="poa-input-panel">
+              <Section
+                id="poa-matters"
+                title="委任事項"
+                note={form.purpose === 'inheritance' ? '提出先を選ぶと、そこで要る事項に印が付きます（後から1つずつ付け外しできます）。' : undefined}
+                action={
+                  <button
+                    type="button"
+                    onClick={form.selectAllMatters}
+                    disabled={form.availableMatters.every(({ id }) => form.selection[id]?.checked)}
+                    className={linkButtonClass}
+                  >
+                    すべて選択
+                  </button>
+                }
               >
-                <UserRound className="w-4 h-4" />
-                {form.subAgent ? form.subAgent.name : '社員を選ぶ'}
-              </button>
-              {!isMessenger && form.subAgent && (
-                <>
-                  {form.subAgent.status === 'loading' && <p className="text-xs text-slate-500">住所・生年月日を読み込み中…</p>}
-                  {form.subAgent.status === 'missing' && (
-                    <p className="text-xs text-amber-700 dark:text-amber-400">台帳から住所・生年月日を読めませんでした。必要なら手で入れてください。</p>
-                  )}
-                  <TextField label="住所" value={form.subAgent.address} onChange={(address) => form.updateSubAgent({ address })} />
-                  <WarekiDateField
-                    label="生年月日"
-                    value={form.subAgent.birthInput}
-                    error={form.birthErrors.subAgent}
-                    onChange={(birthInput) => form.updateSubAgent({ birthInput })}
+                {form.masterStatus === 'fallback' && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                    委任事項マスタを読み込めなかったため、初期の文面を出しています（定型文への登録はできません）。
+                  </p>
+                )}
+                {form.purpose === 'inheritance' && (
+                  <div className="flex flex-wrap gap-2">
+                    {MATTER_PRESETS.map((preset) => {
+                      const active = form.activePresetIds.includes(preset.id);
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => form.togglePresetById(preset.id)}
+                          className="poa-choice min-h-9 cursor-pointer rounded-lg px-2.5 text-xs font-medium"
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <ul className="space-y-2">
+                  {form.availableMatters.map((matter) => {
+                    const state = form.selection[matter.id];
+                    const editing = editingMatter === matter.id;
+                    const edited = Boolean(state?.text.trim());
+                    const registrable = form.masterStatus === 'ok' && Boolean(editedText(matter, form.selection));
+                    return (
+                      <li key={matter.id} className="text-sm">
+                        <div className="flex items-start gap-2">
+                          <label className="flex min-w-0 flex-1 items-start gap-2 py-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={state?.checked ?? false}
+                              onChange={(e) => form.updateMatter(matter.id, { checked: e.target.checked })}
+                              className="mt-1 accent-emerald-600"
+                            />
+                            <span className={state?.checked ? '' : 'text-slate-500 dark:text-slate-400'}>
+                              {state?.text.trim() || matter.text}
+                              {edited && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">（直した文面）</span>}
+                            </span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setEditingMatter(editing ? null : matter.id)}
+                            aria-expanded={editing}
+                            aria-controls={editing ? `matter-text-${matter.id}` : undefined}
+                            aria-label={`${editing ? '文面の編集を閉じる' : '文面を直す'}：${matter.text}`}
+                            title={editing ? '閉じる' : '文面を直す'}
+                            className="poa-matter-edit flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-semibold"
+                          >
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
+                            {editing ? '閉じる' : '編集'}
+                          </button>
+                        </div>
+                        {editing && <div className="ml-6 flex flex-wrap gap-3 text-xs">
+                          {edited && (
+                            <button
+                              type="button"
+                              onClick={() => form.updateMatter(matter.id, { text: '' })}
+                              className={`${touchClass} text-slate-500 hover:underline`}
+                            >
+                              ひな形に戻す
+                            </button>
+                          )}
+                          {registrable && (
+                            <button
+                              type="button"
+                              disabled={form.registering}
+                              onClick={() => {
+                                if (window.confirm(REGISTER_CONFIRM)) void form.registerEditedMatter(matter.id);
+                              }}
+                              className={`${touchClass} text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-50`}
+                            >
+                              この文面を定型文に登録
+                            </button>
+                          )}
+                        </div>}
+                        {editing && (
+                          <textarea
+                            id={`matter-text-${matter.id}`}
+                            aria-label="委任事項の文面"
+                            className={`${inputClass} ml-6 mt-1 w-[calc(100%-1.5rem)]`}
+                            rows={3}
+                            value={state?.text || matter.text}
+                            onChange={(e) =>
+                              form.updateMatter(matter.id, { text: e.target.value === matter.text ? '' : e.target.value })
+                            }
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">その他の委任事項（1行に1つ）</span>
+                  <textarea
+                    className={inputClass}
+                    rows={3}
+                    value={form.extraMatters}
+                    onChange={(e) => form.setExtraMatters(e.target.value)}
                   />
-                  <p className="text-xs text-slate-500 dark:text-slate-400">ここで直しても社員台帳は変わりません。</p>
-                </>
+                </label>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  {form.masterStatus === 'ok' && splitExtraMatters(form.extraMatters).length > 0 && (
+                    <button
+                      type="button"
+                      disabled={form.registering}
+                      onClick={() => {
+                        if (window.confirm(REGISTER_CONFIRM)) void form.registerExtraMatters();
+                      }}
+                      className={`${touchClass} font-medium text-emerald-700 dark:text-emerald-400 hover:underline disabled:opacity-50`}
+                    >
+                      この文面を定型文に登録
+                    </button>
+                  )}
+                  <Link to="/matters" className={`inline-flex items-center ${touchClass} text-slate-500 hover:underline`}>
+                    定型文の並び替え・削除はマスタ管理で
+                  </Link>
+                </div>
+                {form.registerMessage && (
+                  <p
+                    role="status"
+                    className={`text-xs ${form.registerMessage.kind === 'ok' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}
+                  >
+                    {form.registerMessage.text}
+                  </p>
+                )}
+                {form.matters.length === 0 && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400">委任事項が1つも選ばれていません。</p>
+                )}
+              </Section>
+            </div>}
+            <div id="poa-panel-agent" role="tabpanel" aria-labelledby="poa-tab-agent" tabIndex={0} hidden={activeTab !== 'agent'} className="poa-input-panel space-y-4">
+              <Section id="poa-agent" title={isMessenger ? '証明者（見出しの会社）' : '受任者（見出しの会社）'}>
+                <dl className="text-sm grid grid-cols-[5rem_1fr] gap-y-1">
+                  <dt className="text-slate-500">法人名</dt>
+                  <dd>{company.name}</dd>
+                  <dt className="text-slate-500">所在地</dt>
+                  <dd>{company.address || <span className="text-slate-400">未登録</span>}</dd>
+                  <dt className="text-slate-500">代表者</dt>
+                  <dd>{company.representative || <span className="text-amber-700 dark:text-amber-400">未登録</span>}</dd>
+                </dl>
+                {!company.representative && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                    代表者は社員台帳の会社一覧で登録します（
+                    <a href={COMPANY_DIRECTORY_URL} target="_blank" rel="noopener" className="underline">
+                      会社一覧を開く
+                    </a>
+                    ）。登録してこの画面に戻ると反映されます（入力中の内容はそのまま）。
+                  </p>
+                )}
+              </Section>
+
+              {hasStaff && (
+                <Section id="poa-staff" title={isMessenger ? '使者（社員台帳から）' : '復代理人（社員台帳から）'}>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-50 dark:hover:bg-slate-700"
+                  >
+                    <UserRound className="w-4 h-4" />
+                    {form.subAgent ? form.subAgent.name : '社員を選ぶ'}
+                  </button>
+                  {!isMessenger && form.subAgent && (
+                    <>
+                      {form.subAgent.status === 'loading' && <p className="text-xs text-slate-500">住所・生年月日を読み込み中…</p>}
+                      {form.subAgent.status === 'missing' && (
+                        <p className="text-xs text-amber-700 dark:text-amber-400">台帳から住所・生年月日を読めませんでした。必要なら手で入れてください。</p>
+                      )}
+                      <TextField label="住所" value={form.subAgent.address} onChange={(address) => form.updateSubAgent({ address })} />
+                      <WarekiDateField
+                        label="生年月日"
+                        value={form.subAgent.birthInput}
+                        error={form.birthErrors.subAgent}
+                        onChange={(birthInput) => form.updateSubAgent({ birthInput })}
+                      />
+                      <p className="text-xs text-slate-500 dark:text-slate-400">ここで直しても社員台帳は変わりません。</p>
+                    </>
+                  )}
+                </Section>
               )}
-            </Section>
-          )}
+            </div>
+          </div>
         </div>
 
         <PreviewPane
           sheets={form.sheets}
-          notice={printBlocker && <p className="text-xs font-medium text-red-600 dark:text-red-400">印刷できません：{printBlocker}</p>}
+          onBackToForm={() => jumpTo(document.getElementById(`poa-panel-${activeTab}`))}
         />
       </div>
 
