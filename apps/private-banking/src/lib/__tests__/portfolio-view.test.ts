@@ -147,6 +147,7 @@ describe("印刷の対象", () => {
     expect(Object.keys(unprintableSections(notCalculated, "fresh", "ready"))).toEqual(["tax-calculation", "tax-quick-table"]);
     // 早見表は概算がある年度だけ。行を読み込み中・読めなかったときは理由を添えて選べない。
     expect(unprintableSections(calculated, "fresh", "loading")).toEqual({ "tax-quick-table": "読み込み中" });
+    expect(unprintableSections(calculated, "fresh", "stale")).toEqual({ "tax-quick-table": "再計算後に選択可" });
     expect(unprintableSections(calculated, "fresh", "error")).toEqual({ "tax-quick-table": "計算サービスに接続できません" });
   });
 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
 import { getPortfolio } from "@/lib/portfolio";
 import { taxQuickTableApiSchema, taxQuickTableRange, taxTableApiUrl, type TaxQuickTable } from "@/lib/tax-quick-table";
 
@@ -24,8 +25,13 @@ export async function GET(request: Request) {
   } catch {
     return NextResponse.json({ error: "管理対象がありません。" }, { status: 404 });
   }
-  const calculation = portfolio.snapshots.find((row) => row.id === snapshotId)?.inheritanceTaxCalculation;
-  if (!calculation) return NextResponse.json({ error: "相続税の概算がまだありません。" }, { status: 404 });
+  const snapshot = portfolio.snapshots.find((row) => row.id === snapshotId);
+  const calculation = snapshot?.inheritanceTaxCalculation;
+  if (!snapshot || !calculation) return NextResponse.json({ error: "相続税の概算がまだありません。" }, { status: 404 });
+
+  if (inheritanceTaxStaleness(portfolio, snapshot, calculation) !== "fresh") {
+    return NextResponse.json({ error: "最新条件で相続税を再計算してください。" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+  }
 
   const range = taxQuickTableRange(calculation.estateValueJpy);
   const apiKey = process.env.INHERITANCE_TAX_API_KEY;

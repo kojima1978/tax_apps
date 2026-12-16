@@ -2,9 +2,20 @@ import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/portfolio", () => ({ getPortfolio: vi.fn() }));
 import { GET } from "@/app/api/inheritance-tax-quick-table/route";
 import { getPortfolio } from "@/lib/portfolio";
+import { createInheritanceTaxRequest } from "@/lib/inheritance-tax-integration";
+import type { Portfolio } from "@/lib/portfolio-view";
 
-const calculation = { calculatedAt: "2026-12-15T00:00:00.000Z", estateValueJpy: 334_560_000, familyComposition: { hasSpouse: true, selectedRank: "rank1", heirCount: 2 } };
-const portfolio = { snapshots: [{ id: 1, inheritanceTaxCalculation: calculation }, { id: 2, inheritanceTaxCalculation: null }] };
+const planning = { hasSpouse: true, heirRank: "rank1", heirCount: 2 } as const;
+const position = { side: "ASSET", category: "DEPOSIT", valueJpy: 334_560_000, note: "" };
+const savedYear = { id: 1, isCurrent: false, positions: [position] };
+const currentYear = { id: 2, isCurrent: true, positions: [{ ...position, valueJpy: 800_000_000 }], inheritanceTaxCalculation: null };
+const calculationFor = (year: typeof savedYear, calculatedAt: string) => {
+  const { request, source } = createInheritanceTaxRequest({ planning, familyMembers: [], snapshots: [{ ...year, isCurrent: true }] } as unknown as Portfolio);
+  return { calculatedAt, source, inputEstateValueJpy: request.estateValueJpy, estateValueJpy: request.estateValueJpy, familyComposition: request.familyComposition };
+};
+const calculation = calculationFor(savedYear, "2026-12-15T00:00:00.000Z");
+const portfolioFor = (year = savedYear, savedCalculation = calculation) =>
+  ({ planning, familyMembers: [], snapshots: [{ ...year, inheritanceTaxCalculation: savedCalculation }, currentYear] }) as unknown as Awaited<ReturnType<typeof getPortfolio>>;
 const row = (estateValueJpy: number) => ({ estateValueJpy, totalTaxJpy: 1, effectiveTaxRate: 1, taxAfterSpouseDeductionJpy: 1, secondary: null });
 const taxApi = vi.fn(async (_url: string, init: RequestInit) => {
   const body = JSON.parse(String(init.body));
@@ -14,7 +25,7 @@ const request = (snapshotId: number) => new Request(`http://localhost/api/inheri
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getPortfolio).mockResolvedValue(structuredClone(portfolio) as never);
+  vi.mocked(getPortfolio).mockResolvedValue(portfolioFor());
   vi.stubGlobal("fetch", taxApi);
 });
 
@@ -36,4 +47,29 @@ it("概算が無い年度は 404、計算サービスの応答が壊れていれ
   expect((await GET(request(1))).status).toBe(502);
   taxApi.mockRejectedValueOnce(new Error("down"));
   expect((await GET(request(1))).status).toBe(502);
+});
+
+
+it("別年度の資産額変更で古い早見表を拒否し、再計算後は新しい金額の行を返す", async () => {
+  const editedYear = { ...savedYear, positions: [{ ...position, valueJpy: 344_560_000 }] };
+  vi.mocked(getPortfolio).mockResolvedValueOnce(portfolioFor(editedYear));
+  const stale = await GET(request(1));
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({ error: "最新条件で相続税を再計算してください。" });
+  expect(taxApi).not.toHaveBeenCalled();
+
+  const recalculated = calculationFor(editedYear, "2026-12-16T00:00:00.000Z");
+  vi.mocked(getPortfolio).mockResolvedValueOnce(portfolioFor(editedYear, recalculated));
+  const fresh = await GET(request(1));
+  expect(fresh.status).toBe(200);
+  expect(await fresh.json()).toMatchObject({ calculatedAt: recalculated.calculatedAt, estateValueJpy: 344_560_000, nearestJpy: 345_000_000 });
+});
+
+it("メモだけの変更では再計算を求めない", async () => {
+  vi.mocked(getPortfolio).mockResolvedValueOnce(portfolioFor({
+    ...savedYear,
+    positions: [{ ...position, note: "架空の確認メモ" }],
+  }));
+  expect((await GET(request(1))).status).toBe(200);
+  expect(taxApi).toHaveBeenCalledTimes(1);
 });

@@ -116,14 +116,15 @@ export const unprintableSections = (snapshot: Snapshot, secondaryState: Secondar
   ...(snapshot.inheritanceTaxCalculation ? {} : { "tax-calculation": "計算後に選択可" }),
   // 二次相続は前提が変わった試算を刷らない（数字が今の B/S と合わない）。判定は secondaryInheritanceState 1本。
   ...(secondaryState === "fresh" ? {} : { "secondary-inheritance": SECONDARY_UNPRINTABLE_REASON[secondaryState] }),
-  // 早見表は相続税の概算の条件で作るので、概算が無ければ選べない。行は印刷ダイアログを開いたときに取りに行く。
+  // 早見表は今の入力に合う概算からだけ作る。行は印刷ダイアログを開いたときに取りに行く。
   ...(!snapshot.inheritanceTaxCalculation ? { "tax-quick-table": "計算後に選択可" } : quickTableState === "ready" ? {} : { "tax-quick-table": QUICK_TABLE_UNPRINTABLE_REASON[quickTableState] }),
 });
-/** 印刷の「相続税の早見表」の行の読み込み状況。 */
-export type TaxQuickTableState = "ready" | "loading" | "error";
+/** 印刷の「相続税の早見表」の利用可否。 */
+export type TaxQuickTableState = "ready" | "loading" | "error" | "stale";
 const QUICK_TABLE_UNPRINTABLE_REASON = {
   loading: "読み込み中",
   error: "計算サービスに接続できません",
+  stale: "再計算後に選択可",
 } as const satisfies Record<Exclude<TaxQuickTableState, "ready">, string>;
 const SECONDARY_UNPRINTABLE_REASON = {
   unavailable: "配偶者と子がいる場合に選択可",

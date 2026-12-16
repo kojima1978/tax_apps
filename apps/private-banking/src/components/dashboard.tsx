@@ -63,6 +63,7 @@ import {
   totals,
   unprintableSections,
 } from "@/lib/portfolio-view";
+import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
 import { secondaryInheritanceState } from "@/lib/secondary-inheritance";
 
 /** サイドバーのメニュー。key はそのまま URL の `/customers/<id>/<key>` になる。 */
@@ -101,6 +102,11 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   const [snapshotSettingsModalOpen, setSnapshotSettingsModalOpen] = useState(false);
   const [fxSettingsModalOpen, setFxSettingsModalOpen] = useState(false);
   const [printGuideOpen, setPrintGuideOpen] = useState(false);
+  const [printSession, setPrintSession] = useState(0);
+  const openPrintGuide = () => {
+    setPrintSession((session) => session + 1);
+    setPrintGuideOpen(true);
+  };
   const [printSections, setPrintSections] = useState<Set<PrintSection> | null>(null);
   const [clientDeleteOpen, setClientDeleteOpen] = useState(false);
   const [clientSaved, setClientSaved] = useState(false);
@@ -126,10 +132,16 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
       : selectedSnapshot,
     [selectedSnapshot, pendingDeleteId],
   );
+  const taxCalculation = workingSnapshot?.inheritanceTaxCalculation;
+  const taxStaleness = useMemo(
+    () => portfolio && workingSnapshot && taxCalculation ? inheritanceTaxStaleness(portfolio, workingSnapshot, taxCalculation) : null,
+    [portfolio, workingSnapshot, taxCalculation],
+  );
   const quickTable = useTaxQuickTable({
     householdId,
     snapshotId: workingSnapshot?.id,
-    calculatedAt: workingSnapshot?.inheritanceTaxCalculation?.calculatedAt,
+    calculatedAt: taxStaleness === "fresh" ? taxCalculation?.calculatedAt : undefined,
+    printSession,
     // 印刷ダイアログを開いている間と、選んで印刷している間だけ要る。
     enabled: printGuideOpen || Boolean(printSections?.has("tax-quick-table")),
   });
@@ -427,14 +439,14 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   }
   // 表示中の年度。?snapshot= が無効なときは現在年度にフォールバックする。
   const reportSnapshot = workingSnapshot ?? current;
-  // 中身が無い様式は印刷の対象から外す（いまは相続税が未計算のときだけ）。
+  // 未計算や再計算が必要な様式は、選択肢と印刷時の目次・本文の両方から外す。
   const secondaryState = secondaryInheritanceState(portfolio, reportSnapshot);
-  const printUnavailable = unprintableSections(reportSnapshot, secondaryState, quickTable.state);
+  const printUnavailable = unprintableSections(reportSnapshot, secondaryState, taxStaleness && taxStaleness !== "fresh" ? "stale" : quickTable.state);
   // ブラウザの印刷（Ctrl+P）はダイアログを通らないので、表示中の画面に対応する様式だけが対象になる。
   const naturalPrintSection = printSectionForSection(section);
   const currentPrintSection: PrintSection | null = naturalPrintSection && !printUnavailable[naturalPrintSection] ? naturalPrintSection : null;
   const includedPrintSections = printSections
-    ? PRINT_SECTION_META.map(({ key }) => key).filter((key) => printSections.has(key))
+    ? PRINT_SECTION_META.map(({ key }) => key).filter((key) => printSections.has(key) && !printUnavailable[key])
     : currentPrintSection ? [currentPrintSection] : [];
   /* 表紙・目次と本文は必ずこの一覧だけから作る。別々に判定していたときは、本人情報の画面から
      Ctrl+P すると目次に「本人・家族情報」が載るのに本文が1ページも出なかった。 */
@@ -474,7 +486,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             <Link className="back-to-list" href="/" title="一覧に戻る"><ChevronLeft /><span className="topbar-label">一覧に戻る</span></Link>
             <button type="button" className="client-switcher-trigger" title={[portfolio.household.name, portfolio.household.clientCode, portfolio.household.assignedStaff ? `担当 ${portfolio.household.assignedStaff}` : ""].filter(Boolean).join("・")} onClick={() => router.push(sectionHref("profile", null))} aria-label={`本人情報を開く。現在は${portfolio.household.name}`}><span><strong>{portfolio.household.name}</strong><em>{portfolio.household.clientCode}{portfolio.household.assignedStaff ? `・担当 ${portfolio.household.assignedStaff}` : ""}</em></span>{/* その場で直すのではなく本人情報タブへ移動するので、編集ではなく遷移のアイコンにする。 */}<ChevronRight /></button>
           </div>
-          <div className="top-actions"><YearSwitcher snapshots={portfolio.snapshots} selected={reportSnapshot} onSelect={(snapshotId) => router.replace(sectionHref(section, snapshotId))} onCreate={() => setYearCreationSourceId(reportSnapshot.id)} onEditSettings={() => setSnapshotSettingsModalOpen(true)} onPrint={() => setPrintGuideOpen(true)} /><button className="button secondary topbar-print" onClick={() => setPrintGuideOpen(true)} title="印刷・PDF出力"><Printer /><span className="topbar-label">印刷・PDF出力</span></button></div>
+          <div className="top-actions"><YearSwitcher snapshots={portfolio.snapshots} selected={reportSnapshot} onSelect={(snapshotId) => router.replace(sectionHref(section, snapshotId))} onCreate={() => setYearCreationSourceId(reportSnapshot.id)} onEditSettings={() => setSnapshotSettingsModalOpen(true)} onPrint={openPrintGuide} /><button className="button secondary topbar-print" onClick={openPrintGuide} title="印刷・PDF出力"><Printer /><span className="topbar-label">印刷・PDF出力</span></button></div>
         </header>
 
         <main id="main-content" className="content">

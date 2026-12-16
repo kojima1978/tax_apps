@@ -24,7 +24,8 @@ export function PrintGuideModal({ section, unavailable, onClose, onPrint }: { se
   const defaultSection: PrintSection = natural && !unavailable[natural] ? natural : "balance";
   const [selected, setSelected] = useState<Set<PrintSection>>(() => new Set([defaultSection]));
   const selectable = options.filter((option) => !option.disabledNote).map((option) => option.value);
-  const allSelected = selectable.every((value) => selected.has(value));
+  const selectedAvailable = selectable.filter((value) => selected.has(value));
+  const allSelected = selectedAvailable.length === selectable.length;
 
   function toggleSection(section: PrintSection) {
     setSelected((current) => {
@@ -40,12 +41,12 @@ export function PrintGuideModal({ section, unavailable, onClose, onPrint }: { se
       <p id="print-guide-description">印刷する資料を選択してください。</p>
       <fieldset className="print-section-options">
         <legend>印刷対象</legend>
-        {options.map((option) => <label key={option.value} aria-disabled={Boolean(option.disabledNote)}><input type="checkbox" checked={selected.has(option.value)} disabled={Boolean(option.disabledNote)} onChange={() => toggleSection(option.value)} /><span>{option.label}{option.disabledNote ? `（${option.disabledNote}）` : ""}</span></label>)}
+        {options.map((option) => <label key={option.value} aria-disabled={Boolean(option.disabledNote)}><input type="checkbox" checked={!option.disabledNote && selected.has(option.value)} disabled={Boolean(option.disabledNote)} onChange={() => toggleSection(option.value)} /><span>{option.label}{option.disabledNote ? `（${option.disabledNote}）` : ""}</span></label>)}
         <button type="button" className="text-button compact print-select-all" onClick={() => setSelected(allSelected ? new Set() : new Set(selectable))}>{allSelected ? "すべて外す" : "すべて選ぶ"}</button>
       </fieldset>
       {/* 表紙と目次は選んだ様式だけを載せて必ず付く。PDF はブラウザの印刷画面から作る。 */}
       <p className="print-guide-example">表紙と目次を付けて、選んだ順に印刷します。PDFにするときは、このあと開くブラウザの印刷画面で「送信先」に「PDFに保存」を選んでください。</p>
-      <footer><button type="button" className="button secondary" onClick={onClose}>キャンセル</button><button type="button" className="button primary" disabled={selected.size === 0} onClick={() => onPrint([...selected])}><Printer />選択して印刷</button></footer>
+      <footer><button type="button" className="button secondary" onClick={onClose}>キャンセル</button><button type="button" className="button primary" disabled={selectedAvailable.length === 0} onClick={() => onPrint(selectedAvailable)}><Printer />選択して印刷</button></footer>
     </div>
   </div></div>;
 }
