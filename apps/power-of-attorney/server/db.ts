@@ -85,6 +85,13 @@ export function initSchema(d: Database.Database): void {
       content      BLOB NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_improvement_images_request ON improvement_images(request_id);
+    CREATE TABLE IF NOT EXISTS improvement_links (
+      request_id INTEGER NOT NULL REFERENCES improvement_requests(id),
+      position INTEGER NOT NULL,
+      url TEXT NOT NULL,
+      PRIMARY KEY (request_id, position),
+      UNIQUE (request_id, url)
+    );
     CREATE TABLE IF NOT EXISTS audit_logs (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       target_type  TEXT NOT NULL,

@@ -11,9 +11,9 @@
 
 ポータルの「必要書類」欄、または従来のブックマークからアクセスできます。旧画面URLは台帳のタブ・委任者/被相続人ID付きのURLも含めて新アプリへ移動します。旧APIへの書き込みは行いません。
 
-金融機関と手続きは別テーブルに保存します。旧整数IDを維持し、連携には `GET /power-of-attorney/api/financial-procedures/by-uuid/:uuid`（金融機関）と `GET /power-of-attorney/api/financial-procedures/procedures/:uuid`（手続き）が使えます。UUIDは金融機関の詳細に表示します。
+金融機関と手続きは別テーブルに保存します。旧整数IDを維持し、連携には `GET /power-of-attorney/api/financial-procedures/by-uuid/:uuid`（金融機関）と `GET /power-of-attorney/api/financial-procedures/procedures/:uuid`（手続き）が使えます。
 
-改善依頼を登録または編集するときは、社員台帳から操作者を選びます。変更履歴には操作者の社員ID、日時、保存前後の内容を記録します。外した画像は現在の依頼から消え、変更履歴から確認できます。移行前の依頼には移行時点の内容を残します。
+改善依頼を登録または編集するときは、社員台帳から操作者を選びます。画像とあわせて、関連リンクを最大5件登録できます。変更履歴には操作者の社員ID、日時、保存前後の内容を記録します。外した画像は現在の依頼から消え、変更履歴から確認できます。移行前の依頼には移行時点の内容を残します。
 
 ## 既存データを引き継ぐ初回切替
 

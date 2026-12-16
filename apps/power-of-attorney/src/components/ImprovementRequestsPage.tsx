@@ -36,6 +36,17 @@ const HISTORY_FIELDS = [
 const CHANGE_LABEL = { baseline: '移行時点の記録', create: '登録', update: '編集' } as const;
 const imageUrl = (requestId: number, imageId: number) => `${API}/${requestId}/images/${imageId}`;
 
+function LinkField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return <label className="block text-sm font-semibold">関連リンク（任意）
+    <textarea className={INPUT} rows={2} maxLength={10004} placeholder="https://example.com/" value={value} onChange={(event) => onChange(event.target.value)} />
+    <span className="block text-xs font-normal text-slate-600">1行に1件、最大5件</span>
+  </label>;
+}
+
+function LinkList({ links }: { links: string[] }) {
+  return <ul className="space-y-1">{links.map((url) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-emerald-800 underline">{url}</a></li>)}</ul>;
+}
+
 function operatorHeaders(operator: Operator) {
   return { ...operatorRequestHeaders(operator), 'x-operator-id': String(operator.id) };
 }
@@ -96,6 +107,12 @@ function RequestHistory({ requestId }: { requestId: number }) {
                   </div>
                 ))}
               </dl>
+              {JSON.stringify(change.before?.links ?? []) !== JSON.stringify(change.after.links ?? []) && (
+                <div className="space-y-1"><p className="text-xs font-semibold text-slate-600">関連リンク</p>
+                  {change.before && <><p>変更前</p>{change.before.links?.length ? <LinkList links={change.before.links} /> : <p>なし</p>}</>}
+                  <p>変更後</p>{change.after.links?.length ? <LinkList links={change.after.links} /> : <p>なし</p>}
+                </div>
+              )}
               {[...added.map((id) => ({ id, label: change.before ? '追加した画像' : '添付画像' })), ...removed.map((id) => ({ id, label: '外した画像' }))].map(({ id, label }) => (
                 <a key={id} href={imageUrl(requestId, id)} target="_blank" rel="noopener noreferrer" className="mr-3 text-xs text-emerald-800 underline">{label} #{id}</a>
               ))}
@@ -133,6 +150,7 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
+  const [links, setLinks] = useState(item.links.join('\n'));
   const [status, setStatus] = useState(item.status);
   const [response, setResponse] = useState(item.response);
   const [saving, setSaving] = useState(false);
@@ -141,7 +159,7 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
   const [files, setFiles] = useState<File[]>([]);
   const [imageError, setImageError] = useState('');
   const changed = title !== item.title || description !== item.description || status !== item.status || response !== item.response ||
-    keptImages.length !== item.images.length || files.length > 0;
+    keptImages.length !== item.images.length || files.length > 0 || links !== item.links.join('\n');
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!operator?.id || !changed || saving) return;
@@ -149,6 +167,7 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
     setError('');
     try {
       const body = new FormData();
+      body.append('links', links);
       for (const [key, value] of Object.entries({ title, description, status, response, version: String(item.version), retainedImageIds: JSON.stringify(keptImages) })) body.append(key, value);
       files.forEach((file) => body.append('images', file));
       const updated = await request<ImprovementRequest>(`/${item.id}`, { method: 'PUT', headers: operatorHeaders(operator), body });
@@ -168,6 +187,7 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
         <p className="mt-2 text-xs leading-relaxed text-slate-600">{item.app !== IMPROVEMENT_APP && `${item.app} · `}受付 {dateLabel(item.createdAt)} · 更新 {dateLabel(item.updatedAt)}{item.reporter && ` · ${item.reporter}`}{item.reporterId !== null && `（社員ID ${item.reporterId}）`}</p>
       </div>
       {!editing && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
+      {!editing && item.links.length > 0 && <div className="space-y-1"><h3 className="text-sm font-bold">関連リンク</h3><LinkList links={item.links} /></div>}
       {!editing && item.images.length > 0 && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {item.images.map((id, index) => {
@@ -184,6 +204,7 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
             <fieldset disabled={saving} className="space-y-3">
               <label className="block text-sm font-semibold">件名<input className={INPUT} required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
               <label className="block text-sm font-semibold">依頼内容<textarea className={INPUT} required maxLength={4000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+              <LinkField value={links} onChange={setLinks} />
               <label className="block text-sm font-semibold">対応状況<select className={INPUT} value={status} onChange={(event) => setStatus(event.target.value as ImprovementStatus)}>
                 {IMPROVEMENT_STATUSES.map((entry) => <option key={entry}>{entry}</option>)}
               </select></label>
@@ -220,6 +241,7 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
               <button type="button" className={SECONDARY} onClick={() => {
                 setTitle(item.title);
                 setDescription(item.description);
+                setLinks(item.links.join('\n'));
                 setStatus(item.status);
                 setResponse(item.response);
                 setKeptImages(item.images);
@@ -247,6 +269,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [links, setLinks] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -274,7 +297,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
     && searchKey(`${item.title} ${item.description}`).includes(keyword));
   const current = visible.find(({ id }) => id === selected) ?? visible[0];
   const showPanelOnMobile = creating || (selected !== undefined && current?.id === selected);
-  const hasDraft = Boolean(title || description || files.length);
+  const hasDraft = Boolean(title || description || links || files.length);
 
   useEffect(() => {
     const isMobile = window.matchMedia('(max-width: 767px)').matches;
@@ -307,6 +330,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
       const form = new FormData();
       form.append('title', title);
       form.append('description', description);
+      form.append('links', links);
       files.forEach((file) => form.append('images', file));
       const item = await request<ImprovementRequest>('', { method: 'POST', body: form, headers: operatorHeaders(operator) });
       setItems((previous) => [item, ...previous]);
@@ -316,6 +340,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
       setCreating(false);
       setTitle('');
       setDescription('');
+      setLinks('');
       setFiles([]);
       setMessage('改善依頼を登録しました。');
     } catch (err) { setFormError((err as Error).message); }
@@ -381,6 +406,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
             <fieldset disabled={saving} className="space-y-3">
               <label className="block text-sm font-semibold">件名<input className={INPUT} placeholder="例：プレビューから入力欄に戻りたい" required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
               <label className="block text-sm font-semibold">依頼内容<textarea className={INPUT} placeholder="どの画面で何に困ったか、どうなると使いやすいかを入力" required maxLength={4000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+              <LinkField value={links} onChange={setLinks} />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className={`${SECONDARY} cursor-pointer focus-within:outline-2`}><ImagePlus size={16} aria-hidden="true" />画像を追加
@@ -406,6 +432,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
                   if (!window.confirm('入力した内容と添付画像を破棄しますか？')) return;
                   setTitle('');
                   setDescription('');
+                  setLinks('');
                   setFiles([]);
                   returnToList();
                 }}>下書きを破棄</button>}

@@ -238,13 +238,6 @@ export function FinancialProceduresPage() {
               ) : (
                 <>
                   <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${procedure.checkedOn}` : procedure || visiblePdfs.length ? '手続き情報は未確認' : '手続き情報は未登録'}</p>
-                  {current && <details className="text-xs text-slate-600">
-                    <summary className="cursor-pointer">連携用UUID</summary>
-                    <dl className="mt-2 grid gap-2 sm:grid-cols-[auto_1fr]">
-                      <dt>金融機関</dt><dd className="break-all font-mono">{current.uuid}</dd>
-                      <dt>{PROCEDURE_TYPES.find(({ id }) => id === type)?.label}</dt><dd className="break-all font-mono">{current.procedureRefs[type].uuid}</dd>
-                    </dl>
-                  </details>}
                   {procedure && <dl className="grid gap-3 sm:grid-cols-2">
                     {PROCEDURE_FIELDS.filter(({ key }) => key !== 'checkedOn' && !!procedure[key]).map(({ key, label }) => (
                       <div key={key} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm">

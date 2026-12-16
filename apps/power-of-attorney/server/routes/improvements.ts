@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { Router, type Request, type RequestHandler } from 'express';
 import multer from 'multer';
 import {
-  IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGES, MAX_IMPROVEMENT_IMAGE_BYTES,
+  IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGES, MAX_IMPROVEMENT_IMAGE_BYTES, MAX_IMPROVEMENT_LINKS,
   type ImprovementChange, type ImprovementRequest, type ImprovementSnapshot,
 } from '../../src/constants/improvementRequests.js';
 import { getDb } from '../db.js';
 
-type RequestRow = Omit<ImprovementRequest, 'images'>;
+type RequestRow = Omit<ImprovementRequest, 'images' | 'links'>;
 const SELECT = `SELECT id, uuid, app, title, description, reporter, reporter_id AS reporterId, status, response,
   version, created_at AS createdAt, updated_at AS updatedAt FROM improvement_requests`;
 
@@ -29,13 +29,35 @@ function operatorFrom(req: Request): { id: number; name: string } | null {
   return name.trim() ? { id, name: name.trim().slice(0, 120) } : null;
 }
 
-function withImages(row: RequestRow): ImprovementRequest {
+function withAttachments(row: RequestRow): ImprovementRequest {
   const images = getDb().prepare('SELECT id FROM improvement_images WHERE request_id = ? AND removed_at IS NULL ORDER BY id').all(row.id) as { id: number }[];
-  return { ...row, images: images.map(({ id }) => id) };
+  const links = getDb().prepare('SELECT url FROM improvement_links WHERE request_id = ? ORDER BY position').pluck().all(row.id) as string[];
+  return { ...row, images: images.map(({ id }) => id), links };
 }
 
-function snapshot({ title, description, status, response, images }: ImprovementRequest): ImprovementSnapshot {
-  return { title, description, status, response, images };
+function snapshot({ title, description, status, response, images, links }: ImprovementRequest): ImprovementSnapshot {
+  return { title, description, status, response, images, links };
+}
+
+function parseLinks(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  const entries: unknown = typeof value === 'string' ? value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : value;
+  if (!Array.isArray(entries) || entries.length > MAX_IMPROVEMENT_LINKS) throw new Error('関連リンクは5件まで登録できます。');
+  return [...new Set(entries.map((entry: unknown) => {
+    if (typeof entry !== 'string' || entry.length > 2000 || !/^https?:\/\//i.test(entry) || !URL.canParse(entry)) {
+      throw new Error('関連リンクはhttp://またはhttps://で始まるURLを1行に1件入力してください。');
+    }
+    const url = new URL(entry);
+    if (url.username || url.password || url.href.length > 2000) throw new Error('関連リンクのURLを確認してください。');
+    return url.href;
+  }))];
+}
+
+function replaceLinks(id: number | bigint, links: string[]): void {
+  const db = getDb();
+  db.prepare('DELETE FROM improvement_links WHERE request_id = ?').run(id);
+  const insert = db.prepare('INSERT INTO improvement_links (request_id, position, url) VALUES (?, ?, ?)');
+  links.forEach((url, position) => insert.run(id, position, url));
 }
 
 function saveHistory(item: ImprovementRequest, actor: { id: number; name: string }, previous?: ImprovementRequest): void {
@@ -73,7 +95,7 @@ function readText(value: unknown, max: number): string | null {
 export function createImprovementsRouter(): Router {
   const router = Router();
   const parseUpload = multer({ storage: multer.memoryStorage(), limits: {
-    fileSize: MAX_IMPROVEMENT_IMAGE_BYTES, files: MAX_IMPROVEMENT_IMAGES, fields: 6, fieldSize: 16000,
+    fileSize: MAX_IMPROVEMENT_IMAGE_BYTES, files: MAX_IMPROVEMENT_IMAGES, fields: 7, fieldSize: 16000,
   } }).array('images', MAX_IMPROVEMENT_IMAGES);
   const upload: RequestHandler = (req, res, next) => {
     if (!operatorFrom(req)) {
@@ -88,12 +110,12 @@ export function createImprovementsRouter(): Router {
 
   router.get('/', (_req, res) => {
     const rows = getDb().prepare(`${SELECT} ORDER BY updated_at DESC, id DESC`).all() as RequestRow[];
-    res.json(rows.map(withImages));
+    res.json(rows.map(withAttachments));
   });
   router.get('/by-uuid/:uuid', (req, res) => {
     const row = getDb().prepare(`${SELECT} WHERE uuid = ?`).get(req.params.uuid) as RequestRow | undefined;
     if (!row) { res.sendStatus(404); return; }
-    res.json(withImages(row));
+    res.json(withAttachments(row));
   });
   router.post('/', upload, (req, res) => {
     const actor = operatorFrom(req)!;
@@ -109,11 +131,15 @@ export function createImprovementsRouter(): Router {
       return;
     }
     const db = getDb();
+    let links: string[];
+    try { links = parseLinks(req.body?.links) ?? []; }
+    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
     const saved = db.transaction(() => {
       const result = db.prepare('INSERT INTO improvement_requests (uuid, app, title, description, reporter, reporter_id) VALUES (?, ?, ?, ?, ?, ?)')
         .run(randomUUID(), IMPROVEMENT_APP, title, description, actor.name, actor.id);
       insertImages(result.lastInsertRowid, images);
-      const item = withImages(db.prepare(`${SELECT} WHERE id = ?`).get(result.lastInsertRowid) as RequestRow);
+      replaceLinks(result.lastInsertRowid, links);
+      const item = withAttachments(db.prepare(`${SELECT} WHERE id = ?`).get(result.lastInsertRowid) as RequestRow);
       saveHistory(item, actor);
       return item;
     })();
@@ -137,6 +163,9 @@ export function createImprovementsRouter(): Router {
     let retained: number[] | undefined;
     try { retained = parseRetained(req.body?.retainedImageIds); }
     catch { res.status(400).json({ error: '残す画像の指定が正しくありません。' }); return; }
+    let links: string[] | undefined;
+    try { links = parseLinks(req.body?.links); }
+    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
     const images = readImages(req);
     if (!images) {
       res.status(400).json({ error: '画像はPNG・JPEG・WebP形式を選んでください。' });
@@ -148,7 +177,8 @@ export function createImprovementsRouter(): Router {
       const row = find.get(req.params.id) as RequestRow | undefined;
       if (!row) return { status: 404, error: '改善依頼が見つかりません。' };
       if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。入力を控えてから一覧を読み直してください。' };
-      const previous = withImages(row);
+      const previous = withAttachments(row);
+      const linksChanged = links !== undefined && (links.length !== previous.links.length || links.some((url, index) => url !== previous.links[index]));
       const keep = retained ?? previous.images;
       if (keep.some((id) => !previous.images.includes(id)) || keep.length + images.length > MAX_IMPROVEMENT_IMAGES) {
         return { status: 400, error: 'この依頼の画像だけを残せます。追加分を含めて3枚までにしてください。' };
@@ -157,17 +187,18 @@ export function createImprovementsRouter(): Router {
       const nextDescription = description ?? row.description;
       const nextResponse = response.trim();
       if (nextTitle === row.title && nextDescription === row.description && nextResponse === row.response &&
-        status === row.status && keep.length === previous.images.length && images.length === 0) {
+        status === row.status && keep.length === previous.images.length && images.length === 0 && !linksChanged) {
         return { status: 200, item: previous };
       }
       const remove = db.prepare("UPDATE improvement_images SET removed_at = datetime('now') WHERE request_id = ? AND id = ?");
       for (const id of previous.images) if (!keep.includes(id)) remove.run(row.id, id);
       insertImages(row.id, images);
+      if (linksChanged && links) replaceLinks(row.id, links);
       db.prepare(`
         UPDATE improvement_requests SET title = ?, description = ?, status = ?, response = ?, version = version + 1, updated_at = datetime('now')
         WHERE id = ?
       `).run(nextTitle, nextDescription, status, nextResponse, row.id);
-      const item = withImages(find.get(row.id) as RequestRow);
+      const item = withAttachments(find.get(row.id) as RequestRow);
       saveHistory(item, actor, previous);
       return { status: 200, item };
     }).immediate();

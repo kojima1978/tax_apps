@@ -84,6 +84,7 @@ it('改善依頼の本文と画像を編集し、操作者と前後の内容を�
   const form = new FormData();
   form.append('title', '表示の改善');
   form.append('description', 'テスト依頼');
+  form.append('links', 'https://example.invalid/old');
   form.append('images', new Blob(['<svg/>']), 'invalid.svg');
   expect((await fetch(base + '/requests', { method: 'POST', body: form })).status).toBe(400);
   expect((await fetch(base + '/requests', { method: 'POST', headers: operator, body: form })).status).toBe(400);
@@ -96,19 +97,27 @@ it('改善依頼の本文と画像を編集し、操作者と前後の内容を�
   expect(item.app).toBe('委任状作成');
   expect(item.status).toBe('未対応');
   expect(item.reporterId).toBe(42);
+  expect(item.links).toEqual(['https://example.invalid/old']);
   expect(item.uuid).toMatch(/^[0-9a-f-]{36}$/);
   const image = await fetch(base + `/requests/${item.id}/images/${item.images[0]}`);
   expect(image.headers.get('Content-Type')).toBe('image/png');
   const path = `/requests/${item.id}`;
+  expect((await fetch(base + path, {
+    method: 'PUT',
+    headers: { ...operator, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: item.status, response: item.response, version: item.version, links: ['javascript:noop'] }),
+  })).status).toBe(400);
   const edit = new FormData();
   for (const [key, value] of Object.entries({ title: '更新した件名', description: '更新した内容', status: '対応中', response: '調査中', version: String(item.version), retainedImageIds: '[]' })) edit.set(key, value);
   edit.set('images', imageBlob, 'new.png');
+  edit.set('links', 'https://example.invalid/new');
   const editor = { 'x-operator-id': '86', 'x-operator-name': encodeURIComponent('架空 太郎') };
   const updated = await fetch(base + path, { method: 'PUT', headers: editor, body: edit });
   expect(updated.status).toBe(200);
   const after = await updated.json() as ImprovementRequest;
   expect(after).toMatchObject({ uuid: item.uuid, title: '更新した件名', description: '更新した内容', status: '対応中', reporterId: 42, version: item.version + 1 });
   expect(after.images).toHaveLength(1);
+  expect(after.links).toEqual(['https://example.invalid/new']);
   expect(after.images[0]).not.toBe(item.images[0]);
   expect((await fetch(base + path + `/images/${item.images[0]}`)).status).toBe(200);
   expect((await fetch(base + path, { method: 'PUT', headers: editor, body: edit })).status).toBe(409);
@@ -116,7 +125,7 @@ it('改善依頼の本文と画像を編集し、操作者と前後の内容を�
   expect(history).toHaveLength(2);
   expect(history[0]).toMatchObject({
     operatorId: 86, operatorName: '架空 太郎', action: 'update',
-    before: { title: item.title, images: item.images }, after: { title: after.title, images: after.images },
+    before: { title: item.title, images: item.images, links: item.links }, after: { title: after.title, images: after.images, links: after.links },
   });
   expect(history[1]).toMatchObject({ operatorId: 42, action: 'create', before: null });
 });
