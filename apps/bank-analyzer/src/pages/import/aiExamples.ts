@@ -1,3 +1,4 @@
+import { csvCell as quote } from '../../lib/csv';
 export const statuses = { new: '未確認', hold: '保留', ignored: '対象外', applied: '反映済み' };
 export type Status = keyof typeof statuses;
 export type Example = {
@@ -9,10 +10,6 @@ export type ReviewData = {
   current: { version: number; rules: string };
 };
 
-function quote(value: string) {
-    const safe = /^[\s\uFEFF]*[=+@-]/.test(value) ? "'" + value : value;
-    return '"' + safe.replaceAll('"', '""') + '"';
-}
 
 export function examplesCsv(rows: Example[]) {
   return ['摘要,入出金,AIの元分類,修正後,件数', ...rows.map(r =>

@@ -31,6 +31,10 @@ import { AccountForm, AccountTypeOptions } from './import/AccountForm';
 import { FORMAT_GUIDE_ID, FormatGuide } from './import/FormatGuide';
 import { saveLastImport, type LastImport } from './import/lastImport';
 import { PreviewTable } from './import/PreviewTable';
+import { Dialog } from '../components/Dialog';
+import { EditRowDialog } from './import/EditRowDialog';
+import { ImportIssueList, SaveIssueLogButton } from './import/ImportIssueList';
+import { excludeSkipped, importCount, importIssues, type ImportIssue } from './import/importIssues';
 import { pickCompatibleAccount } from '../../server/lib/accountIdentity';
 import type { EraChoice } from '../../server/lib/import/eralessDates';
 import { useWizardFiles, type DuplicateCheck } from './import/useWizardFiles';
@@ -47,6 +51,7 @@ import {
   toEditFiles,
   unknownCategories,
   unreadableFlagCount,
+  type EditFile,
   type ParsedPreviewFile,
 } from './import/wizardRows';
 
@@ -135,6 +140,10 @@ export function ImportWizardPage() {
   const confirmArea = useRef<HTMLDivElement>(null);
   const [allowNoBalance, setAllowNoBalance] = useState(false);
   const [commitError, setCommitError] = useState<string | null>(null);
+  // 確定前の確認（知らせる行があるときだけ開く）
+  const [confirming, setConfirming] = useState(false);
+  // 取込設定の一覧から開いた行の編集
+  const [issueEditing, setIssueEditing] = useState<{ fileKey: number; rowKey: number } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [method, setMethod] = useState<'ai' | 'file'>(() => (window.location.hash === `#${FORMAT_GUIDE_ID}` ? 'ai' : 'file'));
   // 選べる分類（parse がいまの設定から返す。未分類は除く）
@@ -285,26 +294,40 @@ export function ImportWizardPage() {
   const returnFilter = summary.inputErrors + summary.openIssues > 0 ? 'review'
     : !summary.rows && summary.excluded ? 'excluded'
     : summary.duplicates && !summary.toImport ? 'duplicate' : 'all';
+  // 入力エラー・要確認の行は、確定前の確認で「除いて取り込む」を選べば対象外にして進める
+  const issues = useMemo(() => importIssues(wizard.files, checked, skipDuplicates), [wizard.files, checked, skipDuplicates]);
+  const skipIssues = issues.filter((i) => i.level === 'skip').length;
+  const warnIssues = issues.length - skipIssues;
+  const commitFiles = useMemo(() => excludeSkipped(wizard.files, issues), [wizard.files, issues]);
+  const toImportAfter = skipIssues ? importCount(commitFiles, skipDuplicates) : summary.toImport;
   const commitBlockers = [
-    summary.inputErrors > 0 && `入力エラー ${num(summary.inputErrors)}行を修正するか、対象外にしてください。`,
-    summary.openIssues > 0 &&
-      `要確認の${num(summary.openIssues)}行は、修正するか「このままでよい」または「対象外」を選んでください。`,
     summary.rows === 0 && '取り込む行がありません。明細の「対象外」を確認してください。',
     summary.rows > 0 && !summary.toImport && 'すべての取引が重複のため除外されます。',
+    summary.toImport > 0 && !toImportAfter && '取り込めない行を除くと、取り込む行がありません。行を直してください。',
   ].filter((m): m is string => typeof m === 'string');
+  const caseName = caseData?.name ?? '案件';
+  const editingFile = issueEditing && wizard.files.find((f) => f.key === issueEditing.fileKey);
+  const editingIndex = editingFile ? editingFile.rows.findIndex((r) => r.key === issueEditing!.rowKey) : -1;
 
-  const commit = async () => {
+  const requestCommit = () => {
     if (needsBalanceConsent || commitBlockers.length) return;
+    if (issues.length) setConfirming(true);
+    else void commit(wizard.files, []);
+  };
+
+  const commit = async (files: EditFile[], logged: ImportIssue[]) => {
+    if (needsBalanceConsent || commitBlockers.length) return;
+    setConfirming(false);
     setBusy(true);
     setCommitError(null);
     try {
       const res = await api.post<Omit<LastImport, 'at'>>(`/cases/${caseId}/import/commit`, {
-        files: wizard.files.map(toCommitFile),
+        files: files.map(toCommitFile),
         skipDuplicates,
-        review: reviewCounts(wizard.files),
+        review: reviewCounts(files),
       });
       notice.success(res.message);
-      saveLastImport(caseId!, { summary: res.summary, message: res.message, at: new Date().toISOString() });
+      saveLastImport(caseId!, { summary: res.summary, message: res.message, at: new Date().toISOString(), ...(logged.length ? { issues: logged } : {}) });
       navigate(`/cases/${caseId}/import/result`);
     } catch (e) {
       setCommitError(e instanceof ApiError && (e.status === 0 || e.status >= 500)
@@ -645,6 +668,25 @@ export function ImportWizardPage() {
                 </label>
               </div>
             )}
+            {issues.length > 0 && (
+              <section aria-label="取込前の確認" className="space-y-2 rounded-lg border border-red-200 bg-red-50/40 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-red-900">取込前の確認 {num(issues.length)}行</h3>
+                  <SaveIssueLogButton issues={issues} caseName={caseName} />
+                </div>
+                <ul className="list-disc space-y-0.5 pl-5">
+                  {skipIssues > 0 && <li className="text-red-900">
+                    <strong>取り込まない {num(skipIssues)}行</strong>: 入力エラー・要確認が残っています。「編集」で直すと取り込めます。
+                    直さずに進めると、この行を対象外にして残りを取り込みます。
+                  </li>}
+                  {warnIssues > 0 && <li className="text-amber-900">
+                    <strong>このまま取り込む {num(warnIssues)}行</strong>: 記載の残高と計算の残高が合いません。通帳と見比べてください。
+                  </li>}
+                </ul>
+                <ImportIssueList issues={issues} label="取込前の確認の行" onEdit={(i) => setIssueEditing({ fileKey: i.fileKey, rowKey: i.rowKey })} />
+                <p className="text-xs text-slate-600">「記録を保存」は、この一覧（前後の取引つき）を Excel で開ける CSV に保存します。通帳と突き合わせるときや、後で見直すときに使えます。</p>
+              </section>
+            )}
             {commitBlockers.length > 0 && (
               <div role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
                 <p className="font-semibold">取込前に確認してください</p>
@@ -664,12 +706,53 @@ export function ImportWizardPage() {
                 <ArrowLeft size={16} />
                 口座の確認に戻る
               </button>
-              <button type="button" className="btn btn-success min-h-11" onClick={commit} disabled={busy || needsBalanceConsent || commitBlockers.length > 0}>
+              <button type="button" className="btn btn-success min-h-11" onClick={requestCommit} disabled={busy || needsBalanceConsent || commitBlockers.length > 0}>
                 <Upload size={16} />
-                {busy ? '取り込み中…' : `${num(summary.toImport)}件を取り込む`}
+                {busy ? '取り込み中…' : issues.length ? '確認して取り込む' : `${num(summary.toImport)}件を取り込む`}
               </button>
             </div>
           </div>
+          {confirming && (
+            <Dialog open onClose={() => setConfirming(false)} title="取込前の確認" size="xl" footer={<>
+              <SaveIssueLogButton issues={issues} caseName={caseName} className="sm:mr-auto" />
+              <button type="button" className="btn btn-secondary min-h-11" data-autofocus onClick={() => {
+                setConfirming(false);
+                confirmArea.current?.scrollIntoView({ block: 'start' });
+              }}>戻って直す</button>
+              <button type="button" className="btn btn-success min-h-11" onClick={() => commit(commitFiles, issues)}>
+                <Upload size={16} />
+                {skipIssues ? `${num(skipIssues)}行を除いて${num(toImportAfter)}件を取り込む` : `${num(toImportAfter)}件を取り込む`}
+              </button>
+            </>}>
+              <div className="space-y-3 text-sm">
+                <p>取り込む前に、次の{num(issues.length)}行を確認してください。</p>
+                <ul className="list-disc space-y-0.5 pl-5">
+                  {skipIssues > 0 && <li className="text-red-900">
+                    <strong>取り込まない {num(skipIssues)}行</strong>: このまま進めると、この行は対象外にして取り込みません（あとから足すときは、直したファイルを取り込むか取引一覧で入力します）。
+                  </li>}
+                  {warnIssues > 0 && <li className="text-amber-900"><strong>このまま取り込む {num(warnIssues)}行</strong>: 残高が合いませんが、そのまま取り込みます。</li>}
+                </ul>
+                <ImportIssueList issues={issues} label="確定前に確認する行" />
+                <p className="text-xs text-slate-600">記録は取込の結果の画面からも保存できます（このタブを閉じるまで）。</p>
+              </div>
+            </Dialog>
+          )}
+          {editingFile && editingIndex >= 0 && (
+            <EditRowDialog
+              key={issueEditing!.rowKey}
+              file={editingFile}
+              index={editingIndex}
+              categories={categories}
+              referenceDate={caseData?.referenceDate ?? null}
+              canMove={false}
+              onClose={() => setIssueEditing(null)}
+              onApply={(edit) => {
+                setLastChange(null);
+                wizard.applyEdit(editingFile.key, issueEditing!.rowKey, edit);
+                setIssueEditing(null);
+              }}
+            />
+          )}
         </div>
       )}
     </div>

@@ -3,9 +3,15 @@
 // 読めない・書けない（プライベートウィンドウなど）ときは「無い」として扱う
 
 import type { ImportSummary } from '../../../server/lib/import/summary';
+import type { ImportIssue } from './importIssues';
 
 export type { ImportSummary };
-export type LastImport = { summary: ImportSummary; message: string; at: string; dismissedLearningCandidates?: NonNullable<ImportSummary['learningCandidates']> };
+export type LastImport = {
+  summary: ImportSummary; message: string; at: string;
+  dismissedLearningCandidates?: NonNullable<ImportSummary['learningCandidates']>;
+  // 確定前の確認で知らせた行（取り込まなかった行・残高が合わないまま取り込んだ行）。記録の保存に使う
+  issues?: ImportIssue[];
+};
 
 const key = (caseId: string | number) => `bank-analyzer:last-import:${caseId}`;
 

@@ -16,6 +16,7 @@ import { num, signedNum, warekiShort, warekiYearAbbr } from '../lib/format';
 import type { CaseDetail } from '../types';
 import { GIFT_CATEGORY, UNCATEGORIZED } from '../../server/lib/categories';
 import { GAP_DAYS } from '../../server/lib/import/summary';
+import { ImportIssueList, SaveIssueLogButton } from './import/ImportIssueList';
 import { clearLastImport, loadLastImport, saveLastImport, txListLink, type ImportSummary } from './import/lastImport';
 import { PatternLearningCandidates } from './import/PatternLearningCandidates';
 
@@ -221,6 +222,15 @@ export function ImportResultPage() {
           <Link to={`/cases/${caseId}`} className={`btn ${s.imported ? 'btn-secondary' : 'btn-primary'}`}>分析・分類へ</Link>
         </div>
       </section>
+
+      {last.issues && last.issues.length > 0 && <section className="card space-y-2 p-4 text-sm" aria-label="取込前に確認した行">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">取込前に確認した行 <span className="font-normal text-slate-600">{num(last.issues.length)}行</span></h2>
+          <SaveIssueLogButton issues={last.issues} caseName={caseName} className="print:hidden" />
+        </div>
+        <p className="text-slate-600">「取り込まない」の行は登録していません。直したファイルを取り込み直すか、取引一覧で入力してください。</p>
+        <ImportIssueList issues={last.issues} label="取込前に確認した行" />
+      </section>}
 
       {checks.length > 0 && <section aria-label="今回の取引を絞り込む">
         <h2 className="mb-2 font-semibold">今回の取引を絞り込む</h2>
