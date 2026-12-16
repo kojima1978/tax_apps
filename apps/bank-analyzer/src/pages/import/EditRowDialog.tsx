@@ -5,8 +5,9 @@ import { Dialog } from '../../components/Dialog';
 import { num } from '../../lib/format';
 import { RefDateBadge, TransactionDate } from '../analysis/txParts';
 import { amountCell } from './amountCell';
+import { ColumnShiftHelp } from './ColumnShiftHelp';
 import { patchRow, type PreviewEdit, type RowPatch } from './useWizardFiles';
-import { hasOpenIssues, isBlankRow, validateEdit, withNeighbors, type EditFile } from './wizardRows';
+import { hasOpenIssues, isBlankRow, shiftFixPatch, validateEdit, withNeighbors, type EditFile } from './wizardRows';
 
 type Props = {
   file: EditFile;
@@ -33,6 +34,15 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
     else patch[key] = value;
     setEdit({ ...edit, patch });
   };
+  // 複数の欄をまとめて直す（列ずれの「この内容に直す」）。元と同じ値の欄は直していない扱いに戻す
+  const changeMany = (values: RowPatch) => {
+    const patch = { ...edit.patch };
+    for (const [key, value] of Object.entries(values) as [keyof RowPatch, never][]) {
+      if (original[key] === value) delete patch[key];
+      else patch[key] = value;
+    }
+    setEdit({ ...edit, patch });
+  };
   const row = patchRow(original, edit.patch);
   const validation = validateEdit(row);
   const { errors } = validation;
@@ -51,6 +61,10 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
   const changed = Object.keys(edit.patch).length > 0 || edit.position !== index || edit.insert > 0 || edit.accept;
   const choices = categories && original.category && !categories.includes(original.category) ? [original.category, ...categories] : categories;
   const issues = hasOpenIssues(row);
+  // 列ずれの疑いで読み込んだ行は、直している間も読み取った値を出しておく（元の行で判定する）
+  const originalCheck = validateEdit(original);
+  const shiftHelp = original.readout && (hasOpenIssues(original) || !!originalCheck.error) ? original.readout : null;
+  const unreadable = amounts.flatMap(([key]) => (originalCheck.errors[key] ? [original[key]] : []));
   const errorText = (key: keyof typeof errors) => !blank && errors[key] && (
     <span id={`error-${key}`} className="mt-1 block text-sm text-red-800">{errors[key]}</span>
   );
@@ -141,8 +155,15 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
       {file.hasMemo && <label className="block">メモ<input className="input mt-1" value={row.memo} onChange={(e) => change('memo', e.target.value)} /></label>}
       {file.hasFlag && <label className="flex items-center gap-2"><input type="checkbox" checked={row.flagged} onChange={(e) => change('flagged', e.target.checked)} />付箋を付ける</label>}
       {row.flagUnreadable && <p className="text-amber-800">「要確認」の値「{row.flagUnreadable}」を読み取れませんでした。</p>}
+      {shiftHelp && <ColumnShiftHelp
+        readout={shiftHelp}
+        unreadable={unreadable}
+        fix={original.shiftFix ?? null}
+        hasBalance={file.hasBalance}
+        onFix={original.shiftFix ? () => changeMany(shiftFixPatch(original.shiftFix!, categories, file.hasMemo)) : null}
+      />}
       {issues && <div className="rounded bg-amber-50 p-3 text-amber-950">
-        <p>{original.issues.join(' ／ ')}</p>
+        {original.issues.map((m) => <p key={m}>・{m}</p>)}
         <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={edit.accept} onChange={(e) => setEdit({ ...edit, accept: e.target.checked })} />このままでよい</label>
       </div>}
       {canMove ? <details className="border-t border-slate-200 pt-2">

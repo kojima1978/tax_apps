@@ -25,7 +25,7 @@ import { parseAmountValue, parseDateValue } from '../../../server/input';
 import { chainBalance } from '../../../server/lib/balance';
 import { buildDuplicateWarning } from '../../../server/lib/dedup';
 import { eralessToIso, parseEralessDate, type EraChoice, type EralessDate } from '../../../server/lib/import/eralessDates';
-import type { SkippedRow } from '../../../server/lib/import/loadStatement';
+import type { RowReadout, ShiftFix, SkippedRow } from '../../../server/lib/import/loadStatement';
 import type { PreviewFile } from '../../../server/lib/wizard';
 
 // プレビューの行に、サーバが分類の列を照らした結果が付いてくる（routes/imports.ts の parse）
@@ -80,6 +80,9 @@ export type EditRow = {
   fromProblem: boolean;
   // 疑いを見たうえで、直さずに取り込むと決めた
   accepted: boolean;
+  // 列ずれの疑いの行だけ: ファイルから列ごとに読んだ値と、摘要をつなげて読み直した候補（サーバが付ける）
+  readout?: RowReadout[];
+  shiftFix?: ShiftFix;
 };
 
 export type EditFile = {
@@ -189,9 +192,29 @@ export function toEditFiles(previews: ParsedPreviewFile[]): EditFile[] {
       issues: r.issues ?? [],
       fromProblem: isProblemPreviewRow(r),
       accepted: false,
+      ...(r.readout ? { readout: r.readout } : {}),
+      ...(r.shiftFix ? { shiftFix: r.shiftFix } : {}),
     })),
   }));
 }
+
+// 摘要をつなげて読み直した候補を、行の欄へ入れる値にする。分類は案件の分類にあるときだけ写す
+// （知らない名前を入れると未分類の読み替えが要るので、候補の表示だけにとどめる）。メモの列があれば
+// 空でも写す（ずれて分類名などがメモに入っているので、残すと誤ったメモのまま取り込まれる）
+export function shiftFixPatch(fix: ShiftFix, categories: readonly string[] | undefined, hasMemo: boolean) {
+  return {
+    description: fix.description,
+    amountOut: amountText(fix.amountOut),
+    amountIn: amountText(fix.amountIn),
+    balance: fix.balance === null ? '' : String(fix.balance),
+    ...(fix.category && categories?.includes(fix.category) ? { category: fix.category } : {}),
+    ...(hasMemo ? { memo: fix.memo ?? '' } : {}),
+  } satisfies Partial<EditRow>;
+}
+
+// 読み取った値を1行の文にする（取込前の確認・記録の CSV）
+export const readoutText = (readout: readonly RowReadout[]) =>
+  readout.map((c) => `${c.column ?? '見出しの外'}「${c.value}」`).join('／');
 
 export function validateEdit(r: EditRow) {
   const date = parseDateValue(r.date);

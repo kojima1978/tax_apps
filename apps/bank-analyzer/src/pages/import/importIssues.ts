@@ -6,7 +6,7 @@
 
 import { csvText } from '../../lib/csv';
 import { num } from '../../lib/format';
-import { isBlankRow, matchesPreview, validateEdit, type CheckedRow, type EditFile } from './wizardRows';
+import { isBlankRow, matchesPreview, readoutText, validateEdit, type CheckedRow, type EditFile } from './wizardRows';
 
 export type IssueLevel = 'skip' | 'warn';
 export const ISSUE_LEVEL_LABEL: Record<IssueLevel, string> = { skip: '取り込まない', warn: 'このまま取り込む' };
@@ -43,6 +43,10 @@ function reasonsOf(r: CheckedRow, skip: boolean): string[] {
   if (skip) {
     reasons.push(...Object.values(validateEdit(r).errors).filter((m): m is string => !!m));
     reasons.push(...r.issues.map((m) => `要確認: ${m}`));
+    // 列ずれの疑いは、どの列に何が入ったかを添える（通帳と突き合わせて直す手がかり）
+    if (r.readout && (r.issues.length > 0 || Object.values(validateEdit(r).errors).some(Boolean))) {
+      reasons.push(`ファイルの読み取り: ${readoutText(r.readout)}`);
+    }
   }
   if (r.isBalanceError && r.calcBalance !== null) {
     reasons.push(`残高が合いません（記載 ${r.balance.trim() || '空欄'}・計算 ${num(r.calcBalance)}）`);

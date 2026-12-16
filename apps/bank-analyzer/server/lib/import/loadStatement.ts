@@ -71,6 +71,22 @@ export type StatementRow = {
   raw?: RawValues;
   // lenient のときだけ。壊れた行の疑い（理由の文）。値は変えずに知らせる
   issues?: string[];
+  // lenient で列ずれの疑いがある行だけ。見出しの列ごとにファイルから読んだ値（どこでずれたかを見せる）
+  readout?: RowReadout[];
+  // 摘要の中のカンマで右へずれたと見て、摘要をつなげて読み直した値（読み直すと金額がすべて読めるときだけ）
+  shiftFix?: ShiftFix;
+};
+
+// 見出しの外にはみ出した項目は column を null にする
+export type RowReadout = { column: string | null; value: string };
+
+export type ShiftFix = {
+  description: string;
+  amountOut: number;
+  amountIn: number;
+  balance: number | null;
+  category?: string;
+  memo?: string;
 };
 
 // 取引でないので読み飛ばした行（繰越・合計・前ページより など）
@@ -258,16 +274,60 @@ export function loadStatement(bytes: Uint8Array, options: LoadOptions = {}): Sta
 
   // 列の数: 見出しと違い、ほかの行で一番多い数とも違う行を疑う（全行の末尾にカンマがあるファイルは疑わない）
   const usualFieldCount = mode(rows.flatMap((r) => (r.fieldCount === undefined ? [] : [r.fieldCount])));
+  const columnCountDiffers = (r: TableRow) =>
+    r.overflow !== undefined ||
+    (r.fieldCount !== undefined && r.fieldCount !== table.header.length && r.fieldCount !== usualFieldCount);
+  // 項目の数の違いを「何個多い・少ない」と、ずれた向きで言う
+  const columnCountIssue = (r: TableRow): string => {
+    const n = r.fieldCount ?? table.header.length;
+    const diff = n - table.header.length;
+    const count = `項目が見出しより${Math.abs(diff)}個${diff > 0 ? '多い' : '少ない'}${n}個です（見出しは${table.header.length}個）`;
+    if (diff < 0) return `${count}。途中の空欄が抜けて、左の列へずれた疑いがあります`;
+    const values = (r.overflow ?? []).filter((f) => f.trim() !== '').join('、');
+    return `${count}。摘要などの中のカンマで、右の列へずれた疑いがあります${values ? `（見出しの外の「${values}」は読んでいません）` : ''}`;
+  };
+  // 列ずれの疑い（項目の数・分類に金額・金額が両方空欄）があるか。読み取った値を添える行
+  const looksShifted = (r: TableRow, i: number) => {
+    const category = trimmed(r.cells, 'category');
+    return (
+      columnCountDiffers(r) ||
+      (category !== null && looksLikeAmount(category)) ||
+      rawAmounts.amount_out[i] != null ||
+      rawAmounts.amount_in[i] != null ||
+      rawAmounts.balance[i] != null ||
+      (amounts.amount_out[i] === 0 && amounts.amount_in[i] === 0 && rawAmounts.amount_out[i] === null && rawAmounts.amount_in[i] === null)
+    );
+  };
+  const readoutOf = (r: TableRow): RowReadout[] => {
+    const values = r.fields ?? r.cells.map((c) => (c === null ? '' : String(c)));
+    return values.map((v, i) => ({ column: table.header[i] ?? null, value: v.trim() }));
+  };
+  // 摘要と、その右の「多かった数」の項目をカンマでつなげて読み直す。金額がすべて読め、
+  // 入金・出金のどちらかがあり、分類が金額でなくなるときだけ候補にする
+  const shiftFixOf = (r: TableRow): ShiftFix | undefined => {
+    const d = index.get('description');
+    const extra = (r.fields?.length ?? 0) - table.header.length;
+    if (!r.fields || extra <= 0 || d === undefined) return undefined;
+    const merged: Cell[] = [...r.fields.slice(0, d), r.fields.slice(d, d + extra + 1).join(','), ...r.fields.slice(d + extra + 1)];
+    const out = parseAmount(cell(merged, 'amount_out'));
+    const inn = parseAmount(cell(merged, 'amount_in'));
+    const bal = hasBalance ? parseAmount(cell(merged, 'balance')) : ({ ok: true, value: null } as const);
+    if (!out.ok || !inn.ok || !bal.ok || (out.value === null && inn.value === null)) return undefined;
+    const category = trimmed(merged, 'category');
+    if (category !== null && looksLikeAmount(category)) return undefined;
+    const memo = trimmed(merged, 'memo');
+    return {
+      description: String(merged[d] ?? '').trim(),
+      amountOut: out.value ?? 0,
+      amountIn: inn.value ?? 0,
+      balance: bal.value,
+      ...(category !== null ? { category } : {}),
+      ...(memo !== null ? { memo } : {}),
+    };
+  };
   const issuesOf = (r: TableRow, i: number): string[] => {
     const out: string[] = [];
-    if (r.overflow) {
-      const values = r.overflow.filter((f) => f.trim() !== '').join('、');
-      out.push(
-        `列の数が見出し（${table.header.length}列）より多い${r.fieldCount}列です。はみ出した「${values}」は読んでいません（列ずれの疑い）`,
-      );
-    } else if (r.fieldCount !== undefined && r.fieldCount !== table.header.length && r.fieldCount !== usualFieldCount) {
-      out.push(`列の数が見出し（${table.header.length}列）と違う${r.fieldCount}列です（列ずれの疑い）`);
-    }
+    if (columnCountDiffers(r)) out.push(columnCountIssue(r));
     if (
       rawAmounts.amount_out[i] === null &&
       rawAmounts.amount_in[i] === null &&
@@ -278,14 +338,14 @@ export function loadStatement(bytes: Uint8Array, options: LoadOptions = {}): Sta
     }
     const category = trimmed(r.cells, 'category');
     if (category !== null && looksLikeAmount(category)) {
-      out.push(`分類の列に金額のような値「${category}」があります（列ずれの疑い）`);
+      out.push(`分類の列に、分類名ではなく金額のような値「${category}」があります（列ずれの疑い）。分類は未分類にしています`);
     }
     if (text(r.cells, 'description')?.includes('"')) {
       out.push('摘要に「"」があります（半角カナの濁点・半濁点の崩れの疑い）');
     }
     return out;
   };
-  const lenientFields = (r: TableRow, i: number): Pick<StatementRow, 'raw' | 'issues'> => {
+  const lenientFields = (r: TableRow, i: number): Pick<StatementRow, 'raw' | 'issues' | 'readout' | 'shiftFix'> => {
     const raw: RawValues = {};
     const d = rawDates[i];
     if (d !== null && d !== undefined) raw.date = d;
@@ -299,7 +359,15 @@ export function loadStatement(bytes: Uint8Array, options: LoadOptions = {}): Sta
       if (v !== null && v !== undefined) raw[key] = v;
     }
     const issues = issuesOf(r, i);
-    return { ...(Object.keys(raw).length > 0 ? { raw } : {}), ...(issues.length > 0 ? { issues } : {}) };
+    // 金額が読めない・項目の数が違うなど列ずれの疑いがある行は、読み取った値と（あれば）直し方を添える
+    const shifted = (issues.length > 0 || Object.keys(raw).length > 0) && looksShifted(r, i);
+    const shiftFix = shifted ? shiftFixOf(r) : undefined;
+    return {
+      ...(Object.keys(raw).length > 0 ? { raw } : {}),
+      ...(issues.length > 0 ? { issues } : {}),
+      ...(shifted ? { readout: readoutOf(r) } : {}),
+      ...(shiftFix ? { shiftFix } : {}),
+    };
   };
 
   return {

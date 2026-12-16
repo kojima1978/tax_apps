@@ -392,11 +392,26 @@ describe('取込: AI の読み取り（lenient）', () => {
     expect(broken).toMatchObject({ amountOut: 0, amountIn: 0, balance: null });
     expect(broken.category).toBeUndefined(); // 金額のような分類は分類として使わない
     expect(broken.issues).toEqual([
-      '列の数が見出し（12列）と違う13列です（列ずれの疑い）',
+      '項目が見出しより1個多い13個です（見出しは12個）。摘要などの中のカンマで、右の列へずれた疑いがあります',
       '払戻額もお預り額も空欄（0）です（読み落とし・列ずれの疑い）',
-      '分類の列に金額のような値「1,773,190」があります（列ずれの疑い）',
+      '分類の列に、分類名ではなく金額のような値「1,773,190」があります（列ずれの疑い）。分類は未分類にしています',
       '摘要に「"」があります（半角カナの濁点・半濁点の崩れの疑い）',
     ]);
+    // どこでずれたかを見せるため、見出しの列ごとに読んだ値を添える。摘要をつなげても読めないので直し方は出さない
+    expect(broken.readout?.slice(4, 10)).toEqual([
+      { column: '日付', value: 'R6.9.20' },
+      { column: '摘要', value: 'ZZQ ﾌﾄ"ﾞｻﾝ' },
+      { column: '払戻額', value: '' },
+      { column: 'お預り額', value: '' },
+      { column: '差引残高', value: '' },
+      { column: '分類', value: '1,773,190' },
+    ]);
+    expect(broken.readout?.[12]).toEqual({ column: null, value: '' });
+    expect(broken.shiftFix).toBeUndefined();
+    expect(st.rows[0]!.readout).toBeUndefined();
+    // 日付だけ読めない行は列ずれではない
+    expect(st.rows[2]!.readout).toBeUndefined();
+    expect(st.rows[3]!.readout?.[6]).toEqual({ column: '払戻額', value: '1O00' });
 
     expect(st.rows[2]).toMatchObject({ date: '', raw: { date: '6-08-12' }, amountOut: 1000 });
     expect(st.rows[3]).toMatchObject({ date: '2024-10-01', raw: { amountOut: '1O00' }, amountOut: 0, balance: 4_396_000 });
@@ -409,8 +424,28 @@ describe('取込: AI の読み取り（lenient）', () => {
 
   it('値のはみ出した行は、はみ出した値を出す', () => {
     const st = loadStatement(csv('日付,摘要,払戻額,お預り額,差引残高\nR3.4.1,ATM,1000,,9000\nR3.4.2,振込,カンマ,1000,,8000\n'), { lenient: true });
-    expect(st.rows[1]!.issues?.[0]).toBe('列の数が見出し（5列）より多い6列です。はみ出した「8000」は読んでいません（列ずれの疑い）');
+    expect(st.rows[1]!.issues?.[0]).toBe(
+      '項目が見出しより1個多い6個です（見出しは5個）。摘要などの中のカンマで、右の列へずれた疑いがあります（見出しの外の「8000」は読んでいません）',
+    );
     expect(st.rows[1]!.raw).toEqual({ amountOut: 'カンマ' });
+    // 摘要とはみ出した分をつなげると金額がすべて読めるので、直し方の候補を出す
+    expect(st.rows[1]!.shiftFix).toEqual({ description: '振込,カンマ', amountOut: 1000, amountIn: 0, balance: 8000 });
+    expect(st.rows[1]!.readout?.map((c) => c.column)).toEqual(['日付', '摘要', '払戻額', 'お預り額', '差引残高', null]);
+  });
+
+  it('AI の CSV で摘要のカンマにより分類まで右へずれた行は、分類も含めて直し方を出す', () => {
+    const st = loadStatement(
+      csv(AI_HEADER + `${AI_ACCOUNT},R6.8.12,ｶｰﾄﾞ,ｺﾝﾋﾞﾆ,77000,,4398000,生活費,,\n`),
+      { lenient: true },
+    );
+    expect(st.rows[0]!.shiftFix).toEqual({ description: 'ｶｰﾄﾞ,ｺﾝﾋﾞﾆ', amountOut: 77000, amountIn: 0, balance: 4398000, category: '生活費' });
+  });
+
+  it('項目が足りない行は、左へずれた疑いと言う（直し方は推測しない）', () => {
+    const st = loadStatement(csv('日付,摘要,払戻額,お預り額,差引残高\nR3.4.1,ATM,1000,,9000\nR3.4.2,ATM,1000,8000\nR3.4.3,ATM,1000,,7000\n'), { lenient: true });
+    expect(st.rows[1]!.issues?.[0]).toBe('項目が見出しより1個少ない4個です（見出しは5個）。途中の空欄が抜けて、左の列へずれた疑いがあります');
+    expect(st.rows[1]!.shiftFix).toBeUndefined();
+    expect(st.rows[1]!.readout).toHaveLength(4);
   });
 
   it('金額の列が空でも、日付があれば取引の行として残す（0円の行）', () => {

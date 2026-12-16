@@ -12,7 +12,7 @@ import { EditRowDialog } from './EditRowDialog';
 import { accountLabel } from './AccountForm';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
 import type { WizardFiles } from './useWizardFiles';
-import { duplicateWarning, matchesPreview, withNeighbors, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
+import { duplicateWarning, matchesPreview, shiftFixPatch, withNeighbors, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
 
 const PAGE_SIZE = 100;
 const BADGE = 'inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap';
@@ -148,7 +148,13 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                 <td className="col-span-2 [overflow-wrap:anywhere]">
                   <div className="max-lg:font-semibold max-lg:[overflow-wrap:anywhere] lg:truncate" title={row.description}>{row.description || '－'}</div>
                   {!row.excluded && row.error && <p className="text-xs text-red-800">{row.error}</p>}
-                  {!row.error && needsReview && <p className="text-xs text-red-800">{row.issues.join(' ／ ')}</p>}
+                  {/* 列ずれの疑いは入力エラーと同時に出ることが多い（ずれて金額の列に文字が入る）。原因の方も隠さない */}
+                  {needsReview && row.issues.map((m) => <p key={m} className="text-xs text-red-800">・{m}</p>)}
+                  {needsReview && row.shiftFix && <button type="button" className="btn btn-secondary btn-sm mt-1 border-blue-300 text-blue-800 hover:bg-blue-50 max-lg:min-h-10"
+                    title={`摘要「${row.shiftFix.description}」として読み直します`}
+                    aria-label={`${rowNumber}行目の摘要をつなげて、列のずれを直す`}
+                    onClick={() => actions.updateRow(file.key, row.key, shiftFixPatch(row.shiftFix!, categories, file.hasMemo))}
+                  >摘要をつなげて直す</button>}
                   {!row.excluded && row.isBalanceError && <BalanceDifference row={row} />}
                 </td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amountCell(row.amountOut)}</td>

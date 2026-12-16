@@ -11,6 +11,7 @@ import {
   NO_FILE_REVIEW,
   patternLearningCandidates,
   reviewCounts,
+  shiftFixPatch,
   toCommitFile,
   toDuplicateCheckFile,
   duplicateCheckTarget,
@@ -350,6 +351,22 @@ describe('元号の無い日付をまとめて直す（依頼27）', () => {
       eraless(4, '6-8'),
     ];
     expect(eraTargets(rows)).toEqual([]);
+  });
+});
+
+describe('列ずれの直し方（shiftFixPatch）', () => {
+  const fix = { description: 'ｶｰﾄﾞ,ｺﾝﾋﾞﾆ', amountOut: 77000, amountIn: 0, balance: 4398000, category: '生活費', memo: 'メモ' };
+  it('金額は欄の文字にし、分類は案件の分類にあるときだけ、メモは列があるときだけ写す', () => {
+    expect(shiftFixPatch(fix, ['生活費'], true)).toEqual({ description: 'ｶｰﾄﾞ,ｺﾝﾋﾞﾆ', amountOut: '77000', amountIn: '', balance: '4398000', category: '生活費', memo: 'メモ' });
+    expect(shiftFixPatch(fix, ['食費'], false)).toEqual({ description: 'ｶｰﾄﾞ,ｺﾝﾋﾞﾆ', amountOut: '77000', amountIn: '', balance: '4398000' });
+    expect(shiftFixPatch({ ...fix, balance: null }, undefined, false).balance).toBe('');
+    expect(shiftFixPatch({ ...fix, memo: undefined }, [], true).memo).toBe('');
+  });
+  it('直すと疑いは消え、入力の誤りもなくなる', () => {
+    const r = { ...blankRow('2024-08-12'), description: 'ｶｰﾄﾞ', amountOut: 'ｺﾝﾋﾞﾆ', issues: ['項目が見出しより1個多い'] };
+    const fixed = patchRow(r, shiftFixPatch(fix, [], false));
+    expect(fixed.issues).toEqual([]);
+    expect(validateEdit(fixed).error).toBeFalsy();
   });
 });
 

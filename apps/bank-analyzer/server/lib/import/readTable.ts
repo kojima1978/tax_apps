@@ -32,6 +32,8 @@ export type TableRow = {
   // 見出しより後ろにはみ出した項目（空欄だけなら持たない）。取込ウィザードは問題の行として見せ、
   // 正解との突き合わせ（loadStatement の既定）は今までどおり形式エラーで止める
   overflow?: string[];
+  // 項目の数が見出しと違う CSV の行だけ、行にあった項目をすべて持つ（列ずれの直し方を探すため）
+  fields?: string[];
 };
 
 export type Table = {
@@ -132,6 +134,7 @@ function tableFromRecords(records: CsvRecord[]): Table | null {
         cells: header.map((_, i) => r.fields[i] ?? null),
         fieldCount: r.fields.length,
         ...(overflow.some((f) => f.trim() !== '') ? { overflow } : {}),
+        ...(r.fields.length !== header.length ? { fields: r.fields } : {}),
       });
     }
     return { header, rows };

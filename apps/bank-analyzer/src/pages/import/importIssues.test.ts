@@ -50,6 +50,14 @@ describe('取込前の確認の行', () => {
     expect(run([file([tx('', 'だけ', '1', '', { rawDate: 'x' })])])[0]).toMatchObject({ before: null, after: null });
   });
 
+  it('列ずれの疑いの行は、ファイルから列ごとに読んだ値を理由に添える（直した後は添えない）', () => {
+    const readout = [{ column: '日付', value: 'R6.8.12' }, { column: '摘要', value: 'ｶｰﾄﾞ' }, { column: '払戻額', value: 'ｺﾝﾋﾞﾆ' }, { column: null, value: '' }];
+    const shifted = tx('2024-08-12', 'ｶｰﾄﾞ', 'ｺﾝﾋﾞﾆ', '', { issues: ['項目が見出しより1個多い'], readout });
+    expect(run([file([shifted])])[0]!.reasons.at(-1)).toBe('ファイルの読み取り: 日付「R6.8.12」／摘要「ｶｰﾄﾞ」／払戻額「ｺﾝﾋﾞﾆ」／見出しの外「」');
+    const fixed = { ...shifted, amountOut: '1000', balance: '99000', issues: [] };
+    expect(run([file([fixed])])).toEqual([]);
+  });
+
   it('除く重複は一覧に載せない（取り込まないので）', () => {
     const dup = tx('2024-04-01', '電気代', '1000', '1', { dup: 'high', issues: ['疑い'] });
     expect(run([file([dup])], true)).toEqual([]);
