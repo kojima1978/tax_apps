@@ -97,7 +97,7 @@ export function HelpPage() {
         <div className="mb-6">
           <h2 className="help-doc-title text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">必要書類管理の使い方</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            書類リストの作り方から委任状・マスタ管理までをまとめたものです。右上の「印刷」で A4 縦の紙に出せます（複数枚になります）。
+            書類リストの作り方からマスタ管理までをまとめたものです。右上の「印刷」で A4 縦の紙に出せます（複数枚になります）。
           </p>
         </div>
 

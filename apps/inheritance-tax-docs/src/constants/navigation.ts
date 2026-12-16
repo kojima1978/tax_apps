@@ -1,4 +1,4 @@
-import { BookOpenCheck, Building2, CircleHelp, ClipboardList, Contact, FileText, Settings, Stamp, Users } from 'lucide-react';
+import { BookOpenCheck, Building2, CircleHelp, ClipboardList, FileText, Settings, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 /**
@@ -38,12 +38,9 @@ export type RegisterLink = {
 export const COMPANY_DIRECTORY_URL = '/staff-directory/companies';
 
 /**
- * 登録先。どれも新しいタブで開く ── 委任状の入力は保存しないので、同じタブで移ると打ちかけの内容が消える。
- * 従業員と会社は社員台帳（全アプリ共通）、お客様はこのアプリの委任状のDB（被相続人・委任者）。
+ * 従業員・会社の登録先。書類の入力画面を残すため、新しいタブで開く。
  */
 export const REGISTER_LINKS: RegisterLink[] = [
-  { href: '/power-of-attorney/', label: '委任状', title: '委任状を作る（別アプリ・新しいタブ）', icon: Stamp },
   { href: '/staff-directory/', label: '従業員登録', title: '従業員の登録（社員台帳・新しいタブ）', icon: Users },
-  { href: '/power-of-attorney/principals', label: 'お客様登録', title: 'お客様（被相続人・委任者）の登録（新しいタブ）', icon: Contact },
   { href: COMPANY_DIRECTORY_URL, label: '会社登録', title: '会社の登録（社員台帳・新しいタブ）', icon: Building2 },
 ];
