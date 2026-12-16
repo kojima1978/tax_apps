@@ -21,7 +21,6 @@ export const APP_PAGES: AppPageLink[] = [
   { to: '/', label: '書類リスト', shortLabel: '書類', icon: ClipboardList, end: true },
   { to: '/acquisition-guides', label: '相続税申告の取得案内', shortLabel: '取得案内', icon: BookOpenCheck },
   { to: '/resources', label: '参考資料', shortLabel: '資料', icon: FileText },
-  { to: '/power-of-attorney', label: '委任状', shortLabel: '委任状', icon: Stamp },
   { to: '/masters', label: 'マスタ管理', shortLabel: 'マスタ', icon: Settings },
   { to: '/help', label: '使い方', shortLabel: '使い方', icon: CircleHelp },
 ];
@@ -43,7 +42,8 @@ export const COMPANY_DIRECTORY_URL = '/staff-directory/companies';
  * 従業員と会社は社員台帳（全アプリ共通）、お客様はこのアプリの委任状のDB（被相続人・委任者）。
  */
 export const REGISTER_LINKS: RegisterLink[] = [
+  { href: '/power-of-attorney/', label: '委任状', title: '委任状を作る（別アプリ・新しいタブ）', icon: Stamp },
   { href: '/staff-directory/', label: '従業員登録', title: '従業員の登録（社員台帳・新しいタブ）', icon: Users },
-  { href: '/inheritance-tax-docs/power-of-attorney/principals', label: 'お客様登録', title: 'お客様（被相続人・委任者）の登録（新しいタブ）', icon: Contact },
+  { href: '/power-of-attorney/principals', label: 'お客様登録', title: 'お客様（被相続人・委任者）の登録（新しいタブ）', icon: Contact },
   { href: COMPANY_DIRECTORY_URL, label: '会社登録', title: '会社の登録（社員台帳・新しいタブ）', icon: Building2 },
 ];

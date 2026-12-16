@@ -1,0 +1,83 @@
+x-common: &common
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  power-of-attorney:
+    <<: *common
+    build:
+      context: .
+      target: dev
+    container_name: power-of-attorney
+    networks: [tax-apps-network]
+    ports: ["127.0.0.1:3036:3036"]
+    restart: unless-stopped
+    labels:
+      tax-apps.autoheal: "true"
+    environment:
+      NODE_ENV: development
+      TZ: Asia/Tokyo
+      DATABASE_PATH: /app/data/power-of-attorney.sqlite
+    volumes:
+      - ./src:/app/src:ro
+      - ./server:/app/server:ro
+      - ./index.html:/app/index.html:ro
+      - poa_data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://127.0.0.1:3036/power-of-attorney/api/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits: { memory: 512M }
+        reservations: { memory: 64M }
+
+  power-of-attorney-test:
+    <<: *common
+    build:
+      context: .
+      target: dev
+    profiles: [test]
+    network_mode: none
+    command: ["npm", "test"]
+    volumes:
+      - ./src:/app/src:ro
+      - ./server:/app/server:ro
+    environment:
+      TZ: Asia/Tokyo
+
+  # 一時作業専用。旧アプリの稼働中ボリュームを共有せず、整合したバックアップだけを読む。
+  power-of-attorney-import:
+    <<: *common
+    build:
+      context: .
+      target: runner
+    profiles: [migration]
+    network_mode: none
+    environment:
+      DATABASE_PATH: /app/data/power-of-attorney.sqlite
+    command: ["node", "dist-server/server/importLegacy.js", "/import/resources.sqlite"]
+    volumes:
+      - poa_data:/app/data
+      - type: bind
+        source: ${POA_SNAPSHOT_DIR:-./migration-input}
+        target: /import
+        read_only: true
+        bind:
+          create_host_path: false
+
+networks:
+  tax-apps-network:
+    external: true
+
+volumes:
+  poa_data:
+    name: power-of-attorney-data

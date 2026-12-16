@@ -2,19 +2,15 @@ import express from 'express';
 import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
-import { checkDbHealth, seedAcquisitionGuideImagesIfMissing, seedDocumentMastersIfEmpty, seedIfEmpty, seedNomineePropertyFlowchartIfMissing, seedPoaMatterMasterIfEmpty } from './db.js';
+import { checkDbHealth, seedAcquisitionGuideImagesIfMissing, seedDocumentMastersIfEmpty, seedIfEmpty, seedNomineePropertyFlowchartIfMissing } from './db.js';
 import { createResourcesRouter } from './routes/resources.js';
 import { createDocumentMastersRouter } from './routes/documentMasters.js';
 import { createAuditLogsRouter } from './routes/auditLogs.js';
-import { createPoaMattersRouter } from './routes/poaMatters.js';
-import { createPoaPrincipalsRouter } from './routes/poaPrincipals.js';
-import { createPoaDeceasedRouter } from './routes/poaDeceased.js';
 import { createResourceFilesRouter } from './routes/resourceFiles.js';
 import { createResourcePreviewsRouter } from './routes/resourcePreviews.js';
 import { createAcquisitionGuideImagesRouter } from './routes/acquisitionGuideImages.js';
 import { MASTER_SEEDS } from './masterDefaults.js';
 import { runMasterMigrations } from './masterMigrations.js';
-import { DEFAULT_MATTER_MASTER } from '../src/constants/powerOfAttorneyMatters.js';
 
 const PORT = Number(process.env.PORT ?? 3003);
 const BASE_PATH = '/inheritance-tax-docs';
@@ -32,12 +28,29 @@ seedIfEmpty(UPLOADS_DIR, PUBLIC_FILES_DIR);
 seedNomineePropertyFlowchartIfMissing(UPLOADS_DIR, PUBLIC_FILES_DIR);
 seedAcquisitionGuideImagesIfMissing(PUBLIC_FILES_DIR);
 seedDocumentMastersIfEmpty(MASTER_SEEDS);
-seedPoaMatterMasterIfEmpty(DEFAULT_MATTER_MASTER);
 runMasterMigrations();
 
 const app = express();
 const httpServer = createHttpServer(app);
 app.use(express.json());
+
+// 前のブックマークを残す。台帳のタブや、委任者・被相続人IDのクエリも渡す。
+for (const [legacy, destination] of [['/power-of-attorney', '/power-of-attorney/'], ['/power-of-attorney/principals', '/power-of-attorney/principals']]) {
+  app.get(BASE_PATH + legacy, (req, res) => {
+    const queryIndex = req.originalUrl.indexOf('?');
+    res.redirect(302, destination + (queryIndex < 0 ? '' : req.originalUrl.slice(queryIndex)));
+  });
+}
+app.get(BASE_PATH + '/masters', (req, res, next) => {
+  if (req.query.tab !== 'poa-matters') return next();
+  res.redirect(302, '/power-of-attorney/matters');
+});
+for (const legacy of ['poa-matters', 'poa-principals', 'poa-deceased']) {
+  // 切替前に開いたタブから旧DBへ書き込ませない。APIのPOST等は転送もしない。
+  app.use(`${BASE_PATH}/api/${legacy}`, (_req, res) => {
+    res.status(410).json({ error: '委任状は別アプリに移動しました。画面を開き直してください。' });
+  });
+}
 
 // Health check
 // DB が使えないときは 503 で healthcheck を落とす（以前は DB を見ていなかった）
@@ -55,9 +68,6 @@ app.use(`${BASE_PATH}/api/resources`, createResourcesRouter(UPLOADS_DIR));
 app.use(`${BASE_PATH}/api/resources`, createResourcePreviewsRouter(UPLOADS_DIR));
 app.use(`${BASE_PATH}/api/document-masters`, createDocumentMastersRouter());
 app.use(`${BASE_PATH}/api/audit-logs`, createAuditLogsRouter());
-app.use(`${BASE_PATH}/api/poa-matters`, createPoaMattersRouter());
-app.use(`${BASE_PATH}/api/poa-principals`, createPoaPrincipalsRouter());
-app.use(`${BASE_PATH}/api/poa-deceased`, createPoaDeceasedRouter());
 app.use(`${BASE_PATH}/api/acquisition-guide-images`, createAcquisitionGuideImagesRouter(PUBLIC_FILES_DIR));
 
 // Only active master records can expose their retained upload.

@@ -874,6 +874,7 @@ docker network create tax-apps-network
 | Portal | http://localhost/ | 3000 | Next.js（静的出力）+ Nginx | メインポータル |
 | Gift Tax Simulator | http://localhost/gift-tax-simulator/ | 3001 | Vite | 贈与税計算シミュレーター |
 | Inheritance Tax Docs | http://localhost/inheritance-tax-docs/ | 3003 | Vite + Express + SQLite | 相続税 資料ガイド |
+| Power of Attorney | http://localhost/power-of-attorney/ | 3036 | Vite + Express + SQLite | 委任状の作成と台帳 |
 | Inheritance Tax App | http://localhost/inheritance-tax-app/ | 3004 | Vite + Express | 相続税計算 |
 | Bank Analyzer | http://localhost/bank-analyzer/ | 3007 | React + Hono + PostgreSQL | 銀行分析 |
 | Retirement Tax | http://localhost/retirement-tax-calc/ | 3013 | Vite | 退職金税額計算 |

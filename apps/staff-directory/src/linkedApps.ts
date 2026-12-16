@@ -38,6 +38,7 @@ export const READING_APPS: ReadingApp[] = [
   { label: '株式評価明細書', url: '/stock-valuation-form/', uses: '操作者・案件の担当者' },
   { label: '預貯金分析', url: '/bank-analyzer/', uses: '操作者・案件の担当者・事務所情報' },
   { label: '必要書類管理', url: '/inheritance-tax-docs/', uses: '操作者・事務所情報' },
+  { label: '委任状', url: '/power-of-attorney/', uses: '操作者・会社・復代理人・使者' },
   { label: '相続税計算', url: '/inheritance-tax-app/', uses: '事務所情報' },
   { label: '贈与税計算', url: '/gift-tax-simulator/', uses: '事務所情報' },
   { label: '退職金税額計算', url: '/retirement-tax-calc/', uses: '事務所情報（印刷）' },

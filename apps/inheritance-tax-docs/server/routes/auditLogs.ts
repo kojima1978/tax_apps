@@ -44,10 +44,10 @@ export function createAuditLogsRouter(): Router {
   router.get('/', (req, res) => {
     const targetType = req.query.targetType;
     const action = req.query.action;
-    const clauses: string[] = [];
+    const clauses: string[] = ["target_type IN ('document_master', 'resource', 'acquisition_guide_image')"];
     const params: string[] = [];
 
-    if (targetType === 'document_master' || targetType === 'resource' || targetType === 'acquisition_guide_image' || targetType === 'poa_matter' || targetType === 'poa_principal' || targetType === 'poa_deceased') {
+    if (targetType === 'document_master' || targetType === 'resource' || targetType === 'acquisition_guide_image') {
       clauses.push('target_type = ?');
       params.push(targetType);
     }
@@ -65,7 +65,7 @@ export function createAuditLogsRouter(): Router {
   });
 
   router.get('/:id', (req, res) => {
-    const row = getDb().prepare('SELECT * FROM audit_logs WHERE id = ?').get(req.params.id) as AuditLogRow | undefined;
+    const row = getDb().prepare("SELECT * FROM audit_logs WHERE id = ? AND target_type IN ('document_master', 'resource', 'acquisition_guide_image')").get(req.params.id) as AuditLogRow | undefined;
     if (!row) {
       res.status(404).json({ error: '操作履歴が見つかりません' });
       return;
@@ -77,7 +77,7 @@ export function createAuditLogsRouter(): Router {
   // Other restoration flows remain on the versioned document-master endpoint.
   router.post('/:id/restore', (req, res) => {
     const db = getDb();
-    const log = db.prepare('SELECT * FROM audit_logs WHERE id = ?').get(req.params.id) as AuditLogRow | undefined;
+    const log = db.prepare("SELECT * FROM audit_logs WHERE id = ? AND target_type IN ('document_master', 'resource', 'acquisition_guide_image')").get(req.params.id) as AuditLogRow | undefined;
     if (!log || log.target_type !== 'resource' || log.action !== 'delete' || !log.before_json) {
       res.status(400).json({ error: 'この履歴は復元できません' });
       return;

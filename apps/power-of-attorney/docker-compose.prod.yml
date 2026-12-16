@@ -1,0 +1,13 @@
+services:
+  power-of-attorney:
+    build:
+      target: runner
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=128"
+    volumes: !override
+      - poa_data:/app/data
+    deploy:
+      resources:
+        limits: { memory: 192M }
+        reservations: { memory: 64M }

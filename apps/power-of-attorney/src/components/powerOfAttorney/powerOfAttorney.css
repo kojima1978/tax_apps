@@ -1,8 +1,7 @@
 /*
  * 委任状の1枚（A4 縦）。画面では紙の大きさで並べ、印刷では余白の内側いっぱいに刷る。
- * 用紙の向き（@page）はここに書かない ── このファイルは一度読まれると他の画面にも残り、
- * 書類リストの印刷（A4 横）まで縦に変わってしまう。向きは PowerOfAttorneyPage が
- * 開いている間だけ <style> で差し込む。余白と文字の大きさは PowerOfAttorneySheetView が
+ * A4縦の @page は PowerOfAttorneyPage が画面を開いている間だけ差し込む。
+ * 余白と文字の大きさは PowerOfAttorneySheetView が
  * インラインで持つ（1枚に収まるまで文字を小さくするため。大きさは em で書く）。
  */
 .poa-sheet {

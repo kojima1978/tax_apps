@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, CircleAlert, FileImage, FileText, FolderTree, History, Plus, RotateCcw, Save, ScrollText, Send, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Check, ChevronDown, ChevronRight, CircleAlert, FileImage, FileText, FolderTree, History, Plus, RotateCcw, Save, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DOC_LIST_TYPE_LABELS, type DocListType } from '@/constants';
 import { ResourcesPage } from '@/components/ResourcesPage';
 import { AuditLogPage } from '@/components/AuditLogPage';
 import { CategoryMasterPage } from '@/components/CategoryMasterPage';
-import { PoaMatterMasterPage } from '@/components/PoaMatterMasterPage';
 import { AcquisitionGuideImageMasterPage } from '@/components/AcquisitionGuideImageMasterPage';
 import { useCompanyInfo, type CompanyInfo } from '@/shared/staff-directory/company';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
@@ -38,7 +37,7 @@ type Version = { version: number; published_at: string };
 
 const API_BASE = '/inheritance-tax-docs/api/document-masters';
 
-type MasterTab = 'documents' | 'categories' | 'resources' | 'guide-images' | 'poa-matters' | 'history';
+type MasterTab = 'documents' | 'categories' | 'resources' | 'guide-images' | 'history';
 
 // suffix は十分に広い画面でだけ足す（6つ並べると 1280px 未満では「カテゴリーマ／スタ」と途中で折れる）
 const MASTER_TABS: { id: MasterTab; icon: LucideIcon; label: string; suffix?: string }[] = [
@@ -46,7 +45,6 @@ const MASTER_TABS: { id: MasterTab; icon: LucideIcon; label: string; suffix?: st
   { id: 'categories', icon: FolderTree, label: 'カテゴリ', suffix: 'ーマスタ' },
   { id: 'resources', icon: BookOpen, label: '参考資料', suffix: 'マスタ' },
   { id: 'guide-images', icon: FileImage, label: '案内画像' },
-  { id: 'poa-matters', icon: ScrollText, label: '委任事項' },
   { id: 'history', icon: History, label: '操作履歴' },
 ];
 
@@ -79,7 +77,6 @@ export const MasterDataPage = () => {
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
   const [categoryDirty, setCategoryDirty] = useState(false);
-  const [poaMatterDirty, setPoaMatterDirty] = useState(false);
 
   const loadMaster = useCallback(async (type: DocListType) => {
     setStatus('loading');
@@ -179,7 +176,7 @@ export const MasterDataPage = () => {
 
   // 今のタブに保存していない変更があるか。保存ボタンの濃淡だけでは気づけないので見出しに出し、
   // 画面を離れる（戻るリンク・タブを閉じる・再読み込み）前にも確かめる
-  const unsaved = (activeTab === 'documents' && dirty) || (activeTab === 'categories' && categoryDirty) || (activeTab === 'poa-matters' && poaMatterDirty);
+  const unsaved = (activeTab === 'documents' && dirty) || (activeTab === 'categories' && categoryDirty);
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
@@ -191,7 +188,6 @@ export const MasterDataPage = () => {
     if (tab === activeTab) return;
     if (activeTab === 'documents' && dirty && !window.confirm('未保存の変更を破棄してタブを切り替えますか？')) return;
     if (activeTab === 'categories' && categoryDirty && !window.confirm('未保存のカテゴリー変更を破棄してタブを切り替えますか？')) return;
-    if (activeTab === 'poa-matters' && poaMatterDirty && !window.confirm('未保存の委任事項の変更を破棄してタブを切り替えますか？')) return;
     setSearchParams(tab === 'documents' ? {} : { tab }, { replace: true });
   };
 
@@ -271,10 +267,6 @@ export const MasterDataPage = () => {
             </p>
           ) : activeTab === 'guide-images' ? (
             <p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-300">相続税申告用の資料取得案内に載せる見本画像を登録・差し替えします。</p>
-          ) : activeTab === 'poa-matters' ? (
-            <p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              委任状に刷る委任事項の定型文を追加・編集・並び替え・削除します。保存するとすぐに委任状の画面へ反映されます（全社共通）。
-            </p>
           ) : (
             <p className="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
               マスタへの追加・編集・無効化・並び替え・公開・復元を、変更前後の内容とともに確認できます。
@@ -376,8 +368,6 @@ export const MasterDataPage = () => {
         </section>
         </> : activeTab === 'categories' ? (
           <CategoryMasterPage onDirtyChange={setCategoryDirty} />
-        ) : activeTab === 'poa-matters' ? (
-          <PoaMatterMasterPage onDirtyChange={setPoaMatterDirty} />
         ) : activeTab === 'resources' ? (
           <section role="tabpanel" aria-label="参考資料マスタ" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <ResourcesPage embedded />

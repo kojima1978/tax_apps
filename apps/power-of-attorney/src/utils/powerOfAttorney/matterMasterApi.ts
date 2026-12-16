@@ -1,7 +1,7 @@
 import type { MatterMaster, Purpose } from '@/constants/powerOfAttorneyMatters';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 
-const API_BASE = '/inheritance-tax-docs/api/poa-matters';
+const API_BASE = '/power-of-attorney/api/poa-matters';
 
 export type MatterMasterResponse = MatterMaster & { version: number; updatedAt: string };
 

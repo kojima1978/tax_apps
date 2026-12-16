@@ -1,7 +1,7 @@
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import type { PrincipalInput } from './record';
 
-const API_BASE = '/inheritance-tax-docs/api/poa-principals';
+const API_BASE = '/power-of-attorney/api/poa-principals';
 
 /** 委任者DBに入れる中身。生年月日はサーバが和暦に直して返す */
 export type PrincipalDraft = Pick<PrincipalInput, 'kind' | 'name' | 'address' | 'representative'> & {

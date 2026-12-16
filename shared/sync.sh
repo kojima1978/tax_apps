@@ -21,6 +21,7 @@ TARGETS=(
   staff-directory:gift-tax-simulator:
   staff-directory:inheritance-tax-app:test
   staff-directory:inheritance-tax-docs:test
+  staff-directory:power-of-attorney:test
   staff-directory:retirement-tax-calc:test
   staff-directory:stock-valuation-form:test
   # 担当者を選ぶ欄の決まり（自分・最近選んだ人・並べ方・写しの連携の状態）だけを使う。
@@ -46,12 +47,13 @@ TARGETS=(
   staff-retirement:gift-tax-simulator:
   staff-retirement:inheritance-tax-app:
   staff-retirement:inheritance-tax-docs:
+  staff-retirement:power-of-attorney:
   staff-retirement:retirement-tax-calc:
   staff-retirement:stock-valuation-form:
   # 氏名・フリガナの空白の揃え（姓と名の間は全角スペース1つ）。保存する側が全員同じ規則を通す
   person-name:inheritance-case-management/web:test
   person-name:private-banking:
-  person-name:inheritance-tax-docs::server/shared
+  person-name:power-of-attorney::server/shared
   person-name:staff-directory::server/shared
   # 銀行分析: 口座の名義人（相続人の氏名）。同じ人が表記の揺れで別の相続人に分かれないように
   person-name:bank-analyzer::server/shared

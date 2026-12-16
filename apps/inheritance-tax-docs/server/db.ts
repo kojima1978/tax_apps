@@ -106,51 +106,6 @@ function initSchema(d: Database.Database): void {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_acquisition_guide_images_active
       ON acquisition_guide_images(guide_id) WHERE deleted_at IS NULL;
-    -- 委任状の委任事項マスタ。全社共通の1行だけ（id = 1）。version は楽観ロック用
-    CREATE TABLE IF NOT EXISTS poa_matter_master (
-      id           INTEGER PRIMARY KEY CHECK (id = 1),
-      payload_json TEXT NOT NULL,
-      version      INTEGER NOT NULL DEFAULT 1,
-      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-    -- 委任状の委任者。相続税案件管理とは同期しない（あちらの厳格な運用に委任状の作成を縛らせない）。
-    -- birth_date は和暦に直した文字列（空なら手書き欄）。deleted_at はゴミ箱
-    CREATE TABLE IF NOT EXISTS poa_principals (
-      id             INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind           TEXT NOT NULL DEFAULT 'individual' CHECK (kind IN ('individual', 'corporate')),
-      name           TEXT NOT NULL,
-      name_kana      TEXT NOT NULL DEFAULT '',
-      address        TEXT NOT NULL DEFAULT '',
-      birth_date     TEXT NOT NULL DEFAULT '',
-      representative TEXT NOT NULL DEFAULT '',
-      memo           TEXT NOT NULL DEFAULT '',
-      version        INTEGER NOT NULL DEFAULT 1,
-      created_at     TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
-      deleted_at     TEXT
-    );
-    -- 委任状の被相続人。相続人（委任者）とは多対多 ── 二次相続では同じ子が父と母の両方の相続人になり、
-    -- 相続人がのちに本人の手続きの委任者にもなるため、委任者の側に被相続人を1つだけ持たせない。
-    -- birth_date は和暦に直した文字列（空なら手書き欄）。deleted_at はゴミ箱
-    CREATE TABLE IF NOT EXISTS poa_deceased (
-      id         INTEGER PRIMARY KEY AUTOINCREMENT,
-      name       TEXT NOT NULL,
-      name_kana  TEXT NOT NULL DEFAULT '',
-      birth_date TEXT NOT NULL DEFAULT '',
-      memo       TEXT NOT NULL DEFAULT '',
-      version    INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      deleted_at TEXT
-    );
-    -- 被相続人と相続人（委任者）のつながり。どちらかをゴミ箱へ移しても行は残す（戻せばつながりも戻る）
-    CREATE TABLE IF NOT EXISTS poa_deceased_heirs (
-      deceased_id  INTEGER NOT NULL REFERENCES poa_deceased(id),
-      principal_id INTEGER NOT NULL REFERENCES poa_principals(id),
-      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-      PRIMARY KEY (deceased_id, principal_id)
-    );
-    CREATE INDEX IF NOT EXISTS idx_poa_deceased_heirs_principal ON poa_deceased_heirs(principal_id);
     -- 1回だけ流すデータの手直しの印（masterMigrations.ts）
     CREATE TABLE IF NOT EXISTS app_migrations (
       name       TEXT PRIMARY KEY,
@@ -218,17 +173,6 @@ export function seedDocumentMastersIfEmpty(seeds: { code: string; label: string;
   seed();
 }
 
-export type PoaMatterMasterRow = {
-  id: number;
-  payload_json: string;
-  version: number;
-  updated_at: string;
-};
-
-/** 委任事項マスタが無いときだけ初期値を入れる（画面で直した内容は起動し直しても上書きしない） */
-export function seedPoaMatterMasterIfEmpty(seed: unknown): void {
-  getDb().prepare('INSERT OR IGNORE INTO poa_matter_master (id, payload_json) VALUES (1, ?)').run(JSON.stringify(seed));
-}
 
 export type AcquisitionGuideImageDefaultData = {
   originalName: string;
@@ -318,34 +262,7 @@ export function readResourceSnapshot(resourceId: number | bigint | string): Reso
   return row ? { ...row, company_ids: readResourceCompanyIds(row.id) } : undefined;
 }
 
-export type PoaPrincipalRow = {
-  id: number;
-  kind: 'individual' | 'corporate';
-  name: string;
-  name_kana: string;
-  address: string;
-  birth_date: string;
-  representative: string;
-  memo: string;
-  version: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-};
-
-export type PoaDeceasedRow = {
-  id: number;
-  name: string;
-  name_kana: string;
-  birth_date: string;
-  memo: string;
-  version: number;
-  created_at: string;
-  updated_at: string;
-  deleted_at: string | null;
-};
-
-export type AuditTargetType = 'document_master' | 'resource' | 'acquisition_guide_image' | 'poa_matter' | 'poa_principal' | 'poa_deceased';
+export type AuditTargetType = 'document_master' | 'resource' | 'acquisition_guide_image';
 export type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
 
 export function writeAuditLog(entry: {

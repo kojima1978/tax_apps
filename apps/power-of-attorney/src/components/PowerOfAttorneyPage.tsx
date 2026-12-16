@@ -25,7 +25,7 @@ import { exportFileName } from '@/utils/exportFileName';
 import { COMPANY_DIRECTORY_URL } from '@/constants/navigation';
 
 // 定型文は全社共通なので、押す前に確かめる
-const REGISTER_CONFIRM = '定型文は全社共通です。この文面を委任事項マスタに登録しますか？\n（マスタ管理の「委任事項」タブで直し・削除ができます）';
+const REGISTER_CONFIRM = '定型文は全社共通です。この文面を委任事項マスタに登録しますか？\n（新アプリの「委任事項」で直し・削除ができます）';
 
 // 資料が必要な人で3つに分ける。亡くなった方なら相続人が委任者、存命なら本人（個人・法人）が委任者
 const SUBJECT_OPTIONS: { value: Subject; label: string }[] = [
@@ -153,9 +153,9 @@ export const PowerOfAttorneyPage = () => {
         {/* 狭い画面では右のボタンを次の行へ回す（横へはみ出すと画面ごと横スクロールになる） */}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 sm:px-4 lg:flex lg:py-2.5">
           <div className="flex min-w-0 items-center gap-x-3">
-            <Link to="/" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400 lg:hidden" aria-label="書類リストに戻る" title="書類リストに戻る">
+            <a href="/inheritance-tax-docs/" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400 lg:hidden" aria-label="書類リストに戻る" title="書類リストに戻る">
               <ArrowLeft className="h-4 w-4" />
-            </Link>
+            </a>
             <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:flex">
               <FileSignature className="h-5 w-5" aria-hidden="true" />
             </div>
@@ -507,7 +507,7 @@ export const PowerOfAttorneyPage = () => {
                   この文面を定型文に登録
                 </button>
               )}
-              <Link to="/masters?tab=poa-matters" className={`inline-flex items-center ${touchClass} text-slate-500 hover:underline`}>
+              <Link to="/matters" className={`inline-flex items-center ${touchClass} text-slate-500 hover:underline`}>
                 定型文の並び替え・削除はマスタ管理で
               </Link>
             </div>

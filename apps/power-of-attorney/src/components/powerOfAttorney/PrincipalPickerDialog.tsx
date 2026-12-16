@@ -6,7 +6,7 @@ import { usePrincipalSearch } from '@/hooks/usePrincipalSearch';
 import type { PoaPrincipal } from '@/utils/powerOfAttorney/principalApi';
 import type { PrincipalInput } from '@/utils/powerOfAttorney/record';
 
-export const POA_DIRECTORY_URL = '/inheritance-tax-docs/power-of-attorney/principals';
+export const POA_DIRECTORY_URL = '/power-of-attorney/principals';
 
 type Props = {
   title: string;

@@ -117,6 +117,7 @@ APPS=(
   "apps/inheritance-tax-app"
   "apps/gift-tax-simulator"
   "apps/inheritance-tax-docs"
+  "apps/power-of-attorney"
   "apps/retirement-tax-calc"
   "apps/depreciation-calc"
   "apps/asset-valuation"
@@ -140,6 +141,7 @@ VOLUMES=(
   "medical-stock-valuation-data"
   "insurance-app-data"
   "inheritance-tax-docs-data"
+  "power-of-attorney-data"
   "private-banking_private_banking_postgres"
   "stock-valuation-form-postgres"
   "staff-directory-data"
@@ -260,6 +262,7 @@ TEST_TARGETS=(
   "asset-valuation:run@asset-valuation-test:npm test"
   "capital-gains-calc:run@capital-gains-calc-test:npm test"
   "inheritance-tax-docs:run@inheritance-tax-docs-test:npm test"
+  "power-of-attorney:run@power-of-attorney-test:npm test"
   "staff-directory:run@staff-directory-test:npm test"
 )
 

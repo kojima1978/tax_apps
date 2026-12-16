@@ -251,7 +251,7 @@ App.tsx（react-router-dom）
 ├── / → EditableListStep.tsx（メインコンポーネント）
 ├── /resources → ResourcesPage.tsx（参考資料。/api/resources を読む）
 ├── /masters → MasterDataPage.tsx（マスタ管理のタブ群）
-├── /power-of-attorney → PowerOfAttorneyPage.tsx（委任状）
+├── /power-of-attorney → 別アプリ /power-of-attorney/ へリダイレクト
 ├── /power-of-attorney/principals → PoaPrincipalsPage.tsx（被相続人DB・委任者DB）
 ├── /help → HelpPage.tsx（使い方。本文は constants/helpContent.ts）
 │

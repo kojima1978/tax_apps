@@ -320,7 +320,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
                 <UpdatedAtCell value={deceased.updatedAt} />
                 <RowActions
                   showDeleted={showDeleted}
-                  createHref={`/power-of-attorney?deceased=${deceased.id}`}
+                  createHref={`/?deceased=${deceased.id}`}
                   onRestore={() => void run(() => restoreDeceased(deceased.id), `「${deceased.name}」を戻しました`)}
                   onEdit={() => setEditing(deceased)}
                   onDelete={() => handleDelete(deceased)}
@@ -481,7 +481,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
                 <UpdatedAtCell value={principal.updatedAt} />
                 <RowActions
                   showDeleted={showDeleted}
-                  createHref={`/power-of-attorney?principal=${principal.id}`}
+                  createHref={`/?principal=${principal.id}`}
                   onRestore={() => void run(() => restorePrincipal(principal.id), `「${principal.name}」を戻しました`)}
                   onEdit={() => setEditing(principal)}
                   onDelete={() => handleDelete(principal)}
@@ -551,7 +551,7 @@ export const PoaPrincipalsPage = () => {
               <a href="/" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400" title="ポータルに戻る" aria-label="ポータルに戻る">
                 <Home className="h-5 w-5" aria-hidden="true" />
               </a>
-              <Link to="/power-of-attorney" className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400" title="委任状に戻る">
+              <Link to="/" className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400" title="委任状に戻る">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 <span className="text-sm font-medium">委任状に戻る</span>
               </Link>

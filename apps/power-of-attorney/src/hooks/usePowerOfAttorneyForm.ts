@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { STORAGE_KEYS } from '@/constants';
+import { STORAGE_KEYS } from '@/constants/navigation';
 import { useCompanyInfo } from '@/shared/staff-directory/company';
 import type { Operator } from '@/shared/staff-directory/operator';
 import {

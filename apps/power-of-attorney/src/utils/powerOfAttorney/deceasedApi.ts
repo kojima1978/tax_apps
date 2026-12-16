@@ -1,7 +1,7 @@
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import type { PoaPrincipal } from './principalApi';
 
-const API_BASE = '/inheritance-tax-docs/api/poa-deceased';
+const API_BASE = '/power-of-attorney/api/poa-deceased';
 
 /** 被相続人DBに入れる中身。生年月日はサーバが和暦に直して返す */
 export type DeceasedDraft = {

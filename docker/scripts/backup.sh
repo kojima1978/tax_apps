@@ -92,6 +92,7 @@ SQLITE_TARGETS=(
   "Medical Stock SQLite:medical-stock-valuation:/app/data/doctor.db:medical-stock-valuation-data:medical-stock-valuation-data:medical-stock-valuation"
   "Insurance App SQLite:insurance-app:/app/data/insurance.sqlite:insurance-app-data:insurance-app-data:insurance-app"
   "Inheritance Tax Docs SQLite:inheritance-tax-docs:/app/data/resources.sqlite:inheritance-tax-docs-data:inheritance-tax-docs-data:inheritance-tax-docs"
+  "Power of Attorney SQLite:power-of-attorney:/app/data/power-of-attorney.sqlite:power-of-attorney-data:power-of-attorney-data:power-of-attorney"
   "Staff Directory SQLite:staff-directory:/app/data/staff.sqlite:staff-directory-data:staff-directory-data:staff-directory"
 )
 
