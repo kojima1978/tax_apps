@@ -169,6 +169,19 @@ describe('取込できる形式の案内', () => {
     expect(aiInstruction(format, { period: '2024年' })).toContain('推測で元号や西暦を付けない');
   });
 
+  it('途中から西暦の下2桁で印字する通帳は、境より後を4桁の西暦で書かせる', () => {
+    const format = { categories: [], giftThreshold: 1_000_000 };
+    const rule = 'これ以降のお取引の日付は西暦で印字いたします';
+    for (const era of [undefined, 'H', 'R', 'HR'] as const) {
+      const text = aiInstruction(format, { era });
+      expect(text).toContain(rule);
+      expect(text).toContain('18-08-20 → 2018-08-20');
+      expect(text).toContain('和暦へ換算しない');
+    }
+    // 全部西暦の通帳には境が無い
+    expect(aiInstruction(format, { era: 'AD' })).not.toContain(rule);
+  });
+
   it('平成・令和の混在時はCSVの日付ごとに元号を指定し、不明な行も残す', () => {
     const text = aiInstruction(
       { categories: [], giftThreshold: 1_000_000 },
