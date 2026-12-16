@@ -36,17 +36,17 @@ describe('取込前の確認の行', () => {
     const issues = run([file(rows())]);
     expect(issues.map((i) => [i.line, i.level])).toEqual([[2, 'skip'], [4, 'warn'], [5, 'skip']]);
     expect(issues[0]!.date).toBe('2024/0４/1?（読めない日付）');
-    expect(issues[0]!.reasons[0]).toContain('日付「2024/0４/1?」を読めません');
-    expect(issues[1]!.reasons).toEqual(['残高が合いません（記載 90000・計算 94,000）']);
+    expect(issues[0]!.reasons[0]).toContain('日付「2024/0４/1?」を日付として読めません');
+    expect(issues[1]!.reasons).toEqual(['残高が合いません：記載 90,000円・計算 94,000円（記載が4,000円少ない）']);
     expect(issues[2]!.reasons).toContain('要確認: 分類の列が金額に見えます');
   });
 
   it('前後の取引は未入力の行を飛ばして添え、対象外の行も前後には数える', () => {
     const [unreadable, balance, review] = run([file(rows())]);
-    expect(unreadable!.before).toBe('1行目　2024-04-01　電気代　出金 1000');
-    expect(unreadable!.after).toBe('4行目　2024-04-10　ガス代　出金 3000');
-    expect(balance!.before).toBe('2行目　2024/0４/1?（読めない日付）　カード　出金 2000');
-    expect(review!.after).toBe('6行目　2024-04-25　通信費　出金 500');
+    expect(unreadable!.before).toBe('1行目　R6.4.1　電気代　出金 1,000');
+    expect(unreadable!.after).toBe('4行目　R6.4.10　ガス代　出金 3,000');
+    expect(balance!.before).toBe('2行目　2024/0４/1?（読めない日付）　カード　出金 2,000');
+    expect(review!.after).toBe('6行目　R6.4.25　通信費　出金 500');
     expect(run([file([tx('', 'だけ', '1', '', { rawDate: 'x' })])])[0]).toMatchObject({ before: null, after: null });
   });
 
@@ -80,6 +80,6 @@ describe('取込前の確認の行', () => {
     expect(header).toBe('"ファイル","行","扱い","日付","摘要","出金","入金","残高","理由","前の取引","次の取引"');
     expect(line).toContain(`"'=SUM(A1)"`);
     expect(line).toContain('"取り込まない"');
-    expect(line).toMatch(/読めません。日付を入力してください／/);
+    expect(line).toMatch(/入力してください／出金額「abc」は金額ではありません/);
   });
 });

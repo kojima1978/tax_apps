@@ -27,6 +27,7 @@ import { buildDuplicateWarning } from '../../../server/lib/dedup';
 import { eralessToIso, parseEralessDate, type EraChoice, type EralessDate } from '../../../server/lib/import/eralessDates';
 import type { RowReadout, ShiftFix, SkippedRow } from '../../../server/lib/import/loadStatement';
 import type { PreviewFile } from '../../../server/lib/wizard';
+import { amountError, dateError } from './rowErrors';
 
 // プレビューの行に、サーバが分類の列を照らした結果が付いてくる（routes/imports.ts の parse）
 export type PreviewCategoryFields = { category?: string; autoCategory?: string; unknownCategory?: string };
@@ -222,12 +223,11 @@ export function validateEdit(r: EditRow) {
   const amountIn = parseAmountValue(r.amountIn.trim(), '入金額', 0);
   const balance = parseAmountValue(r.balance.trim(), '残高', null);
   const errors = {
-    date: !date.ok ? date.error : date.value ? null : r.rawDate?.trim()
-      ? `日付「${r.rawDate}」を読めません。日付を入力してください` : '日付を入力してください',
-    description: r.description.length > MAX_DESCRIPTION ? `摘要は${MAX_DESCRIPTION}文字以内にしてください` : null,
-    amountOut: amountOut.ok ? null : amountOut.error,
-    amountIn: amountIn.ok ? null : amountIn.error,
-    balance: balance.ok ? null : balance.error,
+    date: !date.ok ? date.error : date.value ? null : r.rawDate?.trim() ? dateError(r.rawDate) : '日付を入力してください',
+    description: r.description.length > MAX_DESCRIPTION ? `摘要は${MAX_DESCRIPTION}文字以内にしてください（いま${r.description.length}文字）` : null,
+    amountOut: amountOut.ok ? null : amountError('出金額', r.amountOut),
+    amountIn: amountIn.ok ? null : amountError('入金額', r.amountIn),
+    balance: balance.ok ? null : amountError('残高', r.balance),
   };
   return {
     errors,

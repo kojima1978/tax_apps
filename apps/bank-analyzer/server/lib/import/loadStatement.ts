@@ -334,14 +334,15 @@ export function loadStatement(bytes: Uint8Array, options: LoadOptions = {}): Sta
       amounts.amount_out[i] === 0 &&
       amounts.amount_in[i] === 0
     ) {
-      out.push('払戻額もお預り額も空欄（0）です（読み落とし・列ずれの疑い）');
+      out.push(EMPTY_AMOUNTS_ISSUE);
     }
     const category = trimmed(r.cells, 'category');
     if (category !== null && looksLikeAmount(category)) {
       out.push(`分類の列に、分類名ではなく金額のような値「${category}」があります（列ずれの疑い）。分類は未分類にしています`);
     }
-    if (text(r.cells, 'description')?.includes('"')) {
-      out.push('摘要に「"」があります（半角カナの濁点・半濁点の崩れの疑い）');
+    const description = text(r.cells, 'description');
+    if (description?.includes('"')) {
+      out.push(`摘要「${description.trim()}」に「"」があります。半角カナの濁点（ﾞ）・半濁点（ﾟ）が崩れた疑いがあります`);
     }
     return out;
   };
@@ -391,6 +392,10 @@ export function loadStatement(bytes: Uint8Array, options: LoadOptions = {}): Sta
     })),
   };
 }
+
+// 出金も入金も空の行（繰越・合計の行の読み残し、金額の読み落とし）
+export const EMPTY_AMOUNTS_ISSUE =
+  '出金も入金も空欄です。通帳で金額を確かめて入力するか、取引ではない行（繰越・合計など）なら削除してください';
 
 // 分類の列に入った金額・数字（列ずれで差引残高が入ったときなど）
 export function looksLikeAmount(value: string): boolean {

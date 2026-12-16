@@ -10,6 +10,7 @@ import { useScrollToListStart } from '../../hooks/useScrollToListStart';
 import { amountCell } from './amountCell';
 import { EditRowDialog } from './EditRowDialog';
 import { accountLabel } from './AccountForm';
+import { duplicateReason, dakutenFix } from './rowErrors';
 import { EraDatePanel, type EraPanelContext } from './EraDatePanel';
 import type { WizardFiles } from './useWizardFiles';
 import { duplicateWarning, matchesPreview, shiftFixPatch, withNeighbors, type PreviewFilter, type CheckedRow, type EditFile } from './wizardRows';
@@ -155,7 +156,12 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                     aria-label={`${rowNumber}行目の摘要をつなげて、列のずれを直す`}
                     onClick={() => actions.updateRow(file.key, row.key, shiftFixPatch(row.shiftFix!, categories, file.hasMemo))}
                   >摘要をつなげて直す</button>}
+                  {needsReview && !row.shiftFix && dakutenFix(row.description) && <button type="button" className="btn btn-secondary btn-sm mt-1 border-blue-300 text-blue-800 hover:bg-blue-50 max-lg:min-h-10"
+                    aria-label={`${rowNumber}行目の摘要の濁点を直す`}
+                    onClick={() => actions.updateRow(file.key, row.key, { description: dakutenFix(row.description)! })}
+                  >濁点を直して「{dakutenFix(row.description)}」にする</button>}
                   {!row.excluded && row.isBalanceError && <BalanceDifference row={row} />}
+                  {!row.excluded && row.dup && <p className="text-xs text-slate-700">{duplicateReason(row.dup, skipDuplicates)}</p>}
                 </td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amountCell(row.amountOut)}</td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amountCell(row.amountIn)}</td>

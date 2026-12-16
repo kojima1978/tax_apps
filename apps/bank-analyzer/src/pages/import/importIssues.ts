@@ -5,7 +5,9 @@
 // 重複は件数が大きくなりやすく（同じ通帳の入れ直しは全行）、扱いも取込設定で決めるので一覧には載せない
 
 import { csvText } from '../../lib/csv';
-import { num } from '../../lib/format';
+import { warekiShort } from '../../../server/lib/dates';
+import { amountCell } from './amountCell';
+import { balanceError } from './rowErrors';
 import { isBlankRow, matchesPreview, readoutText, validateEdit, type CheckedRow, type EditFile } from './wizardRows';
 
 export type IssueLevel = 'skip' | 'warn';
@@ -31,10 +33,11 @@ export type ImportIssue = {
   after: string | null;
 };
 
-const rowDate = (r: CheckedRow) => r.date || (r.rawDate ? `${r.rawDate}（読めない日付）` : '');
+// 表と同じ和暦で出す（通帳の記載と見比べやすい）
+const rowDate = (r: CheckedRow) => (r.date ? warekiShort(r.date) : r.rawDate ? `${r.rawDate}（読めない日付）` : '');
 
 function rowLabel(r: CheckedRow, line: number): string {
-  const amount = r.amountOut.trim() ? `出金 ${r.amountOut.trim()}` : r.amountIn.trim() ? `入金 ${r.amountIn.trim()}` : '';
+  const amount = r.amountOut.trim() ? `出金 ${amountCell(r.amountOut)}` : r.amountIn.trim() ? `入金 ${amountCell(r.amountIn)}` : '';
   return [`${line}行目`, rowDate(r) || '日付なし', r.description.trim() || '（摘要なし）', amount].filter(Boolean).join('　');
 }
 
@@ -49,7 +52,7 @@ function reasonsOf(r: CheckedRow, skip: boolean): string[] {
     }
   }
   if (r.isBalanceError && r.calcBalance !== null) {
-    reasons.push(`残高が合いません（記載 ${r.balance.trim() || '空欄'}・計算 ${num(r.calcBalance)}）`);
+    reasons.push(balanceError(r.balance, r.calcBalance));
   }
   return reasons;
 }

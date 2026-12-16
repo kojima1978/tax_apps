@@ -237,7 +237,7 @@ describe('問題の行（依頼26）', () => {
     ...blankRow('2024-08-01'),
     description: 'ZZQ',
     amountOut: '1000',
-    issues: ['払戻額もお預り額も空欄（0）です（読み落とし・列ずれの疑い）'],
+    issues: ['出金も入金も空欄です。通帳で金額を確かめて入力するか、取引ではない行（繰越・合計など）なら削除してください'],
     fromProblem: true,
     ...over,
   });
@@ -331,7 +331,7 @@ describe('元号の無い日付をまとめて直す（依頼27）', () => {
       ['2024-08-12', 'AD'],
       ['', null],
     ]);
-    expect(checkRows(after!.rows, false)[1]!.error).toContain('日付「7-02-30」を読めません');
+    expect(checkRows(after!.rows, false)[1]!.error).toContain('日付「7-02-30」は実在しない日です（2月は29日まで）');
   });
 
   it('当てたあとも選び直せ、手で直した行は対象から外れる', () => {

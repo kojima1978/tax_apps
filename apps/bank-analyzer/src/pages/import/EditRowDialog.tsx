@@ -6,6 +6,7 @@ import { num } from '../../lib/format';
 import { RefDateBadge, TransactionDate } from '../analysis/txParts';
 import { amountCell } from './amountCell';
 import { ColumnShiftHelp } from './ColumnShiftHelp';
+import { dakutenFix } from './rowErrors';
 import { patchRow, type PreviewEdit, type RowPatch } from './useWizardFiles';
 import { hasOpenIssues, isBlankRow, shiftFixPatch, validateEdit, withNeighbors, type EditFile } from './wizardRows';
 
@@ -61,6 +62,8 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
   const changed = Object.keys(edit.patch).length > 0 || edit.position !== index || edit.insert > 0 || edit.accept;
   const choices = categories && original.category && !categories.includes(original.category) ? [original.category, ...categories] : categories;
   const issues = hasOpenIssues(row);
+  // 半角カナの濁点が「"」に崩れた摘要（AI の読み取りでよく起きる）
+  const dakuten = dakutenFix(row.description);
   // 列ずれの疑いで読み込んだ行は、直している間も読み取った値を出しておく（元の行で判定する）
   const originalCheck = validateEdit(original);
   const shiftHelp = original.readout && (hasOpenIssues(original) || !!originalCheck.error) ? original.readout : null;
@@ -122,6 +125,8 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
           <label className="label" htmlFor="edit-description">摘要</label>
           <input id="edit-description" {...field('description')} />
           {errorText('description')}
+          {dakuten && <button type="button" className="btn btn-secondary btn-sm mt-1 border-blue-300 text-blue-800 hover:bg-blue-50 max-lg:min-h-10"
+            onClick={() => change('description', dakuten)}>濁点を直して「{dakuten}」にする</button>}
         </div>
       </div>
 
