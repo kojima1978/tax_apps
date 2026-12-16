@@ -12,7 +12,7 @@
 //  #5 `04/03/2021` は読まない（dates.ts）
 //
 // 切替後に読めるようにしたもの（§3 の #10。Django 版はどれもファイルごと失敗していた）:
-//  - 列名 `年月日` / `払戻` / `お預り` / `残高`、全角や空白の混じった列名（readTable.ts の headerKey）
+//  - 列名 `年月日` / `払戻` / `お預り` / `残高`、全角や空白の混じった列名（columns.ts の headerKey）
 //  - 全角数字の金額（`１２３`）、`△` / `▲` の負号、`円` / `¥` の付いた金額
 //  - `令和3年4月1日` / `2021年4月1日` の日付（dates.ts）
 //
@@ -32,8 +32,8 @@ import {
   MultipleBankError,
   type AmountColumn,
 } from './errors.js';
-import { columnLabel, IMPORT_COLUMNS, parseFlag, REQUIRED_COLUMNS, type StandardColumn } from './columns.js';
-import { headerKey, readTable, type Cell, type TableRow } from './readTable.js';
+import { columnLabel, headerKey, IMPORT_COLUMNS, parseFlag, REQUIRED_COLUMNS, type StandardColumn } from './columns.js';
+import { readTable, type Cell, type TableRow } from './readTable.js';
 
 // 列名の表記ゆれ（columns.ts の表から作る）。比べるのは headerKey を通した形（全角・空白の違いは無視）。
 const COLUMN_RENAME_MAP: Record<string, StandardColumn> = Object.fromEntries(

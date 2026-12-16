@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCopy, Download, History, Save } from 'lucide-react';
 import { FileFormatGuide } from './FileFormatGuide';
+import { HeaderFixHelp } from './HeaderFixHelp';
 import { ERA_CHOICES } from '../../../server/lib/import/eralessDates';
 import type { InstructionHint } from '../../../server/lib/import/format';
-import { aiInstruction, classificationInstruction, extractGeminiResponse, templateCsv, type ImportFormat } from '../../../server/lib/import/format';
+import { aiInstruction, classificationInstruction, extractGeminiResponse, templateCsv, type GeminiResponseParts, type ImportFormat } from '../../../server/lib/import/format';
 import { exportFileName } from '../../../server/lib/exportFileName';
 import { reviewRules } from './ruleReview';
 import { Dialog } from '../../components/Dialog';
@@ -38,7 +39,7 @@ export function FormatGuide({ missing, caseId, open, onToggle, variant, stage, o
   const [historyVersion, setHistoryVersion] = useState('');
   const [improveOpen, setImproveOpen] = useState(false);
   const [geminiResponse, setGeminiResponse] = useState('');
-  const [classificationResponse, setClassificationResponse] = useState({ raw: '', csv: '' });
+  const [classificationResponse, setClassificationResponse] = useState<{ raw: string; parts: GeminiResponseParts | null }>({ raw: '', parts: null });
 
 
   const loadFormat = async () => {
@@ -65,8 +66,9 @@ export function FormatGuide({ missing, caseId, open, onToggle, variant, stage, o
   const stageName = stage === 'ocr' ? '文字認識' : '分類';
   const prompt = stage === 'ocr' ? format?.ocrPrompt : format?.classificationPrompt;
   const version = prompt?.currentVersion;
-  const ocrCsv = useMemo(() => extractGeminiResponse(geminiResponse).csv, [geminiResponse]);
-  const csv = stage === 'ocr' ? ocrCsv : classificationResponse.csv;
+  const ocrParts = useMemo(() => extractGeminiResponse(geminiResponse), [geminiResponse]);
+  const parts = stage === 'ocr' ? ocrParts : classificationResponse.parts;
+  const csv = parts?.csv ?? '';
   const hasCsv = !!csv;
   useEffect(() => { setPreview(false); setCopyStatus(null); setStatus(null); }, [stage]);
 
@@ -192,16 +194,20 @@ export function FormatGuide({ missing, caseId, open, onToggle, variant, stage, o
               setStatus(null);
               if (stage === 'ocr') setGeminiResponse(raw);
               else {
-                const nextCsv = extractGeminiResponse(raw).csv;
-                setClassificationResponse({ raw, csv: nextCsv });
-                onPaste(nextCsv);
+                const next = extractGeminiResponse(raw);
+                setClassificationResponse({ raw, parts: next });
+                onPaste(next.csv);
               }
             }}
             placeholder={stage === 'ocr' ? '文字認識の回答を貼り付け（任意）' : '分類済みCSVを含む回答を貼り付け'} />
-          {response.trim() && <p role="status" className={`mt-1 text-sm ${hasCsv ? 'text-emerald-800' : 'text-red-800'}`}>
-            {hasCsv ? (stage === 'ocr' ? '取引データを抽出しました。' : '取引データを抽出しました。次に口座を確認してください。')
-              : '取引データが見つかりません。日付・摘要・払戻額・お預り額を含む見出し行から貼り付けてください。'}
-          </p>}
+          {response.trim() && (hasCsv
+            ? <p role="status" className="mt-1 text-sm text-emerald-800">{stage === 'ocr' ? '取引データを抽出しました。' : '取引データを抽出しました。次に口座を確認してください。'}</p>
+            : <div role="alert" className="mt-2 space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-950 [overflow-wrap:anywhere]">
+              {parts?.header ? <>
+                <p className="font-semibold">表はありますが、見出しの列名が取込の形式と違うため読めません。</p>
+                <HeaderFixHelp {...parts.header} />
+              </> : <p className="font-semibold">取引の表が見つかりません。「日付・摘要・払戻額・お預り額」を含む見出しの行から貼り付けてください。</p>}
+            </div>)}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             {stage === 'ocr' && <button type="button" className="btn btn-secondary" disabled={!hasCsv} onClick={saveForExcel}><Download size={16} aria-hidden="true" />Excelで開けるCSVを保存</button>}
             <button type="button" className="inline-flex items-center gap-1 py-2 text-sm text-blue-800 hover:underline" disabled={busy || !prompt} onClick={openImprovement}>

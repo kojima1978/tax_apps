@@ -4,7 +4,7 @@
 // （分類名をここで持たない。設定で分類を足せば指示文にも出る）。画面からも使うので純粋な関数だけ置く。
 
 import { GIFT_CATEGORY, OTHER_CATEGORY, TRANSFER_CATEGORY, UNCATEGORIZED } from '../categories.js';
-import { IMPORT_COLUMNS, type StandardColumn } from './columns.js';
+import { IMPORT_COLUMNS, missingRequiredColumns, type StandardColumn } from './columns.js';
 import { eraLabel, type EraChoice } from './eralessDates.js';
 
 // 列の表のほかの決まり（画面・README・指示文で同じ文を使う）
@@ -141,7 +141,12 @@ export type InstructionOptions = {
   includeImprovement?: boolean;
 };
 
-export type GeminiResponseParts = { csv: string; improvementDraft: string };
+// header: 取引CSVが取り出せなかったが、表らしい見出しの行はあったとき、その列と足りない必須の列
+export type GeminiResponseParts = {
+  csv: string;
+  improvementDraft: string;
+  header?: { found: string[]; missing: string[] };
+};
 export type ImprovementResponseParts = { rules: string; changes: string };
 
 function excelClipboardToCsv(input: string): string {
@@ -167,18 +172,37 @@ function excelClipboardToCsv(input: string): string {
   return rows.map((cells) => cells.map(csvCell).join(',')).join('\n');
 }
 
+// 見出しの1行をセルに分ける（タブがあればタブ区切り）。見出しに引用符は付けても外す
+function headerCells(line: string): string[] {
+  return line.split(line.includes('\t') ? '\t' : ',').map((c) => c.trim().replace(/^"(.*)"$/, '$1').trim()).filter(Boolean);
+}
+
+// 見出しとして読める行か（必須の列が表記ゆれ込みで全部ある）。判定は読み込み側と同じ columns.ts の表
+function isHeaderLine(line: string): boolean {
+  return missingRequiredColumns(headerCells(line)).length === 0;
+}
+
+// 表の見出しらしい行（区切りが3つ以上）のうち、必須の列がいちばん多くそろう行
+function closestHeader(lines: string[]): GeminiResponseParts['header'] {
+  let best: { found: string[]; missing: string[] } | undefined;
+  for (const line of lines) {
+    const found = headerCells(line);
+    if (found.length < 3 || line.startsWith('#')) continue;
+    const missing = missingRequiredColumns(found);
+    if (!best || missing.length < best.missing.length) best = { found, missing };
+  }
+  return best;
+}
+
 // Gemini の回答全体、```csv のコードブロックだけ、CSVだけ、のどれを貼っても取引CSVを取り出す。
 // 「次回依頼文案」があれば別欄へ回す。CSV の値に改行を入れない指示なので、見出し単位で区切れる。
 export function extractGeminiResponse(raw: string): GeminiResponseParts {
   const text = raw.replaceAll('\r\n', '\n').trim();
   if (!text) return { csv: '', improvementDraft: '' };
-  const required = ['日付', '摘要', '払戻額', 'お預り額'];
-  const isCsv = (value: string) => {
-    const first = value.split('\n').find((line) => line.trim()) ?? '';
-    return required.every((name) => first.includes(name));
-  };
-  const firstLine = text.split('\n').find((line) => line.trim()) ?? '';
-  if (firstLine.includes('\t') && required.every((name) => firstLine.includes(name))) {
+  const firstOf = (value: string) => value.split('\n').find((line) => line.trim()) ?? '';
+  const isCsv = (value: string) => isHeaderLine(firstOf(value));
+  const firstLine = firstOf(text);
+  if (firstLine.includes('\t') && isHeaderLine(firstLine)) {
     return { csv: excelClipboardToCsv(text), improvementDraft: '' };
   }
   const fenced = [...text.matchAll(/```(?:csv)?\s*\n([\s\S]*?)```/gi)].map((m) => m[1]!.trim());
@@ -187,15 +211,35 @@ export function extractGeminiResponse(raw: string): GeminiResponseParts {
   const match = heading.exec(text);
   let improvementDraft = match ? text.slice(match.index + match[0].length).split(/^#{1,6}\s+/m)[0]!.trim() : '';
   improvementDraft = improvementDraft.replace(/^```(?:markdown|md)?\s*\n?/i, '').replace(/```\s*$/i, '').trim();
+  const lines = text.split('\n');
   if (!csv) {
-    const lines = text.split('\n');
-    const start = lines.findIndex((line) => isCsv(line));
+    const start = lines.findIndex((line) => isHeaderLine(line));
     if (start >= 0) {
       const endOffset = lines.slice(start + 1).findIndex((line) => heading.test(line));
       csv = lines.slice(start, endOffset < 0 ? undefined : start + 1 + endOffset).join('\n').replace(/```\s*$/i, '').trim();
     }
   }
-  return { csv, improvementDraft };
+  if (csv) return { csv, improvementDraft };
+  // 取り出せないとき、どの列が足りないかを画面で言えるようにする（「見つかりません」だけでは直せない）
+  const header = closestHeader(fenced.length > 0 ? fenced.map(firstOf) : lines);
+  return header ? { csv, improvementDraft, header } : { csv, improvementDraft };
+}
+
+// 見出しが取込の形式と違ったとき、同じ AI の会話へそのまま貼る依頼文
+export function headerFixRequest(header: { found: string[]; missing: string[] }): string {
+  return [
+    '先ほどの表は、見出しの列名が取込の形式と違うためアプリに取り込めませんでした。',
+    '',
+    `- いまの見出し: ${header.found.join(',')}`,
+    `- 見つからない列: ${header.missing.join('、')}`,
+    '',
+    '見出しの行を次の列名に直して、表全体をもう一度出してください。',
+    IMPORT_COLUMNS.map((c) => c.name).join(','),
+    '',
+    '- 日付・摘要・金額・残高・分類など取引の中身は変えない。列の意味に合わせて並べ替えるだけにする',
+    '- 書くことが無い項目も空欄で残し、どの行も見出しと同じ項目数にする',
+    '- 回答は ```csv のコードブロック1つだけにする',
+  ].join('\n');
 }
 
 export function extractImprovementResponse(raw: string): ImprovementResponseParts {

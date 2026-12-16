@@ -384,8 +384,8 @@ export function ImportWizardPage() {
               </p>}
             </div>
           )}
-          {parseError && <ImportErrorBox {...parseError} files={picked} accept={FILE_TYPES}
-            onReplace={method === 'file' ? changeUploads : undefined} onShowGuide={showGuide} />}
+          {parseError && method === 'file' && <ImportErrorBox {...parseError} files={picked} accept={FILE_TYPES}
+            onReplace={changeUploads} onShowGuide={showGuide} />}
           <div inert={busy}>
             <FormatGuide
               caseId={caseId!}
@@ -398,6 +398,8 @@ export function ImportWizardPage() {
               onPaste={(csv) => { setAiCsv(csv); setParseError(null); }}
             />
           </div>
+          {/* AI の回答から読めなかったときは、貼り付け欄と「口座の確認へ」の間に出す */}
+          {parseError && method === 'ai' && <ImportErrorBox {...parseError} files={picked} accept={FILE_TYPES} onShowGuide={showGuide} />}
           {fileError && <p role="alert" className="mt-3 rounded bg-red-50 p-3 text-sm text-red-800">{fileError}</p>}
           {parsedFrom && picked.length > 0 && !sameFiles(picked, parsedFrom) && (
             <p className="mt-3 text-sm text-amber-800">取込データが変わりました。次へ進むと口座や取引の修正内容がリセットされます。</p>

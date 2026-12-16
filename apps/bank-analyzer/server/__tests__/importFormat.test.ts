@@ -7,7 +7,7 @@ import { buildExistingIndex } from '../lib/dedup.js';
 import { IMPORT_COLUMNS, parseFlag, REQUIRED_COLUMNS } from '../lib/import/columns.js';
 import { categoryResolver, decideCategories } from '../lib/import/csvCategory.js';
 import { FormatError, missingColumnsOf } from '../lib/import/errors.js';
-import { aiInstruction, classificationImprovementRequest, classificationInstruction, extractGeminiResponse, extractImprovementResponse, formatGuideMarkdown, promptImprovementRequest, templateCsv } from '../lib/import/format.js';
+import { aiInstruction, classificationImprovementRequest, classificationInstruction, extractGeminiResponse, extractImprovementResponse, formatGuideMarkdown, headerFixRequest, promptImprovementRequest, templateCsv } from '../lib/import/format.js';
 import { loadStatement } from '../lib/import/loadStatement.js';
 import { buildPreview } from '../lib/wizard.js';
 
@@ -262,6 +262,28 @@ describe('取込できる形式の案内', () => {
   it('CSVだけを貼り付けてもそのまま取り出す', () => {
     expect(extractGeminiResponse('日付,摘要,払戻額,お預り額\nR2.1.1,テスト,,100\n').csv).toContain('R2.1.1');
     expect(extractGeminiResponse('説明だけです').csv).toBe('');
+  });
+
+  it('読み込み側と同じ表記ゆれの見出し（年月日・払戻・お預り）も取引CSVとして取り出す', () => {
+    const parts = extractGeminiResponse('```csv\n年月日,摘要,払戻,お預り,残高\nR2.1.1,テスト,,100,100\n```');
+    expect(parts.csv).toContain('R2.1.1');
+    expect(parts.header).toBeUndefined();
+  });
+
+  it('見出しの列名が違う表は、足りない列といまの見出しを返す', () => {
+    const parts = extractGeminiResponse('分類しました。\n\n```csv\n日付,内容,出金,入金,残高,分類\nR6.8.12,カード,77000,,4398000,生活費\n```');
+    expect(parts.csv).toBe('');
+    expect(parts.header).toEqual({ found: ['日付', '内容', '出金', '入金', '残高', '分類'], missing: ['摘要', '払戻額', 'お預り額'] });
+    // 表の無い文章は見出しの候補にしない
+    expect(extractGeminiResponse('説明だけです。分類は、生活費、贈与です').header).toBeUndefined();
+  });
+
+  it('見出しの直し方の依頼は、いまの見出し・足りない列・取込の列名を並べる', () => {
+    const text = headerFixRequest({ found: ['日付', '内容'], missing: ['摘要'] });
+    expect(text).toContain('いまの見出し: 日付,内容');
+    expect(text).toContain('見つからない列: 摘要');
+    expect(text).toContain('銀行名,支店名,口座番号,種別,日付,摘要,払戻額,お預り額,差引残高,分類,メモ,要確認');
+    expect(text).toContain('取引の中身は変えない');
   });
 
   it('Excelでコピーしたタブ区切りの表をCSVへ変換する', () => {

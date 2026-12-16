@@ -84,6 +84,19 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
   },
 ];
 
+// 見出しを比べるときの形。全角英数字・全角空白を半角へ（NFKC）、空白はすべて除く
+// （`差引 残高` や `お預り額　` を同じ列として読む）。表示には元の文字のまま使う。
+// 画面（AI の回答の切り出し）も読む側と同じ判定にするため、依存の無いここに置く
+export function headerKey(name: string): string {
+  return name.normalize('NFKC').replace(/\s+/g, '');
+}
+
+// 見出しのセルの並びに無い必須の列（名前は画面に出す名前）。表記ゆれ（aliases）も読める列として数える
+export function missingRequiredColumns(header: readonly string[]): string[] {
+  const keys = new Set(header.map(headerKey));
+  return IMPORT_COLUMNS.filter((c) => c.required && ![c.name, ...c.aliases].some((n) => keys.has(headerKey(n)))).map((c) => c.name);
+}
+
 export const REQUIRED_COLUMNS: StandardColumn[] = IMPORT_COLUMNS.filter((c) => c.required).map((c) => c.key);
 
 export function columnLabel(key: StandardColumn): string {

@@ -15,6 +15,7 @@
 // 消えていた（計画書 §3 の #1）のは、pandas が数字だけの列を数値に読んでいたため。
 
 import XLSX from 'xlsx-js-style';
+import { headerKey } from './columns.js';
 import { EncodingError, FormatError } from './errors.js';
 
 // xlsx の数値セルだけ number で持つ（小数かどうかを後段で見分けるため）。
@@ -39,12 +40,6 @@ export type Table = {
 };
 
 const HEADER_KEYWORDS = ['銀行名', '日付', '年月日', '支店名'] as const;
-
-// 見出しを比べるときの形。全角英数字・全角空白を半角へ（NFKC）、空白はすべて除く
-// （`差引 残高` や `お預り額　` を同じ列として読む）。表示には元の文字のまま使う。
-export function headerKey(name: string): string {
-  return name.normalize('NFKC').replace(/\s+/g, '');
-}
 
 // Django 版が失敗のときに出していた試行の一覧。CSV ではすべて失敗したときにしか
 // 出ないので、常にこの6つになる（Excel として読む試行は CSV では意味が無いので
