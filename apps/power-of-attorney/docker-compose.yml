@@ -64,7 +64,10 @@ services:
     network_mode: none
     environment:
       DATABASE_PATH: /app/data/power-of-attorney.sqlite
-    command: ["node", "dist-server/server/importLegacy.js", "/import/resources.sqlite"]
+    # An online SQLite backup can retain the WAL header. SQLite may need to
+    # create sidecars when opening it, so open a private temporary copy instead
+    # of opening the read-only backup mount directly.
+    command: ["/bin/sh", "-ec", "umask 077; cp /import/resources.sqlite /tmp/poa-source.sqlite; exec node dist-server/server/importLegacy.js /tmp/poa-source.sqlite"]
     volumes:
       - poa_data:/app/data
       - type: bind
