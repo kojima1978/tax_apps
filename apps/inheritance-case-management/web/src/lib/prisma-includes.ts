@@ -80,12 +80,13 @@ export function toProgressCreateData(progress: { id: string; name: string; date:
 }
 
 /** POST/PUT 用: expenses 配列を Prisma create 入力に変換 */
-export function toExpenseCreateData(expenses: { date: string; description: string; amount: number; memo?: string | null }[]) {
+export function toExpenseCreateData(expenses: { date: string; description: string; amount: number; memo?: string | null; payerCompany?: string | null }[]) {
   return expenses.map((e, i) => ({
     date: toDate(e.date),
     description: e.description,
     amount: e.amount,
     memo: e.memo ?? null,
+    payerCompany: e.payerCompany?.trim() || null,
     sortOrder: i,
   }));
 }

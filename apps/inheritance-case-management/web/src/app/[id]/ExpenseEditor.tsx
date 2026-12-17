@@ -16,7 +16,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from "@dnd-kit/utilities"
 import { useSensors, useSensor, PointerSensor, KeyboardSensor } from "@dnd-kit/core"
 import { useToast } from "@/components/ui/Toast"
+import { useCompanyInfo } from "@/shared/staff-directory/company"
 import { ExpensePrintButton } from "./ExpensePrintButton"
+import { buildExpenseColumns, payerCompanyOptions } from "./expense-columns"
 
 async function exportExpensesExcel(expenses: Expense[], total: number, deceasedName: string, heirs: CaseHeir[]) {
     const XLSX = await import("xlsx-js-style")
@@ -29,14 +31,16 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
             .map(heir => ["相続人", heir.person.name, "様"]),
         [],
     ]
+    const columns = buildExpenseColumns(expenses)
+    const amountColumn = columns.findIndex(column => column.key === "amount")
     const rows = [
         ...partyRows,
-        ["日付", "内容", "金額", "備考（購入場所など）"],
-        ...expenses.map(e => [e.date, e.description, e.amount || 0, e.memo || ""]),
-        ["", "合計", total, ""],
+        columns.map(column => column.label),
+        ...expenses.map(e => columns.map(column => column.cellValue(e))),
+        columns.map(column => column.key === "description" ? "合計" : column.key === "amount" ? total : ""),
     ]
     const worksheet = XLSX.utils.aoa_to_sheet(rows)
-    worksheet["!cols"] = [14, 14, 14, 28].map((minimumWidth, column) => {
+    worksheet["!cols"] = columns.map(column => column.excelMinWidth).map((minimumWidth, column) => {
         const contentWidth = rows.reduce((maximum, row) => {
             const value = row[column]
             const text = typeof value === "number"
@@ -58,7 +62,7 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
         const honorificCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 2 })]
         honorificCell.s = { alignment: { horizontal: "left" } }
     }
-    for (let column = 0; column <= 3; column++) {
+    for (let column = 0; column < columns.length; column++) {
         const headerCell = worksheet[XLSX.utils.encode_cell({ r: expenseHeaderRow, c: column })]
         if (headerCell) {
             headerCell.s = { border: { bottom: thinBorder } }
@@ -69,7 +73,7 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
         }
     }
     for (let row = expenseHeaderRow + 1; row <= range.e.r; row++) {
-        const amountCell = worksheet[XLSX.utils.encode_cell({ r: row, c: 2 })]
+        const amountCell = worksheet[XLSX.utils.encode_cell({ r: row, c: amountColumn })]
         if (amountCell) {
             amountCell.z = "#,##0"
         }
@@ -81,7 +85,8 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
 }
 
 const OTHER_VALUE = "__other__"
-const EXPENSE_ROW_LAYOUT = "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[24px_128px_minmax(200px,320px)_112px_minmax(160px,320px)_104px]"
+// lg（サイドバー込みで行の幅が 860px 前後）でも1行に収まる下限。広い画面では内容・法人・備考が上限まで伸びて止まる
+const EXPENSE_ROW_LAYOUT = "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[24px_128px_minmax(160px,320px)_112px_minmax(140px,208px)_minmax(120px,320px)_104px]"
 
 function isPresetValue(value: string): boolean {
     return (EXPENSE_DESCRIPTION_PRESETS as readonly string[]).includes(value)
@@ -113,7 +118,7 @@ function DescriptionField({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-10 px-2 text-xs text-muted-foreground hover:text-foreground whitespace-nowrap lg:h-9"
+                    className="h-11 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground whitespace-nowrap"
                     onClick={() => { setFreeInput(false); onChange("") }}
                 >
                     一覧
@@ -149,6 +154,7 @@ function DescriptionField({
 function SortableExpenseRow({
     expense,
     index,
+    companyNames,
     printSelected,
     onPrintSelectionChange,
     onFieldChange,
@@ -157,6 +163,7 @@ function SortableExpenseRow({
 }: {
     expense: Expense & { _id: string }
     index: number
+    companyNames: string[]
     printSelected: boolean
     onPrintSelectionChange: (index: number, selected: boolean) => void
     onFieldChange: <K extends keyof Expense>(index: number, field: K, value: Expense[K]) => void
@@ -209,6 +216,20 @@ function SortableExpenseRow({
                 />
             </div>
             <div className="min-w-0">
+                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">立替えた法人</span>
+                <SelectField
+                    aria-label="立替えた法人"
+                    wrapperClassName="min-w-0"
+                    value={expense.payerCompany ?? ""}
+                    onChange={(e) => onFieldChange(index, "payerCompany", e.target.value || null)}
+                >
+                    <option value="">未指定</option>
+                    {payerCompanyOptions(companyNames, expense.payerCompany).map(name => (
+                        <option key={name} value={name}>{name}</option>
+                    ))}
+                </SelectField>
+            </div>
+            <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">備考（購入場所など）</span>
                 <Input
                     aria-label="立替金メモ"
@@ -265,6 +286,8 @@ interface ExpenseEditorProps {
 
 export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges, onChange }: ExpenseEditorProps) {
     const toast = useToast()
+    const { company, companies } = useCompanyInfo()
+    const companyNames = useMemo(() => companies.map(c => c.name), [companies])
     const [isExporting, setIsExporting] = useState(false)
     // 選択は画面内の印刷設定。初期表示・追加・複製した明細は未選択にする。
     const [selectedPrintRows, setSelectedPrintRows] = useState<Set<number>>(() => new Set())
@@ -292,7 +315,9 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
 
     const handleAdd = () => {
         pendingFocusIndex.current = expenses.length
-        onChange([...expenses, { date: todayIsoDate(), description: "", amount: 0 }])
+        // 立替えた法人は直前の行を引き継ぐ。最初の行はこの端末で選んでいる事務所（全アプリ共通の選択）
+        const payerCompany = expenses.at(-1)?.payerCompany ?? company.name
+        onChange([...expenses, { date: todayIsoDate(), description: "", amount: 0, payerCompany }])
     }
 
     const handleDuplicate = (index: number) => {
@@ -339,7 +364,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
     return (
         <div ref={editorRef} className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">日付・内容・金額・備考を入力</span>
+                <span className="text-xs text-muted-foreground">日付・内容・金額・立替えた法人・備考を入力</span>
                 <Button type="button" variant="outline" size="sm" className="h-10 shrink-0 px-2.5 text-xs lg:h-9" onClick={handleAdd}>
                     + 追加
                 </Button>
@@ -347,7 +372,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
 
             {expenses.length > 0 && (
                 <div className={`${EXPENSE_ROW_LAYOUT} hidden px-2 text-xs text-muted-foreground lg:grid`}>
-                    <span /><span>日付</span><span>内容</span><span className="text-right">金額</span><span>備考（購入場所など）</span><span className="text-right">操作</span>
+                    <span /><span>日付</span><span>内容</span><span className="text-right">金額</span><span>立替えた法人</span><span>備考（購入場所など）</span><span className="text-right">操作</span>
                 </div>
             )}
 
@@ -358,6 +383,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                             key={expense._id}
                             expense={expense}
                             index={index}
+                            companyNames={companyNames}
                             printSelected={selectedPrintRows.has(index)}
                             onPrintSelectionChange={handlePrintSelectionChange}
                             onFieldChange={handleFieldChange}

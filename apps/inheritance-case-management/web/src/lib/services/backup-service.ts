@@ -301,6 +301,8 @@ export const TABLE_DEFS = [
       description: e.description as string,
       amount: (e.amount as number) ?? 0,
       memo: (e.memo as string) ?? null,
+      // 列を足す前（2026-12-17 より前）のバックアップには無い
+      payerCompany: (e.payerCompany as string) ?? null,
     }),
     seqTable: 'CaseExpense',
   },

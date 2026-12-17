@@ -31,6 +31,8 @@ export interface Expense {
   description: string;
   amount: number;
   memo?: string;
+  /** 立て替えた自社グループの法人名（社員台帳の会社名の写し）。未指定は null */
+  payerCompany?: string | null;
 }
 
 export interface SpecialAddition {
@@ -46,6 +48,7 @@ export interface CaseExpenseItem {
   description: string;
   amount: number;
   memo?: string;
+  payerCompany?: string | null;
 }
 
 // 遺産整理業務の明細（input shape for API — used by editors）

@@ -64,6 +64,7 @@ const expenseSchema = z.object({
   description: z.string().min(1, '内容は必須です').max(200, '内容は200文字以内で入力してください'),
   amount: z.number().int().min(0, '金額は0以上を入力してください'),
   memo: z.string().max(500, '備考は500文字以内で入力してください').nullable().optional(),
+  payerCompany: z.string().max(100, '立替えた法人の名前は100文字以内で入力してください').nullable().optional(),
 });
 
 const specialAdditionSchema = z.object({

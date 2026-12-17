@@ -185,6 +185,7 @@ erDiagram
         String description
         Int amount
         String memo
+        String payerCompany
     }
 
     CaseSpecialAddition {

@@ -286,6 +286,8 @@ model CaseExpense {
   description String          // 内容（自由入力）
   amount      Int             // 金額（円）
   memo        String?         // 備考
+  // 立て替えた自社グループの法人名（社員台帳の会社名をそのとき写した値。台帳で名前が変わっても過去の明細は動かさない）
+  payerCompany String?        @db.VarChar(100)
 
   @@index([caseId])
   @@index([caseId, sortOrder])

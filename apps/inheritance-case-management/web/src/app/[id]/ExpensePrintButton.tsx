@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button"
 import { useToast } from "@/components/ui/Toast"
 import { formatCurrency } from "@/lib/analytics-utils"
 import type { CaseHeir, Expense } from "@/types/shared"
+import { buildExpenseColumns, printColumnWidths } from "./expense-columns"
 
 const expenseReportTitle = "（相続）立替金明細"
 
@@ -17,6 +18,9 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
 }) {
     const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null)
     const toast = useToast()
+    const columns = buildExpenseColumns(expenses)
+    const columnWidths = printColumnWidths(columns)
+    const amountColumn = columns.findIndex(column => column.key === "amount")
     useEffect(() => { setPortalTarget(document.body) }, [])
 
     const handlePrint = () => {
@@ -48,15 +52,21 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
                     )}
                 </div>
                 <table>
-                    <colgroup><col style={{ width: "17%" }} /><col style={{ width: "30%" }} /><col style={{ width: "18%" }} /><col style={{ width: "35%" }} /></colgroup>
-                    <thead><tr><th>日付</th><th>内容</th><th className="expense-print-amount">金額</th><th>備考（購入場所など）</th></tr></thead>
+                    <colgroup>{columnWidths.map((width, index) => <col key={columns[index].key} style={{ width }} />)}</colgroup>
+                    <thead><tr>{columns.map(column =>
+                        <th key={column.key} className={column.key === "amount" ? "expense-print-amount" : undefined}>{column.label}</th>,
+                    )}</tr></thead>
                     <tbody>
                         {expenses.map((expense, index) => <tr key={index}>
-                            <td>{expense.date}</td><td>{expense.description}</td>
-                            <td className="expense-print-amount">{formatCurrency(expense.amount || 0)}</td>
-                            <td>{expense.memo || ""}</td>
+                            {columns.map(column => column.key === "amount"
+                                ? <td key={column.key} className="expense-print-amount">{formatCurrency(expense.amount || 0)}</td>
+                                : <td key={column.key}>{column.cellValue(expense)}</td>)}
                         </tr>)}
-                        <tr className="expense-print-total"><th colSpan={2}>合計</th><td className="expense-print-amount">{formatCurrency(expenses.reduce((sum, expense) => sum + (expense.amount || 0), 0))}</td><td /></tr>
+                        <tr className="expense-print-total">
+                            <th colSpan={amountColumn}>合計</th>
+                            <td className="expense-print-amount">{formatCurrency(expenses.reduce((sum, expense) => sum + (expense.amount || 0), 0))}</td>
+                            {columns.slice(amountColumn + 1).map(column => <td key={column.key} />)}
+                        </tr>
                     </tbody>
                 </table>
             </section>, portalTarget,

@@ -92,7 +92,7 @@ type CreateCaseData = {
   heirs?: unknown[];
   relatedParties?: unknown[];
   progress?: { id: string; name: string; date: string | null; memo?: string; isDynamic?: boolean }[];
-  expenses?: { date: string; description: string; amount: number; memo?: string | null }[];
+  expenses?: { date: string; description: string; amount: number; memo?: string | null; payerCompany?: string | null }[];
   specialAdditions?: { description: string; amount: number }[];
   administrativeFees?: { feeItemId?: number | null; category?: string; name: string; quantity: number; unitPrice: number; memo?: string | null }[];
 };

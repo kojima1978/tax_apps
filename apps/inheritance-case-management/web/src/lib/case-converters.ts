@@ -103,6 +103,7 @@ export function toExpenses(items: CaseExpenseItem[]): Expense[] {
     description: e.description,
     amount: e.amount,
     memo: e.memo,
+    payerCompany: e.payerCompany ?? null,
   }));
 }
 
@@ -115,6 +116,7 @@ export function toExpenseItems(expenses: Expense[]): CaseExpenseItem[] {
     description: e.description,
     amount: e.amount,
     memo: e.memo,
+    payerCompany: e.payerCompany ?? null,
   }));
 }
 
