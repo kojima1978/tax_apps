@@ -8,6 +8,8 @@ import { useToast } from "@/components/ui/Toast"
 import { formatCurrency } from "@/lib/analytics-utils"
 import type { CaseHeir, Expense } from "@/types/shared"
 
+const expenseReportTitle = "（相続）立替金明細"
+
 export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
     expenses: Expense[]
     deceasedName: string
@@ -20,7 +22,7 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
     const handlePrint = () => {
         if (expenses.length === 0) return
         const originalTitle = document.title
-        document.title = `${deceasedName ? `${deceasedName}_` : ""}立替金明細`
+        document.title = `${deceasedName ? `${deceasedName}_` : ""}${expenseReportTitle}`
         document.body.classList.add("printing-expenses")
         try {
             window.print()
@@ -38,7 +40,7 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
         </Button>
         {portalTarget && createPortal(
             <section className="expense-print-report">
-                <h1>立替金明細</h1>
+                <h1>{expenseReportTitle}</h1>
                 <div className="expense-print-parties">
                     <p>被相続人：{deceasedName} 様</p>
                     {heirs.slice().sort((a, b) => a.sortOrder - b.sortOrder).map(heir =>
