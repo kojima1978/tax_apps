@@ -189,7 +189,7 @@ export type CompanyInput = {
 export function parseCompanyInput(body: unknown): Result<CompanyInput> {
   const b = (body ?? {}) as Record<string, unknown>;
   const name = text(b.name);
-  if (name === '') return fail('会社名を入力してください');
+  if (name === '') return fail('会社の正式名称を入力してください');
   const sortOrder = parseSortOrder(b.sortOrder);
   if (!sortOrder.ok) return sortOrder;
   const phone = normalizePhone(b.phone, '代表電話');

@@ -99,8 +99,8 @@ describe('parseCompanyInput', () => {
     expect(r.ok && r.value.postalCode).toBe('100-0001');
   });
 
-  it('会社名が無い・郵便番号の形が違えば弾く', () => {
-    expect(parseCompanyInput({ name: '' })).toEqual({ ok: false, error: '会社名を入力してください' });
+  it('正式名称が無い・郵便番号の形が違えば弾く', () => {
+    expect(parseCompanyInput({ name: '' })).toEqual({ ok: false, error: '会社の正式名称を入力してください' });
     expect(parseCompanyInput({ name: '架空商事', postalCode: '12-345' }).ok).toBe(false);
   });
 });

@@ -22,8 +22,8 @@ type FieldDef = {
 
 // 6列の格子に並べる。書き方の例は入力欄の中（placeholder）に置き、欄の下には「どこに刷るか」だけ書く
 const COMPANY_FIELDS: FieldDef[] = [
-  { key: 'name', label: '会社名', span: 'sm:col-span-4', placeholder: '○○税理士法人' },
-  { key: 'shortName', label: '略称', span: 'sm:col-span-2', placeholder: '空なら会社名', hint: '狭い欄に刷る' },
+  { key: 'name', label: '正式名称', span: 'sm:col-span-4', placeholder: '税理士法人○○', hint: '登記どおり。帳票の事務所欄に刷る' },
+  { key: 'shortName', label: '略式名称', span: 'sm:col-span-2', placeholder: '○○', hint: '空なら正式名称を使う' },
 ];
 const CONTACT_FIELDS: FieldDef[] = [
   { key: 'phone', label: '代表電話', span: 'sm:col-span-2', placeholder: '03-1234-5678', inputMode: 'tel' },
@@ -40,7 +40,7 @@ const EMPTY: CompanyForm = {
 };
 
 // 帳票（委任状・見積書・請求書のレターヘッドなど）に刷る項目。空ならカードに「未入力」と出す。
-// 略称は空なら会社名を刷るので数えない
+// 略式名称は空なら正式名称を使うので数えない
 const PRINTED: { key: keyof CompanyForm; label: string }[] = [
   { key: 'postalCode', label: '郵便番号' },
   { key: 'address', label: '所在地' },
@@ -52,7 +52,7 @@ const missingPrinted = (c: Company) => PRINTED.filter((f) => c[f.key].trim() ===
 const MISSING_PILL = 'rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 ring-1 ring-amber-200';
 
 // 関連会社の一覧。帳票に刷る会社の情報もここに持つ。会社は1〜数社なので表ではなくカードで並べ、
-// 刷る項目の未入力をカードごとに見せる。会社名・在籍の人数からその会社で絞った社員一覧へ、部署の数から部署の画面へ飛ぶ。
+// 刷る項目の未入力をカードごとに見せる。正式名称・在籍の人数からその会社で絞った社員一覧へ、部署の数から部署の画面へ飛ぶ。
 // 部署や所属の残っている会社は消せない（サーバが理由つきで断る）。
 // 並びは ⠿ をドラッグして「並び順を保存」で確定する（先頭の会社が案件管理からの取込先）。
 export default function CompaniesPage() {
@@ -88,7 +88,7 @@ export default function CompaniesPage() {
         title="会社"
         description={
           <>
-            帳票に刷る会社の情報（所在地・代表電話・代表者）をここに持ちます。会社名・在籍の人数を押すと、その会社で絞った社員一覧を開きます。
+            帳票に刷る会社の情報（正式名称・略式名称・所在地・代表電話・代表者）をここに持ちます。正式名称・在籍の人数を押すと、その会社で絞った社員一覧を開きます。
             {sortable && '⠿ をドラッグして並べ替えられます。先頭の会社が案件管理からの取込先です。'}
           </>
         }
@@ -168,7 +168,7 @@ function CompanyCard({
             </Link>
           </h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            略称 {c.shortName.trim() === '' ? '（空なので狭い欄にも会社名を刷ります）' : c.shortName}
+            略式名称 {c.shortName.trim() === '' ? '（未入力。正式名称を使います）' : c.shortName}
             {importTarget && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">案件管理からの取込先</span>}
           </p>
         </div>
