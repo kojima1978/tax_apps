@@ -405,18 +405,20 @@ export default function App() {
         background: transparent !important;
       }
       @page {
-        @top-center {
+        @bottom-center {
           content: counter(page) " / " counter(pages);
-          /* 帳票の原点（余白0）は維持し、上端の空きだけに番号を置く。 */
+          /* 帳票の原点（余白0）は維持し、下端の空きだけに番号を置く。様式の下端は
+             printFitScale が 288mm までに抑えているので、下から5〜9mmの帯は必ず空く。
+             負の上マージンで番号の分だけ本文が押し上げられるのを打ち消している。 */
           height: 4mm;
-          margin: 5mm 0 -9mm;
+          margin: -9mm 0 5mm;
           vertical-align: middle;
           font: 9pt sans-serif;
           color: #334155;
         }
       }
       @page summary {
-        @top-center { height: auto; margin: 0; }
+        @bottom-center { height: auto; margin: 0; }
       }
     `}</style>}
     <div className="app-root" style={{ fontFamily: '"Noto Sans JP", sans-serif' }}>
