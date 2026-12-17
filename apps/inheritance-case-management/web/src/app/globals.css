@@ -139,6 +139,8 @@ body {
   .expense-print-report th { font-weight: bold; }
   .expense-print-report .expense-print-amount { text-align: right; font-variant-numeric: tabular-nums; }
   .expense-print-report .expense-print-total > * { border-top: 3px double black; border-bottom: 0; font-weight: bold; }
+  /* 法人ごとの小計（合計の下に「うち …」で並べる。合計より控えめに） */
+  .expense-print-report .expense-print-subtotal > * { border-bottom: 0; padding-top: 0.5mm; padding-bottom: 0.5mm; font-weight: normal; }
   /* 画面の下地（main）は印刷では無地・高さの下限なしに戻す */
   main { min-height: 0; background: none; }
   body:has(.help-doc) header, body:has(.help-doc) aside.no-print { display: none; }

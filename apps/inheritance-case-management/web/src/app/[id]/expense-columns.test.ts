@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { buildExpenseColumns, payerCompanyOptions, printColumnWidths } from "./expense-columns"
+import type { Expense } from "@/types/shared"
+import { buildExpenseColumns, expenseSubtotalsByPayer, payerCompanyOptions, printColumnWidths } from "./expense-columns"
 
 const expense = (payerCompany?: string | null) => ({ date: "2026-12-17", description: "交通費", amount: 1000, payerCompany })
 
@@ -39,5 +40,37 @@ describe("payerCompanyOptions", () => {
 
     it("未指定なら台帳の会社だけ", () => {
         expect(payerCompanyOptions(["税理士法人テスト"], null)).toEqual(["税理士法人テスト"])
+    })
+})
+
+describe("expenseSubtotalsByPayer", () => {
+    const row = (amount: number, payerCompany: string | null): Expense =>
+        ({ date: "2026-01-01", description: "郵送料", amount, memo: "", payerCompany })
+
+    it("法人ごとに初めて出てきた順で足し、未指定は最後にまとめる", () => {
+        expect(expenseSubtotalsByPayer([
+            row(1000, "行政書士法人テスト"),
+            row(500, null),
+            row(2000, "税理士法人テスト"),
+            row(300, "行政書士法人テスト"),
+            row(200, "  "),
+        ])).toEqual([
+            { payerCompany: "行政書士法人テスト", amount: 1300 },
+            { payerCompany: "税理士法人テスト", amount: 2000 },
+            { payerCompany: "未指定", amount: 700 },
+        ])
+    })
+
+    it("1つにしか分かれないときは出さない", () => {
+        expect(expenseSubtotalsByPayer([row(1000, "税理士法人テスト"), row(500, "税理士法人テスト")])).toEqual([])
+        expect(expenseSubtotalsByPayer([row(1000, null), row(500, null)])).toEqual([])
+        expect(expenseSubtotalsByPayer([])).toEqual([])
+    })
+
+    it("法人と未指定の2つに分かれれば出す", () => {
+        expect(expenseSubtotalsByPayer([row(1000, "税理士法人テスト"), row(500, null)])).toEqual([
+            { payerCompany: "税理士法人テスト", amount: 1000 },
+            { payerCompany: "未指定", amount: 500 },
+        ])
     })
 })

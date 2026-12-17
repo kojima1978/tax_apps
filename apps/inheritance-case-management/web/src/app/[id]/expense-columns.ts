@@ -44,3 +44,27 @@ export function payerCompanyOptions(companyNames: readonly string[], current: st
     if (current && !names.includes(current)) names.push(current)
     return names
 }
+
+/** 立替えた法人が空の行をまとめる見出し */
+export const UNSPECIFIED_PAYER_LABEL = "未指定"
+
+export type ExpensePayerSubtotal = { payerCompany: string; amount: number }
+
+/**
+ * 立替えた法人ごとの小計。法人は明細に初めて出てきた順、空の行は「未指定」として最後に置く。
+ * 分ける意味があるのは2つ以上に分かれるときだけなので、1つにしかならなければ空を返す
+ * （全行が同じ法人・全行が未指定のときに、合計と同じ額の行を重ねて出さない）。
+ */
+export function expenseSubtotalsByPayer(expenses: readonly Expense[]): ExpensePayerSubtotal[] {
+    const amounts = new Map<string, number>()
+    let unspecified: number | null = null
+    for (const expense of expenses) {
+        const payer = expense.payerCompany?.trim()
+        const amount = expense.amount || 0
+        if (payer) amounts.set(payer, (amounts.get(payer) ?? 0) + amount)
+        else unspecified = (unspecified ?? 0) + amount
+    }
+    const subtotals = [...amounts].map(([payerCompany, amount]) => ({ payerCompany, amount }))
+    if (unspecified !== null) subtotals.push({ payerCompany: UNSPECIFIED_PAYER_LABEL, amount: unspecified })
+    return subtotals.length >= 2 ? subtotals : []
+}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { CurrencyField } from "@/components/ui/CurrencyField"
@@ -18,7 +18,7 @@ import { useSensors, useSensor, PointerSensor, KeyboardSensor } from "@dnd-kit/c
 import { useToast } from "@/components/ui/Toast"
 import { useCompanyInfo } from "@/shared/staff-directory/company"
 import { ExpensePrintButton } from "./ExpensePrintButton"
-import { buildExpenseColumns, payerCompanyOptions } from "./expense-columns"
+import { buildExpenseColumns, expenseSubtotalsByPayer, payerCompanyOptions } from "./expense-columns"
 
 async function exportExpensesExcel(expenses: Expense[], total: number, deceasedName: string, heirs: CaseHeir[]) {
     const XLSX = await import("xlsx-js-style")
@@ -33,11 +33,15 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
     ]
     const columns = buildExpenseColumns(expenses)
     const amountColumn = columns.findIndex(column => column.key === "amount")
+    const summaryRow = (label: string, amount: number) =>
+        columns.map(column => column.key === "description" ? label : column.key === "amount" ? amount : "")
+    const totalRow = partyRows.length + 1 + expenses.length
     const rows = [
         ...partyRows,
         columns.map(column => column.label),
         ...expenses.map(e => columns.map(column => column.cellValue(e))),
-        columns.map(column => column.key === "description" ? "合計" : column.key === "amount" ? total : ""),
+        summaryRow("合計", total),
+        ...expenseSubtotalsByPayer(expenses).map(subtotal => summaryRow(`うち ${subtotal.payerCompany}`, subtotal.amount)),
     ]
     const worksheet = XLSX.utils.aoa_to_sheet(rows)
     worksheet["!cols"] = columns.map(column => column.excelMinWidth).map((minimumWidth, column) => {
@@ -67,7 +71,7 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
         if (headerCell) {
             headerCell.s = { border: { bottom: thinBorder } }
         }
-        const totalCell = worksheet[XLSX.utils.encode_cell({ r: range.e.r, c: column })]
+        const totalCell = worksheet[XLSX.utils.encode_cell({ r: totalRow, c: column })]
         if (totalCell) {
             totalCell.s = { ...totalCell.s, border: { top: { style: "double", color: { rgb: "000000" } } } }
         }
@@ -350,6 +354,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
     }
 
     const total = expenses.reduce((sum, e) => sum + (e.amount || 0), 0)
+    const payerSubtotals = expenseSubtotalsByPayer(expenses)
     const printExpenses = expenses.filter((_, index) => selectedPrintRows.has(index))
 
     const handlePrintSelectionChange = (index: number, selected: boolean) => {
@@ -428,10 +433,14 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                             {isExporting ? "出力中…" : "Excel出力"}
                         </Button>
                         </div>
-                        <div className="flex items-baseline gap-2">
-                            <span className="text-[11px] font-medium text-muted-foreground">合計</span>
-                            <span className="text-sm font-bold">{formatCurrency(total)}</span>
-                        </div>
+                        <dl className="ml-auto grid grid-cols-[auto_auto] items-baseline gap-x-3 gap-y-0.5 text-right">
+                            <dt className="text-[11px] font-medium text-muted-foreground">合計</dt>
+                            <dd className="text-sm font-bold tabular-nums">{formatCurrency(total)}</dd>
+                            {payerSubtotals.map(subtotal => <Fragment key={subtotal.payerCompany}>
+                                <dt className="text-[11px] text-muted-foreground">うち {subtotal.payerCompany}</dt>
+                                <dd className="text-xs tabular-nums">{formatCurrency(subtotal.amount)}</dd>
+                            </Fragment>)}
+                        </dl>
                     </div>
                 </>
             )}

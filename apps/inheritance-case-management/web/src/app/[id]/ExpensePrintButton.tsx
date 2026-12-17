@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button"
 import { useToast } from "@/components/ui/Toast"
 import { formatCurrency } from "@/lib/analytics-utils"
 import type { CaseHeir, Expense } from "@/types/shared"
-import { buildExpenseColumns, printColumnWidths } from "./expense-columns"
+import { buildExpenseColumns, expenseSubtotalsByPayer, printColumnWidths } from "./expense-columns"
 
 const expenseReportTitle = "（相続）立替金明細"
 
@@ -62,11 +62,15 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
                                 ? <td key={column.key} className="expense-print-amount">{formatCurrency(expense.amount || 0)}</td>
                                 : <td key={column.key}>{column.cellValue(expense)}</td>)}
                         </tr>)}
-                        <tr className="expense-print-total">
-                            <th colSpan={amountColumn}>合計</th>
-                            <td className="expense-print-amount">{formatCurrency(expenses.reduce((sum, expense) => sum + (expense.amount || 0), 0))}</td>
+                        {[
+                            { key: "total", label: "合計", amount: expenses.reduce((sum, expense) => sum + (expense.amount || 0), 0), className: "expense-print-total" },
+                            ...expenseSubtotalsByPayer(expenses).map(subtotal =>
+                                ({ key: subtotal.payerCompany, label: `うち ${subtotal.payerCompany}`, amount: subtotal.amount, className: "expense-print-subtotal" })),
+                        ].map(row => <tr key={row.key} className={row.className}>
+                            <th colSpan={amountColumn}>{row.label}</th>
+                            <td className="expense-print-amount">{formatCurrency(row.amount)}</td>
                             {columns.slice(amountColumn + 1).map(column => <td key={column.key} />)}
-                        </tr>
+                        </tr>)}
                     </tbody>
                 </table>
             </section>, portalTarget,
