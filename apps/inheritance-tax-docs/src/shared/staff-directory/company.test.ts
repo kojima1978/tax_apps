@@ -24,7 +24,7 @@ describe('parseDirectoryCompanies', () => {
   });
 
   it('略式名称が届かない（作り直す前の台帳）ときは正式名称で代える', () => {
-    expect(parseDirectoryCompanies([{ id: 1, name: '架空税理士法人' }])?.[0].shortName).toBe('架空税理士法人');
+    expect(parseDirectoryCompanies([{ id: 1, name: '架空税理士法人' }])?.[0]?.shortName).toBe('架空税理士法人');
   });
 
   it('空・配列でない・名前の無い行だけ、は控えで動かす（null）', () => {
