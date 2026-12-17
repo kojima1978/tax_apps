@@ -291,7 +291,8 @@ interface ExpenseEditorProps {
 export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges, onChange }: ExpenseEditorProps) {
     const toast = useToast()
     const { company, companies } = useCompanyInfo()
-    const companyNames = useMemo(() => companies.map(c => c.name), [companies])
+    // 立替えた法人は略式名称で持つ（狭い欄・社内向けの明細なので。台帳で空なら法人格の略記）
+    const companyNames = useMemo(() => companies.map(c => c.shortName), [companies])
     const [isExporting, setIsExporting] = useState(false)
     // 選択は画面内の印刷設定。初期表示・追加・複製した明細は未選択にする。
     const [selectedPrintRows, setSelectedPrintRows] = useState<Set<number>>(() => new Set())
@@ -320,7 +321,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
     const handleAdd = () => {
         pendingFocusIndex.current = expenses.length
         // 立替えた法人は直前の行を引き継ぐ。最初の行はこの端末で選んでいる事務所（全アプリ共通の選択）
-        const payerCompany = expenses.at(-1)?.payerCompany ?? company.name
+        const payerCompany = expenses.at(-1)?.payerCompany ?? company.shortName
         onChange([...expenses, { date: todayIsoDate(), description: "", amount: 0, payerCompany }])
     }
 

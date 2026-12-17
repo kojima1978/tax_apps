@@ -10,6 +10,8 @@ export type CompanyInfo = {
   /** 台帳の会社ID。控えのときは null */
   id: number | null;
   name: string;
+  /** 略式名称（台帳の displayShortName。手で決めたもの、空なら法人格の略記）。立替金の法人欄など、狭い欄・社内向けに出す */
+  shortName: string;
   /** 〒は付けない（123-4567 の形） */
   postalCode: string;
   address: string;
@@ -21,6 +23,7 @@ export type CompanyInfo = {
 export const FALLBACK_COMPANY: CompanyInfo = {
   id: null,
   name: '税理士法人マスエージェント',
+  shortName: '（税）マスエージェント',
   postalCode: '770-0002',
   address: '徳島県徳島市春日２丁目３−３３',
   phone: '088-632-6228',
@@ -64,7 +67,8 @@ export function parseDirectoryCompanies(body: unknown): CompanyInfo[] | null {
     const r = row as Record<string, unknown>;
     if (typeof r.id !== 'number' || typeof r.name !== 'string' || r.name === '') return [];
     const text = (v: unknown) => (typeof v === 'string' ? v : '');
-    return [{ id: r.id, name: r.name, postalCode: text(r.postalCode), address: text(r.address), phone: text(r.phone), representative: text(r.representative) }];
+    const shortName = text(r.displayShortName).trim() || r.name;
+    return [{ id: r.id, name: r.name, shortName, postalCode: text(r.postalCode), address: text(r.address), phone: text(r.phone), representative: text(r.representative) }];
   });
   return companies.length > 0 ? companies : null;
 }

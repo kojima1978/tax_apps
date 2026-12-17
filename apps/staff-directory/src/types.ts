@@ -44,7 +44,10 @@ export type StaffStatus = 'active' | 'retired' | 'all';
 export type Company = {
   id: number;
   name: string;
+  /** 手で決めた略式名称。空なら displayShortName は法人格の略記になる */
   shortName: string;
+  /** 各アプリに出す略式名称（サーバーが組み立てる。server/companyName.ts） */
+  displayShortName: string;
   postalCode: string;
   address: string;
   phone: string;
@@ -57,7 +60,7 @@ export type Company = {
 };
 
 // 表示順は一覧のドラッグでまとめて振り直す（api.reorderCompanies）。編集では送らず、足した会社は末尾に付く
-export type CompanyForm = Omit<Company, 'id' | 'sortOrder' | 'departmentCount' | 'staffCount' | 'updatedAt'>;
+export type CompanyForm = Omit<Company, 'id' | 'displayShortName' | 'sortOrder' | 'departmentCount' | 'staffCount' | 'updatedAt'>;
 
 export type Department = {
   id: number;

@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { AffiliationInput, CompanyInput, DepartmentInput, StaffInput, StaffPersonalInput } from './normalize.js';
 import { joinPersonName } from './shared/person-name/personName.js';
+import { companyDisplayShortName } from './companyName.js';
 
 // API の応答の形。各アプリが読むのはこの形なので、列名を変えるときはここだけで吸収する。
 
@@ -51,6 +52,8 @@ export type Staff = {
 
 export type Company = CompanyInput & {
   id: number;
+  /** 画面・各アプリに出す略式名称。shortName（手で決めたもの）が空なら正式名称の法人格を略記にしたもの */
+  displayShortName: string;
   departmentCount: number;
   /** 所属している在籍者の数（主所属に限らない） */
   staffCount: number;
@@ -344,6 +347,7 @@ export function listCompanies(db: Database.Database): Company[] {
     id: r.id,
     name: r.name,
     shortName: r.short_name,
+    displayShortName: companyDisplayShortName(r.name, r.short_name),
     postalCode: r.postal_code,
     address: r.address,
     phone: r.phone,
@@ -456,7 +460,7 @@ export function listDepartments(db: Database.Database): Department[] {
     companyName: r.company_name,
     name: r.name,
     label:
-      companiesByName.get(r.name)!.size > 1 ? `${r.company_short_name || r.company_name} ${r.name}` : r.name,
+      companiesByName.get(r.name)!.size > 1 ? `${companyDisplayShortName(r.company_name, r.company_short_name)} ${r.name}` : r.name,
     sortOrder: r.sort_order,
     active: r.active === 1,
     staffCount: r.staff_count,

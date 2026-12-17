@@ -36,7 +36,7 @@ export function printColumnWidths(columns: readonly ExpenseColumn[]): string[] {
 }
 
 /**
- * 立替えた法人の選択肢。社員台帳の会社（台帳の表示順）に、いま入っている名前が無ければ末尾へ足す
+ * 立替えた法人の選択肢。社員台帳の会社の略式名称（台帳の表示順）に、いま入っている名前が無ければ末尾へ足す
  * （台帳で会社名を変えた・消した後も、過去の明細の値が選択肢から消えて見えなくならないように）。
  */
 export function payerCompanyOptions(companyNames: readonly string[], current: string | null | undefined): string[] {

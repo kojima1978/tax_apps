@@ -290,6 +290,10 @@ describe('会社', () => {
     const company = (await call('GET', '/companies')).body[0];
     expect(company).toMatchObject({ name: '架空税理士法人', postalCode: '100-0001', representative: '代表社員 架空太郎' });
     expect(company).not.toHaveProperty('fax');
+    expect(company).toMatchObject({ shortName: '架空', displayShortName: '架空' });
+    // 略式名称を空にすると、正式名称の法人格を略記したものが各アプリへ出る
+    await call('PUT', '/companies/1', { name: '税理士法人架空', shortName: '' });
+    expect((await call('GET', '/companies')).body[0]).toMatchObject({ shortName: '', displayShortName: '（税）架空' });
   });
 
   it('同じ名前は 409。足した会社は末尾に付く', async () => {

@@ -5,6 +5,7 @@ import { FALLBACK_COMPANY, getContactLine, getFullAddress, parseDirectoryCompani
 // 会社名・住所はすべて架空（リポジトリは公開）
 const company = (over: Partial<CompanyInfo> & { id: number }): CompanyInfo => ({
   name: '架空税理士法人',
+  shortName: '架空（税）',
   postalCode: '100-0001',
   address: '東京都千代田区千代田１−１',
   phone: '03-0000-0000',
@@ -15,11 +16,15 @@ const company = (over: Partial<CompanyInfo> & { id: number }): CompanyInfo => ({
 describe('parseDirectoryCompanies', () => {
   it('台帳の応答から帳票に要る欄だけ取り出す', () => {
     const body = [
-      { id: 1, name: '架空税理士法人', shortName: '架空', postalCode: '100-0001', address: '東京都', phone: '03-0000-0000', fax: null, representative: '代表社員 架空太郎', sortOrder: 0 },
+      { id: 1, name: '架空税理士法人', shortName: '', displayShortName: '架空（税）', postalCode: '100-0001', address: '東京都', phone: '03-0000-0000', fax: null, representative: '代表社員 架空太郎', sortOrder: 0 },
     ];
     expect(parseDirectoryCompanies(body)).toEqual([
-      { id: 1, name: '架空税理士法人', postalCode: '100-0001', address: '東京都', phone: '03-0000-0000', representative: '代表社員 架空太郎' },
+      { id: 1, name: '架空税理士法人', shortName: '架空（税）', postalCode: '100-0001', address: '東京都', phone: '03-0000-0000', representative: '代表社員 架空太郎' },
     ]);
+  });
+
+  it('略式名称が届かない（作り直す前の台帳）ときは正式名称で代える', () => {
+    expect(parseDirectoryCompanies([{ id: 1, name: '架空税理士法人' }])?.[0].shortName).toBe('架空税理士法人');
   });
 
   it('空・配列でない・名前の無い行だけ、は控えで動かす（null）', () => {

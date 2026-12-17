@@ -23,7 +23,7 @@ type FieldDef = {
 // 6列の格子に並べる。書き方の例は入力欄の中（placeholder）に置き、欄の下には「どこに刷るか」だけ書く
 const COMPANY_FIELDS: FieldDef[] = [
   { key: 'name', label: '正式名称', span: 'sm:col-span-4', placeholder: '税理士法人○○', hint: '登記どおり。帳票の事務所欄に刷る' },
-  { key: 'shortName', label: '略式名称', span: 'sm:col-span-2', placeholder: '○○', hint: '空なら正式名称を使う' },
+  { key: 'shortName', label: '略式名称', span: 'sm:col-span-2', placeholder: '○○', hint: '空なら法人格を略す（税理士法人○○ → （税）○○）。立替金の法人欄などに出す' },
 ];
 const CONTACT_FIELDS: FieldDef[] = [
   { key: 'phone', label: '代表電話', span: 'sm:col-span-2', placeholder: '03-1234-5678', inputMode: 'tel' },
@@ -40,7 +40,7 @@ const EMPTY: CompanyForm = {
 };
 
 // 帳票（委任状・見積書・請求書のレターヘッドなど）に刷る項目。空ならカードに「未入力」と出す。
-// 略式名称は空なら正式名称を使うので数えない
+// 略式名称は空なら法人格の略記で埋まるので数えない
 const PRINTED: { key: keyof CompanyForm; label: string }[] = [
   { key: 'postalCode', label: '郵便番号' },
   { key: 'address', label: '所在地' },
@@ -168,7 +168,7 @@ function CompanyCard({
             </Link>
           </h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            略式名称 {c.shortName.trim() === '' ? '（未入力。正式名称を使います）' : c.shortName}
+            略式名称 {c.displayShortName}{c.shortName.trim() === '' && '（未入力のため自動）'}
             {importTarget && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">案件管理からの取込先</span>}
           </p>
         </div>

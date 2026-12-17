@@ -31,7 +31,7 @@ export interface Expense {
   description: string;
   amount: number;
   memo?: string;
-  /** 立て替えた自社グループの法人名（社員台帳の会社名の写し）。未指定は null */
+  /** 立て替えた自社グループの法人（社員台帳の略式名称の写し）。未指定は null */
   payerCompany?: string | null;
 }
 
