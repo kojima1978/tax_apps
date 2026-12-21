@@ -427,6 +427,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     await load();
     setBalanceScenario("with-tax");
     setTaxApiStatus("success");
+    // 概算画面のボタンは計算が済むと消えるので、済んだことは通知で知らせる。
+    showToast("相続税を計算しました。");
     window.setTimeout(() => setTaxApiStatus("idle"), 3_000);
   }
 
@@ -497,8 +499,10 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             id="print-section-tax-calculation"
             className={`report-document tax-calculation-document ${section !== "tax" ? "print-only-document" : ""} ${printIncludes("tax-calculation") ? "" : "print-excluded-document"}`}
           >
-            {section === "tax" ? <div className="tax-section-toolbar">
-              <button className="button secondary tax-api-button" type="button" onClick={() => void calculateInheritanceTaxViaApi()} disabled={taxApiStatus === "loading"} aria-live="polite">{taxApiStatus === "loading" ? <LoaderCircle className="spin" /> : <Calculator />}{taxCalcLabel(taxApiStatus, Boolean(reportSnapshot.inheritanceTaxCalculation))}</button>
+            {/* 上のボタンは未計算のときだけ。計算後は、内容が変わったときだけ概算の注意に「再計算」が出る
+                （常に「再計算」を出していると、最新なのに計算し直しを求めているように見える）。 */}
+            {section === "tax" && !reportSnapshot.inheritanceTaxCalculation ? <div className="tax-section-toolbar">
+              <button className="button secondary tax-api-button" type="button" onClick={() => void calculateInheritanceTaxViaApi()} disabled={taxApiStatus === "loading"} aria-live="polite">{taxApiStatus === "loading" ? <LoaderCircle className="spin" /> : <Calculator />}{taxCalcLabel(taxApiStatus, false)}</button>
             </div> : null}
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
