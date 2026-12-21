@@ -14,7 +14,24 @@ describe("生前贈与・贈与税の入力とID参照", () => {
   it("同じ受贈者・年・方式の税額の二重登録と対応財産のない控除を拒否する", () => {
     expect(giftAdjustmentsSchema.safeParse({ ...giftFixture, taxes: [...giftFixture.taxes, { ...giftFixture.taxes[0], id: "00000000-0000-4000-8000-000000000003" }] }).success).toBe(false);
     expect(giftAdjustmentsSchema.safeParse({ ...giftFixture, assets: [] }).success).toBe(false);
-    expect(giftAdjustmentsSchema.safeParse({ ...giftFixture, assets: [{ ...giftFixture.assets[0], additionJpy: 0 }] }).success).toBe(false);
+    expect(giftAdjustmentsSchema.safeParse({ ...giftFixture, assets: [{ ...giftFixture.assets[0], giftValueJpy: 0, additionJpy: 0 }] }).success).toBe(false);
+    for (const patch of [{ familyMemberId: 11 }, { giftDate: "2024-01-01" }, { regime: "SETTLEMENT" }]) {
+      expect(giftAdjustmentsSchema.safeParse({ ...giftFixture, assets: [{ ...giftFixture.assets[0], ...patch }] }).success).toBe(false);
+    }
+  });
+  it("国税庁Q&A問1-1の、加算対象額0円・贈与税額控除9,000円の年を保存・再読込できる", () => {
+    const example = {
+      assets: [
+        { ...giftFixture.assets[0], giftDate: "2024-01-20", giftValueJpy: 200_000, additionJpy: 0 },
+        { ...giftFixture.assets[0], id: "00000000-0000-4000-8000-000000000003", giftDate: "2025-01-01", giftValueJpy: 1_500_000, additionJpy: 1_000_000 },
+      ],
+      taxes: [
+        { ...giftFixture.taxes[0], year: 2024, taxCreditJpy: 9_000 },
+        { ...giftFixture.taxes[0], id: "00000000-0000-4000-8000-000000000004", taxCreditJpy: 95_000 },
+      ],
+    };
+    const saved = giftAdjustmentsSchema.parse(example);
+    expect(giftAdjustmentsOf(JSON.parse(JSON.stringify(saved)))).toEqual(example);
   });
   it("不正日付・過大な加算・負数・精算課税選択後の暦年課税を拒否する", () => {
     for (const patch of [{ giftDate: "2025-02-30" }, { additionJpy: 6_000_000 }, { giftValueJpy: -1 }]) expect(giftAdjustmentsSchema.safeParse({ ...giftFixture, assets: [{ ...giftFixture.assets[0], ...patch }] }).success).toBe(false);

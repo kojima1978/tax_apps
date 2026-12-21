@@ -131,3 +131,20 @@ it("個別追加と確認後の削除は他の年度の明細を保つ", async (
   fireEvent.click(screen.getByRole('button',{name:'1行目を削除'}));expect(save).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button',{name:'削除する'}));await waitFor(()=>expect(save).toHaveBeenCalledTimes(2));expect(save.mock.calls[1][0]).toEqual({assets:[],taxes:[]});
 });
+
+it("加算対象額0円・控除9,000円を画面から保存する", async () => {
+  const save = vi.fn().mockResolvedValue(null);
+  render(<GiftAdjustmentsSection snapshot={snapshot} members={members} onSave={save} />); open();
+  fireEvent.click(screen.getByRole("button", { name: "入力行を追加" }));
+  fireEvent.change(screen.getByLabelText("受贈者"), { target: { value: "10" } });
+  fireEvent.change(screen.getByLabelText("贈与時期"), { target: { value: "2024" } });
+  fireEvent.change(screen.getByLabelText("贈与額合計（円）"), { target: { value: "200000" } });
+  fireEvent.change(screen.getByLabelText("加算対象額（円）"), { target: { value: "0" } });
+  fireEvent.change(screen.getByLabelText("控除対象贈与税額（円）"), { target: { value: "9000" } });
+  saveButton();
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    assets: [{ familyMemberId: 10, giftDate: "2024-01-01", giftValueJpy: 200_000, additionJpy: 0 }],
+    taxes: [{ familyMemberId: 10, year: 2024, taxCreditJpy: 9_000 }],
+  });
+});

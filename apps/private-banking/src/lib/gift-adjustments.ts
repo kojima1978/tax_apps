@@ -23,7 +23,8 @@ export const giftAdjustmentsSchema = z.object({ assets: z.array(giftAssetSchema)
   for (const row of value.taxes) {
     const linked = value.assets.filter((asset) => asset.familyMemberId === row.familyMemberId && Number(asset.giftDate.slice(0, 4)) === row.year && asset.regime === row.regime);
     if (!linked.length) context.addIssue({ code: "custom", message: "贈与税額に対応する受贈者・贈与年・課税方式の贈与財産を登録してください。" });
-    if (row.regime === "CALENDAR" && row.taxCreditJpy > 0 && !linked.some((asset) => asset.additionJpy > 0)) context.addIssue({ code: "custom", message: "暦年課税の贈与税額控除には加算対象額の登録が必要です。" });
+    // 100万円控除で加算対象額が0円でも、控除前の贈与額に対応する税額控除はあり得る（国税庁Q&A 問1-1）。
+    if (linked.length && row.regime === "CALENDAR" && row.taxCreditJpy > 0 && !linked.some((asset) => asset.giftValueJpy > 0)) context.addIssue({ code: "custom", message: "暦年課税の贈与税額控除には、対応する贈与額を1円以上で登録してください。" });
   }
   for (const memberId of new Set(value.assets.map((row) => row.familyMemberId))) {
     const settlements = value.assets.filter((row) => row.familyMemberId === memberId && row.regime === "SETTLEMENT");

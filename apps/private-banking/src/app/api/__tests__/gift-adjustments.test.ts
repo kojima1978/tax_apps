@@ -5,7 +5,7 @@ vi.mock("@/lib/activity-log", () => ({ writeActivityLog: vi.fn() }));
 import { PUT } from "@/app/api/gift-adjustments/route";
 import { writeActivityLog } from "@/lib/activity-log";
 const adjustments = { assets: [{ id: "00000000-0000-4000-8000-000000000001", name: "贈与預金", giftDate: "2025-01-01", familyMemberId: 10, regime: "CALENDAR", giftValueJpy: 1000000, additionJpy: 1000000, note: "" }], taxes: [] };
-const request = (value = adjustments) => new Request("http://localhost/api/gift-adjustments", { method: "PUT", body: JSON.stringify({ snapshotId: 7, expectedUpdatedAt: "2026-12-01T00:00:00.000Z", adjustments: value }) });
+const request = (value: unknown = adjustments) => new Request("http://localhost/api/gift-adjustments", { method: "PUT", body: JSON.stringify({ snapshotId: 7, expectedUpdatedAt: "2026-12-01T00:00:00.000Z", adjustments: value }) });
 beforeEach(() => {
   vi.clearAllMocks();
   db.snapshot.findUnique.mockResolvedValue({ id: 7, householdId: 3, household: { name: "検証世帯", clientCode: "TEST" } });
@@ -39,4 +39,13 @@ it("加算対象額が贈与額を超える入力と存在しない年度を拒�
   expect((await PUT(request({ ...adjustments, assets: [{ ...adjustments.assets[0], additionJpy: 2000000 }] }))).status).toBe(400);
   db.snapshot.findUnique.mockResolvedValue(null);
   expect((await PUT(request())).status).toBe(404);
+});
+
+it("暦年課税で加算対象額が0円でも、対応する贈与額と贈与税額控除を保存する", async () => {
+  const verified = {
+    assets: [{ ...adjustments.assets[0], giftDate: "2024-01-20", giftValueJpy: 200_000, additionJpy: 0 }],
+    taxes: [{ id: "00000000-0000-4000-8000-000000000002", familyMemberId: 10, year: 2024, regime: "CALENDAR", taxCreditJpy: 9_000, note: "" }],
+  };
+  expect((await PUT(request(verified))).status).toBe(200);
+  expect(db.snapshot.updateMany.mock.calls[0][0].data.giftAdjustments).toEqual(verified);
 });
