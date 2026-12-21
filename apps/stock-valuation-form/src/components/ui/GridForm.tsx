@@ -1,4 +1,4 @@
-import { FORM_GEOMETRY, printFitScale, type FormGeometry, type MmRect } from './formGeometry';
+import { FORM_GEOMETRY, NUMBERED_PRINT_SAFE_BOTTOM_MM, printFitScale, type FormGeometry, type MmRect } from './formGeometry';
 import { QR_SIZE } from '@/data/formQr';
 import { formatCommaInteger, formatSignedCommaInteger, normalizeInteger } from '@/lib/numberFormat';
 import { formQrPath } from '@/lib/qrPath';
@@ -533,11 +533,20 @@ export function GridForm({ cells, g, u, width = '100%', title, formCode, aspectR
   // 原本に忠実な位置のままだと第1表の1（枠の下端295.2mm）は実機で最下段が消える。
   // 縮めるのはこの外枠ごとなので、様式ID枠・題名・QR・本表がまとめて同じ比率で動く。
   const printFit = geometry && printRendering ? printFitScale(geometry) : 1;
+  const formStyle: CSSProperties = geometry ? {
+    position: 'relative',
+    width: '100%',
+    height: '100%',
+    '--print-fit': printFit,
+    '--numbered-print-fit': printFitScale(geometry, NUMBERED_PRINT_SAFE_BOTTOM_MM),
+  } as CSSProperties : {
+    width, margin: '0 auto', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column',
+  };
 
   return (
     // .gov-page（A4・overflow:hidden）の内側で縦フレックス。ヘッダーは縮まず、本表が残り高さにぴったり収まる。
     // 実寸モードでは全要素を mm 絶対配置にするため、フレックスではなく位置指定の基準箱にする。
-    <div style={geometry ? { position: 'relative', width: '100%', height: '100%', ...(printFit < 1 ? { transform: `scale(${printFit})`, transformOrigin: 'top left' } : {}) } : { width, margin: '0 auto', height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <div className={geometry ? 'gf-exact' : undefined} style={formStyle}>
       {geometry ? (
         <>
           {formCode && geometry.formCodeBox && (

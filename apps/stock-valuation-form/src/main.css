@@ -1725,6 +1725,11 @@
     padding: 0;
   }
 
+  .gf-exact {
+    transform: scale(var(--print-fit));
+    transform-origin: top left;
+  }
+
   /* 改ページは「2ページ目以降の直前」に入れる（最後のページの後に空白ページを作らないため） */
   .gov-page + .gov-page {
     page-break-before: always;

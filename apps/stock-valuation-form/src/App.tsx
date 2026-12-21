@@ -3,6 +3,7 @@ import { Navigation } from '@/components/Navigation';
 import { MIRRORED_FIELDS, hasAnyInput, useFormData } from '@/hooks/useFormData';
 import { useHeightVar } from '@/hooks/useHeightVar';
 import { PrintRenderContext } from '@/components/ui/GridForm';
+import { NUMBERED_PRINT_BOTTOM_MARGIN_MM, NUMBERED_PRINT_PAGE_HEIGHT_MM } from '@/components/ui/formGeometry';
 import { IntakeMarksContext } from '@/features/intake/IntakeMarksContext';
 import { IntakeReviewPanel } from '@/features/intake/IntakeReviewPanel';
 import { readIntakeMarks } from '@/lib/intake';
@@ -400,25 +401,26 @@ export default function App() {
     <IntakeMarksContext.Provider value={intakeMarks}>
     <PrintRenderContext.Provider value={printTarget !== null}>
     {printPageNumbers && <style media="print">{`
-      /* 用紙の白地を使い、余白0のページで白背景が番号に重なるのを防ぐ。 */
-      html, body:has(.app-main), .app-root, .app-shell, .app-main, .gov-page {
-        background: transparent !important;
+      .app-main .gov-page {
+        height: ${NUMBERED_PRINT_PAGE_HEIGHT_MM}mm;
       }
+      .gov-page .gf-exact {
+        transform: scale(var(--numbered-print-fit));
+      }
+      /* 下端16mmをフッターに割り当て、番号の下に10mmを空ける。 */
       @page {
+        margin-bottom: ${NUMBERED_PRINT_BOTTOM_MARGIN_MM}mm;
         @bottom-center {
           content: counter(page) " / " counter(pages);
-          /* 帳票の原点（余白0）は維持し、下端の空きだけに番号を置く。様式の下端は
-             printFitScale が 288mm までに抑えているので、下から5〜9mmの帯は必ず空く。
-             負の上マージンで番号の分だけ本文が押し上げられるのを打ち消している。 */
           height: 4mm;
-          margin: -9mm 0 5mm;
+          margin: 2mm 0 10mm;
           vertical-align: middle;
           font: 9pt sans-serif;
           color: #334155;
         }
       }
       @page summary {
-        @bottom-center { height: auto; margin: 0; }
+        margin-bottom: ${NUMBERED_PRINT_BOTTOM_MARGIN_MM}mm;
       }
     `}</style>}
     <div className="app-root" style={{ fontFamily: '"Noto Sans JP", sans-serif' }}>
