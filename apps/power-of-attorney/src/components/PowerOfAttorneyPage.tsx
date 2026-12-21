@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, Trash2, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import {
   usePowerOfAttorneyForm,
   type DateMode,
@@ -18,7 +18,7 @@ import { DialogOverlay } from '@/components/ui/ConfirmDialog';
 import { POA_PAGE_STYLE } from '@/components/powerOfAttorney/PowerOfAttorneySheetView';
 import { PreviewPane, sheetDomId } from '@/components/powerOfAttorney/PreviewPane';
 import '@/components/powerOfAttorney/powerOfAttorney.css';
-import { StaffPickerDialog } from '@/shared/staff-directory/StaffPickerDialog';
+import { StaffCombobox } from '@/components/powerOfAttorney/StaffCombobox';
 import { MATTER_PRESETS, editedText, splitExtraMatters } from '@/utils/powerOfAttorney/matters';
 import type { DocumentKind, NameMode } from '@/utils/powerOfAttorney/record';
 import { deceasedDiffersFromRecord, slotDiffersFromRecord } from '@/utils/powerOfAttorney/principalLink';
@@ -106,7 +106,6 @@ export const PowerOfAttorneyPage = () => {
     principalId: positiveId(searchParams.get('principal')),
     deceasedId: positiveId(searchParams.get('deceased')),
   });
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [deceasedPickerOpen, setDeceasedPickerOpen] = useState(false);
   // 委任者DBから選んだ人を入れる先（欄の id か、欄を足す 'new'）
   const [principalPickerTarget, setPrincipalPickerTarget] = useState<number | 'new' | null>(null);
@@ -607,14 +606,13 @@ export const PowerOfAttorneyPage = () => {
 
               {hasStaff && (
                 <Section id="poa-staff" title={isMessenger ? '使者（社員台帳から）' : '復代理人（社員台帳から）'}>
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen(true)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 text-sm font-medium border border-slate-300 dark:border-slate-600 rounded hover:bg-slate-50 dark:hover:bg-slate-700"
-                  >
-                    <UserRound className="w-4 h-4" />
-                    {form.subAgent ? form.subAgent.name : '社員を選ぶ'}
-                  </button>
+                  <StaffCombobox
+                    label={isMessenger ? '使者' : '復代理人'}
+                    currentId={form.subAgent?.staffId ?? null}
+                    currentName={form.subAgent?.name ?? null}
+                    onPick={(person) => void form.pickSubAgent(person)}
+                    clearLabel={isMessenger ? '使者を外す' : '復代理人を外す'}
+                  />
                   {!isMessenger && form.subAgent && (
                     <>
                       {form.subAgent.status === 'loading' && <p className="text-xs text-slate-500">住所・生年月日を読み込み中…</p>}
@@ -702,21 +700,6 @@ export const PowerOfAttorneyPage = () => {
         </DialogOverlay>
       )}
 
-      <StaffPickerDialog
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title={isMessenger ? '使者を選ぶ' : '復代理人を選ぶ'}
-        currentId={form.subAgent?.staffId ?? null}
-        onPick={(person) => {
-          void form.pickSubAgent(person);
-          setPickerOpen(false);
-        }}
-        clearLabel={isMessenger ? '使者を外す' : '復代理人を外す'}
-        quickSections
-        fallbackMessage="社員台帳に接続できないため、社員を選べません。"
-        searchLabel="名前・よみ・部署で探す"
-        summary={<p className="text-sm text-slate-600">{isMessenger ? '使者証明書の【使者】欄に刷る社員を選びます。' : '復代理委任状の【復代理人】欄に刷る社員を選びます。'}</p>}
-      />
     </div>
   );
 };
