@@ -110,6 +110,55 @@ export function peopleInDepartment<T extends PersonLike>(people: readonly T[], l
   return sectionsByDepartment(people).find((s) => s.label === label)?.people ?? people;
 }
 
+// ---- 会社 → 部門の2段の絞り込み（選ぶダイアログ） ----
+
+export type FilterOption = { value: string; count: number };
+
+/**
+ * 会社の絞り込みの選択肢。台帳の表示順（その会社の部署の順の一番小さいもの）→ 名前順。
+ * 会社名の無い人は選択肢にしない。会社が1つしか無ければ空（絞る意味が無い）
+ */
+export function companyOptions<T extends PersonLike>(people: readonly T[]): FilterOption[] {
+  const groups = new Map<string, { count: number; order: number | null }>();
+  for (const p of people) {
+    if (!p.companyName) continue;
+    const g = groups.get(p.companyName) ?? { count: 0, order: null };
+    g.count += 1;
+    const order = p.departmentOrder ?? null;
+    if (order !== null && (g.order === null || order < g.order)) g.order = order;
+    groups.set(p.companyName, g);
+  }
+  if (groups.size < 2) return [];
+  return [...groups.entries()]
+    .sort(([a, ga], [b, gb]) => {
+      if (ga.order !== null && gb.order !== null && ga.order !== gb.order) return ga.order - gb.order;
+      if ((ga.order === null) !== (gb.order === null)) return ga.order === null ? 1 : -1;
+      return a.localeCompare(b, 'ja');
+    })
+    .map(([value, { count }]) => ({ value, count }));
+}
+
+/** 会社で絞った人（null は全員） */
+export function peopleInCompany<T extends PersonLike>(people: readonly T[], company: string | null): readonly T[] {
+  return company === null ? people : people.filter((p) => p.companyName === company);
+}
+
+/**
+ * 部門の絞り込みの選択肢（値は部署名、無い人は「部署なし」）。並びは一覧の見出しと同じ台帳の表示順。
+ * 渡す people は会社で絞った後のもの。会社を選んでいないとき、別の会社に同じ名前の部門があれば1つにまとめる。
+ * 部門が1つしか無ければ空
+ */
+export function departmentOptions<T extends PersonLike>(people: readonly T[]): FilterOption[] {
+  const sections = sectionsByDepartment(people.map((p) => ({ ...p, companyName: '' })));
+  return sections.length < 2 ? [] : sections.map((s) => ({ value: s.label, count: s.people.length }));
+}
+
+/** 部門で絞った人（null は全員） */
+export function peopleInDepartmentName<T extends PersonLike>(people: readonly T[], department: string | null): readonly T[] {
+  if (department === null) return people;
+  return people.filter((p) => (p.departmentName || NO_DEPARTMENT) === department);
+}
+
 /**
  * 部署名 → 台帳の表示順。部署名しか持たない写し（PB）が、台帳から読めた操作者の一覧で順を引くためのもの。
  * 別の会社に同じ名前の部署があれば前のほう（小さい番号）を採る。台帳に届かなければ空を渡す（名前順に戻る）

@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Download, FileUp, FolderOpen, HelpCircle, Inbox, Pencil, Plus, Search, Trash2, DatabaseBackup, UserRound } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Download, FileUp, FolderOpen, HelpCircle, Inbox, Pencil, Plus, Search, Trash2, DatabaseBackup, UserRound } from 'lucide-react';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { DownloadButton } from '../components/DownloadButton';
 import { Menu } from '../components/Menu';
@@ -12,18 +12,24 @@ import { useApiData } from '../hooks/useApiData';
 import { api, errorMessage } from '../lib/api';
 import { num, warekiFromDateTime } from '../lib/format';
 import type { CaseAssignee, CaseSummary } from '../types';
+import {
+  PAGE_SIZE,
+  PROGRESS_FILTERS,
+  SORTS,
+  caseMatches,
+  caseProgress,
+  pageNumbers,
+  paginate,
+  parseProgressFilter,
+  parseSort,
+  progressCounts,
+  type ProgressFilter,
+  type SortValue,
+} from '../lib/caseList';
 import { CaseAssigneeDialog } from './CaseAssigneeDialog';
 import { AssigneePicker } from '@/shared/staff-directory/AssigneePicker';
 import { type AssigneeFilter, assigneeFilterPeople, assigneeMatches, parseAssigneeFilter, staffFilter } from '@/shared/staff-directory/assignee';
 import { useOperator } from '@/shared/staff-directory/operator';
-
-const SORTS = [
-  { value: 'newest', label: '新しい順', compare: (a: CaseSummary, b: CaseSummary) => b.createdAt.localeCompare(a.createdAt) },
-  { value: 'oldest', label: '古い順', compare: (a: CaseSummary, b: CaseSummary) => a.createdAt.localeCompare(b.createdAt) },
-  { value: 'name', label: '名前順', compare: (a: CaseSummary, b: CaseSummary) => a.name.localeCompare(b.name, 'ja') },
-  { value: 'unclassified', label: '未分類多い順', compare: (a: CaseSummary, b: CaseSummary) => b.unclassifiedCount - a.unclassifiedCount },
-] as const;
-type SortValue = (typeof SORTS)[number]['value'];
 
 // 担当者での絞り込み。「自分の担当」はヘッダーで選んだ操作者（全アプリ共通）の台帳ID で見る
 const ASSIGNEE_FILTER_KEY = 'bank-analyzer:case-assignee-filter';
@@ -42,14 +48,15 @@ function readAssigneeFilter(): AssigneeFilter {
 }
 
 function CaseStatus({ c }: { c: CaseSummary }) {
-  if (c.unclassifiedCount > 0)
+  const progress = caseProgress(c);
+  if (progress === 'unclassified')
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
         <HelpCircle size={14} />
         未分類 {num(c.unclassifiedCount)}
       </span>
     );
-  if (c.transactionCount > 0)
+  if (progress === 'done')
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900">
         <CheckCircle2 size={14} />
@@ -171,8 +178,27 @@ export function CaseListPage() {
   const notice = useNotice();
   const [params, setParams] = useSearchParams();
   const { data: cases, error, loading, reload } = useApiData('cases', () => api.get<CaseSummary[]>('/cases'));
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<SortValue>('newest');
+  // 検索語・並び順・分類状況・ページは URL に持つ（案件を開いて戻ったとき、同じ所へ戻れるように）
+  const query = params.get('q') ?? '';
+  const sort = parseSort(params.get('sort'));
+  const progress = parseProgressFilter(params.get('status'));
+  const page = Number(params.get('page') ?? '1');
+  const updateParams = (change: Record<string, string | null>, resetPage = true) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(change)) {
+          if (value === null || value === '') next.delete(key);
+          else next.set(key, value);
+        }
+        if (resetPage) next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
+  const setQuery = (value: string) => updateParams({ q: value });
+  const setSort = (value: SortValue) => updateParams({ sort: value === 'newest' ? null : value });
+  const setProgress = (value: ProgressFilter) => updateParams({ status: value === 'all' ? null : value });
   const [editing, setEditing] = useState<CaseSummary | null>(null);
   const [deleting, setDeleting] = useState<CaseSummary | null>(null);
   const [assigning, setAssigning] = useState<CaseSummary | null>(null);
@@ -186,11 +212,7 @@ export function CaseListPage() {
       // 保存できなくてもこの画面では絞り込みを効かせる
     }
     // 選び直したら URL の指定は外す（残すと再読み込みで台帳から来たときの人に戻る）
-    const url = new URL(window.location.href);
-    if (url.searchParams.has(ASSIGNEE_PARAM)) {
-      url.searchParams.delete(ASSIGNEE_PARAM);
-      window.history.replaceState(window.history.state, '', url);
-    }
+    updateParams({ [ASSIGNEE_PARAM]: null });
   };
   // 名前は台帳の今の氏名を優先（改姓など）。台帳に居なければ選んだ時点の写し
   const assigneeName = (c: CaseSummary) => (c.assignee ? (operators.find((o) => o.id === c.assignee!.staffId)?.fullName ?? c.assignee.name) : '');
@@ -198,22 +220,25 @@ export function CaseListPage() {
 
   // ヘッダーの「新規案件」は ?new=1 で来る（どの画面からでも同じ口で開けるように）
   const creating = params.get('new') === '1';
-  const closeCreate = () => setParams({}, { replace: true });
+  const closeCreate = () => updateParams({ new: null }, false);
 
   // 「担当者別」に出すのは実際に担当になっている人だけ。担当の案件が無くなった人を選んだままなら「すべて」へ戻す
   const filterPeople = useMemo(() => assigneeFilterPeople((cases ?? []).map((c) => c.assignee), operators), [cases, operators]);
   const activeFilter: AssigneeFilter =
     assigneeFilter.startsWith('staff:') && cases && !filterPeople.some((p) => staffFilter(p.staffId) === assigneeFilter) ? 'all' : assigneeFilter;
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('ja');
-    const compare = SORTS.find((s) => s.value === sort)!.compare;
+  // 分類状況のチップの件数は、検索語と担当者を当てた後で数える（押したら何件になるかが分かるように）
+  const matched = useMemo(() => {
     const myId = me?.id ?? null;
-    return (cases ?? [])
-      .filter((c) => c.name.toLocaleLowerCase('ja').includes(q) && assigneeMatches(c.assignee, activeFilter, myId))
-      .sort(compare);
-  }, [cases, query, sort, activeFilter, me]);
-  const filtered = query.trim() !== '' || activeFilter !== 'all';
+    return (cases ?? []).filter((c) => caseMatches(c, query, assigneeName(c)) && assigneeMatches(c.assignee, activeFilter, myId));
+  }, [cases, query, activeFilter, me, operators]);
+  const counts = useMemo(() => progressCounts(matched), [matched]);
+  const visible = useMemo(() => {
+    const compare = SORTS.find((s) => s.value === sort)!.compare;
+    return matched.filter((c) => progress === 'all' || caseProgress(c) === progress).sort(compare);
+  }, [matched, sort, progress]);
+  const paged = paginate(visible, page);
+  const filtered = query.trim() !== '' || activeFilter !== 'all' || progress !== 'all';
 
   const remove = async () => {
     if (!deleting) return;
@@ -263,8 +288,8 @@ export function CaseListPage() {
                 <input
                   type="search"
                   className="input pl-8"
-                  placeholder="案件名で検索"
-                  aria-label="案件名で検索"
+                  placeholder="案件名・担当者で検索"
+                  aria-label="案件名・担当者で検索"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -296,18 +321,36 @@ export function CaseListPage() {
                 )}
               </select>
             </div>
+            <div className="mb-2 flex flex-wrap items-center gap-1" role="group" aria-label="分類状況で絞り込み">
+              {PROGRESS_FILTERS.map((f) => {
+                const on = progress === f.value;
+                return (
+                  <button
+                    key={f.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setProgress(f.value)}
+                    className={`rounded-full border px-3 py-1 text-xs ${on ? 'border-blue-300 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+                  >
+                    {f.label}
+                    <span className="ml-1 font-normal text-slate-500 tabular-nums">{num(counts[f.value])}</span>
+                  </button>
+                );
+              })}
+            </div>
             {activeFilter === 'mine' && !me && (
               <p className="mb-2 text-xs text-amber-800">画面右上で操作者を選ぶと、その人が担当の案件だけを表示します。</p>
             )}
             <div className="mb-2 flex min-h-8 items-center gap-3 text-sm text-slate-600">
               <span role="status">
-                {filtered ? `全${cases.length}件中 ${visible.length}件` : `全${cases.length}件`}
+                {filtered ? `全${num(cases.length)}件中 ${num(visible.length)}件` : `全${num(cases.length)}件`}
+                {paged.pages > 1 && `（${num(paged.from)}〜${num(paged.to)}件目を表示）`}
               </span>
               {filtered && (
                 <button type="button" className="py-1 text-blue-800 underline underline-offset-2"
                   onClick={() => {
-                    setQuery('');
                     setAssigneeFilter('all');
+                    updateParams({ q: null, status: null });
                   }}>
                   絞り込みを解除
                 </button>
@@ -317,7 +360,7 @@ export function CaseListPage() {
             {visible.length === 0 ? (
               <div className="py-10 text-center text-slate-500">
                 <p className="font-semibold">該当する案件はありません</p>
-                <p className="text-xs">検索語や担当者の絞り込みを変更してお試しください。</p>
+                <p className="text-xs">検索語・分類状況・担当者の絞り込みを変更してお試しください。</p>
               </div>
             ) : (
               <div className="relative overflow-x-auto">
@@ -335,7 +378,7 @@ export function CaseListPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((c) => (
+                    {paged.rows.map((c) => (
                       <tr key={c.id} className="hover:bg-slate-50">
                         <td>
                           <Link to={`/cases/${c.id}`} className="flex items-center gap-2 font-semibold text-blue-800 hover:underline">
@@ -428,6 +471,7 @@ export function CaseListPage() {
                 </table>
               </div>
             )}
+            {paged.pages > 1 && <Pager page={paged.page} pages={paged.pages} onChange={(p) => updateParams({ page: p === 1 ? null : String(p) }, false)} />}
           </>
         )}
       </section>
@@ -474,5 +518,40 @@ export function CaseListPage() {
         <p className="mt-2 text-slate-600">この操作は元に戻せません。この案件に関連する全ての取引データも同時に削除されます。</p>
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** 一覧の下のページ送り（前へ・番号・次へ）。押したら一覧の先頭へ戻す */
+function Pager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
+  const go = (p: number) => {
+    onChange(p);
+    document.querySelector('[aria-label="案件一覧"]')?.scrollIntoView({ block: 'start' });
+  };
+  return (
+    <nav className="mt-3 flex flex-wrap items-center justify-center gap-1" aria-label={`ページ送り（${PAGE_SIZE}件ずつ）`}>
+      <button type="button" className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => go(page - 1)}>
+        <ChevronLeft size={14} />
+        前へ
+      </button>
+      {pageNumbers(page, pages).map((n, i) =>
+        n === null ? (
+          <span key={`gap${i}`} className="px-1 text-slate-400">…</span>
+        ) : (
+          <button
+            key={n}
+            type="button"
+            aria-current={n === page ? 'page' : undefined}
+            className={`btn btn-sm min-w-9 ${n === page ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => go(n)}
+          >
+            {n}
+          </button>
+        ),
+      )}
+      <button type="button" className="btn btn-secondary btn-sm" disabled={page >= pages} onClick={() => go(page + 1)}>
+        次へ
+        <ChevronRight size={14} />
+      </button>
+    </nav>
   );
 }

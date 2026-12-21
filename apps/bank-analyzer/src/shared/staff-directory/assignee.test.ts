@@ -4,10 +4,14 @@ import {
   assigneeFilterPeople,
   assigneeMatches,
   buildPickerSections,
+  companyOptions,
   departmentChips,
+  departmentOptions,
   departmentOrderByName,
   parseAssigneeFilter,
+  peopleInCompany,
   peopleInDepartment,
+  peopleInDepartmentName,
   personMatches,
   pushRecent,
   sectionsByDepartment,
@@ -201,5 +205,32 @@ describe('assigneeFilterPeople', () => {
       { staffId: 1, name: '架空 太郎' },
       { staffId: 9, name: '退職 次郎' },
     ]);
+  });
+});
+
+describe('companyOptions / departmentOptions（会社 → 部門の絞り込み）', () => {
+  const list = [
+    person({ id: 1, companyName: '架空B', departmentName: '会計部', departmentOrder: 3 }),
+    person({ id: 2, companyName: '架空A', departmentName: '会計部', departmentOrder: 1 }),
+    person({ id: 3, companyName: '架空A', departmentName: '医療部', departmentOrder: 2 }),
+    person({ id: 4, companyName: '架空A', departmentName: '' }),
+  ];
+
+  it('会社は台帳の表示順で人数つき。会社が1つなら出さない', () => {
+    expect(companyOptions(list)).toEqual([{ value: '架空A', count: 3 }, { value: '架空B', count: 1 }]);
+    expect(companyOptions(list.filter((p) => p.companyName === '架空A'))).toEqual([]);
+  });
+
+  it('会社を選ばないと同じ名前の部門は1つにまとめ、選ぶとその会社の部門だけ。部署なしは最後', () => {
+    expect(departmentOptions(list)).toEqual([{ value: '会計部', count: 2 }, { value: '医療部', count: 1 }, { value: '部署なし', count: 1 }]);
+    expect(departmentOptions(peopleInCompany(list, '架空A'))).toEqual([{ value: '会計部', count: 1 }, { value: '医療部', count: 1 }, { value: '部署なし', count: 1 }]);
+    expect(departmentOptions(peopleInCompany(list, '架空B'))).toEqual([]);
+  });
+
+  it('絞った人。null は全員', () => {
+    expect(peopleInDepartmentName(list, '会計部').map((p) => p.id)).toEqual([1, 2]);
+    expect(peopleInDepartmentName(list, '部署なし').map((p) => p.id)).toEqual([4]);
+    expect(peopleInDepartmentName(peopleInCompany(list, '架空A'), '会計部').map((p) => p.id)).toEqual([2]);
+    expect(peopleInCompany(list, null)).toHaveLength(4);
   });
 });

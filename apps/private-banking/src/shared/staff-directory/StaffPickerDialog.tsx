@@ -2,7 +2,16 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { retirementMark } from '../staff-retirement/retirement';
-import { buildPickerSections, departmentChips, readRecentIds, rememberRecent } from './assignee';
+import {
+  buildPickerSections,
+  companyOptions,
+  departmentOptions,
+  peopleInCompany,
+  peopleInDepartmentName,
+  readRecentIds,
+  rememberRecent,
+  type FilterOption,
+} from './assignee';
 import { useOperator, type Operator } from './operator';
 
 // 読み込み中・失敗のときの空の一覧。毎回 [] を作ると下の useMemo が描画のたびに作り直しになる
@@ -32,7 +41,7 @@ export type StaffPickerDialogProps = {
 
 /**
  * 社員台帳の在籍者から1人選ぶダイアログ（担当者・操作者の共通部分）。人数が増えても探せるように、
- * 検索欄と部署ごとの一覧を出し、1クリックで決まる。
+ * 検索欄・会社 → 部門の絞り込み（どちらも1クリックのチップ）と、部署ごとに数列で並べた一覧を出し、1クリックで決まる。
  *
  * <dialog> の showModal に任せる（フォーカスの閉じ込め・Escape・背景の操作不可がブラウザ標準で付く）。
  * 別のダイアログの中から開けるように body 直下へ出す。
@@ -64,7 +73,7 @@ export function StaffPickerDialog({ open, onClose, title, ...body }: StaffPicker
         if (e.target === e.currentTarget) onClose();
       }}
       aria-label={title}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-lg bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-2xl rounded-lg bg-white p-0 text-slate-800 shadow-xl backdrop:bg-slate-900/40"
     >
       {open && <PickerBody title={title} onClose={onClose} {...body} />}
     </dialog>,
@@ -85,7 +94,9 @@ function PickerBody({
 }: Omit<StaffPickerDialogProps, 'open'>) {
   const { operators, status, selected: me } = useOperator();
   const [query, setQuery] = useState('');
-  // 部署で絞ってから氏名を選ぶ人のためのチップ（既定は「すべて」。打って探すのを邪魔しない）
+  // 会社 → 部門で絞ってから氏名を選ぶ人のためのチップ（既定は「すべて」。打って探すのを邪魔しない）。
+  // 会社を変えると部門は「すべて」へ戻す（前の会社の部門が残って0人にならないように）
+  const [company, setCompany] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,17 +108,22 @@ function PickerBody({
 
   // 並べ方は assignee.ts の1か所（PB の選択欄も同じものを使う）。showDepartment は部署の塊以外でだけ行に部署名を出す
   const meId = me?.id ?? null;
+  const companies = useMemo(() => companyOptions(people), [people]);
+  const inCompany = useMemo(() => peopleInCompany(people, company), [people, company]);
+  const departments = useMemo(() => departmentOptions(inCompany), [inCompany]);
+  const filtered = useMemo(() => peopleInDepartmentName(inCompany, department), [inCompany, department]);
+  const filtering = company !== null || department !== null;
+  // 絞り込み中は「自分」「最近選んだ人」を挟まず、絞った人だけを部署ごとに出す
   const sections = useMemo(
     () =>
-      buildPickerSections(people, {
+      buildPickerSections(filtered, {
         query,
         directoryIdOf: (p) => p.id,
-        quick: quickSections ? { meId, recentIds, meLabel: '自分（画面右上の操作者）' } : undefined,
-        department,
+        quick: quickSections && !filtering ? { meId, recentIds, meLabel: '自分（画面右上の操作者）' } : undefined,
       }),
-    [people, query, recentIds, meId, quickSections, department],
+    [filtered, query, recentIds, meId, quickSections, filtering],
   );
-  const chips = useMemo(() => departmentChips(people), [people]);
+  const filterLabel = [company, department].filter(Boolean).join('の');
   const firstHit = sections[0]?.people[0];
 
   const pick = async (person: Operator | null) => {
@@ -166,36 +182,35 @@ function PickerBody({
             className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
           />
         )}
-        {(status === 'ok' || status === 'cached') && chips.length > 0 && (
-          <div className="flex items-center gap-1 overflow-x-auto sm:flex-wrap sm:overflow-x-visible" role="group" aria-label="部署で絞り込み">
-            {[{ label: 'すべて', count: people.length, value: null }, ...chips.map((c) => ({ ...c, value: c.label }))].map((chip) => {
-              const on = department === chip.value;
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setDepartment(chip.value)}
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${on ? 'border-blue-300 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
-                >
-                  {chip.label}
-                  <span className="ml-1 font-normal text-slate-500">{chip.count}</span>
-                </button>
-              );
-            })}
-          </div>
+        {(status === 'ok' || status === 'cached') && companies.length > 0 && (
+          <FilterChips
+            label="会社"
+            all={people.length}
+            options={companies}
+            value={company}
+            onChange={(v) => {
+              setCompany(v);
+              setDepartment(null);
+            }}
+          />
+        )}
+        {(status === 'ok' || status === 'cached') && departments.length > 0 && (
+          <FilterChips label="部門" all={inCompany.length} options={departments} value={department} onChange={setDepartment} />
         )}
       </div>
 
       <div ref={listRef} className="min-h-24 flex-1 overflow-y-auto px-3 py-2" onKeyDown={(e) => moveFocus(e, 'list')}>
+        {(status === 'ok' || status === 'cached') && query.trim() === '' && filtered.length === 0 && (
+          <p className="px-2 py-6 text-center text-sm text-slate-500">{filterLabel}に在籍している人はいません。絞り込みを「すべて」へ戻してください。</p>
+        )}
         {status === 'loading' && <p className="px-2 py-6 text-center text-sm text-slate-500">社員台帳を読み込み中…</p>}
         {status === 'cached' && <p className="px-2 py-4 text-sm text-amber-800">社員台帳に接続できないため、最後に取得した名簿の控えから選べます。最新の在籍状況は台帳の復旧後に確認してください。</p>}
         {status === 'fallback' && <p className="px-2 py-4 text-sm text-amber-800">{fallbackMessage}</p>}
         {(status === 'ok' || status === 'cached') && query.trim() !== '' && !firstHit && (
           <p className="px-2 py-6 text-center text-sm text-slate-500">
-            {department ? `${department}に` : ''}「{query}」に当たる人はいません。
+            {filtering ? `${filterLabel}に` : ''}「{query}」に当たる人はいません。
             <br />
-            {department ? '部署の絞り込みを「すべて」へ戻すと全員から探せます。' : '台帳に居ない人は、下の「社員台帳で登録」から足してください。'}
+            {filtering ? '会社・部門の絞り込みを「すべて」へ戻すと全員から探せます。' : '台帳に居ない人は、下の「社員台帳で登録」から足してください。'}
           </p>
         )}
         {(status === 'ok' || status === 'cached') &&
@@ -203,7 +218,7 @@ function PickerBody({
             section.people.length === 0 ? null : (
               <section key={section.label} className="mb-2">
                 <h3 className="sticky top-0 bg-white px-2 py-1 text-xs font-semibold text-slate-500">{section.label}</h3>
-                <ul>
+                <ul className="grid grid-cols-2 gap-x-1 sm:grid-cols-3">
                   {section.people.map((p) => {
                     const chosen = currentId === p.id;
                     const mark = retirementMark(p.retiredOn);
@@ -215,15 +230,16 @@ function PickerBody({
                           disabled={busy}
                           aria-pressed={chosen}
                           onClick={() => pickPerson(p)}
-                          className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 focus:bg-blue-50 focus:outline-none disabled:opacity-50 ${chosen ? 'bg-blue-50 font-semibold text-blue-900' : ''}`}
+                          title={[p.fullName, p.departmentName].filter(Boolean).join(' / ')}
+                          className={`flex min-h-9 w-full flex-col justify-center rounded px-2 py-1 text-left text-sm hover:bg-slate-100 focus:bg-blue-50 focus:outline-none disabled:opacity-50 ${chosen ? 'bg-blue-50 font-semibold text-blue-900 ring-1 ring-blue-300' : ''}`}
                         >
-                          <span>
+                          <span className="flex flex-wrap items-center gap-x-1.5">
                             {p.fullName}
-                            {chosen && <span className="ml-2 text-xs font-normal text-blue-700">選択中</span>}
-                            {mark && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-normal text-amber-900">{mark}</span>}
+                            {chosen && <span className="text-xs font-normal text-blue-700">選択中</span>}
+                            {mark && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-normal text-amber-900">{mark}</span>}
                           </span>
                           {section.showDepartment && p.departmentName && (
-                            <span className="shrink-0 text-xs text-slate-500">{p.departmentName}</span>
+                            <span className="truncate text-xs font-normal text-slate-500">{p.departmentName}</span>
                           )}
                         </button>
                       </li>
@@ -262,6 +278,44 @@ function PickerBody({
             閉じる
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** 会社・部門の絞り込みの1段（「すべて」＋選択肢。人数つき・1クリックで決まる） */
+function FilterChips({
+  label,
+  all,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  all: number;
+  options: FilterOption[];
+  value: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  return (
+    <div className="flex items-start gap-2" role="group" aria-label={`${label}で絞り込み`}>
+      <span className="w-8 shrink-0 pt-1 text-xs font-semibold text-slate-500">{label}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto sm:flex-wrap sm:overflow-x-visible">
+        {[{ value: null, count: all, text: 'すべて' }, ...options.map((o) => ({ ...o, text: o.value }))].map((chip) => {
+          const on = value === chip.value;
+          return (
+            <button
+              key={chip.text}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(chip.value)}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${on ? 'border-blue-300 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+            >
+              {chip.text}
+              <span className="ml-1 font-normal text-slate-500">{chip.count}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
