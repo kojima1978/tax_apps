@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPickerSections } from '@/shared/staff-directory/assignee';
 import type { Operator } from '@/shared/staff-directory/operator';
-import { flattenPickerSections } from './staffOptions';
+import { companyOptions, departmentOptions, flattenPickerSections, peopleInCompany, peopleInDepartmentName } from './staffOptions';
 
 const person = (id: number, fullName: string, departmentName: string, departmentOrder: number): Operator => ({
   id,
@@ -37,5 +37,43 @@ describe('flattenPickerSections', () => {
     const options = flattenPickerSections(buildPickerSections(people, { query: '上田', directoryIdOf: (p) => p.id }));
     expect(options.map((o) => o.person.fullName)).toEqual(['上田 次郎']);
     expect(options[0]!.heading).toBe(true);
+  });
+});
+
+describe('会社 → 部門 の絞り込み', () => {
+  const staff: Operator[] = [
+    { ...person(1, '青木 一郎', '総務部', 3), companyName: '税理士法人' },
+    { ...person(2, '井上 花子', '税務部', 1), companyName: '税理士法人' },
+    { ...person(3, '上田 次郎', '税務部', 5), companyName: 'コンサル' },
+    { ...person(4, '江口 三郎', '', 9), companyName: 'コンサル', departmentOrder: null },
+  ];
+
+  it('会社は台帳の表示順で、人数を添える', () => {
+    expect(companyOptions(staff)).toEqual([
+      { value: '税理士法人', count: 2 },
+      { value: 'コンサル', count: 2 },
+    ]);
+  });
+
+  it('会社を選ぶとその会社の部門だけ、部署なしは最後', () => {
+    expect(departmentOptions(staff, 'コンサル')).toEqual([
+      { value: '税務部', count: 1 },
+      { value: '部署なし', count: 1 },
+    ]);
+  });
+
+  it('会社を選ばないとき、同じ名前の部門は会社をまたいで1つにまとめる', () => {
+    expect(departmentOptions(staff, null)).toEqual([
+      { value: '税務部', count: 2 },
+      { value: '総務部', count: 1 },
+      { value: '部署なし', count: 1 },
+    ]);
+  });
+
+  it('会社と部門の両方で絞る', () => {
+    const hits = peopleInDepartmentName(peopleInCompany(staff, '税理士法人'), '税務部');
+    expect(hits.map((p) => p.id)).toEqual([2]);
+    expect(peopleInDepartmentName(staff, '部署なし').map((p) => p.id)).toEqual([4]);
+    expect(peopleInCompany(staff, null)).toHaveLength(4);
   });
 });
