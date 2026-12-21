@@ -81,6 +81,11 @@ export const FORM_GEOMETRY: Record<string, FormGeometry> = {
  */
 export const PRINT_SAFE_BOTTOM_MM = 288;
 
+// A4 の下16mmを番号用に確保する。丸めによる改ページと罫線の欠けを防ぐため各1mm空ける。
+export const NUMBERED_PRINT_BOTTOM_MARGIN_MM = 16;
+export const NUMBERED_PRINT_PAGE_HEIGHT_MM = 297 - NUMBERED_PRINT_BOTTOM_MARGIN_MM - 1;
+export const NUMBERED_PRINT_SAFE_BOTTOM_MM = NUMBERED_PRINT_PAGE_HEIGHT_MM - 1;
+
 /**
  * 印刷時に本表を用紙へ収めるための倍率（1 なら等倍＝そのまま）。
  *
@@ -89,7 +94,7 @@ export const PRINT_SAFE_BOTTOM_MM = 288;
  * 現状これに当たるのは第1表の1（0.976倍）と第6表（0.999倍＝目では分からない）。
  * 新しい様式を足したときも自動で効く。
  */
-export const printFitScale = (geometry: FormGeometry): number => {
+export const printFitScale = (geometry: FormGeometry, safeBottom = PRINT_SAFE_BOTTOM_MM): number => {
   const bottom = geometry.frame.top + geometry.frame.height;
-  return bottom > PRINT_SAFE_BOTTOM_MM ? PRINT_SAFE_BOTTOM_MM / bottom : 1;
+  return Math.min(1, safeBottom / bottom);
 };
