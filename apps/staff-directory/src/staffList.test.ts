@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countMissing, groupByDepartment, isMissing, nextStaffId, parseMissing } from './staffList';
+import { NO_DEPARTMENT, countByDepartment, countMissing, groupByDepartment, isMissing, matchesAffiliation, nextStaffId, parseMissing } from './staffList';
 import type { Staff } from './types';
 
 // 未入力の判定と区切りに関わる項目だけ持たせた架空の社員
@@ -69,5 +69,40 @@ describe('nextStaffId', () => {
     expect(nextStaffId(rows, 2)).toBe(9);
     expect(nextStaffId(rows, 9)).toBeNull();
     expect(nextStaffId(rows, 7)).toBeNull();
+  });
+});
+
+describe('部署の絞り込みと人数', () => {
+  // 所属だけ持たせた架空の社員。[会社 id, 部署 id] の並び（先頭が主所属）
+  const member = (id: number, affs: [number, number | null][]) =>
+    ({
+      id,
+      affiliations: affs.map(([companyId, departmentId], i) => ({
+        companyId,
+        companyName: `会社${companyId}`,
+        departmentId,
+        departmentName: departmentId === null ? null : `部署${departmentId}`,
+        employeeNo: null,
+        isPrimary: i === 0,
+      })),
+    }) as unknown as Staff;
+  const rows = [member(1, [[1, 10]]), member(2, [[1, 10], [2, 20]]), member(3, [[1, null]]), member(4, [[2, null]]), member(5, [])];
+
+  it('兼務先の部署でも当たる', () => {
+    expect(rows.filter((s) => matchesAffiliation(s, '', '20')).map((s) => s.id)).toEqual([2]);
+  });
+
+  it('未所属は会社を選ぶとその会社の中で、選ばなければ部署が1つも無い人', () => {
+    expect(rows.filter((s) => matchesAffiliation(s, '', NO_DEPARTMENT)).map((s) => s.id)).toEqual([3, 4, 5]);
+    expect(rows.filter((s) => matchesAffiliation(s, '2', NO_DEPARTMENT)).map((s) => s.id)).toEqual([4]);
+  });
+
+  it('選択肢の人数は選んだときに出る人数と同じ', () => {
+    for (const company of ['', '1', '2']) {
+      const counts = countByDepartment(rows, company);
+      for (const dept of ['10', '20', NO_DEPARTMENT]) {
+        expect(counts.get(dept) ?? 0).toBe(rows.filter((s) => matchesAffiliation(s, company, dept)).length);
+      }
+    }
   });
 });

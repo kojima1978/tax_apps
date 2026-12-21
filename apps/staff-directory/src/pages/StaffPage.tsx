@@ -10,9 +10,12 @@ import { formatSort, parseSort, sortStaff, toggleSort, DEFAULT_SORT, type SortKe
 import {
   MISSING_KEYS,
   MISSING_LABEL,
+  NO_DEPARTMENT,
+  countByDepartment,
   countMissing,
   groupByDepartment,
   isMissing,
+  matchesAffiliation,
   nextStaffId,
   parseMissing,
   type StaffGroup,
@@ -26,9 +29,6 @@ const STATUS_TABS: { value: StaffStatus; label: string }[] = [
   { value: 'retired', label: '退職' },
   { value: 'all', label: 'すべて' },
 ];
-
-// 部署の絞り込み: '' = すべて、'none' = 未所属（会社を選んでいればその会社の中で）、それ以外は部署 id
-const NO_DEPARTMENT = 'none';
 
 // 表はヘッダーと同じ幅のカードに収める。中身の長さが決まっている列は幅を固定し、
 // 残りは所属（兼務で長くなる）に回す ── 均等に割ると短い列の間ばかり空いて行を追いにくい
@@ -44,16 +44,6 @@ const COLUMNS: { label: string; width?: string; sortKey?: SortKey; right?: boole
 ];
 
 const isStatus = (v: string | null): v is StaffStatus => STATUS_TABS.some((t) => t.value === v);
-
-// 会社・部署の絞り込みは主所属に限らず、どれか1つの所属が当たれば出す（兼務先からも探せるように）
-function matchesAffiliation(s: Staff, company: string, department: string): boolean {
-  const inCompany = (a: Affiliation) => company === '' || String(a.companyId) === company;
-  if (department === '') return company === '' || s.affiliations.some(inCompany);
-  if (department === NO_DEPARTMENT) {
-    return company === '' ? s.affiliations.every((a) => a.departmentId === null) : s.affiliations.some((a) => inCompany(a) && a.departmentId === null);
-  }
-  return s.affiliations.some((a) => String(a.departmentId) === department);
-}
 
 // 絞り込み・検索語・並びは URL に持つ（再読み込みや「戻る」で消さない。部署・会社の在籍数からもここへ飛ぶ）。
 // 既定の値は URL に書かない
@@ -124,17 +114,36 @@ export default function StaffPage() {
     [companies.data, departments.data, workloadIndex],
   );
 
-  // 会社・部署・検索語で絞った人。未入力の数はここから数える（未入力の絞り込みを掛ける前）
-  const matched = useMemo(() => {
+  // 会社・検索語で絞った人。部署の選択肢の人数はここから数える（部署で絞る前。選んだら何人出るかを先に見せる）
+  const beforeDepartment = useMemo(() => {
     const q = normalizeQuery(query);
     return (staff.data ?? []).filter((s) => {
-      if (!matchesAffiliation(s, company, department)) return false;
+      if (!matchesAffiliation(s, company, '')) return false;
       if (!q) return true;
       return [s.fullName, s.shortName, s.nameKana, s.mobilePhone, ...s.affiliations.map((a) => a.employeeNo ?? '')].some((v) =>
         normalizeQuery(v).includes(q),
       );
     });
-  }, [staff.data, company, department, query]);
+  }, [staff.data, company, query]);
+  const departmentCounts = useMemo(() => countByDepartment(beforeDepartment, company), [beforeDepartment, company]);
+  // 部署の選択肢。人数は選ぶ前に見えるように添える。0人の部署は出さない（選んでも空になるだけ）。
+  // ただし選んでいる部署は、検索などで0人になっても選んだままの表示が崩れないよう残す
+  const departmentChoices = useMemo(
+    () => [
+      ...departmentOptions.map((d) => ({
+        value: String(d.id),
+        label: `${multiCompany && company === '' ? `${d.companyName} ` : ''}${d.name}${d.active ? '' : '（使用停止）'}`,
+      })),
+      { value: NO_DEPARTMENT, label: '未所属' },
+    ].filter((c) => (departmentCounts.get(c.value) ?? 0) > 0 || c.value === department),
+    [departmentOptions, departmentCounts, department, multiCompany, company],
+  );
+
+  // さらに部署で絞った人。未入力の数はここから数える（未入力の絞り込みを掛ける前）
+  const matched = useMemo(
+    () => (department === '' ? beforeDepartment : beforeDepartment.filter((s) => matchesAffiliation(s, company, department))),
+    [beforeDepartment, company, department],
+  );
 
   const missingCounts = useMemo(() => countMissing(matched), [matched]);
   // 日付が変わったら判定も変わるので、描画のたびに日本時間の今日を取る
@@ -165,6 +174,11 @@ export default function StaffPage() {
 
   const total = staff.data?.length ?? 0;
   const filtered = company !== '' || department !== '' || query.trim() !== '' || missing !== null || assignedOnly || retiringOnly;
+  // 在籍状況と並びは残し、絞り込みだけ外す
+  const clearFilters = () => {
+    setQueryState('');
+    setParam({ company: '', department: '', q: '', missing: '', assigned: '', retiring: '' });
+  };
   const retiredChipActive = status === 'retired' && assignedOnly;
   const statusLabel = STATUS_TABS.find((t) => t.value === status)!.label;
 
@@ -232,26 +246,25 @@ export default function StaffPage() {
           <select
             value={department}
             onChange={(e) => setParam({ department: e.target.value })}
-            className={`${controlClass} w-44`}
+            className={`${controlClass} w-56`}
             aria-label="部署で絞り込み"
           >
-            <option value="">すべての部署</option>
-            {departmentOptions.map((d) => (
-              <option key={d.id} value={d.id}>
-                {multiCompany && company === '' ? `${d.companyName} ` : ''}
-                {d.name}
-                {d.active ? '' : '（使用停止）'}
+            <option value="">すべての部署（{beforeDepartment.length}名）</option>
+            {departmentChoices.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}（{departmentCounts.get(c.value) ?? 0}名）
               </option>
             ))}
-            <option value={NO_DEPARTMENT}>未所属</option>
           </select>
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="氏名・フリガナ・番号などで検索"
-            title="氏名・略称・フリガナ・社員番号・電話で検索"
-            className={`${controlClass} w-56`}
+            onKeyDown={(e) => e.key === 'Escape' && query !== '' && setQuery('')}
+            placeholder="氏名・フリガナ・社員番号・電話で検索"
+            title="氏名・略称・フリガナ・社員番号・電話で検索（Esc で消す）"
+            aria-label="社員を検索"
+            className={`${controlClass} min-w-56 flex-1`}
           />
         </div>
 
@@ -311,6 +324,17 @@ export default function StaffPage() {
               }`}
             >
               退職者の担当あり {retiredAssigned.length}名{retiredChipActive && ' ✕'}
+            </button>
+          )}
+          {/* 人数の行の右端に置く（操作の行に足すと、狭い画面でこれだけ次の行へ落ちる） */}
+          {filtered && (
+            <button
+              type="button"
+              className="ml-auto rounded px-2 py-0.5 text-sm text-teal-700 hover:bg-teal-50 hover:underline"
+              onClick={clearFilters}
+              title="在籍状況と並びはそのまま、絞り込みだけ外します"
+            >
+              ✕ 条件をクリア
             </button>
           )}
         </div>
@@ -419,6 +443,11 @@ export default function StaffPage() {
                 <tr>
                   <td colSpan={COLUMNS.length} className="px-4 py-8 text-center text-slate-500">
                     該当する社員がいません
+                    {filtered && (
+                      <button type="button" className="ml-3 text-teal-700 underline hover:text-teal-800" onClick={clearFilters}>
+                        条件をクリア
+                      </button>
+                    )}
                   </td>
                 </tr>
               )}

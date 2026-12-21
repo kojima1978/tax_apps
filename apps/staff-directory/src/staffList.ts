@@ -1,4 +1,4 @@
-import type { Staff } from './types';
+import type { Affiliation, Staff } from './types';
 
 // 社員一覧の「未入力」の絞り込み（URL の ?missing=kana など）と、部署の小見出し・「次の人」の決め方。
 // 画面から切り離して、並び・絞り込みの答えをテストで確かめられるようにしている
@@ -53,4 +53,33 @@ export function groupByDepartment(rows: Staff[]): StaffGroup[] {
 export function nextStaffId(rows: Staff[], id: number): number | null {
   const i = rows.findIndex((s) => s.id === id);
   return i >= 0 && i + 1 < rows.length ? rows[i + 1].id : null;
+}
+
+// 部署の絞り込み: '' = すべて、'none' = 未所属（会社を選んでいればその会社の中で）、それ以外は部署 id
+export const NO_DEPARTMENT = 'none';
+
+// 会社・部署の絞り込みは主所属に限らず、どれか1つの所属が当たれば出す（兼務先からも探せるように）
+export function matchesAffiliation(s: Staff, company: string, department: string): boolean {
+  const inCompany = (a: Affiliation) => company === '' || String(a.companyId) === company;
+  if (department === '') return company === '' || s.affiliations.some(inCompany);
+  if (department === NO_DEPARTMENT) {
+    return company === ''
+      ? s.affiliations.every((a) => a.departmentId === null)
+      : s.affiliations.some((a) => inCompany(a) && a.departmentId === null);
+  }
+  return s.affiliations.some((a) => String(a.departmentId) === department);
+}
+
+// 部署の選択肢に添える人数。キーは絞り込みの値と同じ（部署 id の文字列・NO_DEPARTMENT）。
+// 兼務の人は所属する部署それぞれに数える（選んだときに出る人数と合わせる）。
+// 部署は会社をまたがないので、会社で絞っていても部署の数え方は変わらない（未所属だけ会社に左右される）
+export function countByDepartment(rows: Staff[], company: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  const add = (k: string) => counts.set(k, (counts.get(k) ?? 0) + 1);
+  for (const s of rows) {
+    const ids = new Set(s.affiliations.filter((a) => a.departmentId !== null).map((a) => String(a.departmentId)));
+    ids.forEach(add);
+    if (matchesAffiliation(s, company, NO_DEPARTMENT)) add(NO_DEPARTMENT);
+  }
+  return counts;
 }
