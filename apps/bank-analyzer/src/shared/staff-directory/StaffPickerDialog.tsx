@@ -182,20 +182,22 @@ function PickerBody({
             className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none"
           />
         )}
-        {(status === 'ok' || status === 'cached') && companies.length > 0 && (
-          <FilterChips
-            label="会社"
-            all={people.length}
-            options={companies}
-            value={company}
-            onChange={(v) => {
-              setCompany(v);
-              setDepartment(null);
-            }}
-          />
-        )}
-        {(status === 'ok' || status === 'cached') && departments.length > 0 && (
-          <FilterChips label="部門" all={inCompany.length} options={departments} value={department} onChange={setDepartment} />
+        {(status === 'ok' || status === 'cached') && (companies.length > 0 || departments.length > 0) && (
+          <div className="flex flex-wrap gap-2">
+            {companies.length > 0 && (
+              <FilterSelect
+                label="会社"
+                all={people.length}
+                options={companies}
+                value={company}
+                onChange={(v) => {
+                  setCompany(v);
+                  setDepartment(null);
+                }}
+              />
+            )}
+            {departments.length > 0 && <FilterSelect label="部門" all={inCompany.length} options={departments} value={department} onChange={setDepartment} />}
+          </div>
         )}
       </div>
 
@@ -284,7 +286,7 @@ function PickerBody({
 }
 
 /** 会社・部門の絞り込みの1段（「すべて」＋選択肢。人数つき・1クリックで決まる） */
-function FilterChips({
+function FilterSelect({
   label,
   all,
   options,
@@ -298,25 +300,21 @@ function FilterChips({
   onChange: (value: string | null) => void;
 }) {
   return (
-    <div className="flex items-start gap-2" role="group" aria-label={`${label}で絞り込み`}>
-      <span className="w-8 shrink-0 pt-1 text-xs font-semibold text-slate-500">{label}</span>
-      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto sm:flex-wrap sm:overflow-x-visible">
-        {[{ value: null, count: all, text: 'すべて' }, ...options.map((o) => ({ ...o, text: o.value }))].map((chip) => {
-          const on = value === chip.value;
-          return (
-            <button
-              key={chip.text}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onChange(chip.value)}
-              className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${on ? 'border-blue-300 bg-blue-50 font-semibold text-blue-800' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
-            >
-              {chip.text}
-              <span className="ml-1 font-normal text-slate-500">{chip.count}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <label className="flex min-w-0 flex-1 basis-48 items-center gap-2 text-xs font-semibold text-slate-500">
+      <span className="shrink-0">{label}</span>
+      <select
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+        aria-label={`${label}で絞り込み`}
+        className={`min-w-0 flex-1 rounded-md border px-2 py-1.5 text-sm font-normal focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none ${value === null ? 'border-slate-300 text-slate-700' : 'border-blue-300 bg-blue-50 text-blue-900'}`}
+      >
+        <option value="">すべて（{all}人）</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.value}（{o.count}人）
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
