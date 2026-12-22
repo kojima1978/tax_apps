@@ -16,12 +16,14 @@ type Props = {
   kind?: PrincipalInput['kind'] | null;
   /** もうつながっている人。並べはするが選べない（選んでも何も起きないので） */
   linkedIds?: number[];
+  /** 選べない人に添える言葉 */
+  linkedLabel?: string;
   /** 渡すと、DBの画面を開くリンクの代わりに「新しく登録してつなぐ」を出す（DBの画面の中から開くとき） */
   onCreate?: () => void;
 };
 
 /** 委任者DBの1人を選ぶ（委任状の画面と、DBの画面の「相続人を足す」で共用） */
-export const PrincipalPickerDialog = ({ title, onClose, onPick, kind, linkedIds = [], onCreate }: Props) => {
+export const PrincipalPickerDialog = ({ title, onClose, onPick, kind, linkedIds = [], linkedLabel = 'つながり済み', onCreate }: Props) => {
   const [query, setQuery] = useState('');
   const { principals: found, status, error } = usePrincipalSearch(query);
   const principals = kind ? found.filter((principal) => principal.kind === kind) : found;
@@ -53,7 +55,7 @@ export const PrincipalPickerDialog = ({ title, onClose, onPick, kind, linkedIds 
                 className="w-full text-left px-3 py-2 hover:bg-emerald-50 dark:hover:bg-slate-700 disabled:opacity-50 disabled:hover:bg-transparent disabled:cursor-default"
               >
                 <span className="font-medium text-sm">{principal.name}</span>
-                {linked && <span className="ml-2 text-xs text-emerald-700 dark:text-emerald-400">つながり済み</span>}
+                {linked && <span className="ml-2 text-xs text-emerald-700 dark:text-emerald-400">{linkedLabel}</span>}
                 {principal.kind === 'corporate' && <span className="ml-2 text-xs text-slate-500">法人</span>}
                 {principal.nameKana && <span className="ml-2 text-xs text-slate-500">{principal.nameKana}</span>}
                 {(principal.deceased.length > 0 || principal.memo) && (

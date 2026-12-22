@@ -72,7 +72,8 @@ function App() {
         </button>
         <nav id="poa-app-pages" className={`poa-app-links ${menuOpen ? 'grid' : 'hidden'} lg:flex`} aria-label="委任状メニュー">
           {APP_PAGES.map(({ to, label, shortLabel, icon: Icon }) => {
-            const opensNewTab = pathname === '/' && (to === '/financial-procedures' || to === '/improvements');
+            // 作成画面の入力はどこにも残らない。入力の途中なら、どの画面も別タブで開いて手元の入力を置いておく
+            const opensNewTab = pathname === '/' && to !== '/' && (dirty || to === '/financial-procedures' || to === '/improvements');
             return (
               <NavLink
                 key={to}
@@ -98,7 +99,7 @@ function App() {
         <a className="poa-menu-item poa-desktop-portal hidden lg:flex" href="/"><Home aria-hidden="true" /><span>ポータル</span></a>
       </aside>
       <Routes>
-        <Route path="/" element={<PowerOfAttorneyPage />} />
+        <Route path="/" element={<PowerOfAttorneyPage onDirtyChange={setDirty} />} />
         <Route path="/principals" element={
           <ManagementPage icon={Database} title="被相続人・委任者DB" description="委任状に呼び出す被相続人や委任者を検索・登録し、相続人との関係を管理します。ここでの変更は相続税案件管理には反映されません。">
             <PoaPrincipalsPage />

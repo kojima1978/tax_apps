@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '@/constants/navigation';
 import { useCompanyInfo } from '@/shared/staff-directory/company';
 import type { Operator } from '@/shared/staff-directory/operator';
+import { onTabReturn } from '@/shared/staff-directory/tabReturn';
 import {
   DeceasedApiError,
   EMPTY_DECEASED_DRAFT,
@@ -25,6 +26,7 @@ import {
   draftFromSlot,
   isBlankSlot,
   mergeHeirs,
+  slotDiffersFromRecord,
   slotFieldsFromRecord,
   type PrincipalForm,
 } from '@/utils/powerOfAttorney/principalLink';
@@ -47,6 +49,7 @@ import {
   type PrincipalInput,
 } from '@/utils/powerOfAttorney/record';
 import { fetchSubAgentDetails } from '@/utils/powerOfAttorney/subAgent';
+import { restoreSlot, unsavedInputKey, type SlotUndo } from '@/utils/powerOfAttorney/unsavedInput';
 import { parseBirthDate, warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 export type { PrincipalForm };
@@ -145,19 +148,27 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
   const [registering, setRegistering] = useState(false);
   const [registerMessage, setRegisterMessage] = useState<Message | null>(null);
 
+  // マスタは別のタブで直すので、戻ってきたら読み直す。後から始めた読み込み・登録があれば、古い応答は捨てる
+  const masterSeq = useRef(0);
   useEffect(() => {
-    let cancelled = false;
-    fetchMatterMaster()
-      .then((loaded) => {
-        if (cancelled) return;
-        setMaster(loaded);
-        setMasterStatus('ok');
-      })
-      .catch(() => {
-        if (!cancelled) setMasterStatus('fallback');
-      });
+    const load = (background: boolean) => {
+      const seq = ++masterSeq.current;
+      fetchMatterMaster()
+        .then((loaded) => {
+          if (seq !== masterSeq.current) return;
+          setMaster(loaded);
+          setMasterStatus('ok');
+        })
+        .catch(() => {
+          // 読み直しに失敗しただけなら、前に読めた文面のまま続ける
+          if (seq === masterSeq.current) setMasterStatus((prev) => (background && prev === 'ok' ? prev : 'fallback'));
+        });
+    };
+    load(false);
+    const stop = onTabReturn(() => load(true));
     return () => {
-      cancelled = true;
+      stop();
+      masterSeq.current += 1;
     };
   }, []);
 
@@ -171,9 +182,21 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
   const addPrincipal = useCallback(() => {
     setPrincipals((prev) => [...prev, emptyPrincipal(nextId.current++, '', forcedKind ?? 'individual')]);
   }, [forcedKind]);
+  // 外した・DBの内容で上書きした欄の控え（1つ前だけ）。空の欄や、選び直せば戻る内容なら控えない
+  const [slotUndo, setSlotUndo] = useState<SlotUndo | null>(null);
   const removePrincipal = useCallback((id: number) => {
-    setPrincipals((prev) => (prev.length > 1 ? prev.filter((p) => p.id !== id) : prev));
-  }, []);
+    const index = principals.findIndex((p) => p.id === id);
+    if (index < 0 || principals.length <= 1) return;
+    const slot = principals[index];
+    setSlotUndo(isBlankSlot(slot) ? null : { action: 'removed', slot, index });
+    setPrincipals((prev) => prev.filter((p) => p.id !== id));
+  }, [principals]);
+  const undoSlot = useCallback(() => {
+    if (!slotUndo) return;
+    setPrincipals((prev) => restoreSlot(prev, slotUndo, forcedKind));
+    setSlotUndo(null);
+    setDirectoryMessage(null);
+  }, [slotUndo, forcedKind]);
 
   const setSubject = useCallback((next: Subject) => {
     setSubjectState(next);
@@ -190,8 +213,18 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
       if (prev.length === 1 && isBlankSlot(prev[0])) return [{ ...prev[0], ...fields }];
       return [...prev, { id: nextId.current++, ...fields }];
     });
+    setSlotUndo(null);
     setDirectoryMessage(null);
   }, []);
+  /** 一覧から選んだ人を入れる。手で入れた内容を上書きするときは、戻せるように控える */
+  const pickPrincipal = useCallback((target: number | 'new', record: PoaPrincipal) => {
+    const index = principals.findIndex((p) => p.id === target);
+    const slot = principals[index];
+    applyRecord(target, record);
+    if (slot && !isBlankSlot(slot) && (!slot.record || slotDiffersFromRecord(slot, slot.record))) {
+      setSlotUndo({ action: 'replaced', slot, index });
+    }
+  }, [principals, applyRecord]);
 
   const unlinkRecord = useCallback((slotId: number) => {
     setPrincipals((prev) => prev.map((p) => (p.id === slotId ? { ...p, record: undefined } : p)));
@@ -212,6 +245,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
   /** 相続人をまとめて欄へ（空の欄から埋め、足りなければ足す。もう入っている人は入れない） */
   const insertHeirs = useCallback((heirs: PoaPrincipal[]) => {
     setPrincipals((prev) => mergeHeirs(prev, heirs, () => nextId.current++).slots);
+    setSlotUndo(null);
     setDirectoryMessage(null);
   }, []);
 
@@ -419,6 +453,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     setRegisterMessage(null);
     try {
       const result = await registerMatters(purpose, texts, afterId);
+      masterSeq.current += 1;
       setMaster(result.master);
       setMatterState((prev) => ({ ...prev, selection: select(result.ids, prev.selection) }));
       setRegisterMessage({
@@ -479,6 +514,19 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
   const updateSubAgent = useCallback((patch: Partial<SubAgentForm>) => {
     setSubAgent((prev) => (prev ? { ...prev, ...patch } : prev));
   }, []);
+
+  // 離れると消える手入力があるか。書類リストから写した名前だけのとき・印刷した後（直すまで）は数えない
+  const inputKey = useMemo(
+    () => unsavedInputKey({ deceased, principals, selection, extraMatters, subAgent: subAgent?.status === 'missing' ? subAgent : null }),
+    [deceased, principals, selection, extraMatters, subAgent],
+  );
+  const [settledKey, setSettledKey] = useState(inputKey);
+  const dirty = inputKey !== '' && inputKey !== settledKey;
+  useEffect(() => {
+    const settle = () => setSettledKey(inputKey);
+    window.addEventListener('afterprint', settle);
+    return () => window.removeEventListener('afterprint', settle);
+  }, [inputKey]);
 
   // 生年月日の欄ごとの誤り（キーは欄の識別子）。1つでもあれば印刷させない
   const birthErrors = useMemo(() => {
@@ -563,7 +611,9 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     updatePrincipal,
     addPrincipal,
     removePrincipal,
-    applyRecord,
+    slotUndo,
+    undoSlot,
+    pickPrincipal,
     unlinkRecord,
     saveToDirectory,
     savingSlotId,
@@ -589,5 +639,6 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     birthErrors,
     matters,
     sheets,
+    dirty,
   };
 }

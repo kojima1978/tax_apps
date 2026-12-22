@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, RotateCcw, Trash2 } from 'lucide-react';
 import {
   usePowerOfAttorneyForm,
   type DateMode,
@@ -27,7 +27,7 @@ import { nextTab, tabStatuses, type InputTab } from '@/utils/powerOfAttorney/tab
 import { COMPANY_DIRECTORY_URL } from '@/constants/navigation';
 
 // 定型文は全社共通なので、押す前に確かめる
-const REGISTER_CONFIRM = '定型文は全社共通です。この文面を委任事項マスタに登録しますか？\n（新アプリの「委任事項」で直し・削除ができます）';
+const REGISTER_CONFIRM = '定型文は全社共通です。この文面を委任事項マスタに登録しますか？\n（「委任事項マスタ」で直し・削除ができます）';
 
 // 資料が必要な人で3つに分ける。亡くなった方なら相続人が委任者、存命なら本人（個人・法人）が委任者
 const SUBJECT_OPTIONS: { value: Subject; label: string }[] = [
@@ -100,12 +100,17 @@ const positiveId = (value: string | null) => {
  * （`?principal=` で1人目に入り、`?deceased=` で被相続人と相続人全員が入る）。
  * 受任者は見出しの「会社」、復代理人は社員台帳から選ぶ。
  */
-export const PowerOfAttorneyPage = () => {
+export const PowerOfAttorneyPage = ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => {
   const [searchParams] = useSearchParams();
   const form = usePowerOfAttorneyForm({
     principalId: positiveId(searchParams.get('principal')),
     deceasedId: positiveId(searchParams.get('deceased')),
   });
+  const { dirty } = form;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const [deceasedPickerOpen, setDeceasedPickerOpen] = useState(false);
   // 委任者DBから選んだ人を入れる先（欄の id か、欄を足す 'new'）
   const [principalPickerTarget, setPrincipalPickerTarget] = useState<number | 'new' | null>(null);
@@ -186,6 +191,17 @@ export const PowerOfAttorneyPage = () => {
   };
   const leaveSlot = (e: FocusEvent<HTMLElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) revealedSlot.current = null;
+  };
+
+  // 押したボタンは消えるので、フォーカスを body へ落とさず次に使う場所へ移す
+  const removeSlot = (id: number) => {
+    flushSync(() => form.removePrincipal(id));
+    (document.getElementById('poa-slot-undo') ?? document.getElementById('poa-add-principal'))?.focus();
+  };
+  const undoSlot = () => {
+    const id = form.slotUndo?.slot.id;
+    flushSync(form.undoSlot);
+    document.getElementById(`poa-pick-${id}`)?.focus();
   };
 
   const checkedMatterCount = form.availableMatters.filter(({ id }) => form.selection[id]?.checked).length;
@@ -388,13 +404,14 @@ export const PowerOfAttorneyPage = () => {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{index + 1}人目</span>
                       <div className="flex items-center gap-3">
-                        <button type="button" onClick={() => setPrincipalPickerTarget(principal.id)} className={linkButtonClass}>
+                        <button id={`poa-pick-${principal.id}`} type="button" onClick={() => setPrincipalPickerTarget(principal.id)} className={linkButtonClass}>
                           <Database className="w-3.5 h-3.5" /> DBから選ぶ
                         </button>
                         {form.principals.length > 1 && (
                           <button
                             type="button"
-                            onClick={() => form.removePrincipal(principal.id)}
+                            onClick={() => removeSlot(principal.id)}
+                            aria-label={`${index + 1}人目を外す`}
                             className={`flex items-center gap-1 ${touchClass} text-xs text-slate-500 hover:text-red-600`}
                           >
                             <Trash2 className="w-3.5 h-3.5" /> 外す
@@ -447,8 +464,18 @@ export const PowerOfAttorneyPage = () => {
                 {form.directoryMessage?.slotId === null && (
                   <p role="status" className="text-xs text-red-600 dark:text-red-400">{form.directoryMessage.text}</p>
                 )}
+                {form.slotUndo && (
+                  <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg bg-slate-100 px-3 py-1 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                    {form.slotUndo.slot.name.trim() ? `「${form.slotUndo.slot.name.trim()}」` : `${form.slotUndo.index + 1}人目`}
+                    {form.slotUndo.action === 'removed' ? 'を外しました' : 'の入力をDBの内容に入れ替えました'}
+                    <button id="poa-slot-undo" type="button" onClick={undoSlot} className="inline-flex min-h-11 items-center gap-1 font-bold underline sm:min-h-8">
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> 元に戻す
+                    </button>
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   <button
+                    id="poa-add-principal"
                     type="button"
                     onClick={form.addPrincipal}
                     className={`flex items-center gap-1 ${touchClass} text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline`}
@@ -619,8 +646,8 @@ export const PowerOfAttorneyPage = () => {
                       この文面を定型文に登録
                     </button>
                   )}
-                  <Link to="/matters" className={`inline-flex items-center ${touchClass} text-slate-500 hover:underline`}>
-                    定型文の並び替え・削除はマスタ管理で
+                  <Link to="/matters" target="_blank" rel="noopener" className={`inline-flex items-center gap-1 ${touchClass} text-slate-500 hover:underline`}>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> 定型文の並び替え・削除は委任事項マスタで
                   </Link>
                 </div>
                 {form.registerMessage && (
@@ -699,9 +726,11 @@ export const PowerOfAttorneyPage = () => {
         <PrincipalPickerDialog
           title={principalPickerTarget === 'new' ? '委任者DBから選んで足す' : '委任者DBから選ぶ'}
           kind={form.forcedKind}
+          linkedIds={form.principals.flatMap((p) => (p.record && p.id !== principalPickerTarget ? [p.record.id] : []))}
+          linkedLabel="入力済み"
           onClose={() => setPrincipalPickerTarget(null)}
           onPick={(record) => {
-            form.applyRecord(principalPickerTarget, record);
+            form.pickPrincipal(principalPickerTarget, record);
             setPrincipalPickerTarget(null);
           }}
         />
@@ -758,7 +787,7 @@ export const PowerOfAttorneyPage = () => {
   );
 };
 
-/** タブの下端の「次へ」。最後のタブでは印刷へ促すので出さない */
+/** タブの下端の「次へ」。最後のタブでは「印刷・PDFへ」になる */
 const NextTabButton = ({
   tabs,
   current,
