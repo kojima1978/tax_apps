@@ -146,7 +146,9 @@ function DraftImage({ file, onRemove }: { file: File; onRemove: () => void }) {
   );
 }
 
-function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; operator: Operator | null; onSave: (item: ImprovementRequest) => void }) {
+function RequestDetail({ item, operator, onSave, onDirtyChange }: {
+  item: ImprovementRequest; operator: Operator | null; onSave: (item: ImprovementRequest) => void; onDirtyChange: (dirty: boolean) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
@@ -160,6 +162,10 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
   const [imageError, setImageError] = useState('');
   const changed = title !== item.title || description !== item.description || status !== item.status || response !== item.response ||
     keptImages.length !== item.images.length || files.length > 0 || links !== item.links.join('\n');
+  // 編集中の変更も「未保存」として親へ伝える（別の依頼を開く・画面を切り替えるときに確かめるため）
+  const editDirty = editing && changed;
+  useEffect(() => { onDirtyChange(editDirty); }, [editDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!operator?.id || !changed || saving) return;
@@ -230,7 +236,10 @@ function RequestDetail({ item, operator, onSave }: { item: ImprovementRequest; o
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={PRIMARY} disabled={!changed || !operator?.id}>{saving ? '保存中…' : '変更を保存'}</button>
-                <button type="button" className={SECONDARY} onClick={() => setEditing(false)}>キャンセル</button>
+                <button type="button" className={SECONDARY} onClick={() => {
+                  if (changed && !window.confirm('編集した内容を取り消しますか？')) return;
+                  setEditing(false);
+                }}>キャンセル</button>
               </div>
             </fieldset>
           </form>
@@ -277,6 +286,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
   const [formError, setFormError] = useState('');
   const [imageError, setImageError] = useState('');
   const [message, setMessage] = useState('');
+  const [editDirty, setEditDirty] = useState(false);
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -293,8 +303,10 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
     return () => controller.abort();
   }, []);
   const keyword = searchKey(query.trim());
-  const visible = items.filter((item) => (!filter || item.status === filter)
-    && searchKey(`${item.title} ${item.description}`).includes(keyword));
+  const matched = items.filter((item) => searchKey(`${item.title} ${item.description}`).includes(keyword));
+  const visible = matched.filter((item) => !filter || item.status === filter);
+  // 絞り込みの選択肢に件数を添える（検索語で絞った後の件数。0件の状況を選んで空振りしないように）
+  const statusCounts = Object.fromEntries(IMPROVEMENT_STATUSES.map((entry) => [entry, matched.filter((item) => item.status === entry).length]));
   const current = visible.find(({ id }) => id === selected) ?? visible[0];
   const showPanelOnMobile = creating || (selected !== undefined && current?.id === selected);
   const hasDraft = Boolean(title || description || links || files.length);
@@ -304,7 +316,15 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
     if (creating || (isMobile && showPanelOnMobile)) panelRef.current?.focus({ preventScroll: true });
     if (isMobile && showPanelOnMobile) panelRef.current?.scrollIntoView({ block: 'start' });
   }, [showPanelOnMobile, creating]);
-  useEffect(() => { onDirtyChange(hasDraft); }, [hasDraft, onDirtyChange]);
+  useEffect(() => { onDirtyChange(hasDraft || editDirty); }, [hasDraft, editDirty, onDirtyChange]);
+  const confirmDiscardEdit = () => !editDirty || window.confirm('編集中の内容を保存せずに移りますか？');
+  const startCreate = () => {
+    if (!confirmDiscardEdit()) return;
+    setCreating(true);
+    setFormError('');
+    setImageError('');
+    setMessage('');
+  };
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const returnToList = () => {
@@ -351,12 +371,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
     <>
       <header className="poa-header poa-management-heading flex flex-wrap items-center justify-between gap-2 px-4 py-1.5">
         <h1 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus size={20} aria-hidden="true" className="text-emerald-700" />アプリの改善依頼</h1>
-        {!creating && <button type="button" className={PRIMARY} onClick={() => {
-          setCreating(true);
-          setFormError('');
-          setImageError('');
-          setMessage('');
-        }}><Plus size={16} aria-hidden="true" />{hasDraft ? '入力を再開' : '改善を依頼'}</button>}
+        {!creating && <button type="button" className={PRIMARY} onClick={startCreate}><Plus size={16} aria-hidden="true" />{hasDraft ? '入力を再開' : '改善を依頼'}</button>}
       </header>
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
@@ -372,7 +387,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <select aria-label="対応状況で絞る" className={`${INPUT} mt-0 min-h-10 w-auto max-w-full`} value={filter} onChange={(event) => { setFilter(event.target.value); setSelected(undefined); }}>
-                <option value="">すべての対応状況</option>{IMPROVEMENT_STATUSES.map((entry) => <option key={entry}>{entry}</option>)}
+                <option value="">すべての対応状況（{matched.length}）</option>{IMPROVEMENT_STATUSES.map((entry) => <option key={entry} value={entry}>{entry}（{statusCounts[entry]}）</option>)}
               </select>
               <p role="status" className="text-xs tabular-nums text-slate-600">{loading ? '読み込み中…' : `${visible.length}件`}</p>
             </div>
@@ -386,7 +401,11 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
           )}
           <ul className="space-y-1 md:max-h-[65vh] md:overflow-y-auto">
             {visible.map((item) => <li key={item.id}>
-              <button type="button" aria-current={!creating && current?.id === item.id ? 'true' : undefined} disabled={creating} onClick={() => { setSelected(item.id); setMessage(''); }} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-100 aria-current:md:bg-emerald-50 aria-current:md:ring-1 aria-current:md:ring-inset aria-current:md:ring-emerald-700">
+              <button type="button" aria-current={!creating && current?.id === item.id ? 'true' : undefined} disabled={creating} onClick={() => {
+                if (item.id !== current?.id && !confirmDiscardEdit()) return;
+                setSelected(item.id);
+                setMessage('');
+              }} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-100 aria-current:md:bg-emerald-50 aria-current:md:ring-1 aria-current:md:ring-inset aria-current:md:ring-emerald-700">
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-semibold">{item.title}</span>
                   <span className="text-xs text-slate-600">更新 {dateLabel(item.updatedAt)}{item.images.length > 0 && ` · 画像${item.images.length}枚`}</span>
@@ -444,7 +463,11 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
           if (filter && filter !== item.status) setFilter('');
           setSelected(item.id);
           setMessage('変更を保存しました。');
-        }} /> : <p className="poa-card text-sm text-slate-600">一覧から依頼を選ぶか、新しく登録してください。</p>}
+        }} onDirtyChange={setEditDirty} /> : (
+          <p className="poa-card text-sm text-slate-600">{items.length === 0 && !loading
+            ? '使っていて困ったこと・こうなると助かることを、画面の名前と一緒に「改善を依頼」から送ってください。画像も3枚まで付けられます。'
+            : '一覧から依頼を選ぶか、新しく登録してください。'}</p>
+        )}
         </div>
       </div>
     </main>
