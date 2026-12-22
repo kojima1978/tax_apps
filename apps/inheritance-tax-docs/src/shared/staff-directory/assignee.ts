@@ -90,19 +90,19 @@ export function sectionsByDepartment<T extends PersonLike>(people: readonly T[])
     .map(([label, { members }]) => ({ label, people: sortPeople(members) }));
 }
 
-export type DepartmentChip = { label: string; count: number };
+export type DepartmentChoice = { label: string; count: number };
 
 /**
- * 部署で絞り込むチップ（「部署で絞ってから氏名」を1タップでできるようにするもの）。
+ * 部署で絞り込むプルダウンの選択肢（「部署で絞ってから氏名」を1回で選べるようにするもの）。
  * 見出しと同じ label・同じ並びで、人数を添える。部署が1つしか無ければ空（絞る意味が無い）
  */
-export function departmentChips<T extends PersonLike>(people: readonly T[]): DepartmentChip[] {
+export function departmentChoices<T extends PersonLike>(people: readonly T[]): DepartmentChoice[] {
   const sections = sectionsByDepartment(people);
   return sections.length < 2 ? [] : sections.map((s) => ({ label: s.label, count: s.people.length }));
 }
 
 /**
- * チップで選んだ部署の人だけ（label は departmentChips の label）。
+ * 部署の絞り込みで選んだ部署の人だけ（label は departmentChoices の label）。
  * 絞っていない（null）・台帳が入れ替わって知らない label になったときは全員 ── 絞り込みで誰も選べなくならないように。
  */
 export function peopleInDepartment<T extends PersonLike>(people: readonly T[], label: string | null | undefined): readonly T[] {
@@ -183,7 +183,7 @@ export const RECENT_SECTION_LABEL = '最近選んだ人';
  * 担当者を選ぶ一覧の組み立て（台帳のダイアログ・PB の選択欄で同じ決まり）。
  * - 検索語があれば当たった人だけを1つの塊に
  * - 無ければ先頭に「自分（操作者）」「最近選んだ人」（quick のとき）、そのあと部署ごと
- * - 部署のチップで絞っているときはその部署だけ（検索語はその部署の中で当てる）
+ * - 部署で絞っているときはその部署だけ（検索語はその部署の中で当てる）
  * 自分と最近は台帳ID で持つので、写しの行は directoryIdOf で台帳ID を引く。
  */
 export function buildPickerSections<T extends PersonLike>(
@@ -192,7 +192,7 @@ export function buildPickerSections<T extends PersonLike>(
     query: string;
     directoryIdOf: (person: T) => number | null;
     quick?: { meId: number | null; recentIds: readonly number[]; meLabel?: string };
-    /** チップで部署を選んでいるときはその label（departmentChips）。絞っていなければ null */
+    /** 部署の絞り込みで選んでいるときはその label（departmentChoices）。絞っていなければ null */
     department?: string | null;
   },
 ): PickerSection<T>[] {

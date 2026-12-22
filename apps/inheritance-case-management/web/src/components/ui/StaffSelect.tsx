@@ -5,7 +5,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import { readRecentIds, rememberRecent } from "@/shared/staff-directory/assignee"
 import { copyLinkTroubleMessage, useCopyLinkTrouble } from "@/shared/staff-directory/linkHealth"
 import { useOperator } from "@/shared/staff-directory/operator"
-import { buildStaffPickerSections, flattenStaffPickerRows, markOf, staffDepartmentChips } from "@/lib/staff-picker"
+import { buildStaffPickerSections, flattenStaffPickerRows, markOf, staffDepartmentChoices } from "@/lib/staff-picker"
 import type { Assignee } from "@/types/shared"
 
 /** link-health の写しの状態を引くときのアプリ名（社員台帳の server/linkedApps.ts と同じ） */
@@ -31,7 +31,7 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
     const { selected: me, operators, status } = useOperator()
     const trouble = useCopyLinkTrouble(LINK_APP)
     const [query, setQuery] = useState("")
-    // 部署で絞ってから氏名を選ぶ人のためのチップ（既定は「すべて」。打って探すのを邪魔しない）
+    // 部署で絞ってから氏名を選ぶ人のためのプルダウン（既定は「すべて」。打って探すのを邪魔しない）
     const [department, setDepartment] = useState<string | null>(null)
     const [open, setOpen] = useState(false)
     const [activeIndex, setActiveIndex] = useState(0)
@@ -39,6 +39,7 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
     const [recentIds, setRecentIds] = useState<number[]>([])
     const listboxId = `${id}-options`
     const optionsRef = useRef<HTMLDivElement>(null)
+    const inputRef = useRef<HTMLInputElement>(null)
     const popupRef = useRef<HTMLDivElement>(null)
 
     const selected = assignees.find((a) => String(a.id) === value) ?? null
@@ -56,14 +57,14 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
         retiredOnByDirectoryId,
     })
     const sections = sectionsFor(query, recentIds, department)
-    const chips = useMemo(() => staffDepartmentChips(assignees, value), [assignees, value])
+    const departmentChoices = useMemo(() => staffDepartmentChoices(assignees, value), [assignees, value])
     const flat = flattenStaffPickerRows(sections)
     const active = flat[activeIndex]
     // 閉じているときも、今の人が退職・退職予定なら欄の中に印を出す（案件を開いた時点で気づけるように）
     const selectedMark = selected ? markOf(selected, retiredOnByDirectoryId) : ""
 
-    // 開いたら候補を外側ごと見える位置へ送る（部署チップが付いて縦が伸びたぶん、1024x768 では
-    // 一覧の下端が画面の外へ51px出た）。`block: "nearest"` なので、全部見えていれば何も動かない
+    // 開いたら候補を外側ごと見える位置へ送る（部署の絞り込みが付いて縦が伸びたぶん、1024x768 では
+    // 一覧の下端が画面の外へ出ることがある）。`block: "nearest"` なので、全部見えていれば何も動かない
     useEffect(() => {
         if (open) popupRef.current?.scrollIntoView?.({ block: "nearest" })
     }, [open])
@@ -127,6 +128,7 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
             <div className="flex h-11 w-full items-center gap-2 rounded-lg border-2 border-input bg-background px-3 py-0 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:h-10">
                 <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <input
+                    ref={inputRef}
                     id={id}
                     role="combobox"
                     aria-label={label}
@@ -138,7 +140,7 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
                     className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
                     value={open ? query : selected?.name ?? ""}
                     placeholder={open ? "氏名・部署で検索（空白で区切って絞り込み）" : placeholder}
-                    onFocus={openList}
+                    onFocus={() => { if (!open) openList() }}
                     onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveIndex(0) }}
                     onKeyDown={handleKeys}
                 />
@@ -155,22 +157,25 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
 
             {open && (
                 <div ref={popupRef} className="absolute left-0 top-full z-40 mt-1 flex w-full flex-col overflow-hidden rounded-xl border bg-white shadow-lg">
-                {chips.length > 0 && (
-                    <div className="flex gap-1 overflow-x-auto border-b bg-slate-50 px-2 py-2 sm:flex-wrap sm:overflow-x-visible" role="group" aria-label="部署で絞り込み">
-                        {[{ label: "すべて", count: chips.reduce((total, chip) => total + chip.count, 0), value: null as string | null }, ...chips.map((chip) => ({ ...chip, value: chip.label as string | null }))].map((chip) => {
-                            const on = department === chip.value
-                            return (
-                                <button
-                                    key={chip.label}
-                                    type="button"
-                                    aria-pressed={on}
-                                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs ${on ? "border-blue-300 bg-blue-50 font-semibold text-blue-800" : "border-slate-300 bg-white text-muted-foreground hover:bg-slate-100"}`}
-                                    onMouseDown={(event) => event.preventDefault()}
-                                    onClick={() => { setDepartment(chip.value); setActiveIndex(0) }}
-                                >{chip.label}<span className="ml-1 font-normal text-muted-foreground">{chip.count}</span></button>
-                            )
-                        })}
-                    </div>
+                {departmentChoices.length > 0 && (
+                    // 部署が多いとチップは何段にも折り返して候補を押し下げるので、人数つきのプルダウン1つにする（社員台帳・担当者ダイアログと同じ）
+                    <label className="flex items-center gap-2 border-b bg-slate-50 px-3 py-2 text-xs font-semibold text-muted-foreground">
+                        <span className="shrink-0">部署</span>
+                        <select
+                            value={department ?? ""}
+                            aria-label="部署で絞り込み"
+                            className={`h-9 min-w-0 flex-1 rounded-md border px-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-blue-200 ${department === null ? "border-slate-300 bg-white text-foreground" : "border-blue-300 bg-blue-50 text-blue-900"}`}
+                            onChange={(event) => {
+                                setDepartment(event.target.value === "" ? null : event.target.value)
+                                setActiveIndex(0)
+                                // 選んだら検索欄へ戻す（続けて打てる・↑↓と Enter で選べる）
+                                inputRef.current?.focus()
+                            }}
+                        >
+                            <option value="">すべて（{departmentChoices.reduce((total, choice) => total + choice.count, 0)}人）</option>
+                            {departmentChoices.map((choice) => <option key={choice.label} value={choice.label}>{choice.label}（{choice.count}人）</option>)}
+                        </select>
+                    </label>
                 )}
                 <div
                     ref={optionsRef}

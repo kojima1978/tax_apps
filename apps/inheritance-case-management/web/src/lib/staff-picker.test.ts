@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildStaffPickerSections, flattenStaffPickerRows, markOf, staffDepartmentChips } from "@/lib/staff-picker"
+import { buildStaffPickerSections, flattenStaffPickerRows, markOf, staffDepartmentChoices } from "@/lib/staff-picker"
 import type { Assignee } from "@/types/shared"
 
 // 名前はすべて架空。id は案件管理の写しの ID、staffDirectoryId が台帳ID（わざとずらしてある）
@@ -63,7 +63,7 @@ describe("buildStaffPickerSections", () => {
         expect(ids(osakaSection!.rows)).toEqual([13, 12])
     })
 
-    it("部署のチップで絞ると自分・最近を挟まずその部署だけ（検索語はその部署の中で当てる）", () => {
+    it("部署で絞ると自分・最近を挟まずその部署だけ（検索語はその部署の中で当てる）", () => {
         const sections = buildStaffPickerSections(assignees, { query: "", value: "", quick: { meId: 1, recentIds: [3] }, department: "大阪", today })
         expect(sections.map((s) => [s.kind, s.label])).toEqual([["department", "大阪"]])
         // フリガナが無いので氏名順（ja の照合では「三郎」が「二郎」より前）
@@ -74,8 +74,8 @@ describe("buildStaffPickerSections", () => {
         expect(flattenStaffPickerRows(buildStaffPickerSections(assignees, { query: "", value: "", department: "札幌", today }))).toHaveLength(4)
     })
 
-    it("部署のチップは見出しと同じ並び・人数つき（退職者は数えない）", () => {
-        expect(staffDepartmentChips(assignees, "")).toEqual([
+    it("部署の選択肢は見出しと同じ並び・人数つき（退職者は数えない）", () => {
+        expect(staffDepartmentChoices(assignees, "")).toEqual([
             { label: "東京", count: 1 },
             { label: "大阪", count: 2 },
             { label: "部署なし", count: 1 },

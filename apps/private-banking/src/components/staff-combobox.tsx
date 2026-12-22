@@ -2,7 +2,7 @@
 
 import { ChevronDown, Search, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import { buildPickerSections, departmentChips, departmentOrderByName, type PersonLike, readRecentIds, rememberRecent } from "@/shared/staff-directory/assignee";
+import { buildPickerSections, departmentChoices, departmentOrderByName, type PersonLike, readRecentIds, rememberRecent } from "@/shared/staff-directory/assignee";
 import { copyLinkTroubleMessage, useCopyLinkTrouble } from "@/shared/staff-directory/linkHealth";
 import { useOperator } from "@/shared/staff-directory/operator";
 import { retirementMark } from "@/shared/staff-retirement/retirement";
@@ -41,7 +41,7 @@ export function StaffCombobox({ id, staff, value, onChange, name, ariaLabel = "�
   const selectedLabel = selected ? labelOf(selected) : "";
   const [query, setQuery] = useState(selectedLabel);
   const [open, setOpen] = useState(false);
-  // 部署で絞ってから氏名を選ぶ人のためのチップ（既定は「すべて」。打って探すのを邪魔しない）
+  // 部署で絞ってから氏名を選ぶ人のためのプルダウン（既定は「すべて」。打って探すのを邪魔しない）
   const [department, setDepartment] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   // localStorage はブラウザでしか読めないので、開いたときに読む（サーバーで描く1回目と食い違わせない）
@@ -49,6 +49,7 @@ export function StaffCombobox({ id, staff, value, onChange, name, ariaLabel = "�
   const listboxId = `${id}-options`;
   const optionsRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // 部署の並びは台帳の部署の画面の順。写しは部署名しか持たないので、台帳から読めた一覧で名前から順を引く。
   // 台帳が止まっていれば空 ── 並びが名前順に戻るだけで、選ぶのは写しからできる
@@ -76,7 +77,7 @@ export function StaffCombobox({ id, staff, value, onChange, name, ariaLabel = "�
   });
   const searchText = query === selectedLabel ? "" : query;
   const sections = sectionsFor(searchText, recentIds, department);
-  const chips = useMemo(() => departmentChips(people), [people]);
+  const deptChoices = useMemo(() => departmentChoices(people), [people]);
   // 表示は塊ごと。キー操作は塊を跨いで「見えている順」に動かすので、同じ順で平らにした配列も持つ。
   // 自分・最近の人は部署の塊にも出るので、行の識別は塊の番号つき。
   const entries = (list: typeof sections) => list.flatMap((section, s) => section.people.map((person) => ({ key: `${s}-${person.row.id}`, row: person.row })));
@@ -87,7 +88,7 @@ export function StaffCombobox({ id, staff, value, onChange, name, ariaLabel = "�
    * 開いたら外側を送って一覧を丸ごと見せる。新規登録の画面は候補がモーダルの中に出るため、
    * 一覧の下端が枠で切れて1行ぶん（実測50px）読めなかった。モーダル自身がスクロールするので
    * `block: "nearest"` で足りるぶんだけ送る（既に全部見えていれば何も動かない）。
-   * 送るのは部署チップごと（外側の枠）── 一覧だけを送るとチップが画面の外へ出る。
+   * 送るのは部署の絞り込みごと（外側の枠）── 一覧だけを送ると絞り込みが画面の外へ出る。
    */
   useEffect(() => {
     if (open) popupRef.current?.scrollIntoView?.({ block: "nearest" });
@@ -160,6 +161,7 @@ export function StaffCombobox({ id, staff, value, onChange, name, ariaLabel = "�
     <div className="staff-combobox-input">
       <Search aria-hidden="true" />
       <input
+        ref={inputRef}
         id={id}
         role="combobox"
         aria-label={ariaLabel}
@@ -171,23 +173,31 @@ export function StaffCombobox({ id, staff, value, onChange, name, ariaLabel = "�
         value={open ? query : selectedLabel}
         placeholder={placeholder}
         disabled={disabled}
-        onFocus={(event) => { openList(); event.currentTarget.select(); }}
+        onFocus={(event) => { if (open) return; openList(); event.currentTarget.select(); }}
         onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveIndex(0); }}
         onKeyDown={handleKeys}
       />
       {value ? <button type="button" className="staff-combobox-clear" aria-label="担当者の選択を解除" onClick={() => { onChange(""); setQuery(""); setOpen(true); setActiveIndex(0); }} disabled={disabled}><X /></button> : <ChevronDown aria-hidden="true" />}
     </div>
     {open ? <div className="staff-combobox-popup" ref={popupRef}>
-      {chips.length > 0 ? <div className="staff-combobox-depts" role="group" aria-label="部署で絞り込み">
-        {[{ label: "すべて", count: chips.reduce((total, chip) => total + chip.count, 0), value: null as string | null }, ...chips.map((chip) => ({ ...chip, value: chip.label as string | null }))].map((chip) => <button
-          key={chip.label}
-          type="button"
-          className="staff-combobox-dept"
-          aria-pressed={department === chip.value}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => { setDepartment(chip.value); setActiveIndex(0); }}
-        >{chip.label}<span>{chip.count}</span></button>)}
-      </div> : null}
+      {/* 部署が多いとチップは何段にも折り返して候補を押し下げるので、人数つきのプルダウン1つにする（社員台帳・担当者ダイアログと同じ） */}
+      {deptChoices.length > 0 ? <label className="staff-combobox-depts">
+        <span>部署</span>
+        <select
+          value={department ?? ""}
+          aria-label="部署で絞り込み"
+          className={department === null ? undefined : "is-filtered"}
+          onChange={(event) => {
+            setDepartment(event.target.value === "" ? null : event.target.value);
+            setActiveIndex(0);
+            // 選んだら検索欄へ戻す（続けて打てる・↑↓と Enter で選べる）
+            inputRef.current?.focus();
+          }}
+        >
+          <option value="">すべて（{deptChoices.reduce((total, choice) => total + choice.count, 0)}人）</option>
+          {deptChoices.map((choice) => <option key={choice.label} value={choice.label}>{choice.label}（{choice.count}人）</option>)}
+        </select>
+      </label> : null}
       <div ref={optionsRef} id={listboxId} className="staff-combobox-options" role="listbox" aria-label="担当者の候補">
       <button type="button" role="option" aria-selected={value === ""} className="staff-combobox-option is-empty" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(""); setQuery(""); setOpen(false); }}>未設定</button>
       {sections.map((section, s) => section.people.length === 0 ? null : <div key={`${section.kind}-${section.label}`} role="group" aria-label={section.label} className="staff-combobox-group">

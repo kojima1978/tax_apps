@@ -74,18 +74,19 @@ describe("担当者の検索式選択", () => {
     fireEvent.focus(input());
     await screen.findByRole("option", { name: /T001/ });
     // 退職者と未連携の人は候補に出ないので、残るのは東京の1人と大阪の1人。
-    const groups = screen.getAllByRole("group").filter((group) => group.getAttribute("aria-label") !== "部署で絞り込み");
+    const groups = screen.getAllByRole("group");
     expect(groups.map((group) => group.getAttribute("aria-label"))).toEqual(["大阪", "東京"]);
     expect(groups[0].querySelector(".staff-combobox-group-label")?.textContent).toBe("大阪1人");
   });
 
-  it("部署のチップで絞ってから氏名を選べる", async () => {
+  it("部署のプルダウンで絞ってから氏名を選べる（選んだら検索欄へ戻る）", async () => {
     render(<StaffSelect defaultValue={null} />);
     fireEvent.focus(input());
     await screen.findByRole("option", { name: /T001/ });
-    const chips = screen.getByRole("group", { name: "部署で絞り込み" });
-    expect([...chips.querySelectorAll("button")].map((chip) => chip.textContent)).toEqual(["すべて2", "大阪1", "東京1"]);
-    fireEvent.click(screen.getByRole("button", { name: /大阪/ }));
+    const select = screen.getByRole("combobox", { name: "部署で絞り込み" }) as HTMLSelectElement;
+    expect([...select.options].map((option) => option.textContent)).toEqual(["すべて（2人）", "大阪（1人）", "東京（1人）"]);
+    fireEvent.change(select, { target: { value: "大阪" } });
+    expect(document.activeElement).toBe(input());
     // 絞った部署の人だけが残る（自分・最近の塊も挟まない）
     expect(screen.queryByRole("option", { name: /T001/ })).toBeNull();
     fireEvent.click(screen.getByRole("option", { name: /T003/ }));
@@ -101,7 +102,7 @@ describe("担当者の検索式選択", () => {
     fireEvent.focus(input());
     await screen.findByRole("option", { name: /T001/ });
     expect(scrollIntoView.mock.calls.some(([options]) => options?.block === "nearest")).toBe(true);
-    // 送るのは部署チップごと外側の枠（一覧だけを送るとチップが画面の外へ出る）
+    // 送るのは部署の絞り込みごと外側の枠（一覧だけを送ると絞り込みが画面の外へ出る）
     const popup = document.querySelector(".staff-combobox-popup");
     expect(scrollIntoView.mock.instances).toContain(popup);
     Reflect.deleteProperty(Element.prototype, "scrollIntoView");

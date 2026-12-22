@@ -764,13 +764,13 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .staff-combobox-popup { position: absolute; top: calc(100% + 4px); right: 0; left: 0; z-index: 30; display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid #a6b0be; border-radius: 7px; box-shadow: 0 12px 28px #172b3a26; }
 .staff-combobox-options { max-height: 270px; padding: 5px; overflow-y: auto; }
 /* 部署で絞ってから氏名を選ぶためのチップ（既定は「すべて」） */
-.staff-combobox-depts { display: flex; flex-wrap: wrap; gap: 4px; padding: 7px; background: #f4f6f8; border-bottom: 1px solid #d7dce3; }
-.staff-combobox-dept { flex: 0 0 auto; }
-.staff-combobox-dept { min-height: 28px; padding: 3px 9px; color: var(--slate-700); background: #fff; border: 1px solid #c3c9d2; border-radius: 999px; font-size: var(--font-note); cursor: pointer; }
-.staff-combobox-dept:hover { background: #edf7f6; }
-.staff-combobox-dept[aria-pressed="true"] { color: #14534d; background: #dcfcf9; border-color: #22a89b; font-weight: 700; }
-.staff-combobox-dept span { margin-left: 4px; color: var(--slate-500); font-weight: 400; }
-.staff-combobox-dept:focus-visible { outline: 3px solid #86efe4; }
+/* 部署の絞り込み（人数つきのプルダウン1つ）。絞っている間は色を付けて、効いていることが分かるように。
+   .staff-combobox を前に付けるのは、モーダルの .form-grid select（44px）に詳細度で負けて見出しが64pxになるため */
+.staff-combobox-depts { display: flex; align-items: center; gap: 8px; padding: 7px 9px; background: #f4f6f8; border-bottom: 1px solid #d7dce3; color: var(--slate-700); font-size: var(--font-note); font-weight: 800; }
+.staff-combobox-depts span { flex: 0 0 auto; }
+.staff-combobox .staff-combobox-depts select { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 8px; color: var(--slate-950); background: #fff; border: 1px solid #c3c9d2; border-radius: 6px; font-size: 13px; font-weight: 400; }
+.staff-combobox-depts select.is-filtered { color: #14534d; background: #dcfcf9; border-color: #22a89b; }
+.staff-combobox-depts select:focus-visible { outline: 3px solid #86efe4; }
 /* 部署は見出しに出すので行は1行。縦に積むと6行しか見えず、62人を上から舐めることになる。 */
 .staff-combobox-option { width: 100%; min-height: 38px; padding: 6px 9px; color: var(--slate-950); background: transparent; border: 0; border-radius: 5px; text-align: left; display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .staff-combobox-option strong { font-size: 13px; }
@@ -1455,9 +1455,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .staff-combobox-input input, .staff-list-toolbar input, .staff-list-toolbar select { font-size: 16px; }
   /* 指で押す幅を確保する（画面が狭いので見える件数より押しやすさを採る）。 */
   .staff-combobox-option { min-height: 44px; }
-  /* 狭い画面では部署チップを折り返さず横1行（8部署だと5段になり、候補の一覧が画面の外へ出る） */
-  .staff-combobox-depts { flex-wrap: nowrap; overflow-x: auto; }
-  .staff-combobox-dept { min-height: 36px; font-size: var(--font-body); white-space: nowrap; }
+  /* 狭い画面は部署のプルダウンを指で押せる高さにし、16px で iOS の拡大を防ぐ */
+  .staff-combobox .staff-combobox-depts select { min-height: 40px; font-size: 16px; }
   .person-form { padding: 18px 16px; }
   .person-form-grid { grid-template-columns: 1fr; gap: 16px; }
   .person-form-grid input { font-size: 16px; }

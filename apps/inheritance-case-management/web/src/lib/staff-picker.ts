@@ -1,4 +1,4 @@
-import { buildPickerSections, departmentChips, type DepartmentChip, type PersonLike, type PickerSection } from "@/shared/staff-directory/assignee"
+import { buildPickerSections, departmentChoices, type DepartmentChoice, type PersonLike, type PickerSection } from "@/shared/staff-directory/assignee"
 import { retirementMark } from "@/shared/staff-retirement/retirement"
 import type { Assignee } from "@/types/shared"
 
@@ -46,9 +46,9 @@ function toPeople(assignees: readonly Assignee[], value: string): Person[] {
         }))
 }
 
-/** 「部署で絞ってから氏名」の部署チップ（部署が1つなら空）。一覧は欄と同じ `toPeople` から出す */
-export function staffDepartmentChips(assignees: readonly Assignee[], value: string): DepartmentChip[] {
-    return departmentChips(toPeople(assignees, value))
+/** 「部署で絞ってから氏名」の部署の絞り込みの選択肢（部署が1つなら空）。一覧は欄と同じ `toPeople` から出す */
+export function staffDepartmentChoices(assignees: readonly Assignee[], value: string): DepartmentChoice[] {
+    return departmentChoices(toPeople(assignees, value))
 }
 
 export function buildStaffPickerSections(assignees: readonly Assignee[], options: {
@@ -57,7 +57,7 @@ export function buildStaffPickerSections(assignees: readonly Assignee[], options
     value: string
     /** 自分・最近を出すとき（担当者）。社内紹介者は出さない */
     quick?: { meId: number | null; recentIds: readonly number[] }
-    /** チップで部署を絞っているときはその label（絞っていなければ null） */
+    /** 部署で絞っているときはその label（絞っていなければ null） */
     department?: string | null
     /** 台帳の退職日（台帳ID → 日付）。写しは退職日を持たない */
     retiredOnByDirectoryId?: ReadonlyMap<number, string | null>

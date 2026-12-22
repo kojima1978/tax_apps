@@ -41,7 +41,7 @@ export type StaffPickerDialogProps = {
 
 /**
  * 社員台帳の在籍者から1人選ぶダイアログ（担当者・操作者の共通部分）。人数が増えても探せるように、
- * 検索欄・会社 → 部門の絞り込み（どちらも1クリックのチップ）と、部署ごとに数列で並べた一覧を出し、1クリックで決まる。
+ * 検索欄・会社 → 部門の絞り込み（どちらも人数つきのプルダウン）と、部署ごとに数列で並べた一覧を出し、1クリックで決まる。
  *
  * <dialog> の showModal に任せる（フォーカスの閉じ込め・Escape・背景の操作不可がブラウザ標準で付く）。
  * 別のダイアログの中から開けるように body 直下へ出す。
@@ -94,7 +94,7 @@ function PickerBody({
 }: Omit<StaffPickerDialogProps, 'open'>) {
   const { operators, status, selected: me } = useOperator();
   const [query, setQuery] = useState('');
-  // 会社 → 部門で絞ってから氏名を選ぶ人のためのチップ（既定は「すべて」。打って探すのを邪魔しない）。
+  // 会社 → 部門で絞ってから氏名を選ぶ人のためのプルダウン（既定は「すべて」。打って探すのを邪魔しない）。
   // 会社を変えると部門は「すべて」へ戻す（前の会社の部門が残って0人にならないように）
   const [company, setCompany] = useState<string | null>(null);
   const [department, setDepartment] = useState<string | null>(null);

@@ -5,7 +5,7 @@ import {
   assigneeMatches,
   buildPickerSections,
   companyOptions,
-  departmentChips,
+  departmentChoices,
   departmentOptions,
   departmentOrderByName,
   parseAssigneeFilter,
@@ -98,7 +98,7 @@ describe('buildPickerSections', () => {
   });
 });
 
-describe('departmentChips / peopleInDepartment', () => {
+describe('departmentChoices / peopleInDepartment', () => {
   const list = [
     person({ id: 1, departmentName: '会計部', departmentOrder: 1 }),
     person({ id: 2, departmentName: '医療部', departmentOrder: 2 }),
@@ -107,15 +107,15 @@ describe('departmentChips / peopleInDepartment', () => {
   ];
 
   it('見出しと同じ label・同じ並びで人数を添える', () => {
-    expect(departmentChips(list)).toEqual([
+    expect(departmentChoices(list)).toEqual([
       { label: '会計部', count: 1 },
       { label: '医療部', count: 2 },
       { label: '部署なし', count: 1 },
     ]);
   });
 
-  it('部署が1つしか無ければチップは出さない', () => {
-    expect(departmentChips([person({ id: 1 }), person({ id: 2 })])).toEqual([]);
+  it('部署が1つしか無ければ部署の絞り込みは出さない', () => {
+    expect(departmentChoices([person({ id: 1 }), person({ id: 2 })])).toEqual([]);
   });
 
   it('選んだ部署の人だけ。絞っていない・知らない部署なら全員', () => {
