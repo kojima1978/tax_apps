@@ -367,9 +367,32 @@ function HistoryStrip({ caseId, change, onUndone }: { caseId: number; change: No
 // 左のメニュー（狭い画面では上に横並び）
 // ---------------------------------------------------------------------------
 
+const MENU_ITEM = 'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
+
+// 取込・出力・バックアップ。毎回使うので折りたたまない
+function CaseDataMenu({ caseId }: { caseId: number }) {
+  const heading = 'px-2 pt-2 pb-1 text-xs font-semibold text-slate-500';
+  const grid = 'grid grid-cols-2 gap-1 lg:grid-cols-1';
+  const download = `${MENU_ITEM} w-full text-left disabled:opacity-50`;
+  return (
+    <nav className="card p-2 print:hidden" aria-label="取込・出力・バックアップ">
+      <h2 className={heading}>データを追加</h2>
+      <div className={grid}>
+        <Link to={`/cases/${caseId}/import`} className={MENU_ITEM}><FileUp size={16} aria-hidden="true" />CSV追加取込</Link>
+        <Link to={`/cases/${caseId}/direct`} className={MENU_ITEM}><Keyboard size={16} aria-hidden="true" />直接入力</Link>
+      </div>
+      <h2 className={heading}>出力・バックアップ</h2>
+      <div className={grid}>
+        <DownloadButton path={`/cases/${caseId}/export/xlsx/categories`} className={download}><FileSpreadsheet size={16} className="text-emerald-700" aria-hidden="true" />分類別Excel出力</DownloadButton>
+        <Link to={`/cases/${caseId}/passbooks`} className={MENU_ITEM}><Table2 size={16} aria-hidden="true" />通帳有無一覧表</Link>
+        <DownloadButton path={`/cases/${caseId}/export/json`} className={download}><DatabaseBackup size={16} aria-hidden="true" />JSONバックアップ</DownloadButton>
+      </div>
+    </nav>
+  );
+}
+
 function GlobalCaseMenu() {
   const { pathname, search } = useLocation();
-  const item = 'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
   return (
     <nav className="card p-2 print:hidden" aria-label="共通メニュー">
       <div className="px-2 py-1">
@@ -377,12 +400,12 @@ function GlobalCaseMenu() {
       </div>
       <details>
       <summary className="cursor-pointer px-2 py-2 text-sm font-medium text-slate-700">使い方・設定など</summary>
-      <Link to="/help" state={{ fromCase: pathname + search }} className={`${item} font-medium text-blue-800`}><BookOpen size={16} aria-hidden="true" />使い方</Link>
+      <Link to="/help" state={{ fromCase: pathname + search }} className={`${MENU_ITEM} font-medium text-blue-800`}><BookOpen size={16} aria-hidden="true" />使い方</Link>
       <div className="mt-1 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1 lg:grid-cols-1">
-        <a href="/" className={item}><Home size={16} aria-hidden="true" />ポータル</a>
-        <Link to="/settings" className={item}><Settings size={16} aria-hidden="true" />設定</Link>
-        <a href={`${import.meta.env.BASE_URL}letter`} target="_blank" rel="noopener" className={item}><Mail size={16} aria-hidden="true" />お客様配布用文書</a>
-        <Link to="/?new=1" className={item}><Plus size={16} aria-hidden="true" />新規案件</Link>
+        <a href="/" className={MENU_ITEM}><Home size={16} aria-hidden="true" />ポータル</a>
+        <Link to="/settings" className={MENU_ITEM}><Settings size={16} aria-hidden="true" />設定</Link>
+        <a href={`${import.meta.env.BASE_URL}letter`} target="_blank" rel="noopener" className={MENU_ITEM}><Mail size={16} aria-hidden="true" />お客様配布用文書</a>
+        <Link to="/?new=1" className={MENU_ITEM}><Plus size={16} aria-hidden="true" />新規案件</Link>
       </div>
       </details>
     </nav>
@@ -392,7 +415,7 @@ function GlobalCaseMenu() {
 function Sidebar({ dash, active }: { dash: DashboardSummary; active: Tab }) {
   const navigate = useNavigate();
   return (
-    <aside aria-label="分析メニュー" className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+    <aside aria-label="分析メニュー" className="space-y-3 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto">
       <label className="card flex items-center gap-3 px-3 py-2 text-sm font-medium lg:hidden">
         <span className="shrink-0">分析・分類</span>
         <select className="input min-w-0 flex-1" value={active} onChange={(event) => navigate(`?tab=${event.target.value}`)}>
@@ -426,20 +449,7 @@ function Sidebar({ dash, active }: { dash: DashboardSummary; active: Tab }) {
           </div>
         ))}
       </nav>
-      <details className="card p-2">
-        <summary className="cursor-pointer px-2 py-2 text-sm font-medium text-slate-700">取込・出力・バックアップ</summary>
-        <h2 className="px-2 py-1 text-xs font-semibold text-slate-500">データを追加</h2>
-        <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
-          <Link to={`/cases/${dash.case.id}/import`} className="btn btn-secondary btn-sm justify-start"><FileUp size={14} aria-hidden="true" />CSV追加取込</Link>
-          <Link to={`/cases/${dash.case.id}/direct`} className="btn btn-secondary btn-sm justify-start"><Keyboard size={14} aria-hidden="true" />直接入力</Link>
-        </div>
-        <h3 className="mt-2 border-t border-slate-100 px-2 pt-2 pb-1 text-xs font-semibold text-slate-500">資料・バックアップ</h3>
-        <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
-          <DownloadButton path={`/cases/${dash.case.id}/export/xlsx/categories`} className="btn btn-success btn-sm col-span-2 w-full justify-start lg:col-span-1"><FileSpreadsheet size={14} aria-hidden="true" />分類別Excel出力</DownloadButton>
-          <Link to={`/cases/${dash.case.id}/passbooks`} className="btn btn-secondary btn-sm justify-start"><Table2 size={14} aria-hidden="true" />通帳有無一覧表</Link>
-          <DownloadButton path={`/cases/${dash.case.id}/export/json`} className="btn btn-secondary btn-sm w-full justify-start"><DatabaseBackup size={14} aria-hidden="true" />JSONバックアップ</DownloadButton>
-        </div>
-      </details>
+      <CaseDataMenu caseId={dash.case.id} />
       <GlobalCaseMenu />
     </aside>
   );
