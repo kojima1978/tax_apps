@@ -3,6 +3,7 @@ import { ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from '
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
 import { filledProcedureTypes } from '@/utils/powerOfAttorney/procedureStatus';
+import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 import {
   INSTITUTION_TYPES, PROCEDURE_FIELDS, PROCEDURE_TYPES, REGIONS, emptyInstitution, emptyProcedure,
   type Institution, type InstitutionInput, type ProcedureType,
@@ -24,6 +25,16 @@ async function request<T>(path = '', init?: RequestInit): Promise<T> {
 }
 
 const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s/g, '');
+/** 日付は和暦を先に、西暦を括弧で添える（読めない値はそのまま） */
+const dateLabel = (iso: string) => {
+  const wareki = warekiFromIsoDate(iso);
+  return wareki ? `${wareki}（${iso.replaceAll('-', '/')}）` : iso;
+};
+/** カレンダーの欄の下に和暦を出す（選んだ日を和暦で確かめられるように） */
+const WarekiHint = ({ iso }: { iso: string }) => {
+  const wareki = warekiFromIsoDate(iso);
+  return wareki ? <span className="mt-1 block text-xs font-normal text-slate-600">{wareki}</span> : null;
+};
 
 export function FinancialProceduresPage() {
   const [records, setRecords] = useState<Institution[]>([]);
@@ -160,7 +171,10 @@ export function FinancialProceduresPage() {
     <>
       <header className="poa-header poa-management-heading flex flex-wrap items-center justify-between gap-2 px-4 py-1.5">
         <h1 className="flex items-center gap-2 text-lg font-bold"><Landmark className="h-5 w-5 text-emerald-700" aria-hidden="true" />金融機関手続きDB</h1>
-        <button type="button" className={PRIMARY} disabled={busy || !!draft} onClick={() => startCreate()}><Plus className="h-4 w-4" aria-hidden="true" />金融機関を登録</button>
+        <button type="button" className={PRIMARY} disabled={busy || !!draft} onClick={() => startCreate()}><Plus className="h-4 w-4" aria-hidden="true" />
+          {/* 狭い画面は「登録」だけにして見出しと1行に収める（全文だと 375px でボタンが次の行へ落ちていた） */}
+          <span><span className="max-sm:sr-only">金融機関を</span>登録</span>
+        </button>
       </header>
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <p className="text-sm text-slate-600">残高証明書、入出金明細、名義変更に必要な書類と確認先を探せます。</p>
@@ -223,7 +237,7 @@ export function FinancialProceduresPage() {
                 <div className="min-w-0">
                   <h2 className="break-words text-lg font-bold">{draft && !('id' in draft) ? '金融機関の新規登録' : current?.name}</h2>
                   {current && !draft && <>
-                    <p className="text-sm text-slate-600">{current.region} · {current.kind} · {current.nameCheckedOn ? `名称確認日 ${current.nameCheckedOn}` : '名称未確認'}</p>
+                    <p className="text-sm text-slate-600">{current.region} · {current.kind} · {current.nameCheckedOn ? `名称確認日 ${dateLabel(current.nameCheckedOn)}` : '名称未確認'}</p>
                     {current.aliases && <p className="mt-1 text-sm text-slate-600">別名・旧名 {current.aliases}</p>}
                     {current.website && <a className={LINK} href={current.website} target="_blank" rel="noopener noreferrer">金融機関の公式サイト <ExternalLink size={14} aria-hidden="true" /></a>}
                   </>}
@@ -253,9 +267,14 @@ export function FinancialProceduresPage() {
                         <label className="text-sm">地域<select className={`${FIELD} mt-1`} value={draft.region} onChange={(event) => setDraft({ ...draft, region: event.target.value as InstitutionInput['region'] })}>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
                         <label className="text-sm">業態<select className={`${FIELD} mt-1`} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as InstitutionInput['kind'] })}>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
                         <label className="text-sm">公式サイト<input type="url" className={`${FIELD} mt-1`} value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} /></label>
-                        <label className="text-sm">名称確認日<input type="date" className={`${FIELD} mt-1`} value={draft.nameCheckedOn} onChange={(event) => setDraft({ ...draft, nameCheckedOn: event.target.value })} /></label>
+                        <label className="text-sm">名称確認日<input type="date" className={`${FIELD} mt-1`} value={draft.nameCheckedOn} onChange={(event) => setDraft({ ...draft, nameCheckedOn: event.target.value })} /><WarekiHint iso={draft.nameCheckedOn} /></label>
                       </div>
                     </details>
+                    {/* どの手続きの欄を入力しているかを欄の上に。タブを切り替えても入力は残り、保存は4種類まとめて */}
+                    <div>
+                      <h3 className="text-sm font-bold">{typeLabel}の手続き</h3>
+                      <p className="text-xs text-slate-600">上のボタンでほかの手続きに切り替えても入力は残ります。保存すると4種類まとめて登録します。</p>
+                    </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {PROCEDURE_FIELDS.map(({ key, label }, index) => {
                         const update = (value: string) => setDraft({ ...draft, procedures: { ...draft.procedures, [type]: { ...(procedure ?? emptyProcedure()), [key]: value } } });
@@ -263,6 +282,7 @@ export function FinancialProceduresPage() {
                           {index < 4
                             ? <textarea rows={3} maxLength={2000} className={`${FIELD} mt-1`} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />
                             : <input type={key === 'checkedOn' ? 'date' : key.endsWith('Url') ? 'url' : 'text'} maxLength={2000} className={`${FIELD} mt-1`} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />}
+                          {key === 'checkedOn' ? <WarekiHint iso={procedure?.checkedOn ?? ''} /> : null}
                         </label>;
                       })}
                     </div>
@@ -276,7 +296,7 @@ export function FinancialProceduresPage() {
               ) : (
                 <>
                   {filledTypes.includes(type) || visiblePdfs.length ? (
-                    <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${procedure.checkedOn}` : '確認日は未入力'}</p>
+                    <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${dateLabel(procedure.checkedOn)}` : '確認日は未入力'}</p>
                   ) : (
                     <div className="rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600">
                       <p>{typeLabel}の手続き情報はまだ登録されていません。</p>
