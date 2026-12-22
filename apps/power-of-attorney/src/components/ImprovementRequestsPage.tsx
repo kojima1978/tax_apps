@@ -14,6 +14,8 @@ const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center ga
 const SECONDARY = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 // 操作者の部品は既定がヘッダー用の h-7（28px）。フォームの中では隣のボタンと同じ 44px にそろえる
 const PICKER_IN_FORM = 'h-11! px-3! text-sm!';
+// 「画像を追加」は label なので、中の input が押せない（上限の枚数・保存中）ときの見た目を has- で付ける
+const IMAGE_PICKER_DISABLED = 'has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50';
 const STATUS_STYLE: Record<ImprovementStatus, string> = {
   未対応: 'bg-slate-100 text-slate-700',
   確認中: 'bg-blue-50 text-blue-800',
@@ -249,7 +251,7 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
               </select></label>
               <label className="block text-sm font-semibold">対応メモ<textarea className={INPUT} rows={3} maxLength={4000} value={response} onChange={(event) => setResponse(event.target.value)} /></label>
               <div>
-                <label className={`${SECONDARY} focus-within:outline-2`}><ImagePlus size={16} aria-hidden="true" />画像を追加
+                <label className={`${SECONDARY} focus-within:outline-2 ${IMAGE_PICKER_DISABLED}`}><ImagePlus size={16} aria-hidden="true" />画像を追加
                   <input className="sr-only" aria-label="画像を追加" type="file" multiple accept={IMAGE_TYPES.join(',')} disabled={keptImages.length + files.length >= MAX_IMPROVEMENT_IMAGES} onChange={(event) => {
                     try { setFiles(mergeImages(event, files, keptImages.length)); setImageError(''); }
                     catch (err) { setImageError((err as Error).message); }
@@ -398,7 +400,9 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
       </header>
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
-        <aside aria-labelledby="improvement-list-heading" className={`poa-card min-w-0 space-y-3 ${showPanelOnMobile ? 'hidden md:block' : ''} ${noRequests ? 'md:col-span-2 md:max-w-2xl' : ''}`}>
+        {/* 広い画面では一覧の枠を画面の高さに収めて留める（一覧だけ 65vh にしていた頃は、件数が増えると枠が画面より高くなり
+            ページと一覧の2か所でスクロールが起きた）。97px = 枠の上端77px＋下の余白20px */}
+        <aside aria-labelledby="improvement-list-heading" className={`poa-card min-w-0 space-y-3 md:sticky md:top-4 md:flex md:max-h-[calc(100dvh-97px)] md:flex-col ${showPanelOnMobile ? 'hidden' : ''} ${noRequests ? 'md:col-span-2 md:max-w-2xl' : ''}`}>
           <div className="flex items-center justify-between gap-2">
             <h2 ref={listHeadingRef} id="improvement-list-heading" tabIndex={-1} className="text-base font-bold">依頼一覧</h2>
             <button type="button" className={`${SECONDARY} w-11 justify-center px-0`} aria-label="一覧を更新" title="一覧を更新" onClick={() => void load()} disabled={loading}><RefreshCw size={16} aria-hidden="true" /></button>
@@ -427,7 +431,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
               {(filter || keyword) && <button type="button" className="mt-2 cursor-pointer text-emerald-800 underline" onClick={() => { setFilter(''); setQuery(''); setSelected(undefined); }}>絞り込みを解除</button>}
             </div>
           )}
-          <ul className="space-y-1 md:max-h-[65vh] md:overflow-y-auto">
+          <ul className="space-y-1 md:min-h-48 md:flex-1 md:overflow-y-auto">
             {visible.map((item) => <li key={item.id}>
               <button type="button" aria-current={!creating && current?.id === item.id ? 'true' : undefined} disabled={creating} onClick={() => {
                 if (item.id !== current?.id && !confirmDiscardEdit()) return;
@@ -456,7 +460,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
               <LinkField value={links} onChange={setLinks} />
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className={`${SECONDARY} cursor-pointer focus-within:outline-2`}><ImagePlus size={16} aria-hidden="true" />画像を追加
+                  <label className={`${SECONDARY} focus-within:outline-2 ${IMAGE_PICKER_DISABLED}`}><ImagePlus size={16} aria-hidden="true" />画像を追加
                     <input className="sr-only" aria-label="画像を追加" type="file" multiple accept={IMAGE_TYPES.join(',')} disabled={files.length >= MAX_IMPROVEMENT_IMAGES} onChange={addImages} />
                   </label>
                   <span className="text-xs tabular-nums text-slate-600">{files.length} / {MAX_IMPROVEMENT_IMAGES}枚</span>
