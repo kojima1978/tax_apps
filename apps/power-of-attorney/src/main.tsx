@@ -1,6 +1,6 @@
-import { StrictMode, useEffect, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { createBrowserRouter, Navigate, NavLink, Route, RouterProvider, Routes, useBlocker, useLocation, type BlockerFunction } from 'react-router-dom';
 import { ClipboardList, Database, FilePenLine, History, Home, Landmark, Menu, MessageSquarePlus, X, type LucideIcon } from 'lucide-react';
 import { PowerOfAttorneyPage } from '@/components/PowerOfAttorneyPage';
 import { PoaPrincipalsPage } from '@/components/PoaPrincipalsPage';
@@ -47,15 +47,12 @@ function App() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  const confirmNavigation = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!dirty || event.currentTarget.getAttribute('aria-current') === 'page'
-      || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (!window.confirm('未保存の入力があります。画面を切り替えますか？')) {
-      event.preventDefault();
-    } else {
-      setDirty(false);
-    }
-  };
+  // アプリの中の移動は、メニューでもブラウザの「戻る」「進む」でもここを通る（beforeunload は来ない）。
+  // 同じ画面の中で URL が変わるだけなら入力は残るので聞かない
+  useBlocker(useCallback<BlockerFunction>(({ currentLocation, nextLocation }) => (
+    dirty && currentLocation.pathname !== nextLocation.pathname
+    && !window.confirm('入力した内容は保存されていません。このまま移ると消えます。画面を切り替えますか？')
+  ), [dirty]));
   return (
     <div className="poa-app min-h-screen text-slate-800 dark:text-slate-200">
       <aside className="poa-app-nav no-print" aria-label="主要メニュー">
@@ -84,10 +81,7 @@ function App() {
                 title={opensNewTab ? `${label}を別タブで開く` : label}
                 target={opensNewTab ? '_blank' : undefined}
                 rel={opensNewTab ? 'noopener' : undefined}
-                onClick={(event) => {
-                  if (!opensNewTab) confirmNavigation(event);
-                  if (!event.defaultPrevented) setMenuOpen(false);
-                }}
+                onClick={() => setMenuOpen(false)}
               >
                 <Icon aria-hidden="true" />
                 <span>{shortLabel}</span>
@@ -125,6 +119,19 @@ function App() {
   );
 }
 
+function CrashPage() {
+  return (
+    <main className="p-6">
+      <h1 className="text-lg font-bold">画面を表示できませんでした</h1>
+      <p className="my-3 text-sm">読み込み直しても直らないときは、管理者に知らせてください。</p>
+      <button type="button" className="min-h-11 font-bold underline" onClick={() => window.location.reload()}>読み込み直す</button>
+    </main>
+  );
+}
+
+// 「戻る」を止める useBlocker は、この形のルーターでしか使えない
+const router = createBrowserRouter([{ path: '*', element: <App />, errorElement: <CrashPage /> }], { basename: '/power-of-attorney' });
+
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><BrowserRouter basename="/power-of-attorney"><App /></BrowserRouter></StrictMode>,
+  <StrictMode><RouterProvider router={router} /></StrictMode>,
 );
