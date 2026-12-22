@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, Plus, Search } from 'lucide-react';
-import { DialogOverlay } from '@/components/ui/ConfirmDialog';
+import { DialogOverlay, dialogCancelButtonClass } from '@/components/ui/ConfirmDialog';
 import { inputClass } from '@/components/powerOfAttorney/FormFields';
 import { usePrincipalSearch } from '@/hooks/usePrincipalSearch';
 import type { PoaPrincipal } from '@/utils/powerOfAttorney/principalApi';
@@ -27,7 +27,7 @@ export const PrincipalPickerDialog = ({ title, onClose, onPick, kind, linkedIds 
   const principals = kind ? found.filter((principal) => principal.kind === kind) : found;
 
   return (
-    <DialogOverlay labelledBy="principal-picker-title" onClose={onClose} maxWidth="max-w-lg w-full">
+    <DialogOverlay labelledBy="principal-picker-title" onClose={onClose} maxWidth="max-w-lg">
       <div className="space-y-3">
         <h3 id="principal-picker-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">{title}</h3>
         <label className="relative block">
@@ -88,7 +88,7 @@ export const PrincipalPickerDialog = ({ title, onClose, onPick, kind, linkedIds 
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg font-medium"
+            className={dialogCancelButtonClass}
           >
             閉じる
           </button>

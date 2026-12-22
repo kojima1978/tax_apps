@@ -14,7 +14,7 @@ import { CompanyField } from '@/components/ui/CompanyField';
 import { KIND_OPTIONS, RadioGroup, Section, TextField, WarekiDateField, inputClass } from '@/components/powerOfAttorney/FormFields';
 import { DeceasedPickerDialog } from '@/components/powerOfAttorney/DeceasedPickerDialog';
 import { POA_DIRECTORY_URL, PrincipalPickerDialog } from '@/components/powerOfAttorney/PrincipalPickerDialog';
-import { DialogOverlay } from '@/components/ui/ConfirmDialog';
+import { DialogOverlay, dialogCancelButtonClass, dialogPrimaryButtonClass } from '@/components/ui/ConfirmDialog';
 import { POA_PAGE_STYLE } from '@/components/powerOfAttorney/PowerOfAttorneySheetView';
 import { PreviewPane, sheetDomId } from '@/components/powerOfAttorney/PreviewPane';
 import '@/components/powerOfAttorney/powerOfAttorney.css';
@@ -707,7 +707,7 @@ export const PowerOfAttorneyPage = () => {
               <button
                 type="button"
                 onClick={form.dismissHeirs}
-                className="px-4 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg font-medium"
+                className={dialogCancelButtonClass}
               >
                 被相続人だけ
               </button>
@@ -715,7 +715,7 @@ export const PowerOfAttorneyPage = () => {
                 type="button"
                 autoFocus
                 onClick={form.acceptHeirs}
-                className="px-4 py-1.5 text-sm bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold"
+                className={dialogPrimaryButtonClass}
               >
                 まとめて入れる
               </button>

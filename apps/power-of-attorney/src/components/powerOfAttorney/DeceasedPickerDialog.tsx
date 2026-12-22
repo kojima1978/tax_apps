@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, Search } from 'lucide-react';
-import { DialogOverlay } from '@/components/ui/ConfirmDialog';
+import { DialogOverlay, dialogCancelButtonClass } from '@/components/ui/ConfirmDialog';
 import { inputClass } from '@/components/powerOfAttorney/FormFields';
 import { POA_DIRECTORY_URL } from '@/components/powerOfAttorney/PrincipalPickerDialog';
 import { useDeceasedSearch } from '@/hooks/useDeceasedSearch';
@@ -17,7 +17,7 @@ export const DeceasedPickerDialog = ({ onClose, onPick }: Props) => {
   const { deceasedList, status, error } = useDeceasedSearch(query);
 
   return (
-    <DialogOverlay labelledBy="deceased-picker-title" onClose={onClose} maxWidth="max-w-lg w-full">
+    <DialogOverlay labelledBy="deceased-picker-title" onClose={onClose} maxWidth="max-w-lg">
       <div className="space-y-3">
         <h3 id="deceased-picker-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">被相続人DBから選ぶ</h3>
         <label className="relative block">
@@ -63,7 +63,7 @@ export const DeceasedPickerDialog = ({ onClose, onPick }: Props) => {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg font-medium"
+            className={dialogCancelButtonClass}
           >
             閉じる
           </button>

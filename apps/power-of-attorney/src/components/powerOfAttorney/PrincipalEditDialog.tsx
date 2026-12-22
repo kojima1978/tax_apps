@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DialogOverlay } from '@/components/ui/ConfirmDialog';
+import { DialogOverlay, dialogCancelButtonClass, dialogPrimaryButtonClass } from '@/components/ui/ConfirmDialog';
 import { KIND_OPTIONS, RadioGroup, TextField, WarekiDateField, inputClass } from '@/components/powerOfAttorney/FormFields';
 import {
   EMPTY_PRINCIPAL_DRAFT,
@@ -62,7 +62,7 @@ export const PrincipalEditDialog = ({ principal, initialDraft, onClose, onSaved 
   };
 
   return (
-    <DialogOverlay labelledBy="principal-edit-title" onClose={onClose} maxWidth="max-w-lg w-full">
+    <DialogOverlay labelledBy="principal-edit-title" onClose={onClose} maxWidth="max-w-lg">
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -112,14 +112,14 @@ export const PrincipalEditDialog = ({ principal, initialDraft, onClose, onSaved 
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg font-medium"
+            className={dialogCancelButtonClass}
           >
             キャンセル
           </button>
           <button
             type="submit"
             disabled={nameMissing || Boolean(birthError) || saving || Boolean(conflict)}
-            className="px-4 py-1.5 text-sm bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-400 text-white rounded-lg font-bold"
+            className={dialogPrimaryButtonClass}
           >
             {saving ? '保存中…' : '保存'}
           </button>

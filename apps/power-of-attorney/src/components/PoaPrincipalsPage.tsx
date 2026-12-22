@@ -24,7 +24,7 @@ const formatUpdatedAt = (value: string) => {
 const UpdatedAtCell = ({ value }: { value: string }) => {
   const { date, full } = formatUpdatedAt(value);
   return (
-    <td className="px-3 py-2 text-xs text-slate-500 whitespace-nowrap" title={full}>
+    <td className="px-3 py-2 text-xs leading-5 text-slate-500 whitespace-nowrap" title={full}>
       {date}
     </td>
   );
@@ -48,6 +48,9 @@ const KIND_FILTERS: { value: KindFilter; label: string }[] = [
 const rowButtonClass = 'poa-quiet inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium';
 const toolbarButtonClass = 'poa-secondary poa-choice inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold';
 const thClass = 'text-left font-medium px-3 py-2 whitespace-nowrap';
+// 一覧の中の人の名前（相続人・被相続人）。2人並んだときに1人の名前に見えないよう、1人ずつ囲む
+const chipClass =
+  'inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-emerald-50 py-0.5 text-xs text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-200';
 const nameButtonClass = 'text-left font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400';
 // 名前は1文字ずつ折り返すと読めないので、狭い画面では表ごと横へ流す
 const nameCellClass = 'px-3 py-2 whitespace-nowrap';
@@ -208,7 +211,8 @@ const RowActions = ({
   onDelete: () => void;
 }) => (
   <td className="px-3 py-2">
-    <div className="flex justify-end gap-1 whitespace-nowrap">
+    {/* ボタンは 32px あるので、上下を詰めて氏名の1行目と同じ高さに並べる */}
+    <div className="-my-1.5 flex justify-end gap-1 whitespace-nowrap">
       {showDeleted ? (
         <button type="button" onClick={onRestore} className={`${rowButtonClass} text-emerald-700 dark:text-emerald-400`}>
           <RotateCcw className="w-3.5 h-3.5" /> 戻す
@@ -311,10 +315,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
                 <td className="px-3 py-2 min-w-[14rem]">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {deceased.heirs.map((heir) => (
-                      <span
-                        key={heir.id}
-                        className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-emerald-50 dark:bg-emerald-900/30 pl-2.5 pr-1 py-0.5 text-xs text-emerald-900 dark:text-emerald-200"
-                      >
+                      <span key={heir.id} className={`${chipClass} pl-2.5 pr-1`}>
                         {showDeleted ? (
                           heir.name
                         ) : (
@@ -492,14 +493,14 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
                 <td className="px-3 py-2 whitespace-nowrap">{KIND_LABELS[principal.kind]}</td>
                 <td className="px-3 py-2">
                   {/* 押すと被相続人のタブでその人を探す（相続人の顔ぶれを見に行く近道） */}
-                  <div className="flex flex-wrap gap-x-2 gap-y-0.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {principal.deceased.map((deceased) => (
                       <button
                         key={deceased.id}
                         type="button"
                         onClick={() => onOpenDeceased(deceased)}
                         title={`被相続人「${deceased.name}」を見る`}
-                        className="whitespace-nowrap text-left hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
+                        className={`${chipClass} px-2.5 hover:underline`}
                       >
                         {deceased.name}
                       </button>
