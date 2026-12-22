@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, CircleAlert, Database, ExternalLink, Eye, FilePenLine, Landmark, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import {
   usePowerOfAttorneyForm,
   type DateMode,
@@ -23,6 +23,7 @@ import { MATTER_PRESETS, editedText, splitExtraMatters } from '@/utils/powerOfAt
 import type { DocumentKind, NameMode } from '@/utils/powerOfAttorney/record';
 import { deceasedDiffersFromRecord, slotDiffersFromRecord } from '@/utils/powerOfAttorney/principalLink';
 import { exportFileName } from '@/utils/exportFileName';
+import { nextTab, tabStatuses, type InputTab } from '@/utils/powerOfAttorney/tabStatus';
 import { COMPANY_DIRECTORY_URL } from '@/constants/navigation';
 
 // 定型文は全社共通なので、押す前に確かめる
@@ -60,8 +61,6 @@ const PRINT_OPTIONS: { value: 'print' | 'blank'; label: string }[] = [
   { value: 'print', label: '印字する' },
   { value: 'blank', label: '空欄（手書き）' },
 ];
-
-type InputTab = 'settings' | 'principals' | 'matters' | 'agent';
 
 const jumpTo = (target: HTMLElement | null) => {
   target?.focus({ preventScroll: true });
@@ -133,6 +132,19 @@ export const PowerOfAttorneyPage = () => {
     { id: 'agent', label: isMessenger ? '証明者・使者' : hasStaff ? '受任者・復代理人' : '受任者' },
   ];
   const activeTab = isMessenger && inputTab === 'matters' ? 'settings' : inputTab;
+  const statuses = tabStatuses({
+    birthErrorKeys: Object.keys(form.birthErrors),
+    principalNames: form.principals.map(({ name }) => name),
+    matterCount: form.matters.length,
+    isMessenger,
+    hasStaff,
+    hasSubAgent: Boolean(form.subAgent),
+  });
+  // 折りたたんだ「印字・日付の設定」の見出しに今の設定を出す（開かなくても分かるように）
+  const outputSummary = [
+    ...(!isMessenger ? [`住所等${form.printDetails ? '印字' : '空欄'}`, `氏名${form.nameMode === 'printed' ? '印字' : '自署'}`] : []),
+    form.dateMode === 'pick' && form.date ? form.date : '日付空欄',
+  ].join('・');
 
   const selectTab = (tab: InputTab) => {
     if (activeTab === tab) return;
@@ -255,7 +267,7 @@ export const PowerOfAttorneyPage = () => {
 
       <div className="poa-workspace flex flex-col lg:flex-1 lg:flex-row lg:min-h-0 print:block">
         <div ref={formRef} className="poa-form no-print w-full lg:flex lg:min-h-0 lg:w-[clamp(450px,40vw,600px)] lg:shrink-0 lg:flex-col">
-          <div className="poa-tabs sticky z-[6] flex overflow-x-auto px-3 sm:px-5 lg:static lg:shrink-0 lg:px-6" role="tablist" aria-label="委任状の入力項目">
+          <div className="poa-tabs sticky z-[6] flex overflow-x-auto px-3 sm:px-5 lg:static lg:shrink-0 lg:px-2" role="tablist" aria-label="委任状の入力項目">
             {tabs.map((item, index) => (
               <button
                 key={item.id}
@@ -267,9 +279,16 @@ export const PowerOfAttorneyPage = () => {
                 tabIndex={activeTab === item.id ? 0 : -1}
                 onClick={() => selectTab(item.id)}
                 onKeyDown={(event) => handleTabKey(event, index)}
-                className="min-h-12 grow cursor-pointer whitespace-nowrap px-2 text-xs font-semibold sm:px-3 sm:text-sm"
+                title={statuses[item.id]?.title}
+                className="flex min-h-12 grow cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap px-1.5 text-xs font-semibold sm:px-3 sm:text-sm lg:px-2"
               >
                 {item.label}
+                {statuses[item.id] && (
+                  <span className="poa-tab-badge" data-tone={statuses[item.id]?.tone}>
+                    {statuses[item.id]?.tone !== 'warn' && statuses[item.id]?.text}
+                    <span className="sr-only">（{statuses[item.id]?.title}）</span>
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -284,7 +303,8 @@ export const PowerOfAttorneyPage = () => {
                 <details className="poa-output-settings">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
                     印字・日付の設定
-                    <ChevronDown className="ml-auto h-4 w-4" aria-hidden="true" />
+                    <span className="ml-auto truncate text-xs font-normal">{outputSummary}</span>
+                    <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </summary>
                   <div className="space-y-3 px-3 pb-3">
                     {!isMessenger && <><RadioGroup
@@ -315,6 +335,7 @@ export const PowerOfAttorneyPage = () => {
                 </details>
               </Section>
 
+              <NextTabButton tabs={tabs} current="settings" onSelect={selectTab} />
             </div>
             <div id="poa-panel-principals" role="tabpanel" aria-labelledby="poa-tab-principals" tabIndex={0} hidden={activeTab !== 'principals'} className="poa-input-panel space-y-4">
               {form.subject === 'deceased' && (
@@ -431,8 +452,9 @@ export const PowerOfAttorneyPage = () => {
                 </div>
               </Section>
 
+              <NextTabButton tabs={tabs} current="principals" onSelect={selectTab} />
             </div>
-            {!isMessenger && <div id="poa-panel-matters" role="tabpanel" aria-labelledby="poa-tab-matters" tabIndex={0} hidden={activeTab !== 'matters'} className="poa-input-panel">
+            {!isMessenger && <div id="poa-panel-matters" role="tabpanel" aria-labelledby="poa-tab-matters" tabIndex={0} hidden={activeTab !== 'matters'} className="poa-input-panel space-y-4">
               <Section
                 id="poa-matters"
                 title="委任事項"
@@ -582,6 +604,8 @@ export const PowerOfAttorneyPage = () => {
                   <p className="text-xs text-amber-700 dark:text-amber-400">委任事項が1つも選ばれていません。</p>
                 )}
               </Section>
+
+              <NextTabButton tabs={tabs} current="matters" onSelect={selectTab} />
             </div>}
             <div id="poa-panel-agent" role="tabpanel" aria-labelledby="poa-tab-agent" tabIndex={0} hidden={activeTab !== 'agent'} className="poa-input-panel space-y-4">
               <Section id="poa-agent" title={isMessenger ? '証明者（見出しの会社）' : '受任者（見出しの会社）'}>
@@ -700,6 +724,35 @@ export const PowerOfAttorneyPage = () => {
         </DialogOverlay>
       )}
 
+    </div>
+  );
+};
+
+/** タブの下端の「次へ」。最後のタブでは印刷へ促すので出さない */
+const NextTabButton = ({
+  tabs,
+  current,
+  onSelect,
+}: {
+  tabs: { id: InputTab; label: string }[];
+  current: InputTab;
+  onSelect: (tab: InputTab) => void;
+}) => {
+  const next = nextTab(tabs, current);
+  if (!next) return null;
+  return (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        onClick={() => {
+          onSelect(next.id);
+          document.getElementById(`poa-tab-${next.id}`)?.focus({ preventScroll: true });
+        }}
+        className="poa-secondary poa-next flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-4 text-sm font-semibold"
+      >
+        次へ：{next.label}
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </button>
     </div>
   );
 };

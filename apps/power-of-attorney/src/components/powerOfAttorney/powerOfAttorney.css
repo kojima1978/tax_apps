@@ -331,6 +331,34 @@
     outline-offset: -4px;
   }
 
+  /* タブ見出しの「2人」「0件」「誤り」。赤は印刷を止めているもの、黄は入れ忘れの注意 */
+  .poa-tab-badge {
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    background: var(--poa-form);
+    color: var(--poa-muted);
+  }
+
+  /* 黄（注意）は字を出さず点だけにする（4つのタブが 450px の幅に収まるように） */
+  .poa-tab-badge[data-tone="warn"] {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    background: #f59e0b;
+  }
+
+  .poa-next {
+    color: var(--poa-accent);
+  }
+
+  .poa-tab-badge[data-tone="error"] {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
   .poa-input-panel > section,
   .poa-card {
     padding: clamp(16px, 1.5vw, 22px);
@@ -555,7 +583,7 @@
 
 @media screen and (1024px <= width < 1280px) {
   .poa-header .poa-company select {
-    max-width: 125px;
+    max-width: 240px;
   }
 
   .poa-header #poa-print-status {
