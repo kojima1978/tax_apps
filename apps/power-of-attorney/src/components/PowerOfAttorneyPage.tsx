@@ -231,7 +231,7 @@ export const PowerOfAttorneyPage = () => {
             <CompanyField />
           </div>
           {printBlocker && (
-            <p id="poa-print-status" role="status" className={`flex max-w-36 items-center justify-end gap-1 text-xs font-medium leading-snug lg:order-2 lg:max-w-none ${errorCount ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`}>
+            <p id="poa-print-status" role="status" className={`flex max-w-36 items-center justify-end gap-1 text-xs font-medium leading-snug lg:order-2 lg:max-w-none lg:shrink-0 lg:whitespace-nowrap ${errorCount ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`}>
               <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <button type="button" onClick={handlePrint} className="min-h-9 text-left underline underline-offset-2">{printBlocker}</button>
             </p>

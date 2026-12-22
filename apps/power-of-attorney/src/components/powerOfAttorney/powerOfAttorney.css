@@ -620,10 +620,6 @@
   .poa-header .poa-company select {
     max-width: 240px;
   }
-
-  .poa-header #poa-print-status {
-    max-width: 7rem;
-  }
 }
 
 @media screen and (width < 1024px) {
