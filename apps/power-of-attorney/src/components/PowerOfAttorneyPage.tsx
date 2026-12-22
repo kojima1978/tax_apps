@@ -227,11 +227,12 @@ export const PowerOfAttorneyPage = () => {
             </div>
           </div>
           {/* 受任者（＝この会社）を切り替える */}
-          <div className={`poa-company min-w-0 lg:order-1 lg:ml-auto ${printBlocker ? 'col-span-1' : 'col-span-2'}`}>
+          <div className="poa-company col-span-2 min-w-0 lg:order-1 lg:ml-auto">
             <CompanyField />
           </div>
+          {/* 狭い画面では会社の下に1行で（会社名と並べると両方が切れて、理由が2行に折れていた） */}
           {printBlocker && (
-            <p id="poa-print-status" role="status" className={`flex max-w-36 items-center justify-end gap-1 text-xs font-medium leading-snug lg:order-2 lg:max-w-none lg:shrink-0 lg:whitespace-nowrap ${errorCount ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`}>
+            <p id="poa-print-status" role="status" className={`col-span-2 flex items-center gap-1 text-xs font-medium leading-snug lg:order-2 lg:max-w-none lg:shrink-0 lg:whitespace-nowrap ${errorCount ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-slate-300'}`}>
               <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <button type="button" onClick={handlePrint} className="min-h-9 text-left underline underline-offset-2">{printBlocker}</button>
             </p>
@@ -302,8 +303,8 @@ export const PowerOfAttorneyPage = () => {
                 <RadioGroup label="書類" name="documents" options={form.purpose === 'inheritance' ? INHERITANCE_DOCUMENT_OPTIONS : DOCUMENT_OPTIONS} value={form.documents} onChange={form.setDocuments} />
                 <details className="poa-output-settings">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold">
-                    印字・日付の設定
-                    <span className="ml-auto truncate text-xs font-normal">{outputSummary}</span>
+                    <span className="shrink-0 whitespace-nowrap">印字・日付の設定</span>
+                    <span className="ml-auto min-w-0 truncate text-xs font-normal">{outputSummary}</span>
                     <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </summary>
                   <div className="space-y-3 px-3 pb-3">

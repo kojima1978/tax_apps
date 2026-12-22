@@ -622,6 +622,13 @@
   }
 }
 
+/* 狭い画面では会社の欄が1行を占めるので、200px で切らずに名前を全部見せる */
+@media screen and (width < 1024px) {
+  .poa-header .poa-company select {
+    max-width: none;
+  }
+}
+
 @media screen and (width < 1024px) {
   .poa-root {
     --poa-mobile-header: var(--poa-header-height, 11rem);
