@@ -534,7 +534,8 @@ export const PowerOfAttorneyPage = () => {
                               onChange={(e) => form.updateMatter(matter.id, { checked: e.target.checked })}
                               className="mt-1 accent-emerald-600"
                             />
-                            <span className={state?.checked ? '' : 'text-slate-500 dark:text-slate-400'}>
+                            {/* 未選択でも読み比べて選ぶ文なので薄くしすぎない（slate-500 では長文が読みにくかった）。選択済みは行の地色と黒字で分かる */}
+                            <span className={state?.checked ? '' : 'text-slate-700 dark:text-slate-300'}>
                               {state?.text.trim() || matter.text}
                               {edited && <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">（直した文面）</span>}
                             </span>
