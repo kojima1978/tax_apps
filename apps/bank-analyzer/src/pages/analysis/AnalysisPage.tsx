@@ -26,6 +26,7 @@ import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { useApiData } from '../../hooks/useApiData';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { api } from '../../lib/api';
 import { num } from '../../lib/format';
 import { clearLastImport, loadLastImport } from '../import/lastImport';
@@ -37,7 +38,7 @@ import { FlaggedTab } from './FlaggedTab';
 import { TransfersTab } from './TransfersTab';
 import { CleanupTab } from './CleanupTab';
 import { OverviewTab } from './OverviewTab';
-import { GlobalCaseMenu, Sidebar } from './CaseSidebar';
+import { CaseMenusBelow, GlobalCaseMenu, Sidebar, tabLabel } from './CaseSidebar';
 import { TABS, type Dashboard, type DashboardSummary, type OverviewData, type Tab, type TabData } from './types';
 
 const parseTab = (v: string | null): Tab => ((TABS as readonly string[]).includes(v ?? '') ? (v as Tab) : 'overview');
@@ -52,6 +53,8 @@ export function AnalysisPage() {
     api.get<Dashboard>(`/cases/${caseId}/dashboard?${query}`),
   );
 
+  useDocumentTitle(data ? `${data.case.name}・${data.noData ? '取引データを追加' : tabLabel(tab)}` : null);
+
   if (!data) {
     return (
       <div className="mx-auto max-w-[1600px] px-4 py-6">
@@ -65,22 +68,14 @@ export function AnalysisPage() {
   return (
     <div className="mx-auto max-w-[1600px] px-4 py-6">
       <Header caseId={data.case.id} name={data.case.name} onRenamed={rename} />
-      {!data.noData && tab !== 'overview' && tab !== 'unclassified' && (
-        <div className="mb-3 flex items-center gap-3 text-sm">
-          <span className="text-slate-600">分類済み {num(data.classifiedCount)} / {num(data.totalTxCount)}件</span>
-          <progress className="h-2 min-w-0 flex-1 accent-emerald-600" aria-label="分類の進み具合" value={data.classifiedCount} max={data.totalTxCount} />
-          <Link to="?tab=unclassified" className="font-semibold text-blue-800 hover:underline">
-            未分類 {num(data.unclassifiedCount)}件
-          </Link>
-        </div>
-      )}
       {error && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
 
       <LastImportStrip caseId={data.case.id} />
       {data.noData ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-          <aside aria-label="案件メニュー" className="lg:sticky lg:top-4 lg:self-start"><GlobalCaseMenu /></aside>
+          <aside aria-label="案件メニュー" className="max-lg:hidden lg:sticky lg:top-4 lg:self-start"><GlobalCaseMenu /></aside>
           <NoData caseId={data.case.id} backup={data.latestDeletionBackup} onRestored={reload} />
+          <CaseMenusBelow caseId={null} />
         </div>
       ) : (
         <>
@@ -88,8 +83,19 @@ export function AnalysisPage() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
             <Sidebar caseId={data.case.id} dash={data} active={tab} />
             <div aria-busy={loading} className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+              {/* 残りが無ければ出さない。メニューと上端がそろうよう、本文の列の中に置く */}
+              {data.unclassifiedCount > 0 && tab !== 'overview' && tab !== 'unclassified' && (
+                <div className="mb-3 flex items-center gap-3 text-sm print:hidden">
+                  <span className="text-slate-600">分類済み {num(data.classifiedCount)} / {num(data.totalTxCount)}件</span>
+                  <progress className="h-2 min-w-0 flex-1 accent-emerald-600" aria-label="分類の進み具合" value={data.classifiedCount} max={data.totalTxCount} />
+                  <Link to="?tab=unclassified" className="font-semibold text-blue-800 hover:underline">
+                    未分類 {num(data.unclassifiedCount)}件
+                  </Link>
+                </div>
+              )}
               <TabContent dash={data} reload={reload} />
             </div>
+            <CaseMenusBelow caseId={data.case.id} />
           </div>
         </>
       )}

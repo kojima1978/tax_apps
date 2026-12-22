@@ -743,7 +743,7 @@ export function UnclassifiedTab({ dash, reload }: Props) {
         busy={busy === 'delete'}
       >
         {deleteIds?.length === 1 ? 'この取引を削除しますか？' : `選択した${num(deleteIds?.length ?? 0)}件の取引を削除しますか？`}
-        <span className="mt-1 block text-xs text-slate-500">未分類のものだけが削除されます。元に戻せません。</span>
+        <span className="mt-1 block text-xs text-slate-500">未分類のものだけが削除されます。直前の削除1回分は「データクレンジング」から戻せます。</span>
       </ConfirmDialog>
       <ConfirmDialog
         open={groupConfirm !== null}

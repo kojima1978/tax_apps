@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChevronDown, FileUp, ListChecks, Printer, Search } from 'lucide-react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Breadcrumb } from '../components/Layout';
 
 type Topic = {
@@ -76,6 +77,7 @@ const groups: { title: string; icon: typeof FileUp; topics: Topic[] }[] = [
         steps: [
           '「取引一覧・検索」に摘要の一部を入力します。「詳細条件」で期間、金額、口座、分類も指定できます。',
           '同じ日の取引や同額の取引を探すときは、行末の「…」で「この日の取引だけ表示」または「この金額の取引だけ表示」を選びます。',
+          '複数の取引に印を付けると、分類の変更・付箋・削除をまとめて行えます。「全◯件を選択」で、次のページ以降も含めて条件に合う取引をすべて選べます。',
           '絞り込みをやめるときは「すべて解除」を押します。',
         ],
         link: { label: '取引一覧・検索を開く', to: '?tab=all', inCase: true },
@@ -103,16 +105,16 @@ const groups: { title: string; icon: typeof FileUp; topics: Topic[] }[] = [
         steps: [
           '「データクレンジング」の「重複の確認」で通帳と照合し、「残す」と「削除対象」を確認します。同じ日・金額の別取引に注意してください。',
           '表記をまとめて直す場合は「一括置換」で変更前後の値と対象件数を確認します。',
-          '取引IDを指定して削除する場合は「範囲削除・復元」で開始IDと終了IDを入力し、対象を確認します。',
+          'まとめて消す場合は「範囲削除・復元」で口座と期間を選び、対象の件数と取引を確認します。取引IDの範囲でも指定できます。',
         ],
-        note: '復元できるのは直前の範囲削除1回分です。重複削除と一括置換は元に戻せません。',
+        note: '範囲削除・重複の削除・取引一覧などでまとめて消した取引は、直前の1回分を「範囲削除・復元」から戻せます。1件ずつの削除・口座の削除・一括置換は元に戻せません。',
         link: { label: 'データクレンジングを開く', to: '?tab=cleanup', inCase: true },
       },
       {
         id: 'analysis', title: '月ごとの入出金や口座間の資金移動を確認する',
         steps: [
           '「概要」の月別グラフで気になる棒を押すと、その期間の取引一覧に移動します。',
-          '「資金移動フロー」では出金元と入金先の日付、金額、差額を確認します。摘要や分類で絞り込み、元の通帳と照合してください。',
+          '「資金移動フロー」では出金元と入金先の日付、金額、差額を確認します。摘要や分類で絞り込み、元の通帳と照合してください。「未処理だけ表示」で、まだ通帳間移動に分類していない組だけに絞れます。',
           '照合する日数と金額差は「設定」の「分析条件」で変更できます。全案件に適用されます。',
         ],
         link: { label: '資金移動フローを開く', to: '?tab=transfers', inCase: true },
@@ -127,7 +129,7 @@ const groups: { title: string; icon: typeof FileUp; topics: Topic[] }[] = [
         id: 'questions', title: '付箋を付けてお客様への質問をまとめる',
         steps: [
           '「取引一覧・検索」で質問したい取引に付箋を付けます。取引はそのまま一覧に残ります。',
-          '「質問候補」で「未記入へ」を押し、質問文を入力します。「下書きを使う」で定型文を編集できます。',
+          '「質問候補」で「未記入へ」を押し、質問文を入力します。「下書きを使う」で定型文を編集できます。「未記入」「記入済み」で表示を絞れます。',
           '「お客様への確認事項」で書面を開き、印刷またはExcel出力します。質問文が未記入の取引は書面に載りません。',
         ],
         link: { label: '質問候補を開く', to: '?tab=flagged', inCase: true },
@@ -166,6 +168,7 @@ const groups: { title: string; icon: typeof FileUp; topics: Topic[] }[] = [
 const normalize = (text: string) => text.normalize('NFKC').toLowerCase();
 
 export function HelpPage() {
+  useDocumentTitle('使い方');
   const { state, hash } = useLocation();
   const from = typeof state?.fromCase === 'string' ? state.fromCase : '';
   const casePath = from.match(/^\/cases\/\d+(?=\?|$)/)?.[0];

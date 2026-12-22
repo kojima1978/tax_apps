@@ -390,28 +390,6 @@ export async function updateAccountHolder(
   return { label: accountLabel(account) };
 }
 
-export async function deleteDuplicates(db: PrismaClient, caseId: bigint, ids: bigint[]): Promise<number> {
-  if (ids.length === 0) return 0;
-  const { count } = await db.transaction.deleteMany({ where: { caseId, id: { in: ids } } });
-  return count;
-}
-
-// 未分類のものだけを消す。分類済みの id が混じっていても、それは残す。
-export async function deleteUnclassified(
-  db: PrismaClient,
-  caseId: bigint,
-  ids: bigint[],
-): Promise<{ count: number; deletedIds: number[] }> {
-  if (ids.length === 0) return { count: 0, deletedIds: [] };
-  return db.$transaction(async (tx) => {
-    const where = { caseId, id: { in: ids }, category: UNCATEGORIZED };
-    const targets = await tx.transaction.findMany({ where, select: { id: true }, orderBy: { id: 'asc' } });
-    if (targets.length === 0) return { count: 0, deletedIds: [] };
-    const { count } = await tx.transaction.deleteMany({ where: { ...where, id: { in: targets.map((t) => t.id) } } });
-    return { count, deletedIds: targets.map((t) => toId(t.id)) };
-  });
-}
-
 // ---------------------------------------------------------------------------
 // 分類の変更（1件 / 同じ摘要すべて）
 // ---------------------------------------------------------------------------

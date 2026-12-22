@@ -35,6 +35,7 @@ export function filterFromQuery(q: URLSearchParams, { includeTabFilters = false 
   if (includeTabFilters) {
     filter.transferCategory = list('transfer_category');
     filter.transferCategoryMode = pick(q.get('transfer_category_mode'), ['include', 'exclude'], 'include');
+    filter.transferPending = q.get('transfer_pending') === '1';
     // 向き（被相続人 → 相続人 など）。読めない値は捨てる
     filter.transferDirection = q.getAll('transfer_direction').filter((v): v is TransferDirection => (TRANSFER_DIRECTIONS as readonly string[]).includes(v));
   }

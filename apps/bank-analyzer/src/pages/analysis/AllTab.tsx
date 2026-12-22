@@ -16,6 +16,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
   BookmarkCheck,
+  BookmarkX,
   ChevronDown,
   CircleHelp,
   Download,
@@ -24,6 +25,7 @@ import {
   Rows3,
   SearchX,
   MoreHorizontal,
+  Trash2,
 } from 'lucide-react';
 import { ConfirmDialog, Dialog } from '../../components/Dialog';
 import { DownloadButton } from '../../components/DownloadButton';
@@ -78,6 +80,7 @@ export function AllTab({ dash, reload }: Props) {
   const [flashed, setFlashed] = useState<Set<number>>(new Set());
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkCategory, setBulkCategory] = useState('');
+  const [bulkDelete, setBulkDelete] = useState(false);
   const [focusIdx, setFocusIdx] = useState(-1);
   const [compact, setCompact] = useState(readCompact);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -185,6 +188,21 @@ export function AllTab({ dash, reload }: Props) {
     reload();
   };
 
+  // 表示中のページの外も含めて、今の条件に合う取引をすべて選ぶ
+  const selectAllMatching = async () => {
+    const res = await run('selectAll', () => api.get<{ ids: number[] }>(`/cases/${caseId}/transactions/ids?${filterOnly(params)}`));
+    if (res) setSelected(new Set(res.ids));
+  };
+
+  const bulkPost = async (key: string, path: string, body: object = {}) => {
+    const res = await run(key, () => api.post<{ message: string }>(`/cases/${caseId}/transactions/${path}`, { ids: [...selected].map(String), ...body }));
+    setBulkDelete(false);
+    if (!res) return;
+    notice.success(res.message);
+    setSelected(new Set());
+    reload();
+  };
+
   const menuActions: RowMenuActions = {
     addBelow: setAddBase,
     edit: setEditTx,
@@ -215,7 +233,7 @@ export function AllTab({ dash, reload }: Props) {
   const allChecked = rows.length > 0 && rows.every((r) => selected.has(r.id));
 
   // ---- キーボード操作（入力欄・ダイアログ・メニューの中では効かせない）----
-  const anyDialog = editTx !== null || addBase !== null || patternTarget !== null || deleteTx !== null || helpOpen || menu !== null;
+  const anyDialog = editTx !== null || addBase !== null || patternTarget !== null || deleteTx !== null || bulkDelete || helpOpen || menu !== null;
   const keyState = useRef({ rows, focusIdx, categories, anyDialog });
   keyState.current = { rows, focusIdx, categories, anyDialog };
   const tableRef = useRef<HTMLTableSectionElement>(null);
@@ -328,7 +346,12 @@ export function AllTab({ dash, reload }: Props) {
 
         {selected.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-blue-200 bg-blue-50 px-3 py-2 text-sm" role="region" aria-label="選択した取引の操作">
-            <strong>{num(selected.size)}件選択中</strong>
+            <strong role="status">{num(selected.size)}件選択中</strong>
+            {selected.size < total && (
+              <button type="button" className="text-blue-800 underline underline-offset-2" disabled={busy !== null} onClick={selectAllMatching}>
+                {hasFilter(params) ? '条件に合う' : ''}全{num(total)}件を選択
+              </button>
+            )}
             <select className="input w-auto py-1" aria-label="変更後の分類" value={bulkCategory} onChange={(e) => setBulkCategory(e.target.value)}>
               <option value="">分類を選択…</option>
               {categories.map((c) => (
@@ -338,7 +361,16 @@ export function AllTab({ dash, reload }: Props) {
               ))}
             </select>
             <button type="button" className="btn btn-primary btn-sm" disabled={!bulkCategory || busy !== null} onClick={bulkApply}>
-              選択を一括変更
+              {num(selected.size)}件の分類を変更
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => bulkPost('bulkFlag', 'flag-many', { flagged: true })}>
+              <Bookmark size={14} aria-hidden="true" />付箋を付ける
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => bulkPost('bulkFlag', 'flag-many', { flagged: false })}>
+              <BookmarkX size={14} aria-hidden="true" />付箋を外す
+            </button>
+            <button type="button" className="btn btn-danger btn-sm" disabled={busy !== null} onClick={() => setBulkDelete(true)}>
+              <Trash2 size={14} aria-hidden="true" />削除
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelected(new Set())}>
               選択解除
@@ -472,6 +504,11 @@ export function AllTab({ dash, reload }: Props) {
             {deleteTx.date ? warekiShort(deleteTx.date) : '日付なし'}　{deleteTx.description}　{amountCell(deleteTx, 'out') || amountCell(deleteTx, 'in')}
           </span>
         )}
+      </ConfirmDialog>
+      <ConfirmDialog open={bulkDelete} onClose={() => setBulkDelete(false)} onConfirm={() => bulkPost('bulkDelete', 'delete-many')}
+        title="選択した取引の削除" confirmLabel={`${num(selected.size)}件を削除`} busy={busy === 'bulkDelete'} danger>
+        選択した{num(selected.size)}件の取引を削除します。{selected.size > rows.length && '表示していないページの取引も含みます。'}
+        <span className="mt-2 block">直前の削除1回分は、「データクレンジング」の「範囲削除・復元」から戻せます。</span>
       </ConfirmDialog>
       {menu && <RowContextMenu at={menu} tx={menu.tx} categories={categories} actions={menuActions} onClose={() => setMenu(null)} />}
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} categories={categories} />

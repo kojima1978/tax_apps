@@ -80,7 +80,7 @@ function Confirmation({ caseId, at, count, startId, endId, referenceDate, onRemo
               </li>)}
             </ul>
           </details>
-          <p className="text-slate-600">削除後は「データクレンジング」で直前の範囲削除1回分を復元できます。</p>
+          <p className="text-slate-600">削除後は「データクレンジング」で直前の削除1回分を復元できます。</p>
           <label className="flex flex-wrap items-center gap-2">確認のため「削除」と入力
             <input className="input max-w-36" autoComplete="off" disabled={busy} value={word} onChange={e => setWord(e.target.value)} />
           </label>

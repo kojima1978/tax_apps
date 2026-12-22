@@ -39,7 +39,8 @@ export function exportRoutes(r: CaseRouter, db: PrismaClient) {
   r.get('/:caseId/export/csv/:type', async (c) => {
     const type = c.req.param('type');
     if (!isCsvType(type)) return fail(c, '書き出しの種類が正しくありません', 404);
-    return respond(c, await exportCsv(db, c.get('caseId'), type, filterFromQuery(new URL(c.req.url).searchParams)));
+    // 資金移動の分類・向き・未処理の条件も渡す（渡さないと、画面で絞った組と違う CSV になる）
+    return respond(c, await exportCsv(db, c.get('caseId'), type, filterFromQuery(new URL(c.req.url).searchParams, { includeTabFilters: true })));
   });
 
   r.get('/:caseId/export/xlsx/categories', async (c) => respond(c, await exportCategoryXlsx(db, c.get('caseId'))));

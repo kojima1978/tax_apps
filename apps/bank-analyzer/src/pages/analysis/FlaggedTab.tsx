@@ -30,6 +30,9 @@ import { CaseQuestionTemplates } from './CaseQuestionTemplates';
 
 type Props = { dash: DashboardSummary & TabData['flagged']; reload: () => void };
 
+type Show = 'all' | 'empty' | 'asked';
+const matchesShow = (r: TxRow, show: Show) => show === 'all' || hasQuestion(r.memo) === (show === 'asked');
+
 export function FlaggedTab({ dash, reload }: Props) {
   const caseId = dash.case.id;
   const notice = useNotice();
@@ -50,6 +53,14 @@ export function FlaggedTab({ dash, reload }: Props) {
   // 書面に出るのはメモ（質問文）を書いた取引だけ
   const emptyRows = rows.filter((r) => !hasQuestion(r.memo));
   const askedCount = rows.length - emptyRows.length;
+  // 見る範囲。書いている途中で行が消えないよう、「未記入」で見ている間に記入した行はその場に残す
+  const [show, setShow] = useState<Show>('all');
+  const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
+  const changeShow = (next: Show) => {
+    setShow(next);
+    setKept(new Set(rows.filter((r) => matchesShow(r, next)).map((r) => r.id)));
+  };
+  const visible = show === 'all' ? rows : rows.filter((r) => kept.has(r.id) || matchesShow(r, show));
   const firstEmpty = useRef<HTMLLIElement>(null);
   const [pending, setPending] = useState(0);
 
@@ -112,7 +123,7 @@ export function FlaggedTab({ dash, reload }: Props) {
                 {QUESTION_SHEET_TITLE}（{num(askedCount)}件）
               </Link>
             ) : (
-              <button type="button" className="btn btn-primary btn-sm" disabled>
+              <button type="button" className="btn btn-primary btn-sm" disabled aria-describedby="questionSheetHint">
                 <FileText size={14} aria-hidden="true" />{pending ? '保存中…' : QUESTION_SHEET_TITLE}
               </button>
             )}
@@ -136,16 +147,30 @@ export function FlaggedTab({ dash, reload }: Props) {
         <div className="card">
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 p-3 text-sm">
             <span role="status" className="mr-auto text-slate-700">
-              {keyword && '検索結果のうち、'}質問文を記入した<strong>{num(askedCount)}件</strong>が書面に載ります。
+              {askedCount > 0
+                ? <>{keyword && '検索結果のうち、'}質問文を記入した<strong>{num(askedCount)}件</strong>が書面に載ります。</>
+                : <span id="questionSheetHint">質問文を1件でも記入すると、「{QUESTION_SHEET_TITLE}」を開けます。</span>}
             </span>
+            <div className="flex" role="group" aria-label="表示する質問候補">
+              {([
+                ['all', 'すべて', rows.length],
+                ['empty', '未記入', emptyRows.length],
+                ['asked', '記入済み', askedCount],
+              ] as const).map(([key, label, count]) => (
+                <button key={key} type="button" aria-pressed={show === key} onClick={() => changeShow(key)}
+                  className={`btn btn-sm rounded-none first:rounded-l last:rounded-r ${show === key ? 'btn-primary' : 'btn-secondary'}`}>
+                  {label} {num(count)}
+                </button>
+              ))}
+            </div>
             {emptyRows.length > 0 && (
               <>
-                <button type="button" className="py-1 text-blue-800 underline underline-offset-2" onClick={() => {
+                {show === 'all' && <button type="button" className="py-1 text-blue-800 underline underline-offset-2" onClick={() => {
                   firstEmpty.current?.scrollIntoView({ block: 'center' });
                   firstEmpty.current?.querySelector<HTMLButtonElement>('[data-question]')?.focus({ preventScroll: true });
                 }}>
-                  未記入へ（{num(emptyRows.length)}件）
-                </button>
+                  未記入へ
+                </button>}
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmDrafts(true)}
                   disabled={busy !== null || pending > 0}>
                   <Sparkles size={14} aria-hidden="true" />未記入の{num(emptyRows.length)}件に下書き
@@ -154,7 +179,8 @@ export function FlaggedTab({ dash, reload }: Props) {
             )}
           </div>
           <ul className="divide-y divide-slate-200" aria-label="質問候補の一覧">
-            {rows.map((t) => (
+            {visible.length === 0 && <li className="px-4 py-8 text-center text-sm text-slate-600">{show === 'empty' ? '未記入の質問候補はありません。' : '質問文を記入した取引はまだありません。'}</li>}
+            {visible.map((t) => (
               <li key={t.id} ref={t.id === emptyRows[0]?.id ? firstEmpty : undefined}
                 className="grid min-w-0 gap-3 p-3 focus-within:bg-blue-50/40 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-5 md:p-4">
                 <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">

@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, ArrowRight, CheckCheck, Download, Filter, Search, Users, X } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Check, CheckCheck, Download, Filter, Search, Users, X } from 'lucide-react';
 import { ConfirmDialog } from '../../components/Dialog';
 import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
@@ -39,6 +39,9 @@ const RELOAD_DELAY_MS = 800;
 const FILTER_KEYS = ['keyword', 'transfer_category', 'transfer_category_mode'] as const;
 // 向きはチップで切り替えるので、検索フォームの「検索」では消さない
 const DIRECTION_KEY = 'transfer_direction';
+const PENDING_KEY = 'transfer_pending';
+
+const isPending = (p: Pair) => p.source.category !== TRANSFER_CATEGORY || p.destination.category !== TRANSFER_CATEGORY;
 
 export function TransfersTab({ dash, reload }: Props) {
   const caseId = dash.case.id;
@@ -109,7 +112,7 @@ export function TransfersTab({ dash, reload }: Props) {
 
   // 表示中の組の両側のうち、まだ「通帳間移動」でないもの
   const toClassify = pairs.flatMap((p) => [p.source, p.destination]).filter((e) => e.category !== TRANSFER_CATEGORY);
-  const pairsToClassify = pairs.filter((p) => p.source.category !== TRANSFER_CATEGORY || p.destination.category !== TRANSFER_CATEGORY).length;
+  const pairsToClassify = pairs.filter(isPending).length;
 
   const classifyAll = async () => {
     const updates = Object.fromEntries(toClassify.map((e) => [String(e.id), TRANSFER_CATEGORY]));
@@ -120,7 +123,15 @@ export function TransfersTab({ dash, reload }: Props) {
     reload();
   };
 
+  const pendingOnly = params.get(PENDING_KEY) === '1';
+  const togglePending = () => {
+    const q = new URLSearchParams(params);
+    if (pendingOnly) q.delete(PENDING_KEY);
+    else q.set(PENDING_KEY, '1');
+    setParams(q);
+  };
   const filtered =
+    pendingOnly ||
     FILTER_KEYS.some((k) => params.getAll(k).some((v) => v && !(k === 'transfer_category_mode' && v === 'include'))) ||
     params.getAll(DIRECTION_KEY).some(Boolean);
   const heirs = dash.heirTransfers;
@@ -128,7 +139,7 @@ export function TransfersTab({ dash, reload }: Props) {
   const alreadyClassified = toClassify.filter((e) => e.category !== UNCATEGORIZED).length;
   const clearFilters = () => {
     const q = new URLSearchParams(params);
-    for (const k of [...FILTER_KEYS, DIRECTION_KEY]) q.delete(k);
+    for (const k of [...FILTER_KEYS, DIRECTION_KEY, PENDING_KEY]) q.delete(k);
     setParams(q);
   };
 
@@ -175,7 +186,7 @@ export function TransfersTab({ dash, reload }: Props) {
         )}
         {pairs.length === 0 ? (
           <div className="px-4 py-10 text-center">
-            <h3 className="font-semibold">{filtered ? '条件に合う資金移動はありません' : '資金移動は検出されませんでした'}</h3>
+            <h3 className="font-semibold">{pendingOnly && summary.pendingCount === 0 ? '未処理の資金移動はありません' : filtered ? '条件に合う資金移動はありません' : '資金移動は検出されませんでした'}</h3>
             <p className="mt-2 text-sm text-slate-600">
               {filtered ? '条件を解除すると、すべての組を表示できます。' : '別の口座への入金と出金を照合します。設定で金額差と日数の許容範囲を確認できます。'}
             </p>
@@ -184,7 +195,7 @@ export function TransfersTab({ dash, reload }: Props) {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-2">
-              <select className="input mr-auto w-auto py-1 text-sm" aria-label="資金移動の並び順"
+              <select className="input w-auto py-1 text-sm" aria-label="資金移動の並び順"
                 value={params.get('sort')?.replace('amount_in', 'amount_out') || 'date_asc'}
                 onChange={(ev) => {
                   const q = new URLSearchParams(params);
@@ -196,6 +207,13 @@ export function TransfersTab({ dash, reload }: Props) {
                 <option value="amount_out_desc">出金額が多い順</option>
                 <option value="amount_out_asc">出金額が少ない順</option>
               </select>
+              {(pendingOnly || summary.pendingCount > 0) && (
+                <label className="flex min-h-9 items-center gap-1.5 text-sm" title={`どちらかの側が、まだ「${TRANSFER_CATEGORY}」に分類されていない組`}>
+                  <input type="checkbox" checked={pendingOnly} onChange={togglePending} />
+                  未処理だけ表示（{num(summary.pendingCount)}組）
+                </label>
+              )}
+              <span className="mr-auto" />
               {toClassify.length > 0 && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmAll(true)}
                   disabled={busy !== null || saving.size > 0}>
@@ -216,6 +234,9 @@ export function TransfersTab({ dash, reload }: Props) {
                     {p.amountDiff > 0
                       ? <span className="text-center font-medium text-amber-800">差額 {num(p.amountDiff)}円</span>
                       : <span className="text-slate-600">同額</span>}
+                    {isPending(p)
+                      ? <span className="rounded bg-amber-50 px-1.5 py-0.5 font-medium whitespace-nowrap text-amber-800">未処理</span>
+                      : <span className="flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 font-medium whitespace-nowrap text-emerald-800"><Check size={12} aria-hidden="true" />処理済み</span>}
                   </div>
                   <Endpoint e={p.destination} outgoing={false} referenceDate={dash.case.referenceDate} {...{ categories, saving, failed, saveCategory }} />
                 </li>
@@ -244,7 +265,7 @@ export function TransfersTab({ dash, reload }: Props) {
 // CSV は画面と同じ絞り込み・並びで書き出す
 function csvParams(params: URLSearchParams): URLSearchParams {
   const q = new URLSearchParams();
-  for (const k of [...FILTER_KEYS, DIRECTION_KEY, 'sort'] as const) for (const v of params.getAll(k)) if (v) q.append(k, v);
+  for (const k of [...FILTER_KEYS, DIRECTION_KEY, PENDING_KEY, 'sort'] as const) for (const v of params.getAll(k)) if (v) q.append(k, v);
   return q;
 }
 

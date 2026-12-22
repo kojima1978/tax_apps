@@ -156,6 +156,8 @@ export type TransactionFilter = {
   transferCategory?: readonly string[];
   transferCategoryMode?: 'include' | 'exclude';
   transferDirection?: readonly TransferDirection[];
+  // どちらかの側がまだ「通帳間移動」に分類されていない組だけ（資金移動の「未処理だけ表示」）
+  transferPending?: boolean;
 };
 
 // 取込の結果の「人が見る所」の件数と同じ判定（lib/import/summary.ts と揃える）
@@ -268,6 +270,9 @@ export type TransferEndpoint = {
 
 export type TransferPair = { source: TransferEndpoint; destination: TransferEndpoint };
 
+export const isPendingPair = (p: TransferPair): boolean =>
+  p.source.category !== TRANSFER_CATEGORY || p.destination.category !== TRANSFER_CATEGORY;
+
 const endpoint = (t: AnalysisTx, amount: number): TransferEndpoint => ({
   id: t.id,
   date: t.date!,
@@ -291,7 +296,7 @@ const endpoint = (t: AnalysisTx, amount: number): TransferEndpoint => ({
 export function transferPairs(
   txs: readonly AnalysisTx[],
   settings: Pick<AnalysisSettings, 'transferTolerance' | 'transferDaysWindow' | 'transferDateMode'>,
-  f: Pick<TransactionFilter, 'transferCategory' | 'transferCategoryMode' | 'transferDirection' | 'keyword' | 'sort'> = {},
+  f: Pick<TransactionFilter, 'transferCategory' | 'transferCategoryMode' | 'transferDirection' | 'transferPending' | 'keyword' | 'sort'> = {},
 ): TransferPair[] {
   const dated = txs.filter((t) => t.date !== null).sort(byKeys((t) => t.date, (t) => t.id));
   const matches = new Map(
@@ -317,6 +322,7 @@ export function transferPairs(
     });
 
   if (f.transferDirection?.length) pairs = filterByDirection(pairs, f.transferDirection);
+  if (f.transferPending) pairs = pairs.filter(isPendingPair);
 
   const cats = f.transferCategory ?? [];
   if (cats.length) {

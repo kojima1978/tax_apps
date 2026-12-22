@@ -31,7 +31,7 @@ export type TxRow = {
   draft?: string;
 };
 
-export type DeletionBackup = { id: number; startId: number; endId: number; transactionCount: number; createdAt: string };
+export type DeletionBackup = { id: number; startId: number; endId: number; transactionCount: number; dateFrom: string | null; dateTo: string | null; createdAt: string };
 
 export type ClassificationChangeSummary = {
   changeGroup: string;
@@ -105,11 +105,11 @@ export type TabData = {
   };
   transfers: {
     transferPairs: { source: TransferEndpoint; destination: TransferEndpoint; amountDiff: number; direction: TransferDirection }[];
-    transferSummary: { totalAmount: number; pairCount: number; unclassifiedCount: number };
+    transferSummary: { totalAmount: number; pairCount: number; pendingCount: number; unclassifiedCount: number };
     // 相続人の口座が1つも無ければ null（向きの絞り込みも出さない）
     heirTransfers: HeirTransferSummary | null;
   };
-  cleanup: { duplicateTxs: (TxRow & { accountId: number | null; dupGroupIdx: 0 | 1 })[] };
+  cleanup: { accounts: { id: number; label: string; count: number }[]; duplicateTxs: (TxRow & { accountId: number | null; dupGroupIdx: 0 | 1 })[] };
   flagged: { flaggedTxs: TxRow[] };
 };
 

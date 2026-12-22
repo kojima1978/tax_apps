@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeftRight, Coins, MessageSquareText, Save, Search, Settings as SettingsIcon, Tags } from 'lucide-react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Breadcrumb } from '../components/Layout';
 import { Sparkles } from 'lucide-react';
 import { AiReview } from './import/AiReview';
@@ -243,6 +244,7 @@ function AnalysisParamsForm({ settings, onSaved, onDirty }: { settings: Settings
 }
 
 export function SettingsPage() {
+  useDocumentTitle('設定');
   const { data, error, loading, setData } = useApiData('settings', () => api.get<Loaded>('/settings'));
   const [params, setParams] = useSearchParams();
   const [analysisDirty, setAnalysisDirty] = useState(false);

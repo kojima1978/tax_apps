@@ -17,13 +17,16 @@ import {
   filterOptions,
   filterTransactions,
   groupSuggestions,
+  isPendingPair,
   monthlyCashflow,
   parseSort,
   sortTransactions,
   transferPairs,
   unclassifiedGroups,
+  type AnalysisAccount,
   type TransactionFilter,
 } from '../lib/aggregate.js';
+import { accountLabel } from '../lib/accountIdentity.js';
 import { UNCATEGORIZED, sortCategories } from '../lib/categories.js';
 import { suggestionCutoff, suggestionUpdates } from '../lib/classify.js';
 import { warekiMonthShort } from '../lib/dates.js';
@@ -121,20 +124,21 @@ const byKeyword = <T extends ExportRow>(txs: readonly T[], keyword: string | und
 // タブごと
 // ---------------------------------------------------------------------------
 
-async function overview(db: PrismaClient, caseId: bigint, txs: ExportRow[], referenceDate: string | null) {
+async function loadAccounts(db: PrismaClient, caseId: bigint): Promise<AnalysisAccount[]> {
   const accounts = await db.account.findMany({ where: { caseId } });
-  const summary = accountSummary(
-    accounts.map((a) => ({
-      id: toId(a.id),
-      accountNumber: a.accountNumber,
-      holder: a.holder,
-      holderRole: holderRoleOf(a.holderRole),
-      bankName: a.bankName,
-      branchName: a.branchName,
-      accountType: a.accountType,
-    })),
-    txs,
-  );
+  return accounts.map((a) => ({
+    id: toId(a.id),
+    accountNumber: a.accountNumber,
+    holder: a.holder,
+    holderRole: holderRoleOf(a.holderRole),
+    bankName: a.bankName,
+    branchName: a.branchName,
+    accountType: a.accountType,
+  }));
+}
+
+async function overview(db: PrismaClient, caseId: bigint, txs: ExportRow[], referenceDate: string | null) {
+  const summary = accountSummary(await loadAccounts(db, caseId), txs);
 
   const stats = new Map<string, { count: number; total: number }>();
   let unclassified = 0;
@@ -280,7 +284,10 @@ async function tabData(db: PrismaClient, caseId: bigint, q: DashboardQuery, txs:
 
     case 'transfers': {
       const settings = await getAppSettings(db);
-      const pairs = transferPairs(ordered, settings, q.filter).map((p) => ({
+      // 未処理の組の数は「未処理だけ表示」の切り替えに添えるので、その切り替えを除いた条件で数える
+      const matched = transferPairs(ordered, settings, { ...q.filter, transferPending: false });
+      const pending = matched.filter(isPendingPair);
+      const pairs = (q.filter.transferPending ? pending : matched).map((p) => ({
         ...p,
         amountDiff: Math.abs(p.source.amount - p.destination.amount),
         direction: transferDirection(p),
@@ -292,13 +299,17 @@ async function tabData(db: PrismaClient, caseId: bigint, q: DashboardQuery, txs:
         transferSummary: {
           totalAmount: pairs.reduce((n, p) => n + p.source.amount, 0),
           pairCount: pairs.length,
+          pendingCount: pending.length,
           unclassifiedCount: pairs.filter((p) => p.source.category === UNCATEGORIZED || p.destination.category === UNCATEGORIZED).length,
         },
       };
     }
 
     case 'cleanup':
-      return { duplicateTxs: duplicateTransactions(ordered).map((t) => ({ ...row(t), accountId: t.accountId, dupGroupIdx: t.dupGroupIdx })) };
+      return {
+        accounts: accountSummary(await loadAccounts(db, caseId), ordered).map((a) => ({ id: a.id, label: accountLabel(a), count: a.count })),
+        duplicateTxs: duplicateTransactions(ordered).map((t) => ({ ...row(t), accountId: t.accountId, dupGroupIdx: t.dupGroupIdx })),
+      };
 
     case 'flagged': {
       // メモが空の取引には質問文の下書きを添える（入れるのは画面で押したときだけ）

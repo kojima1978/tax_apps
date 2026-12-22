@@ -1,5 +1,5 @@
 // データクレンジングタブ（Django: _tab_cleanup.html と analysis_tabs.js の CleanupView・
-// analysis_transactions.js のフィールド一括置換）。ID 範囲の削除と復元・値の一括置換・重複の削除。
+// analysis_transactions.js のフィールド一括置換）。口座と期間での削除と復元・値の一括置換・重複の削除。
 //
 // Django 版との違い（直したもの）:
 // - 重複一覧の「全選択」は元の1件まで含めて全部に印を付け、そのまま消すと重複していた取引が
@@ -7,19 +7,17 @@
 //   確認の画面で警告する
 // - 一括置換の件数は、摘要なら取引の数、銀行名・支店名・口座番号なら口座の数だった（同じ
 //   「N件」表記）。何を数えたかを書く
-// - 範囲削除のプレビューは入力のたびに要求を出し、遅れて返った古い応答で上書きされることがあった。
-//   最後に出した要求の応答だけを使う
-// - 削除の確認は画面で見た件数（expectedCount）をサーバーへ渡し、その間に件数が変わっていたら
-//   消さない（段階4）
+// 範囲削除と復元は RangeDelete.tsx
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CircleCheck, Copy, Eraser, Layers, Replace, RotateCcw, Scissors, Trash2 } from 'lucide-react';
+import { CircleCheck, Copy, Eraser, Layers, Replace, Scissors, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../../components/Dialog';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api, errorMessage } from '../../lib/api';
 import { num } from '../../lib/format';
+import { RangeDelete } from './RangeDelete';
 import { TransactionDate } from './txParts';
 import type { DashboardSummary, TabData } from './types';
 
@@ -50,204 +48,8 @@ export function CleanupTab({ dash, reload }: Props) {
       </div>
       {tool === 'duplicates' && <Duplicates caseInfo={dash.case} rows={dash.duplicateTxs} reload={reload} />}
       {tool === 'replace' && <BulkReplace caseId={dash.case.id} reload={reload} />}
-      {tool === 'range' && <RangeDelete caseInfo={dash.case} backup={dash.latestDeletionBackup} reload={reload} />}
+      {tool === 'range' && <RangeDelete caseInfo={dash.case} accounts={dash.accounts} backup={dash.latestDeletionBackup} reload={reload} />}
     </div>
-  );
-}
-
-const timeFormat = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'short' });
-
-// ---------------------------------------------------------------------------
-// ID 範囲の削除
-// ---------------------------------------------------------------------------
-
-type RangePreview = {
-  startId: number;
-  endId: number;
-  count: number;
-  sample: { id: number; date: string; description: string; amountOut: number; amountIn: number }[];
-};
-
-const PREVIEW_DELAY_MS = 300;
-const CONFIRM_WORD = '削除';
-
-function RangeDelete({ caseInfo, backup, reload }: { caseInfo: DashboardSummary['case']; backup: DashboardSummary['latestDeletionBackup']; reload: () => void }) {
-  const { id: caseId, referenceDate } = caseInfo;
-  const notice = useNotice();
-  const { busy, run } = useAction();
-  // 既存の範囲指定リンクも使えるようにする
-  const [searchParams] = useSearchParams();
-  const [startId, setStartId] = useState(() => searchParams.get('start_id') ?? '');
-  const [endId, setEndId] = useState(() => searchParams.get('end_id') ?? '');
-  const [confirmation, setConfirmation] = useState('');
-  const [preview, setPreview] = useState<RangePreview | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const [confirmRestore, setConfirmRestore] = useState(false);
-  const seq = useRef(0);
-
-  const resetPreview = () => {
-    seq.current += 1;
-    setConfirmation('');
-    setPreview(null);
-    setPreviewError(null);
-  };
-  const valid = /^\d+$/.test(startId.trim()) && /^\d+$/.test(endId.trim());
-  useEffect(() => {
-    const mine = ++seq.current;
-    if (!valid) return;
-    const timer = window.setTimeout(async () => {
-      try {
-        const q = new URLSearchParams({ startId: startId.trim(), endId: endId.trim() });
-        const res = await api.get<RangePreview>(`/cases/${caseId}/range-delete/preview?${q}`);
-        if (mine !== seq.current) return;
-        setPreview(res);
-        setPreviewError(null);
-      } catch (err) {
-        if (mine !== seq.current) return;
-        setPreview(null);
-        setPreviewError(errorMessage(err));
-      }
-    }, PREVIEW_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [caseId, startId, endId, valid]);
-
-  const shown = valid ? preview : null;
-  const canDelete = !!shown && shown.count > 0 && confirmation.trim() === CONFIRM_WORD && busy === null;
-
-  const submit = async (ev: FormEvent) => {
-    ev.preventDefault();
-    if (!shown || !canDelete) return;
-    const res = await run('rangeDelete', () =>
-      api.post<{ message: string }>(`/cases/${caseId}/range-delete`, {
-        startId: shown.startId,
-        endId: shown.endId,
-        expectedCount: shown.count,
-        confirmation: confirmation.trim(),
-      }),
-    );
-    if (!res) return;
-    notice.success(res.message);
-    setStartId('');
-    setEndId('');
-    setConfirmation('');
-    setPreview(null);
-    reload();
-  };
-
-  const restore = async () => {
-    if (!backup) return;
-    const res = await run('restore', () => api.post<{ message: string }>(`/cases/${caseId}/range-delete/restore`, { backupId: backup.id }));
-    setConfirmRestore(false);
-    if (!res) return;
-    notice.success(res.message);
-    resetPreview();
-    setStartId('');
-    setEndId('');
-    reload();
-  };
-
-  return (
-    <section className="card p-4" aria-labelledby="rangeDeleteTitle">
-      <h2 id="rangeDeleteTitle" className="mb-1 flex items-center gap-1 font-bold">
-        <Scissors size={16} aria-hidden="true" />
-        IDの範囲で削除
-      </h2>
-      <p className="mb-3 text-sm text-slate-600">取引IDを入力すると削除対象を確認できます。復元できるのは直前の範囲削除1回分だけです。</p>
-
-      {backup && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900" role="status">
-          <span>
-            直前の削除: ID {backup.startId}〜{backup.endId} の{num(backup.transactionCount)}件（{timeFormat.format(new Date(backup.createdAt))}）
-          </span>
-          <button type="button" className="btn btn-secondary btn-sm ml-auto" onClick={() => setConfirmRestore(true)} disabled={busy !== null}>
-            <RotateCcw size={14} aria-hidden="true" />
-            復元する
-          </button>
-        </div>
-      )}
-
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid max-w-sm grid-cols-[1fr_auto_1fr] items-end gap-2">
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-slate-600">開始ID</span>
-            <input className="input" inputMode="numeric" value={startId} onChange={(e) => { resetPreview(); setStartId(e.target.value); }} aria-label="開始ID" />
-          </label>
-          <span className="pb-2">〜</span>
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-slate-600">終了ID</span>
-            <input className="input" inputMode="numeric" value={endId} onChange={(e) => { resetPreview(); setEndId(e.target.value); }} aria-label="終了ID" />
-          </label>
-        </div>
-
-        {!valid && startId && endId && <p className="text-sm text-red-700">IDは半角数字で入力してください。</p>}
-        {valid && !previewError && !shown && <p role="status" className="text-sm text-slate-600">対象を確認中…</p>}
-        {valid && previewError && <p className="text-sm text-red-700">{previewError}</p>}
-        {shown && (
-          <div className="overflow-x-auto rounded border border-slate-200 bg-slate-50 p-3 text-sm" aria-live="polite">
-            {shown.count === 0 ? (
-              <p className="text-slate-600">ID {shown.startId}〜{shown.endId} に取引はありません。</p>
-            ) : (
-              <>
-                <p className="mb-2">
-                  ID {shown.startId}〜{shown.endId} の <strong className="text-red-700">{num(shown.count)}件</strong> が削除されます。
-                  {shown.count > shown.sample.length && <span className="text-xs text-slate-500">（先頭{shown.sample.length}件を表示）</span>}
-                </p>
-                <table className="table-base text-xs">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>日付</th>
-                      <th>摘要</th>
-                      <th className="text-right">出金</th>
-                      <th className="text-right">入金</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.sample.map((s) => (
-                      <tr key={s.id}>
-                        <td className="tabular-nums">{s.id}</td>
-                        <td><TransactionDate date={s.date} referenceDate={referenceDate} /></td>
-                        <td className="max-w-64 truncate">{s.description || '-'}</td>
-                        <td className="text-right tabular-nums">{s.amountOut ? num(s.amountOut) : ''}</td>
-                        <td className="text-right tabular-nums">{s.amountIn ? num(s.amountIn) : ''}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-          </div>
-        )}
-
-        {shown && shown.count > 0 && (
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="text-sm">
-              <span className="mb-1 block text-xs text-slate-600">確認のため「{CONFIRM_WORD}」と入力</span>
-              <input className="input w-40" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} aria-label="確認の入力" />
-            </label>
-            <button type="submit" className="btn btn-danger btn-sm" disabled={!canDelete}>
-              <Trash2 size={14} aria-hidden="true" />
-              {num(shown.count)}件を削除
-            </button>
-          </div>
-        )}
-      </form>
-
-      <ConfirmDialog
-        open={confirmRestore}
-        onClose={() => setConfirmRestore(false)}
-        onConfirm={restore}
-        title="削除した取引を復元"
-        confirmLabel="復元する"
-        busy={busy === 'restore'}
-      >
-        {backup && (
-          <>
-            ID {backup.startId}〜{backup.endId} で削除した{num(backup.transactionCount)}件を元に戻します。同じIDの取引がすでにあるものは戻しません。
-          </>
-        )}
-      </ConfirmDialog>
-    </section>
   );
 }
 
@@ -553,7 +355,7 @@ function Duplicates({ caseInfo, rows, reload }: { caseInfo: DashboardSummary['ca
         danger
         busy={busy === 'deleteDup'}
       >
-        <p>選択した{num(checked.size)}件の取引を削除します。この操作は元に戻せません。</p>
+        <p>選択した{num(checked.size)}件の取引を削除します。直前の削除1回分は「範囲削除・復元」から戻せます。</p>
         {wholeGroups > 0 && (
           <p className="mt-2 font-semibold text-red-700">
             {num(wholeGroups)}組は全件が選ばれています。このまま削除すると、その取引は1件も残りません。

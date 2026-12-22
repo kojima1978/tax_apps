@@ -8,7 +8,7 @@
 import { useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Bookmark, Calculator, CalendarDays, CheckCircle2, ChevronDown, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowDownLeft, ArrowRight, ArrowUpRight, Bookmark, Calculator, CalendarDays, CheckCircle2, ChevronDown, Pencil, Trash2, X } from 'lucide-react';
 import { accountLabel } from '../../../server/lib/accountIdentity';
 import { ConfirmDialog } from '../../components/Dialog';
 import { DownloadButton } from '../../components/DownloadButton';
@@ -24,6 +24,19 @@ import type { DashboardSummary, OverviewData } from './types';
 import { WarekiHint } from './txParts';
 
 type Props = { dash: DashboardSummary & OverviewData; reload: () => void };
+
+const SECTIONS = [
+  { id: 'accountList', label: '登録口座一覧' },
+  { id: 'monthlySection', label: '月次入出金' },
+  { id: 'inheritanceReview', label: '相続税の検討' },
+];
+
+// 畳んである口座一覧は開いてから移る
+const jumpTo = (id: string) => {
+  const target = document.getElementById(id);
+  if (target instanceof HTMLDetailsElement) target.open = true;
+  target?.scrollIntoView({ block: 'start' });
+};
 
 export function OverviewTab({ dash, reload }: Props) {
   const caseId = dash.case.id;
@@ -53,11 +66,21 @@ export function OverviewTab({ dash, reload }: Props) {
         </div>
       </div>
 
+      <nav aria-label="このページの内容" className="flex flex-wrap items-center gap-2 text-sm print:hidden">
+        <span className="text-slate-500">このページの内容</span>
+        {SECTIONS.map(({ id, label }) => (
+          <button key={id} type="button" className="btn btn-secondary btn-sm" onClick={() => jumpTo(id)}>
+            <ArrowDown size={14} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <NextStep dash={dash} />
       <Kpis dash={dash} />
       <AccountList caseId={caseId} accounts={dash.accountSummary} onDeleted={reload} />
 
-      <section className="card p-4" aria-labelledby="monthlyHeading">
+      <section id="monthlySection" className="card scroll-mt-4 p-4" aria-labelledby="monthlyHeading">
         <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 id="monthlyHeading" className="font-semibold">
@@ -238,7 +261,7 @@ function AccountList({ caseId, accounts, onDeleted }: { caseId: number; accounts
   };
 
   return (
-    <details className="card group p-4">
+    <details id="accountList" className="card group scroll-mt-4 p-4">
       <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
         登録口座一覧
         <span className="rounded bg-slate-500 px-2 py-0.5 text-xs font-normal text-white">{accounts.length}口座</span>

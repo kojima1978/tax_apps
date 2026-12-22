@@ -23,8 +23,16 @@ import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api } from '../../lib/api';
 import { num, signedNum, warekiShort } from '../../lib/format';
+import { TwoLineAccount } from './txParts';
 
 type Props = { caseId: number; review: Review | null; onFlagged: () => void; onSetReferenceDate: () => void };
+
+// accountLabel は「銀行 支店 番号」。番号が途中で切れないよう、末尾の番号を2行目へ分ける
+function AccountLabelCell({ row }: { row: { accountLabel: string; accountNumber: string } }) {
+  const { accountLabel: label, accountNumber: number } = row;
+  const split = !!number && label.endsWith(number);
+  return <TwoLineAccount top={split ? label.slice(0, -number.length).trim() : label} bottom={split ? number : ''} />;
+}
 
 const manYen = (n: number) => `${(n / 10000).toLocaleString('ja-JP')}万円`;
 
@@ -48,7 +56,7 @@ const oneTxSearch = (r: { date: string; accountNumber: string; amountOut: number
 
 export function InheritanceReview({ caseId, review, onFlagged, onSetReferenceDate }: Props) {
   return (
-    <section className="card p-4" aria-labelledby="inheritanceReviewHeading">
+    <section id="inheritanceReview" className="card scroll-mt-4 p-4" aria-labelledby="inheritanceReviewHeading">
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 id="inheritanceReviewHeading" className="flex items-center gap-1.5 font-semibold">
@@ -257,9 +265,7 @@ function WithdrawalTable({ list }: { list: WithdrawalList }) {
                     {warekiShort(r.date)}
                   </Link>
                 </td>
-                <td className="max-w-48 truncate" title={r.accountLabel}>
-                  {r.accountLabel}
-                </td>
+                <td><AccountLabelCell row={r} /></td>
                 <td className="max-w-56 truncate" title={r.description}>
                   {r.description}
                 </td>
@@ -297,9 +303,7 @@ function WithdrawalTable({ list }: { list: WithdrawalList }) {
             <tbody>
               {list.byAccount.map((a) => (
                 <tr key={`${a.accountId}-${a.accountNumber}`}>
-                  <td className="max-w-64 truncate" title={a.accountLabel}>
-                    {a.accountLabel}
-                  </td>
+                  <td><AccountLabelCell row={a} /></td>
                   <td className="text-right tabular-nums">{num(a.count)}</td>
                   <td className="text-right tabular-nums">{signedNum(a.total)}</td>
                   <td className="text-right tabular-nums">{signedNum(a.cash)}</td>
@@ -379,9 +383,7 @@ function OutwardSection({ caseId, review, onFlagged }: { caseId: number; review:
                     </Link>
                   </td>
                   <td className="text-center">{r.side}</td>
-                  <td className="max-w-48 truncate" title={r.accountLabel}>
-                    {r.accountLabel}
-                  </td>
+                  <td><AccountLabelCell row={r} /></td>
                   <td className="max-w-56 truncate" title={r.description}>
                     {r.description}
                   </td>

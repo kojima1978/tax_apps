@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { Breadcrumb } from '../components/Layout';
 import { FileDrop } from '../components/FileDrop';
 import { useNotice } from '../components/Notice';
@@ -11,6 +12,7 @@ type SingleResult = { bulk: false; caseId: number; name: string; count: number; 
 type BulkResult = { bulk: true; cases: { caseId: number; name: string; count: number }[]; count: number; message: string };
 
 export function JsonImportPage() {
+  useDocumentTitle('JSONから復元');
   const navigate = useNavigate();
   const notice = useNotice();
   const [files, setFiles] = useState<File[]>([]);

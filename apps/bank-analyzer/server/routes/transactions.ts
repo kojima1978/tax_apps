@@ -6,20 +6,23 @@
 import type { PrismaClient } from '@prisma/client';
 import { parseId } from '../json.js';
 import { optionalText, parseIdList } from '../input.js';
+import { toIsoDate } from '../lib/dates.js';
 import {
+  deleteByIds,
+  deleteByPeriod,
   deleteByRange,
   latestDeletionBackup,
+  previewDeleteByPeriod,
   previewDeleteByRange,
   restoreDeletionBackup,
+  type Period,
 } from '../services/rangeDelete.js';
 import {
   REPLACEABLE_FIELDS,
   bulkReplaceField,
   createTransaction,
   deleteAccountTransactions,
-  deleteDuplicates,
   deleteTransaction,
-  deleteUnclassified,
   fieldValues,
   getTransaction,
   isReplaceableField,
@@ -30,6 +33,8 @@ import {
   updateTransaction,
   validateReplace,
 } from '../services/transactions.js';
+import { loadRows } from '../services/exports.js';
+import { filterTransactions } from '../lib/aggregate.js';
 import { applyMemoDrafts, questionSheet } from '../services/questions.js';
 import { filterFromQuery } from '../filterQuery.js';
 import { HOLDER_ROLE_LABEL, validateHolder } from '../lib/holder.js';
@@ -43,6 +48,23 @@ function parseRangeEnd(value: unknown): number | null {
   if (!/^[+-]?\d{1,15}$/.test(s)) return null;
   return Number(s);
 }
+
+// 'YYYY-MM-DD' で、実在する日付だけ
+function isIsoDate(value: unknown): value is string {
+  const m = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  return !!m && toIsoDate(Number(m[1]), Number(m[2]), Number(m[3])) === value;
+}
+
+// 口座と期間の指定。口座が空ならすべての口座。日付は両方要る（片方だけだと思わぬ量を消しかねない）
+function parsePeriod(accountId: unknown, dateFrom: unknown, dateTo: unknown): Period | null {
+  const id = accountId === undefined || accountId === null || accountId === '' ? null : parseId(accountId);
+  if (id === null && accountId) return null;
+  if (!isIsoDate(dateFrom) || !isIsoDate(dateTo)) return null;
+  return dateFrom <= dateTo ? { accountId: id, dateFrom, dateTo } : { accountId: id, dateFrom: dateTo, dateTo: dateFrom };
+}
+const PERIOD_ERROR = '口座と期間（から・まで）を正しく指定してください。';
+const COUNT_CHANGED = '削除対象の件数が変わりました。プレビューを更新してから再実行してください。';
+const RESTORABLE = '「データクレンジング」の「範囲削除・復元」から戻せます。';
 
 export function transactionRoutes(r: CaseRouter, db: PrismaClient) {
   // お客様への確認事項の書面（質問候補タブと同じ絞り込み・並び。メモのある取引だけ）
@@ -62,6 +84,13 @@ export function transactionRoutes(r: CaseRouter, db: PrismaClient) {
     const result = await createTransaction(db, c.get('caseId'), await readBody(c));
     if (!result.ok) return fail(c, result.error, result.status);
     return ok(c, { transaction: result.transaction, message: '取引を追加しました' });
+  });
+
+  // 取引一覧の条件に合う全件の ID（「条件に合う全◯件を選択」用。/:txId より先に置く）
+  r.get('/:caseId/transactions/ids', async (c) => {
+    const filter = filterFromQuery(new URL(c.req.url).searchParams);
+    const rows = filterTransactions(await loadRows(db, c.get('caseId')), filter);
+    return ok(c, { ids: rows.map((t) => t.id) });
   });
 
   r.get('/:caseId/transactions/:txId', async (c) => {
@@ -115,17 +144,27 @@ export function transactionRoutes(r: CaseRouter, db: PrismaClient) {
     if (!Array.isArray(raw) || raw.length === 0) return fail(c, '削除する未分類取引が選択されていません');
     const ids = parseIdList(raw);
     if (!ids) return fail(c, '取引IDが正しくありません');
-    const { count, deletedIds } = await deleteUnclassified(db, c.get('caseId'), ids);
+    const deletedIds = await deleteByIds(db, c.get('caseId'), ids, { onlyUnclassified: true });
+    const count = deletedIds.length;
     if (count === 0) return fail(c, '削除できる未分類取引がありませんでした', 404);
-    return ok(c, { count, deletedIds, message: `${count}件の未分類取引を削除しました` });
+    return ok(c, { count, deletedIds, message: `${count}件の未分類取引を削除しました。${RESTORABLE}` });
   });
 
   r.post('/:caseId/transactions/delete-duplicates', async (c) => {
     const ids = parseIdList((await readBody(c)).ids);
     if (!ids) return fail(c, '取引IDが正しくありません');
-    const count = await deleteDuplicates(db, c.get('caseId'), ids);
+    const count = (await deleteByIds(db, c.get('caseId'), ids)).length;
     if (count === 0) return fail(c, '削除対象が選択されていません。');
-    return ok(c, { count, message: `${count}件の重複データを削除しました。` });
+    return ok(c, { count, message: `${count}件の重複データを削除しました。${RESTORABLE}` });
+  });
+
+  // 取引一覧で選んだ行（「条件に合う全件」も含む）の削除
+  r.post('/:caseId/transactions/delete-many', async (c) => {
+    const ids = parseIdList((await readBody(c)).ids);
+    if (!ids || ids.length === 0) return fail(c, '取引が選択されていません');
+    const count = (await deleteByIds(db, c.get('caseId'), ids)).length;
+    if (count === 0) return fail(c, '削除できる取引がありませんでした', 404);
+    return ok(c, { count, message: `${count}件の取引を削除しました。${RESTORABLE}` });
   });
 
   // 口座ごと消す（取引も）。口座は主キーで指す ── 口座番号は案件の中でも重なりうるので、
@@ -177,7 +216,25 @@ export function transactionRoutes(r: CaseRouter, db: PrismaClient) {
     return ok(c, { count, message: `${label}「${oldValue}」を「${newValue}」に置換しました（${count}件）。` });
   });
 
-  // --- ID 範囲の削除と復元 ---
+  // --- 口座と期間（または ID の範囲）での削除と復元 ---
+
+  r.get('/:caseId/period-delete/preview', async (c) => {
+    const period = parsePeriod(c.req.query('accountId'), c.req.query('dateFrom'), c.req.query('dateTo'));
+    if (!period) return fail(c, PERIOD_ERROR);
+    return ok(c, await previewDeleteByPeriod(db, c.get('caseId'), period));
+  });
+
+  r.post('/:caseId/period-delete', async (c) => {
+    const body = await readBody(c);
+    const period = parsePeriod(body.accountId, body.dateFrom, body.dateTo);
+    const expected = parseRangeEnd(body.expectedCount);
+    if (!period || expected === null) return fail(c, PERIOD_ERROR);
+    if (String(body.confirmation ?? '').trim() !== '削除') return fail(c, '確認欄に「削除」と入力してください。');
+    const count = await deleteByPeriod(db, c.get('caseId'), period, expected);
+    if (count === null) return fail(c, COUNT_CHANGED, 409);
+    if (count === 0) return fail(c, '指定した口座と期間に取引がありませんでした。', 404);
+    return ok(c, { count, message: `${count}件を削除しました。この画面の「復元する」で戻せます。` });
+  });
 
   r.get('/:caseId/range-delete/preview', async (c) => {
     const start = parseRangeEnd(c.req.query('startId'));
@@ -198,7 +255,7 @@ export function transactionRoutes(r: CaseRouter, db: PrismaClient) {
     const caseId = c.get('caseId');
     const preview = await previewDeleteByRange(db, caseId, start, end, 0);
     if (preview.count !== expected) {
-      return fail(c, '削除対象の件数が変わりました。プレビューを更新してから再実行してください。', 409);
+      return fail(c, COUNT_CHANGED, 409);
     }
     const count = await deleteByRange(db, caseId, start, end);
     if (count === 0) return fail(c, '指定した範囲に削除対象の取引がありませんでした。', 404);

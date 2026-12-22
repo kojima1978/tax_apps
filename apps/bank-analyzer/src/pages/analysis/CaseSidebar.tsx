@@ -49,6 +49,8 @@ const NAV: { title: string; items: NavItem[] }[] = [
   },
 ];
 
+export const tabLabel = (tab: Tab): string => NAV.flatMap((g) => g.items).find((i) => i.tab === tab)?.label ?? '';
+
 const MENU_ITEM = 'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 
 const menuItem = ({ isActive }: { isActive: boolean }) =>
@@ -137,11 +139,22 @@ export function Sidebar({ caseId, dash, active, pageTitle }: { caseId: number; d
           </div>
         ))}
       </nav>
-      {/* 作業画面の狭い幅では、作業が下へ押し出されないように畳む（共通のメニューは上の帯にある） */}
-      <div className={`space-y-3 ${active === null ? 'max-lg:hidden' : ''}`}>
+      {/* 狭い幅では本文が下へ押し出されるので、本文の後ろに出す（CaseMenusBelow） */}
+      <div className="space-y-3 max-lg:hidden">
         <CaseDataMenu caseId={caseId} />
         <GlobalCaseMenu />
       </div>
+    </aside>
+  );
+}
+
+// 狭い幅で本文の後ろに出す、取込・出力と共通のメニュー（広い幅では Sidebar の中）。
+// caseId が null のときは取引の無い案件で、取込の入口は本文にあるので共通のメニューだけ
+export function CaseMenusBelow({ caseId }: { caseId: number | null }) {
+  return (
+    <aside aria-label="取込・出力と案件の操作" className="space-y-3 lg:hidden print:hidden">
+      {caseId !== null && <CaseDataMenu caseId={caseId} />}
+      <GlobalCaseMenu />
     </aside>
   );
 }

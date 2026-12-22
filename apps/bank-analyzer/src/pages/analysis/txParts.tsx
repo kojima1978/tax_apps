@@ -51,7 +51,7 @@ function accountText(t: TxRow): string {
 // 口座の列を出す幅が無い画面で、摘要の下に添える口座
 export function AccountUnderDescription({ t }: { t: TxRow }) {
   const text = accountText(t);
-  return <span className="block truncate text-xs text-slate-500 xl:hidden" title={text}>{text}</span>;
+  return <span className="block text-xs [overflow-wrap:anywhere] text-slate-500 xl:hidden" title={text}>{text}</span>;
 }
 
 export function AccountCell({ t, compact }: { t: TxRow; compact?: boolean }) {
@@ -59,8 +59,19 @@ export function AccountCell({ t, compact }: { t: TxRow; compact?: boolean }) {
   const bottom = [t.accountType, t.accountNumber].filter(Boolean).join('・');
   if (compact) {
     const text = accountText(t);
-    return <span className="block max-w-52 truncate text-xs" title={text}>{text}</span>;
+    // 1行表示で詰めるときは、見分けに要る口座番号を残し、銀行・支店の名前の方を縮める
+    return (
+      <span className="flex max-w-60 gap-1 text-xs whitespace-nowrap" title={text}>
+        <span className="min-w-0 truncate">{top || (bottom ? '' : '－')}</span>
+        <span className="shrink-0">{bottom}</span>
+      </span>
+    );
   }
+  return <TwoLineAccount top={top} bottom={bottom} />;
+}
+
+// 銀行・支店と口座番号の2行表示（取引一覧と相続税の検討の表で共通）
+export function TwoLineAccount({ top, bottom }: { top: string; bottom: string }) {
   return (
     <span className="block text-xs leading-tight whitespace-nowrap">
       <span className="block">{top || '－'}</span>

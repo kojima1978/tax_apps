@@ -193,6 +193,11 @@ describe('相続人の口座との組の判定', () => {
     expect(transferPairs(txs, DEFAULT_ANALYSIS_SETTINGS, { transferDirection: ['to_heir'] }).map((p) => p.source.id)).toEqual([1]);
   });
 
+  it('未処理だけに絞ると、両側とも通帳間移動に分類した組が外れる（片側だけなら残る）', () => {
+    const done = txs.map((t) => ([1, 2, 3].includes(t.id) ? { ...t, category: '通帳間移動' } : t));
+    expect(transferPairs(done, DEFAULT_ANALYSIS_SETTINGS, { transferPending: true }).map((p) => p.source.id)).toEqual([3, 5]);
+  });
+
   it('相続税の検討: 生前贈与・直前の出金・口座外は被相続人の口座だけ。相続人の口座があれば4つ目を足す', () => {
     const review = (rows: ReviewTx[]) => {
       const pairs = transferPairs(rows, DEFAULT_ANALYSIS_SETTINGS);

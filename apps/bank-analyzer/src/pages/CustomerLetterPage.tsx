@@ -1,9 +1,9 @@
 // お客様配布用文書。案件データを含まない共通の案内を、A4縦1枚で印刷する。
-import { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CompanySwitcher } from '@/shared/staff-directory/CompanySwitcher';
 import { getContactLine, getFullAddress, useCompanyInfo } from '@/shared/staff-directory/company';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const TITLE = '預金取引確認のご案内';
 const MINCHO = { fontFamily: '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif' };
@@ -15,14 +15,7 @@ export function CustomerLetterPage() {
   // 住所・電話の無い会社でも空行を刷らない
   const firmLines = [getFullAddress(company), getContactLine(company)].filter(Boolean);
 
-  useEffect(() => {
-    // 印刷すると用紙の端にも出る題なので、アプリ名のままにしない
-    const before = document.title;
-    document.title = TITLE;
-    return () => {
-      document.title = before;
-    };
-  }, []);
+  useDocumentTitle(TITLE, { exact: true });
 
   const close = () => {
     window.close();

@@ -53,7 +53,8 @@ export function CategoryCell({
   const options = categories.includes(t.category) ? categories : [t.category, ...categories];
   return (
     <select
-      className={`input w-32 py-1 xl:w-36 text-xs ${t.category === UNCATEGORIZED ? 'text-amber-800' : ''} ${failed ? 'border-red-500' : ''}`}
+      className={`input w-40 py-1 text-xs xl:w-44 ${t.category === UNCATEGORIZED ? 'text-amber-800' : ''} ${failed ? 'border-red-500' : ''}`}
+      title={t.category}
       aria-label={`${t.description || '取引'} の分類`}
       aria-invalid={failed}
       aria-busy={saving}

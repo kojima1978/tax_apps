@@ -111,7 +111,7 @@ describe('分析画面', () => {
       destination: { description: 'ZZQ振替入金', accountNumber: '7654321' },
       amountDiff: 0,
     });
-    expect(body.transferSummary).toEqual({ totalAmount: 30000, pairCount: 1, unclassifiedCount: 1 });
+    expect(body.transferSummary).toEqual({ totalAmount: 30000, pairCount: 1, pendingCount: 1, unclassifiedCount: 1 });
   });
 
   it('重複の疑い・付箋付き・分類の候補', async () => {

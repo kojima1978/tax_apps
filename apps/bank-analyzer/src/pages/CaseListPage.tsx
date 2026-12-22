@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Download, FileUp, FolderOpen, HelpCircle, Inbox, Pencil, Plus, Search, Trash2, DatabaseBackup, UserRound } from 'lucide-react';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { DownloadButton } from '../components/DownloadButton';
 import { Menu } from '../components/Menu';
@@ -174,6 +175,7 @@ function CaseNameDialog({ target, onClose, onSaved }: { target: CaseSummary | 'n
 }
 
 export function CaseListPage() {
+  useDocumentTitle('案件一覧');
   const navigate = useNavigate();
   const notice = useNotice();
   const [params, setParams] = useSearchParams();

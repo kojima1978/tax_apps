@@ -1,11 +1,12 @@
 // 案件の中の作業画面（取込・直接入力・取込の結果・自動分類のプレビュー・通帳有無一覧）の枠。
-// 分析画面と同じ左のメニューを出したままにする。狭い画面では移動先のプルダウンだけにして、作業を上に置く
+// 分析画面と同じ左のメニューを出したままにする。狭い画面では移動先のプルダウンだけを上に置き、取込・出力などは作業の後ろに出す
 
 import { Link, Outlet, useLocation, useParams } from 'react-router-dom';
 import { FolderOpen } from 'lucide-react';
 import { useApiData } from '../../hooks/useApiData';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { api } from '../../lib/api';
-import { GlobalCaseMenu, Sidebar } from './CaseSidebar';
+import { CaseMenusBelow, GlobalCaseMenu, Sidebar } from './CaseSidebar';
 import type { Dashboard } from './types';
 
 const TITLES: [suffix: string, title: string][] = [
@@ -22,6 +23,7 @@ export function CaseShell() {
   const title = TITLES.find(([suffix]) => pathname.replace(/\/$/, '').endsWith(suffix))?.[1] ?? '';
   // 件数の印のため。画面が変わったら数え直す（取込の直後に増えている）
   const { data, error } = useApiData(`shell-${pathname}`, () => api.get<Dashboard>(`/cases/${caseId}/dashboard?tab=cleanup`));
+  useDocumentTitle(data ? `${data.case.name}・${title}` : null);
 
   return (
     <div className="mx-auto max-w-[1600px] px-3 py-5 sm:px-4 print:max-w-none print:p-0">
@@ -43,6 +45,7 @@ export function CaseShell() {
           <aside aria-label="案件メニュー" className="max-lg:hidden print:hidden" />
         )}
         <div className="min-w-0"><Outlet /></div>
+        {data && <CaseMenusBelow caseId={data.noData ? null : Number(caseId)} />}
       </div>
     </div>
   );

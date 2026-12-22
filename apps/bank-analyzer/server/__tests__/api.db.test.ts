@@ -171,6 +171,71 @@ describe('まとめての削除', () => {
   });
 });
 
+describe('口座と期間での削除・選んだ取引の削除', () => {
+  const rows = [
+    { date: '2024-01-10', description: '架空A' },
+    { date: '2024-02-10', description: '架空B' },
+    { date: '2024-02-20', description: '架空C', accountNumber: '7654321' },
+    { date: '2024-03-10', description: '架空D' },
+  ];
+  const left = async () => (await db().transaction.findMany({ orderBy: { date: 'asc' } })).map((t) => t.description);
+  const restore = async (caseId: unknown) => {
+    const { backup } = (await call('GET', `/${caseId}/range-delete/backup`)).json;
+    return { backup, res: await call('POST', `/${caseId}/range-delete/restore`, { backupId: backup.id }) };
+  };
+
+  it('期間の端の日を含めて数え、口座でも絞れ、日付が逆でも同じ', async () => {
+    const { caseId, accounts } = await seedCase(db(), '架空 太郎', rows);
+    const preview = async (q: string) => call('GET', `/${caseId}/period-delete/preview?${q}`);
+    expect((await preview('dateFrom=2024-01-10&dateTo=2024-02-20')).json.count).toBe(3);
+    expect((await preview('dateFrom=2024-02-20&dateTo=2024-01-10')).json.count).toBe(3);
+    const one = await preview(`accountId=${accounts.get('7654321')}&dateFrom=2024-01-01&dateTo=2024-12-31`);
+    expect(one.json).toMatchObject({ count: 1, sample: [{ description: '架空C' }] });
+    for (const q of ['dateFrom=2024-01-01', 'dateFrom=2024-02-30&dateTo=2024-03-01', 'accountId=x&dateFrom=2024-01-01&dateTo=2024-03-01']) {
+      expect((await preview(q)).status).toBe(400);
+    }
+  });
+
+  it('見た件数と違えば消さず、消したら控えから戻せる', async () => {
+    const { caseId, accounts } = await seedCase(db(), '架空 太郎', rows);
+    const path = `/${caseId}/period-delete`;
+    const body = { accountId: Number(accounts.get('1234567')), dateFrom: '2024-02-01', dateTo: '2024-03-31', expectedCount: 2, confirmation: '削除' };
+    expect((await call('POST', path, { ...body, confirmation: '' })).status).toBe(400);
+    expect((await call('POST', path, { ...body, expectedCount: 3 })).status).toBe(409);
+    expect(await left()).toHaveLength(4);
+    expect((await call('POST', path, body)).json.count).toBe(2);
+    expect(await left()).toEqual(['架空A', '架空C']);
+    expect((await call('POST', path, { ...body, expectedCount: 0 })).status).toBe(404);
+    const { backup, res } = await restore(caseId);
+    expect(backup).toMatchObject({ transactionCount: 2, dateFrom: '2024-02-10', dateTo: '2024-03-10' });
+    expect(res.json.restored).toBe(2);
+    expect(await left()).toEqual(['架空A', '架空B', '架空C', '架空D']);
+  });
+
+  it('条件に合う取引の ID をすべて返し、選んだ取引を消して戻せる。ほかの案件の取引は消さない', async () => {
+    const { caseId } = await seedCase(db(), '架空 太郎', rows);
+    const other = await seedCase(db(), '架空 花子', [{ description: '別の案件' }]);
+    const { ids } = (await call('GET', `/${caseId}/transactions/ids?date_from=2024-02-01&date_to=2024-02-29`)).json;
+    expect(ids).toHaveLength(2);
+    const path = `/${caseId}/transactions/delete-many`;
+    expect((await call('POST', path, { ids: [] })).status).toBe(400);
+    expect((await call('POST', path, { ids: [Number(other.ids[0])] })).status).toBe(404);
+    expect((await call('POST', path, { ids })).json.count).toBe(2);
+    expect(await db().transaction.count({ where: { caseId } })).toBe(2);
+    expect((await restore(caseId)).res.json.restored).toBe(2);
+    expect(await db().transaction.count()).toBe(5);
+  });
+
+  it('重複・未分類の削除も控えから戻せる', async () => {
+    const { caseId, ids } = await seedCase(db(), '架空 太郎', [{ category: '未分類' }, { category: '給与' }]);
+    await call('POST', `/${caseId}/transactions/delete-duplicates`, { ids: [Number(ids[1])] });
+    expect((await restore(caseId)).res.json.restored).toBe(1);
+    await call('POST', `/${caseId}/transactions/delete-unclassified`, { ids: [Number(ids[0])] });
+    expect((await restore(caseId)).res.json.restored).toBe(1);
+    expect(await db().transaction.count()).toBe(2);
+  });
+});
+
 describe('一括置換', () => {
   it('候補の一覧と、摘要の置換', async () => {
     const { caseId } = await seedCase(db(), '架空 太郎', [

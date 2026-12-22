@@ -9,13 +9,13 @@
 // - 「預金取引確認のご案内」（/letter）は案件によらない1枚の案内で、この書面とは別紙。
 //   一緒に渡すことが多いので、帯から開けるようにしてある
 
-import { useEffect } from 'react';
 import { ArrowLeft, Download, Mail, Printer, RefreshCw } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CompanySwitcher } from '@/shared/staff-directory/CompanySwitcher';
 import { useCompanyInfo } from '@/shared/staff-directory/company';
 import { DownloadButton } from '../components/DownloadButton';
 import { useApiData } from '../hooks/useApiData';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { api } from '../lib/api';
 import { num, yen } from '../lib/format';
 import { RefDateBadge } from './analysis/txParts';
@@ -103,15 +103,7 @@ export function QuestionLetterPage() {
   const sheet = !error && data?.sheet.case.id === Number(caseId) ? data.sheet : null;
   const canExport = !!sheet?.rows.length && !loading && status !== 'loading';
 
-  useEffect(() => {
-    // 印刷すると用紙の端にも出る題・PDF に保存するときのファイル名になるので、アプリ名のままにしない
-    if (!sheet) return;
-    const before = document.title;
-    document.title = `${sheet.case.name}_${QUESTION_SHEET_TITLE}`;
-    return () => {
-      document.title = before;
-    };
-  }, [sheet]);
+  useDocumentTitle(sheet ? `${sheet.case.name}_${QUESTION_SHEET_TITLE}` : null, { exact: true });
 
   const backTo = { pathname: `/cases/${caseId}`, search: new URLSearchParams({ tab: 'flagged', ...Object.fromEntries(query) }).toString() };
   const excelParams = new URLSearchParams(query);
