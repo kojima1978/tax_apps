@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { ArrowUp, ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
 import { filledProcedureTypes } from '@/utils/powerOfAttorney/procedureStatus';
@@ -42,6 +42,8 @@ export function FinancialProceduresPage() {
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState('');
   const [kind, setKind] = useState('');
+  // 手続き情報を入れた金融機関だけに絞る（80件の大半は未登録で、入れたものを探しにくかった）
+  const [onlyFilled, setOnlyFilled] = useState(false);
   const [type, setType] = useState<ProcedureType>('balance');
   const [draft, setDraft] = useState<InstitutionInput | Institution>();
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
@@ -68,6 +70,7 @@ export function FinancialProceduresPage() {
 
   const filtered = records.filter((item) =>
     (!region || item.region === region) && (!kind || item.kind === kind) &&
+    (!onlyFilled || filledProcedureTypes(item.procedures).length > 0) &&
     normalize(`${item.name} ${item.aliases}`).includes(normalize(query))
   );
   const current = records.find(({ id }) => id === selectedId) ?? filtered[0];
@@ -158,8 +161,10 @@ export function FinancialProceduresPage() {
   const procedure = (draft ?? current)?.procedures[type];
   const filledTypes = (draft ?? current) ? filledProcedureTypes((draft ?? current)!.procedures) : [];
   const typeLabel = PROCEDURE_TYPES.find(({ id }) => id === type)?.label ?? '';
-  const filtering = query !== '' || region !== '' || kind !== '';
-  const clearFilters = () => { setQuery(''); setRegion(''); setKind(''); };
+  const filtering = query !== '' || region !== '' || kind !== '' || onlyFilled;
+  const clearFilters = () => { setQuery(''); setRegion(''); setKind(''); setOnlyFilled(false); };
+  const filledCount = records.filter((item) => filledProcedureTypes(item.procedures).length > 0).length;
+  const backToList = () => document.getElementById('financial-list')?.scrollIntoView({ block: 'start' });
   const startCreate = (name = '') => {
     setType('balance');
     edit({ ...emptyInstitution(), name });
@@ -179,7 +184,7 @@ export function FinancialProceduresPage() {
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <p className="text-sm text-slate-600">残高証明書、入出金明細、名義変更に必要な書類と確認先を探せます。</p>
       <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
-        <aside aria-label="金融機関一覧" className="poa-card min-w-0 space-y-3">
+        <aside id="financial-list" aria-label="金融機関一覧" className="poa-card min-w-0 scroll-mt-14 space-y-3">
           <label className="block text-sm font-medium">金融機関名・旧名で検索
             <span className="relative mt-1 block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -190,6 +195,10 @@ export function FinancialProceduresPage() {
             <label className="min-w-0 text-sm">地域<select className={`${FIELD} mt-1`} value={region} onChange={(event) => setRegion(event.target.value)}><option value="">すべて</option>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
             <label className="min-w-0 text-sm">業態<select className={`${FIELD} mt-1`} value={kind} onChange={(event) => setKind(event.target.value)}><option value="">すべて</option>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
           </div>
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm has-[:disabled]:cursor-not-allowed has-[:disabled]:text-slate-400">
+            <input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={onlyFilled} disabled={filledCount === 0 && !onlyFilled} onChange={(event) => setOnlyFilled(event.target.checked)} />
+            <span className="whitespace-nowrap">手続き情報ありだけ<span className="text-xs text-slate-600">（{filledCount}件）</span></span>
+          </label>
           <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
             <p className="flex items-center gap-2">
               {loading ? '読み込み中…' : filtering ? `${filtered.length}件 / 全${records.length}件` : `${filtered.length}件`}
@@ -228,6 +237,8 @@ export function FinancialProceduresPage() {
           )}
         </aside>
         <section id="financial-detail" aria-label="金融機関の手続き詳細" className="poa-card min-w-0 space-y-4">
+          {/* 狭い画面では一覧が上にあり、金融機関を選ぶと詳細へ飛ぶので、戻る道を詳細の頭に置く */}
+          {(current || draft) && <button type="button" className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline md:hidden" onClick={backToList}><ArrowUp size={14} aria-hidden="true" />一覧へ戻る</button>}
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
           {!current && !draft && <p className="text-sm text-slate-600">金融機関を検索するか、新しく登録してください。</p>}
