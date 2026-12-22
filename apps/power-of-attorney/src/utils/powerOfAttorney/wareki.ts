@@ -60,6 +60,17 @@ function missingDateError(year: number, month: number, day: number): string {
   return '存在しない日付です';
 }
 
+/** 和暦で打たれた日付を読む。元号・年・月・日の形でなければ null（年月日の実在は呼び出し側が見る） */
+function readEraDate(text: string) {
+  const eraMatch = text.match(ERA_PATTERN);
+  if (!eraMatch) return null;
+  const era = findEra(eraMatch[1]);
+  const eraYear = eraMatch[2] === '元' ? 1 : Number(eraMatch[2]);
+  const [month, day] = [Number(eraMatch[3]), Number(eraMatch[4])];
+  const date = era && eraYear >= 1 ? utcDate(era.offset + eraYear, month, day) : null;
+  return { era, eraYear, month, day, date, formatted: date ? formatWareki(date) : '' };
+}
+
 /** 生年月日の欄。空なら空文字のまま通す（手書きで埋める欄として刷る） */
 export function parseBirthDate(input: string): WarekiResult {
   const text = input.normalize('NFKC').replace(/\s/g, '');
@@ -70,16 +81,12 @@ export function parseBirthDate(input: string): WarekiResult {
   if (draft && !draft[1]) return { ok: false, error: '元号を選んでください' };
   if (draft && !(draft[2] && draft[3] && draft[4])) return { ok: false, error: '年月日をそろえてください' };
 
-  const eraMatch = text.match(ERA_PATTERN);
-  if (eraMatch) {
-    const era = findEra(eraMatch[1]);
-    const eraYear = eraMatch[2] === '元' ? 1 : Number(eraMatch[2]);
+  const read = readEraDate(text);
+  if (read) {
+    const { era, eraYear, month, day, date, formatted } = read;
     if (!era) return { ok: false, error: '元号を選んでください' };
     if (eraYear < 1) return { ok: false, error: '存在しない日付です（年は1＝元年から）' };
-    const [month, day] = [Number(eraMatch[3]), Number(eraMatch[4])];
-    const date = utcDate(era.offset + eraYear, month, day);
     if (!date) return { ok: false, error: missingDateError(era.offset + eraYear, month, day) };
-    const formatted = formatWareki(date);
     // 平成31年5月1日 → 令和元年5月1日、のように元号が変わったら打ち間違いとして返す。どの元号なら合うかも添える
     if (!formatted.startsWith(era.name)) return { ok: false, error: `元号を確認してください（その日は${formatted}）` };
     return { ok: true, text: formatted };
@@ -91,6 +98,15 @@ export function parseBirthDate(input: string): WarekiResult {
   const date = utcDate(year, month, day);
   if (!date) return { ok: false, error: missingDateError(year, month, day) };
   return { ok: true, text: formatWareki(date) };
+}
+
+/**
+ * 元号だけが違う日付（平成31年5月1日など）なら、同じ日を正しい元号で刷った文字列（令和元年5月1日）。
+ * 画面の「〜に直す」ボタンが使う。それ以外（正しい日付・実在しない日付・西暦）は null
+ */
+export function eraCorrection(input: string): string | null {
+  const read = readEraDate(input.normalize('NFKC').replace(/\s/g, ''));
+  return read?.era && read.formatted && !read.formatted.startsWith(read.era.name) ? read.formatted : null;
 }
 
 /** カレンダー（`<input type="date">` の YYYY-MM-DD）で選んだ日を和暦に。読めない値は空文字 */

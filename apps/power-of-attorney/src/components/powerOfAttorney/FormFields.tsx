@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import type { PrincipalInput } from '@/utils/powerOfAttorney/record';
-import { ERA_NAMES, joinWareki, seirekiYearOf, splitWareki, type WarekiParts } from '@/utils/powerOfAttorney/wareki';
+import { ERA_NAMES, eraCorrection, joinWareki, seirekiYearOf, splitWareki, type WarekiParts } from '@/utils/powerOfAttorney/wareki';
 
 // 委任状の画面と委任者DBの画面で共用する入力部品
 
@@ -128,6 +128,8 @@ export const WarekiDateField = ({
 }) => {
   const parts = splitWareki(value);
   const seireki = seirekiYearOf(value);
+  const correction = eraCorrection(value);
+  const eraRef = useRef<HTMLSelectElement>(null);
   const set = (patch: Partial<WarekiParts>) => onChange(joinWareki({ ...parts, ...patch }));
   const invalid = error ? 'border-red-500 dark:border-red-500' : '';
   return (
@@ -135,6 +137,7 @@ export const WarekiDateField = ({
       <legend className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</legend>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-slate-700 dark:text-slate-200">
         <select
+          ref={eraRef}
           aria-label={`${label}の元号`}
           className={`${inputClass} ${invalid} !w-auto`}
           value={parts.era}
@@ -163,7 +166,25 @@ export const WarekiDateField = ({
         ))}
         {seireki !== null && <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">（{seireki}年）</span>}
       </div>
-      {error && <span className="block text-xs text-red-600 dark:text-red-400">{error}</span>}
+      {error && (
+        <div className="flex flex-wrap items-center gap-x-2 text-xs">
+          <span className="text-red-600 dark:text-red-400">{error}</span>
+          {/* 元号だけ違うときは1回で直せるように。押せる高さは44px、行の高さは文字のまま（上下を負の余白で吸う） */}
+          {correction && (
+            <button
+              type="button"
+              className="-my-3.5 min-h-11 cursor-pointer font-medium text-emerald-700 underline hover:text-emerald-800 dark:text-emerald-400"
+              onClick={() => {
+                onChange(correction);
+                // 押したボタンは直すと消える。フォーカスを body へ落とさず、直した元号の欄へ戻す
+                eraRef.current?.focus();
+              }}
+            >
+              {correction}に直す
+            </button>
+          )}
+        </div>
+      )}
     </fieldset>
   );
 };

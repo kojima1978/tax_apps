@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatWareki, joinWareki, parseBirthDate, seirekiYearOf, splitWareki, warekiFromIsoDate } from './wareki';
+import { eraCorrection, formatWareki, joinWareki, parseBirthDate, seirekiYearOf, splitWareki, warekiFromIsoDate } from './wareki';
 
 describe('parseBirthDate', () => {
   it.each([
@@ -27,6 +27,15 @@ describe('parseBirthDate', () => {
     expect(parseBirthDate('昭和45年4月31日')).toEqual({ ok: false, error: '存在しない日付です（4月は30日まで）' });
     expect(parseBirthDate('1970/13/1')).toEqual({ ok: false, error: '存在しない日付です（月は1〜12）' });
     expect(parseBirthDate('昭和0年3月2日')).toEqual({ ok: false, error: '存在しない日付です（年は1＝元年から）' });
+  });
+
+  it('元号だけ違う日付は、正しい元号の形を返す（直すボタン用）', () => {
+    expect(eraCorrection('平成31年5月1日')).toBe('令和元年5月1日');
+    expect(eraCorrection('昭和70年3月1日')).toBe('平成7年3月1日');
+    expect(eraCorrection('令和元年5月1日')).toBeNull();
+    expect(eraCorrection('昭和45年2月30日')).toBeNull();
+    expect(eraCorrection('1970/3/2')).toBeNull();
+    expect(eraCorrection('')).toBeNull();
   });
 
   it('元号が合わない日付は弾き、その日の元号を添える', () => {
