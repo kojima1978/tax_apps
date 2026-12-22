@@ -12,6 +12,8 @@ const API = '/power-of-attorney/api/improvements';
 const INPUT = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const SECONDARY = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
+// 操作者の部品は既定がヘッダー用の h-7（28px）。フォームの中では隣のボタンと同じ 44px にそろえる
+const PICKER_IN_FORM = 'h-11! px-3! text-sm!';
 const STATUS_STYLE: Record<ImprovementStatus, string> = {
   未対応: 'bg-slate-100 text-slate-700',
   確認中: 'bg-blue-50 text-blue-800',
@@ -263,7 +265,7 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
                   {files.map((file) => <DraftImage key={fileKey(file)} file={file} onRemove={() => setFiles((previous) => previous.filter((image) => image !== file))} />)}
                 </ul>
               </div>
-              {!operator?.id && <div className="space-y-1 text-sm"><p>変更履歴に記録する操作者を選んでください。</p><OperatorPicker usage="改善依頼の変更履歴に社員IDと名前を記録します" /></div>}
+              {!operator?.id && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><p>変更履歴に記録する操作者を選んでください。</p><OperatorPicker usage="改善依頼の変更履歴に社員IDと名前を記録します" className={PICKER_IN_FORM} /></div>}
               {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={PRIMARY} disabled={!changed || !operator?.id}>{saving ? '保存中…' : '変更を保存'}</button>
@@ -468,7 +470,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
                   }} />)}
                 </ul>}
               </div>
-              {!operator?.id && <div className="space-y-1 text-sm"><p>依頼の登録者を社員台帳から選んでください。</p><OperatorPicker usage="改善依頼の登録者として社員IDと名前を記録します" /></div>}
+              {!operator?.id && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><p>依頼の登録者を社員台帳から選んでください。</p><OperatorPicker usage="改善依頼の登録者として社員IDと名前を記録します" className={PICKER_IN_FORM} /></div>}
               {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
               <div className="flex flex-wrap gap-2">
                 <button type="submit" className={PRIMARY} disabled={!operator?.id}>{saving ? '登録中…' : '登録する'}</button>
