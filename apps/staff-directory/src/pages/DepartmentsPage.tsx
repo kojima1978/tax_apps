@@ -182,20 +182,21 @@ function CompanySection({
     <section id={`company-${company.id}`} className="scroll-mt-4 space-y-2">
       {showHeading && <h3 className="text-base font-bold text-slate-700">{company.name}</h3>}
       <ReorderBar dirty={reorder.dirty} saving={saving} onSave={() => void saveOrder()} onReset={reorder.reset} />
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className={`w-full text-sm ${editing ? 'min-w-[50rem]' : 'min-w-[42rem]'}`}>
+      {/* 狭い画面では担当を部署名の下に出し、横にはずらさない */}
+      <div className="rounded-lg border border-slate-200 bg-white">
+        <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>
               {sortable && <th className="w-10 px-2 py-2" aria-label="並べ替え" />}
-              <th className="px-4 py-2 font-medium">部署名</th>
-              <th className="w-36 px-4 py-2 text-right font-medium">在籍</th>
+              <th className="px-2 py-2 font-medium sm:px-4">部署名</th>
+              <th className="w-24 whitespace-nowrap px-2 py-2 text-right sm:w-36 sm:px-4 font-medium">在籍</th>
               <th
-                className="w-48 whitespace-nowrap px-4 py-2 text-right font-medium"
+                className="w-48 whitespace-nowrap px-4 py-2 text-right font-medium max-sm:hidden"
                 title="各アプリで担当している進行中の案件を、主所属の部署で足した数"
               >
                 担当（進行中）
               </th>
-              <th className="w-36 px-4 py-2" />
+              <th className="px-2 py-2 sm:w-36 sm:px-4" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -203,6 +204,7 @@ function CompanySection({
               const row = editing?.id === d.id ? editing : null;
               const active = row ? row.active : d.active;
               const st = statsOf(d.id);
+              const retiredTo = `/?status=retired&assigned=1&department=${d.id}`;
               return (
                 <tr
                   key={d.id}
@@ -216,9 +218,11 @@ function CompanySection({
                       <DragHandle {...reorder.handleProps(d.id, d.name)} />
                     </td>
                   )}
-                  <td className="px-4 py-2">
-                    {row ? (
-                      <div className="space-y-2">
+                  {row ? (
+                    // 直している行は人数を出さず、行の幅を入力欄とボタンに使う
+                    <td colSpan={4} className="px-2 py-2 sm:px-4">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="min-w-48 max-w-md flex-1 space-y-2">
                         <input
                           className={inputClass}
                           value={row.name}
@@ -238,7 +242,19 @@ function CompanySection({
                           <span className="text-xs text-slate-500">外すと所属の候補に出ません</span>
                         </label>
                       </div>
-                    ) : (
+                      <div className="ml-auto flex gap-2">
+                        <button type="button" className={btn.secondary} onClick={onCancelEdit} disabled={savingEdit}>
+                          キャンセル
+                        </button>
+                        <button type="button" className={btn.primary} onClick={onSaveEdit} disabled={savingEdit}>
+                          {savingEdit ? '保存中…' : '保存'}
+                        </button>
+                      </div>
+                      </div>
+                    </td>
+                  ) : (
+                    <>
+                    <td className="px-2 py-2 sm:px-4">
                       <div className="py-1.5">
                         <Link to={`/?department=${d.id}`} className="font-medium hover:text-teal-700 hover:underline" title="この部署で絞った社員一覧を開く">
                           {d.name}
@@ -248,12 +264,14 @@ function CompanySection({
                           <span className="ml-2 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">使用停止</span>
                         )}
                         {d.active && d.staffCount === 0 && (
-                          <p className="mt-0.5 text-xs text-slate-500 max-sm:hidden">使わないなら「修正」で使用を止められます</p>
+                          <p className="mt-0.5 text-xs text-slate-500">使わないなら「修正」で使用を止められます</p>
                         )}
+                        <div className="mt-0.5 text-xs text-slate-500 sm:hidden">
+                          担当 <WorkloadSummary workload={st.workload} loading={workloadLoading} retiredTo={retiredTo} />
+                        </div>
                       </div>
-                    )}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2 text-right tabular-nums sm:px-4">
                     {d.staffCount > 0 ? (
                       <Link to={`/?department=${d.id}`} className="text-teal-700 hover:underline" title="この部署の在籍者を社員一覧で見る">
                         {d.staffCount}名
@@ -263,21 +281,11 @@ function CompanySection({
                     )}
                     <RetiringLink count={st.retiring} to={`/?department=${d.id}&retiring=1`} />
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    <WorkloadSummary workload={st.workload} loading={workloadLoading} retiredTo={`/?status=retired&assigned=1&department=${d.id}`} />
+                  <td className="px-4 py-2 text-right tabular-nums max-sm:hidden">
+                    <WorkloadSummary workload={st.workload} loading={workloadLoading} retiredTo={retiredTo} />
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2 text-right">
-                    {row ? (
-                      <div className="flex justify-end gap-2">
-                        <button type="button" className={btn.secondary} onClick={onCancelEdit} disabled={savingEdit}>
-                          キャンセル
-                        </button>
-                        <button type="button" className={btn.primary} onClick={onSaveEdit} disabled={savingEdit}>
-                          {savingEdit ? '保存中…' : '保存'}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex justify-end gap-2">
+                  <td className="whitespace-nowrap px-2 py-2 text-right sm:px-4">
+                      <div className="flex justify-end gap-x-2 max-sm:flex-col-reverse max-sm:items-end">
                         {/* 在籍者がいる部署は消せないので、押せないボタンは並べない（退職者だけ残る部署はサーバが理由つきで断る） */}
                         {d.staffCount === 0 && (
                           <button
@@ -294,8 +302,9 @@ function CompanySection({
                           修正
                         </button>
                       </div>
-                    )}
                   </td>
+                    </>
+                  )}
                 </tr>
               );
             })}

@@ -39,14 +39,15 @@ const STATUS_TABS: { value: StaffStatus; label: string }[] = [
 // 残りは所属（兼務で長くなる）に回す ── 均等に割ると短い列の間ばかり空いて行を追いにくい
 // 見出しを押すと並び替える列は sortKey を持つ（氏名は漢字の文字コード順にしかならないので持たせない）
 // 担当は各アプリの担当件数（進行中）の合計。押すと多い順から
-// optional の列は、全員が空なら出さない（staffList の filledColumns）
-const COLUMNS: { label: string; width?: string; sortKey?: SortKey; right?: boolean; optional?: OptionalColumn }[] = [
-  { label: '社員番号', width: 'w-28', sortKey: 'employeeNo', optional: 'employeeNo' },
-  { label: '氏名', width: 'w-40' },
-  { label: 'フリガナ', width: 'w-48', sortKey: 'kana', optional: 'kana' },
+// optional の列は、全員が空なら出さない（staffList の filledColumns）。
+// under の列は、狭い画面では列にせず、その名前の列の2行目に出す（横にずらさずに見られるように）
+const COLUMNS: { label: string; width?: string; sortKey?: SortKey; right?: boolean; optional?: OptionalColumn; under?: string }[] = [
+  { label: '社員番号', width: 'w-28', sortKey: 'employeeNo', optional: 'employeeNo', under: '氏名' },
+  { label: '氏名', width: 'w-[38%] lg:w-40' },
+  { label: 'フリガナ', width: 'w-48', sortKey: 'kana', optional: 'kana', under: '氏名' },
   { label: '所属', sortKey: 'affiliation' },
-  { label: '担当', width: 'w-24', sortKey: 'workload', right: true },
-  { label: '携帯電話', width: 'w-36', optional: 'mobile' },
+  { label: '担当', width: 'w-[4.75rem] lg:w-24', sortKey: 'workload', right: true },
+  { label: '携帯電話', width: 'w-36', optional: 'mobile', under: '所属' },
 ];
 
 const pagerClass = (current: boolean) =>
@@ -210,6 +211,27 @@ export default function StaffPage() {
 
   const filled = useMemo(() => filledColumns(staff.data ?? []), [staff.data]);
   const columns = COLUMNS.filter((c) => !c.optional || filled.has(c.optional));
+
+  const sortButton = (label: string, key: SortKey) => {
+    const active = sort.key === key;
+    return (
+      <button
+        type="button"
+        className={`inline-flex items-center gap-1 hover:text-slate-800 ${active ? 'text-teal-700' : ''}`}
+        title="押すと並び替え（もう一度押すと逆順）"
+        onClick={() => {
+          const next = toggleSort(sort, key);
+          const isDefault = next.key === DEFAULT_SORT.key && next.desc === DEFAULT_SORT.desc;
+          setParam({ sort: isDefault ? '' : formatSort(next) });
+        }}
+      >
+        {label}
+        <span aria-hidden className={active ? '' : 'text-slate-300'}>
+          {active && sort.desc ? '▼' : '▲'}
+        </span>
+      </button>
+    );
+  };
 
   const total = staff.data?.length ?? 0;
   const filtered = company !== '' || department !== '' || query.trim() !== '' || missing !== null || assignedOnly || retiringOnly;
@@ -401,39 +423,31 @@ export default function StaffPage() {
           }
         />
 
-        {/* 幅のある画面はページごとスクロールし、見出しをページの上端に残す。
-            狭い画面は表を横にずらすので、表の枠の中で縦にもスクロールさせて見出しを残す */}
-        <div className="overflow-x-auto max-lg:max-h-[75dvh] lg:overflow-visible">
-          <table className={`w-full ${columns.length > 4 ? 'min-w-[54rem]' : 'min-w-[34rem]'} table-fixed text-sm`}>
+        {/* 幅のある画面は見出しをページの上端に残す。狭い画面は氏名・所属・担当の3列に畳み、横にはずらさない */}
+        <div>
+          <table className="w-full table-fixed text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr>
                 {columns.map((c) => {
-                  const active = c.sortKey !== undefined && sort.key === c.sortKey;
+                  // 狭い画面で畳んだ列の並び替えは、畳んだ先の見出しの下に置く
+                  const folded = columns.filter((x) => x.under === c.label && x.sortKey);
+                  const active = [c, ...folded].some((x) => x.sortKey === sort.key);
                   return (
                     <th
                       key={c.label}
-                      className={`${c.width ?? ''} ${c.right ? 'text-right' : ''} sticky top-0 z-10 whitespace-nowrap lg:top-(--filter-bar-h) bg-slate-50 px-4 py-2 font-medium shadow-[inset_0_-1px_0_var(--color-slate-200)]`}
+                      className={`${c.width ?? ''} ${c.right ? 'text-right' : ''} ${c.under ? 'max-lg:hidden' : ''} z-10 whitespace-nowrap bg-slate-50 ${c.label === '氏名' ? 'pr-2 pl-4' : c.right ? 'pr-4 pl-2' : 'px-2'} py-2 align-top lg:sticky lg:top-(--filter-bar-h) lg:px-4 font-medium shadow-[inset_0_-1px_0_var(--color-slate-200)]`}
                       aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : undefined}
                     >
                       {c.sortKey ? (
-                        <button
-                          type="button"
-                          className={`inline-flex items-center gap-1 hover:text-slate-800 ${active ? 'text-teal-700' : ''}`}
-                          title="押すと並び替え（もう一度押すと逆順）"
-                          onClick={() => {
-                            const next = toggleSort(sort, c.sortKey!);
-                            const isDefault = next.key === DEFAULT_SORT.key && next.desc === DEFAULT_SORT.desc;
-                            setParam({ sort: isDefault ? '' : formatSort(next) });
-                          }}
-                        >
-                          {c.label}
-                          <span aria-hidden className={active ? '' : 'text-slate-300'}>
-                            {active && sort.desc ? '▼' : '▲'}
-                          </span>
-                        </button>
+                        sortButton(c.label, c.sortKey)
                       ) : (
                         c.label
                       )}
+                      {folded.map((x) => (
+                        <span key={x.label} className="mt-1 block lg:hidden">
+                          {sortButton(x.label, x.sortKey!)}
+                        </span>
+                      ))}
                     </th>
                   );
                 })}
@@ -458,21 +472,26 @@ export default function StaffPage() {
                     onClick={() => setEditing(s)}
                     className={`cursor-pointer hover:bg-teal-50/50 ${state === 'retired' ? 'text-slate-400' : ''}`}
                   >
-                    {filled.has('employeeNo') && <td className="px-4 py-2.5 tabular-nums">{s.employeeNo ?? ''}</td>}
-                    <td className="truncate px-4 py-2.5 font-medium" title={s.fullName}>
+                    {filled.has('employeeNo') && <td className="px-4 py-2.5 tabular-nums max-lg:hidden">{s.employeeNo ?? ''}</td>}
+                    <td className="py-2.5 pr-2 pl-4 align-top font-medium break-words lg:truncate lg:px-4" title={s.fullName}>
                       <button type="button" className="text-left hover:underline" onClick={() => setEditing(s)}>
                         {s.fullName}
                       </button>
+                      {(s.nameKana || s.employeeNo) && (
+                        <span className="block text-xs font-normal text-slate-500 lg:hidden">
+                          {[s.nameKana, s.employeeNo].filter(Boolean).join('・')}
+                        </span>
+                      )}
                     </td>
                     {filled.has('kana') && (
-                      <td className="truncate px-4 py-2.5" title={s.nameKana}>
+                      <td className="truncate px-4 py-2.5 max-lg:hidden" title={s.nameKana}>
                         {s.nameKana}
                       </td>
                     )}
-                    <td className="px-4 py-2.5">
-                      {/* 1行に収める（はみ出す分は … にして、全部は title で） */}
-                      <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate" title={s.affiliations.map((a) => affiliationText(a)).join('\n')}>
+                    <td className="px-2 py-2.5 align-top lg:px-4">
+                      {/* 広い画面は1行に収める（はみ出す分は … にして、全部は title で）。狭い画面は折り返して全部出す */}
+                      <div className="flex min-w-0 items-center gap-x-2 gap-y-1 max-lg:flex-wrap">
+                      <span className="lg:truncate" title={s.affiliations.map((a) => affiliationText(a)).join('\n')}>
                         {primary && affiliationText(primary, true)}
                       </span>
                       {others.length > 0 && (
@@ -492,9 +511,10 @@ export default function StaffPage() {
                         </span>
                       )}
                       </div>
+                      {s.mobilePhone && <span className="block text-xs tabular-nums text-slate-500 lg:hidden">{s.mobilePhone}</span>}
                     </td>
                     <WorkloadCell n={workloads.data ? primaryActive(workloadIndex, s.id) : undefined} state={state} title={workloads.data ? workloadTitle(workloadLines(workloadIndex, s.id)) : '担当件数を読んでいます'} />
-                    {filled.has('mobile') && <td className="px-4 py-2.5 tabular-nums">{s.mobilePhone}</td>}
+                    {filled.has('mobile') && <td className="px-4 py-2.5 tabular-nums max-lg:hidden">{s.mobilePhone}</td>}
                   </tr>
                 );
                 }),
@@ -573,7 +593,7 @@ function WorkloadCell({ n, state, title }: { n: number | null | undefined; state
   const tone =
     left && state === 'retired' ? 'font-semibold text-rose-700' : left && state === 'scheduled' ? 'font-semibold text-orange-700' : n === 0 ? 'text-slate-400' : '';
   return (
-    <td className={`px-4 py-2.5 text-right tabular-nums ${tone}`} title={title}>
+    <td className={`py-2.5 pr-4 pl-2 text-right align-top tabular-nums lg:px-4 ${tone}`} title={title}>
       {n === undefined ? '' : n === null ? '—' : `${n}件`}
     </td>
   );

@@ -279,9 +279,10 @@ function IncidentSection({ health }: { health: LinkHealth | null | undefined }) 
       ) : incidents.length === 0 ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-600">{health === undefined ? '確認中…' : '失敗の記録はありません。'}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full min-w-[44rem] text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500">
+        // 狭い画面では1件を縦に積み、見出しの代わりに「始まり：」「終わり：」を付ける
+        <div className="rounded-lg border border-slate-200 bg-white">
+          <table className="w-full text-sm max-lg:block">
+            <thead className="bg-slate-50 text-left text-xs text-slate-500 max-lg:hidden">
               <tr>
                 <th className="px-3 py-1.5 font-medium">アプリ</th>
                 <th className="px-3 py-1.5 font-medium">連携</th>
@@ -290,13 +291,13 @@ function IncidentSection({ health }: { health: LinkHealth | null | undefined }) 
                 <th className="px-3 py-1.5 font-medium">理由（最後に見たもの）</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 max-lg:block">
               {incidents.map((i) => (
-                <tr key={i.id} className={i.endedAt === null ? 'bg-red-50/60' : undefined}>
-                  <td className="whitespace-nowrap px-3 py-1.5 font-medium text-slate-800">{i.label}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 text-slate-600">{LINK_CHECK_KIND_LABEL[i.kind]}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{fmt(i.startedAt)}</td>
-                  <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">
+                <tr key={i.id} className={`max-lg:block max-lg:py-2 ${i.endedAt === null ? 'bg-red-50/60' : ''}`}>
+                  <td className="whitespace-nowrap px-3 py-1.5 font-medium text-slate-800 max-lg:inline-block max-lg:py-0.5 max-lg:pr-0">{i.label}</td>
+                  <td className="whitespace-nowrap px-3 py-1.5 text-slate-600 max-lg:inline-block max-lg:py-0.5">{LINK_CHECK_KIND_LABEL[i.kind]}</td>
+                  <td className="px-3 py-1.5 tabular-nums max-lg:block max-lg:py-0.5 max-lg:before:text-slate-500 max-lg:before:content-['始まり：'] lg:whitespace-nowrap">{fmt(i.startedAt)}</td>
+                  <td className="px-3 py-1.5 tabular-nums max-lg:block max-lg:py-0.5 max-lg:before:text-slate-500 max-lg:before:content-['終わり：'] lg:whitespace-nowrap">
                     {i.endedAt === null ? (
                       <span className="font-medium text-red-700">続いている（{duration(i.startedAt, Date.now())}）</span>
                     ) : (
@@ -306,7 +307,7 @@ function IncidentSection({ health }: { health: LinkHealth | null | undefined }) 
                       </>
                     )}
                   </td>
-                  <td className="px-3 py-1.5 text-slate-700">{i.reason}</td>
+                  <td className="px-3 py-1.5 break-words text-slate-700 max-lg:block max-lg:py-0.5">{i.reason}</td>
                 </tr>
               ))}
             </tbody>

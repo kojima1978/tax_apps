@@ -2,10 +2,10 @@ import { useEffect, type ButtonHTMLAttributes, type ReactNode, type RefObject } 
 
 export const btn = {
   primary:
-    'rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-50',
+    'whitespace-nowrap rounded-md bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-50',
   secondary:
-    'rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50',
-  danger: 'rounded-md px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50',
+    'whitespace-nowrap rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50',
+  danger: 'whitespace-nowrap rounded-md px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50',
 } as const;
 
 // 幅を持たない見た目だけの指定。w-full と w-48 などを並べると、どちらが勝つかは
@@ -119,7 +119,7 @@ export function Section({ title, first, children }: { title: string; first?: boo
 // 下端に貼り付ける（Modal の p-6 の余白ぶんを負のマージンで打ち消して端まで広げる）
 export function DialogFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 -mx-6 -mb-6 flex items-center gap-2 border-t border-slate-200 bg-white px-6 py-3">
+    <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
       {children}
     </div>
   );
@@ -153,7 +153,7 @@ export function ReorderBar({
 }) {
   if (!dirty) return null;
   return (
-    <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
       <span>並び順を変えました。保存するまで反映されません。</span>
       <button type="button" className={`${btn.secondary} ml-auto`} onClick={onReset} disabled={saving}>
         元に戻す

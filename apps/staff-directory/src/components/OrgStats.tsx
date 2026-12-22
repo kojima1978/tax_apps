@@ -47,10 +47,11 @@ export function RetiringLink({ count, to }: { count: number; to: string }) {
     <Link
       to={to}
       onClick={(e) => e.stopPropagation()}
-      className="mt-0.5 block whitespace-nowrap text-xs text-orange-700 hover:underline"
+      className="mt-0.5 block text-xs text-orange-700 hover:underline sm:whitespace-nowrap"
       title="退職日が決まっていて、まだ在籍している人を社員一覧で見る"
     >
-      うち退職予定 {count}名
+      {/* 狭い画面では「うち退職予定」と人数の間で折り返す */}
+      <span className="whitespace-nowrap">うち退職予定</span> <span className="whitespace-nowrap">{count}名</span>
     </Link>
   );
 }
@@ -63,13 +64,13 @@ export function WorkloadSummary({ workload, loading, retiredTo }: { workload: Wo
     <>
       <span>{workload.active}件</span>
       {workload.retiring > 0 && (
-        <span className="mt-0.5 block whitespace-nowrap text-xs text-orange-700">うち退職予定の人 {workload.retiring}件</span>
+        <span className="mt-0.5 block sm:whitespace-nowrap text-xs text-orange-700">うち退職予定の人 {workload.retiring}件</span>
       )}
       {workload.retired > 0 && (
         <Link
           to={retiredTo}
           onClick={(e) => e.stopPropagation()}
-          className="mt-0.5 block whitespace-nowrap text-xs font-medium text-red-700 hover:underline"
+          className="mt-0.5 block sm:whitespace-nowrap text-xs font-medium text-red-700 hover:underline"
           title="退職した人にまだ残っている担当（進行中）。引き継ぎ先は各アプリで決めてください"
         >
           ほかに退職者の担当 {workload.retired}件

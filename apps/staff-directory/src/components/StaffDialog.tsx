@@ -235,8 +235,9 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
 
         <Section title="所属">
           {form.affiliations.length > 0 && (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500">
+            // 狭い画面では1つの所属を「会社」「部署・社員番号」「主所属・外す」の3段に積む
+            <table className="w-full text-sm max-sm:block">
+              <thead className="text-left text-xs text-slate-500 max-sm:hidden">
                 <tr>
                   <th className="w-14 pb-1 font-normal">主所属</th>
                   <th className="pb-1 font-normal">会社</th>
@@ -245,19 +246,22 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
                   <th className="w-16" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block max-sm:space-y-2">
                 {form.affiliations.map((a, i) => (
-                  <tr key={i}>
-                    <td className="py-1 text-center">
-                      <input
-                        type="radio"
-                        name="primary-affiliation"
-                        checked={a.isPrimary}
-                        onChange={() => makePrimary(i)}
-                        aria-label="主所属"
-                      />
+                  <tr key={i} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_8rem] max-sm:gap-x-2 max-sm:rounded-md max-sm:border max-sm:border-slate-200 max-sm:p-2">
+                    <td className="py-1 text-center max-sm:order-1 max-sm:self-center max-sm:text-left">
+                      <label className="inline-flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="primary-affiliation"
+                          checked={a.isPrimary}
+                          onChange={() => makePrimary(i)}
+                          aria-label="主所属"
+                        />
+                        <span className="sm:hidden">主所属</span>
+                      </label>
                     </td>
-                    <td className="py-1 pr-2">
+                    <td className="py-1 max-sm:col-span-2 sm:pr-2">
                       <select
                         className={inputClass}
                         value={a.companyId}
@@ -273,7 +277,7 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
                         ))}
                       </select>
                     </td>
-                    <td className="py-1 pr-2">
+                    <td className="py-1 sm:pr-2">
                       <select
                         className={inputClass}
                         value={a.departmentId}
@@ -289,16 +293,17 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
                         ))}
                       </select>
                     </td>
-                    <td className="py-1 pr-2">
+                    <td className="py-1 sm:pr-2">
                       <input
-                        className={inputClass}
+                        className={`${inputClass} max-sm:placeholder:text-slate-400 sm:placeholder:text-transparent`}
+                        placeholder="社員番号"
                         value={a.employeeNo}
                         onChange={(e) => editAffiliation(i, { employeeNo: e.target.value })}
                         aria-label="社員番号"
                       />
                     </td>
-                    <td className="py-1 text-right">
-                      <button type="button" className={`${btn.danger} whitespace-nowrap`} onClick={() => removeAffiliation(i)}>
+                    <td className="py-1 text-right max-sm:order-1">
+                      <button type="button" className={btn.danger} onClick={() => removeAffiliation(i)}>
                         外す
                       </button>
                     </td>
@@ -307,7 +312,7 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
               </tbody>
             </table>
           )}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button type="button" className={btn.secondary} onClick={addAffiliation} disabled={!unusedCompany}>
               ＋ 所属を追加
             </button>
@@ -395,7 +400,7 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
                 {form.retiredOn === '' ? (
                   <button
                     type="button"
-                    className={`${btn.secondary} whitespace-nowrap`}
+                    className={btn.secondary}
                     onClick={() => setForm((f) => ({ ...f, retiredOn: today }))}
                   >
                     今日付けで退職
@@ -403,7 +408,7 @@ export default function StaffDialog({ staff, companies, departments, onClose, on
                 ) : (
                   <button
                     type="button"
-                    className={`${btn.secondary} whitespace-nowrap`}
+                    className={btn.secondary}
                     onClick={() => setForm((f) => ({ ...f, retiredOn: '' }))}
                   >
                     在籍に戻す
