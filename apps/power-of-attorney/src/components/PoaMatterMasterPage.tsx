@@ -43,6 +43,10 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const [conflict, setConflict] = useState(false);
   // 足した事項の欄へカーソルを移す（一覧の下に足されるので、見えないまま空の欄が増えていた）
   const [focusId, setFocusId] = useState<string | null>(null);
+  // 上下で動かした事項のボタンへフォーカスを戻す。並べ替えで DOM が動くとフォーカスが外れ、
+  // マウスの下には入れ替わった別の事項が来るので、続けて押すと別の事項を動かしていた
+  const [moved, setMoved] = useState<{ id: string; direction: 'up' | 'down'; note: string } | null>(null);
+  const [moveNote, setMoveNote] = useState('');
   const saveRef = useRef<() => void>(() => {});
 
   const dirty = master !== null && JSON.stringify(master) !== savedJson;
@@ -54,6 +58,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
     setMaster(next);
     setSavedJson(JSON.stringify(next));
     setVersion(loaded.version);
+    setMoveNote('');
   }, []);
 
   const load = useCallback(async () => {
@@ -92,6 +97,29 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
     field?.focus({ preventScroll: true });
     setFocusId(null);
   }, [focusId]);
+
+  const moveMatter = (purpose: Purpose, index: number, offset: -1 | 1) => {
+    const list = master?.matters[purpose] ?? [];
+    const target = list[index];
+    const destination = index + offset;
+    if (!target || destination < 0 || destination >= list.length) return;
+    setMatters(purpose, (current) => move(current, index, offset));
+    const head = target.text.trim().slice(0, 20) || '空の事項';
+    setMoved({ id: target.id, direction: offset < 0 ? 'up' : 'down', note: `「${head}…」を${destination + 1}番目へ移しました` });
+  };
+
+  useEffect(() => {
+    if (!moved) return;
+    const button = (direction: 'up' | 'down') =>
+      document.querySelector<HTMLButtonElement>(`[data-move="${moved.id}:${direction}"]`);
+    // 端まで来てその向きのボタンが押せなくなったら、反対向きのボタンへ
+    const preferred = button(moved.direction);
+    const target = preferred && !preferred.disabled ? preferred : button(moved.direction === 'up' ? 'down' : 'up');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+    setMoveNote(moved.note);
+    setMoved(null);
+  }, [moved]);
 
   const removeMatter = (purpose: Purpose, matterId: string, text: string) => {
     if (!window.confirm(`次の事項を削除しますか？（保存するまでは反映されません）\n\n${text || '（空の事項）'}`)) return;
@@ -208,6 +236,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
         ) : null}
       </div>
 
+      <p className="sr-only" role="status">{moveNote}</p>
       {message ? <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Check className="h-4 w-4" />{message}</p> : null}
       {error ? (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
@@ -267,8 +296,8 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                           ) : null}
                         </div>
                         <div className="col-start-2 row-start-1 flex justify-end gap-1 sm:col-start-3">
-                          <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, -1))} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`} title="上へ"><ArrowUp className="h-4 w-4" /></button>
-                          <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, 1))} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`} title="下へ"><ArrowDown className="h-4 w-4" /></button>
+                          <button type="button" data-move={`${matter.id}:up`} onClick={() => moveMatter(purpose, index, -1)} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`} title="上へ"><ArrowUp className="h-4 w-4" /></button>
+                          <button type="button" data-move={`${matter.id}:down`} onClick={() => moveMatter(purpose, index, 1)} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`} title="下へ"><ArrowDown className="h-4 w-4" /></button>
                           <button type="button" onClick={() => removeMatter(purpose, matter.id, matter.text)} disabled={disabled} className={`${iconButtonClass} text-red-600 dark:text-red-400`} aria-label={`${index + 1}番目の事項を削除`} title="削除"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>
