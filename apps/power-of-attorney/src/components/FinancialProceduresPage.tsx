@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ExternalLink, FileText, Landmark, Pencil, Plus, Upload } from 'lucide-react';
+import { ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
+import { filledProcedureTypes } from '@/utils/powerOfAttorney/procedureStatus';
 import {
   INSTITUTION_TYPES, PROCEDURE_FIELDS, PROCEDURE_TYPES, REGIONS, emptyInstitution, emptyProcedure,
   type Institution, type InstitutionInput, type ProcedureType,
@@ -144,41 +145,73 @@ export function FinancialProceduresPage() {
   };
 
   const procedure = (draft ?? current)?.procedures[type];
+  const filledTypes = (draft ?? current) ? filledProcedureTypes((draft ?? current)!.procedures) : [];
+  const typeLabel = PROCEDURE_TYPES.find(({ id }) => id === type)?.label ?? '';
+  const filtering = query !== '' || region !== '' || kind !== '';
+  const clearFilters = () => { setQuery(''); setRegion(''); setKind(''); };
+  const startCreate = (name = '') => {
+    setType('balance');
+    edit({ ...emptyInstitution(), name });
+    if (window.matchMedia('(max-width: 767px)').matches) document.getElementById('financial-detail')?.scrollIntoView({ block: 'start' });
+  };
   const visiblePdfs = pdfs.filter((pdf) => pdf.procedureType === type);
 
   return (
     <>
       <header className="poa-header poa-management-heading flex flex-wrap items-center justify-between gap-2 px-4 py-1.5">
         <h1 className="flex items-center gap-2 text-lg font-bold"><Landmark className="h-5 w-5 text-emerald-700" aria-hidden="true" />金融機関手続きDB</h1>
-        <button type="button" className={PRIMARY} disabled={busy || !!draft} onClick={() => {
-          setType('balance');
-          edit(emptyInstitution());
-          if (window.matchMedia('(max-width: 767px)').matches) document.getElementById('financial-detail')?.scrollIntoView({ block: 'start' });
-        }}><Plus className="h-4 w-4" aria-hidden="true" />金融機関を登録</button>
+        <button type="button" className={PRIMARY} disabled={busy || !!draft} onClick={() => startCreate()}><Plus className="h-4 w-4" aria-hidden="true" />金融機関を登録</button>
       </header>
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <p className="text-sm text-slate-600">残高証明書、入出金明細、名義変更に必要な書類と確認先を探せます。</p>
       <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
         <aside aria-label="金融機関一覧" className="poa-card min-w-0 space-y-3">
-          <label className="block text-sm font-medium">金融機関名・旧名で検索<input className={`${FIELD} mt-1`} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+          <label className="block text-sm font-medium">金融機関名・旧名で検索
+            <span className="relative mt-1 block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input type="search" placeholder="例: 阿波、JA、信金" className={`${FIELD} pl-9`} value={query} onChange={(event) => setQuery(event.target.value)} />
+            </span>
+          </label>
           <div className="grid grid-cols-2 gap-2">
             <label className="min-w-0 text-sm">地域<select className={`${FIELD} mt-1`} value={region} onChange={(event) => setRegion(event.target.value)}><option value="">すべて</option>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
             <label className="min-w-0 text-sm">業態<select className={`${FIELD} mt-1`} value={kind} onChange={(event) => setKind(event.target.value)}><option value="">すべて</option>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
           </div>
           <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
-            <p>{loading ? '読み込み中…' : `${filtered.length}件`}</p>
+            <p className="flex items-center gap-2">
+              {loading ? '読み込み中…' : filtering ? `${filtered.length}件 / 全${records.length}件` : `${filtered.length}件`}
+              {filtering && !loading && filtered.length > 0 ? <button type="button" className="min-h-9 cursor-pointer underline" onClick={clearFilters}>条件をクリア</button> : null}
+            </p>
             <button type="button" className="min-h-9 cursor-pointer underline disabled:opacity-50" disabled={loading || !!draft} onClick={() => void load()}>一覧を読み直す</button>
           </div>
-          <ul className="max-h-64 space-y-1 overflow-y-auto md:max-h-[65vh]">
-            {filtered.map((item) => (
-              <li key={item.id}>
-                <button type="button" aria-current={currentId === item.id ? 'true' : undefined} disabled={busy} onClick={() => select(item.id)} className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 aria-current:bg-emerald-50 aria-current:ring-1 aria-current:ring-inset aria-current:ring-emerald-700">
-                  <span className="block font-semibold">{item.name}</span>
-                  <span className="text-xs text-slate-600">{item.region} · {item.kind}</span>
+          {!loading && filtered.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-600">
+              <p>{records.length === 0 ? '登録された金融機関はありません。' : '条件に合う金融機関はありません。'}</p>
+              <div className="mt-3 flex flex-col items-center gap-2">
+                {filtering ? <button type="button" className={BUTTON} onClick={clearFilters}>条件をクリア</button> : null}
+                <button type="button" className={`${BUTTON} poa-next`} disabled={busy || !!draft} onClick={() => startCreate(query.trim())}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />{query.trim() ? `「${query.trim()}」を新しく登録` : '新しく登録'}
                 </button>
-              </li>
-            ))}
-          </ul>
+              </div>
+            </div>
+          ) : (
+            <ul className="max-h-64 space-y-1 overflow-y-auto md:max-h-[65vh]">
+              {filtered.map((item) => {
+                const filled = filledProcedureTypes(item.procedures).length;
+                return (
+                  <li key={item.id}>
+                    <button type="button" aria-current={currentId === item.id ? 'true' : undefined} disabled={busy} onClick={() => select(item.id)} className="flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 aria-current:bg-emerald-50 aria-current:ring-1 aria-current:ring-inset aria-current:ring-emerald-700">
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{item.name}</span>
+                        <span className="text-xs text-slate-600">{item.region} · {item.kind}</span>
+                      </span>
+                      {/* 手続き情報の入っている金融機関を一覧で見分けられるように（未登録は何も出さない） */}
+                      {filled > 0 ? <span className="mt-0.5 shrink-0 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900" title={`4種類の手続きのうち${filled}種類の情報があります`}>手続き {filled}/{PROCEDURE_TYPES.length}</span> : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </aside>
         <section id="financial-detail" aria-label="金融機関の手続き詳細" className="poa-card min-w-0 space-y-4">
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -198,11 +231,16 @@ export function FinancialProceduresPage() {
                 {current && !draft && <button type="button" className={BUTTON} onClick={() => edit(current)}><Pencil size={15} aria-hidden="true" />登録内容を編集</button>}
               </div>
               <div role="group" aria-label="相続手続きの種類" className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
-                {PROCEDURE_TYPES.map((item) => (
-                  <button key={item.id} type="button" aria-pressed={type === item.id} onClick={() => { setType(item.id); setPreview(undefined); }} className="min-h-10 cursor-pointer rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
-                    {item.label}
-                  </button>
-                ))}
+                {PROCEDURE_TYPES.map((item) => {
+                  const filled = filledTypes.includes(item.id);
+                  return (
+                    <button key={item.id} type="button" aria-pressed={type === item.id} aria-label={`${item.label}（${filled ? '登録あり' : '未登録'}）`} onClick={() => { setType(item.id); setPreview(undefined); }} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
+                      {/* 情報の入っている手続きだけ印を付ける。開かなくても未登録のタブが分かる */}
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${filled ? 'bg-emerald-600' : 'border border-slate-300'}`} aria-hidden="true" />
+                      {item.label}
+                    </button>
+                  );
+                })}
               </div>
               {draft ? (
                 <form className="space-y-4" onSubmit={save}>
@@ -210,12 +248,12 @@ export function FinancialProceduresPage() {
                     <details open={!('id' in draft)} className="rounded-lg bg-slate-50 p-3">
                       <summary className="cursor-pointer text-sm font-semibold">金融機関の基本情報</summary>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <label className="text-sm">金融機関名<input required maxLength={120} className={FIELD} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
-                        <label className="text-sm">別名・旧名<input maxLength={300} className={FIELD} value={draft.aliases} onChange={(event) => setDraft({ ...draft, aliases: event.target.value })} /></label>
-                        <label className="text-sm">地域<select className={FIELD} value={draft.region} onChange={(event) => setDraft({ ...draft, region: event.target.value as InstitutionInput['region'] })}>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
-                        <label className="text-sm">業態<select className={FIELD} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as InstitutionInput['kind'] })}>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
-                        <label className="text-sm">公式サイト<input type="url" className={FIELD} value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} /></label>
-                        <label className="text-sm">名称確認日<input type="date" className={FIELD} value={draft.nameCheckedOn} onChange={(event) => setDraft({ ...draft, nameCheckedOn: event.target.value })} /></label>
+                        <label className="text-sm">金融機関名<input required maxLength={120} className={`${FIELD} mt-1`} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
+                        <label className="text-sm">別名・旧名<input maxLength={300} className={`${FIELD} mt-1`} value={draft.aliases} onChange={(event) => setDraft({ ...draft, aliases: event.target.value })} /></label>
+                        <label className="text-sm">地域<select className={`${FIELD} mt-1`} value={draft.region} onChange={(event) => setDraft({ ...draft, region: event.target.value as InstitutionInput['region'] })}>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
+                        <label className="text-sm">業態<select className={`${FIELD} mt-1`} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as InstitutionInput['kind'] })}>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
+                        <label className="text-sm">公式サイト<input type="url" className={`${FIELD} mt-1`} value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} /></label>
+                        <label className="text-sm">名称確認日<input type="date" className={`${FIELD} mt-1`} value={draft.nameCheckedOn} onChange={(event) => setDraft({ ...draft, nameCheckedOn: event.target.value })} /></label>
                       </div>
                     </details>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -237,7 +275,14 @@ export function FinancialProceduresPage() {
                 </form>
               ) : (
                 <>
-                  <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${procedure.checkedOn}` : procedure || visiblePdfs.length ? '手続き情報は未確認' : '手続き情報は未登録'}</p>
+                  {filledTypes.includes(type) || visiblePdfs.length ? (
+                    <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${procedure.checkedOn}` : '確認日は未入力'}</p>
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600">
+                      <p>{typeLabel}の手続き情報はまだ登録されていません。</p>
+                      {current ? <button type="button" className={`${BUTTON} poa-next mt-3`} disabled={busy} onClick={() => edit(current)}><Pencil size={15} aria-hidden="true" />{typeLabel}の手続きを登録</button> : null}
+                    </div>
+                  )}
                   {procedure && <dl className="grid gap-3 sm:grid-cols-2">
                     {PROCEDURE_FIELDS.filter(({ key }) => key !== 'checkedOn' && !!procedure[key]).map(({ key, label }) => (
                       <div key={key} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm">
