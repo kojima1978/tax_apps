@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calcTaxOneTime, calculateAllPatterns, calculateYearComparison, findOptimalIndex } from './tax-calculation';
+import { calcTaxDetail, calcTaxOneTime, calculateAllPatterns, calculateYearComparison, findOptimalIndex } from './tax-calculation';
 
 describe('calcTaxOneTime', () => {
     it('基礎控除以下は0円', () => {
@@ -12,6 +12,34 @@ describe('calcTaxOneTime', () => {
         expect(calcTaxOneTime(10_000_000, 'general')).toBe(2_310_000);
         expect(calcTaxOneTime(5_000_000, 'special')).toBe(485_000);
         expect(calcTaxOneTime(5_000_000, 'general')).toBe(530_000);
+    });
+});
+
+describe('端数処理', () => {
+    it('課税価格の1,000円未満を切り捨ててから率を掛け、税額の100円未満を切り捨てる', () => {
+        // 3,333,333 − 1,100,000 = 2,233,333 → 2,233,000 × 15% − 100,000 = 234,950 → 234,900
+        expect(calcTaxDetail(3_333_333, 'special')).toMatchObject({ taxableAmount: 2_233_000, tax: 234_900 });
+    });
+
+    it('基礎控除を超えた分が1,000円未満なら0円', () => {
+        expect(calcTaxDetail(1_100_999, 'special')).toMatchObject({ taxableAmount: 0, tax: 0, bracketIndex: -1 });
+        expect(calcTaxOneTime(1_101_000, 'special')).toBe(100);
+    });
+
+    it('税率の段は切捨て後の課税価格で決める', () => {
+        expect(calcTaxDetail(3_100_999, 'special')).toMatchObject({ taxableAmount: 2_000_000, rate: 0.10, tax: 200_000 });
+        expect(calcTaxDetail(3_101_000, 'special')).toMatchObject({ taxableAmount: 2_001_000, rate: 0.15, tax: 200_100 });
+    });
+
+    it('55%の段でも小数の誤差で落ちない', () => {
+        expect(calcTaxOneTime(1_000_000_000, 'special')).toBe(542_995_000);
+        expect(calcTaxOneTime(1_000_000_000, 'general')).toBe(545_395_000);
+    });
+
+    it('分割は1回分を切り捨ててから回数を掛ける', () => {
+        const rows = calculateYearComparison(10_000_000, 'special');
+        expect(rows[2]).toMatchObject({ oneTimeTax: 234_900, totalTax: 704_700 });
+        expect(rows[8]).toMatchObject({ oneTimeTax: 1_100, totalTax: 9_900 });
     });
 });
 

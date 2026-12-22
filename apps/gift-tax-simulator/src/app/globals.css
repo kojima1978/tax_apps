@@ -2037,6 +2037,13 @@ tr.rate-row-highlight td {
   white-space: nowrap;
 }
 
+/* 端数処理の添え書き。項目名の下に小さく置く */
+.calc-step-note {
+  display: block;
+  font-size: 0.85em;
+  font-weight: 400;
+}
+
 .calc-step-value {
   font-family: 'Roboto Mono', monospace;
   font-weight: 600;

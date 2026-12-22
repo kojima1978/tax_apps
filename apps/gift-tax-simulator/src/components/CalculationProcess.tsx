@@ -7,6 +7,7 @@ type Props = {
 
 type StepDef = {
     label: string;
+    note?: string;
     getValue: (d: CalculationResult['detail'], isTaxFree: boolean) => string;
     isResult?: boolean;
 };
@@ -22,6 +23,7 @@ const STEPS: StepDef[] = [
     },
     {
         label: '③ 課税価格 （① − ②）',
+        note: '1,000円未満切捨て',
         getValue: (d, isTaxFree) =>
             isTaxFree ? '0 円（非課税）' : `${formatCurrency(d.taxableAmount)} 円`,
         isResult: true,
@@ -58,7 +60,10 @@ const CalculationProcess = ({ results }: Props) => (
                                     key={step.label}
                                     className={`calc-step-row ${step.isResult ? 'calc-step-row-result' : ''}`}
                                 >
-                                    <span className="calc-step-label">{step.label}</span>
+                                    <span className="calc-step-label">
+                                        {step.label}
+                                        {step.note && <small className="calc-step-note">{step.note}</small>}
+                                    </span>
                                     <span className="calc-step-value">
                                         {step.getValue(d, isTaxFree)}
                                     </span>
@@ -68,7 +73,10 @@ const CalculationProcess = ({ results }: Props) => (
                             {!isTaxFree && (
                                 <>
                                     <div className="calc-step-formula">
-                                        <span className="calc-step-label">④ 速算表を適用</span>
+                                        <span className="calc-step-label">
+                                            ④ 速算表を適用
+                                            <small className="calc-step-note">100円未満切捨て</small>
+                                        </span>
                                         <div className="calc-formula-box">
                                             <span>
                                                 {formatCurrency(d.taxableAmount)} × {(d.rate * 100).toFixed(0)}%

@@ -18,7 +18,7 @@ export type GiftSummary = {
     effectiveRate: number;
 };
 
-/** 税額が0円なら基礎控除以下なので申告は要らない */
+/** 納める税額が無ければ申告は要らない（基礎控除以下のほか、超えた分が1,000円未満のときも0円） */
 export const countFilings = (totalTax: number, times: number): number =>
     totalTax === 0 ? 0 : times;
 

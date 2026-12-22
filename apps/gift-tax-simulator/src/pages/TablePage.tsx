@@ -64,7 +64,7 @@ export default function TablePage() {
 
             <div className="result-section">
                 <p className="table-common-note">
-                    ※基礎控除110万円を含んで計算しています。税額は国税庁の速算表に基づきます。
+                    ※基礎控除110万円を含んで計算しています。税額は国税庁の速算表に基づき、課税価格の1,000円未満と税額の100円未満を切り捨てています。
                 </p>
 
                 <QuickRefTable

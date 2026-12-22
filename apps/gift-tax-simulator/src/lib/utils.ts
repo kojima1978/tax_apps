@@ -7,6 +7,9 @@ export function formatCurrency(num: number): string {
     return NUMBER_FORMAT.format(num);
 }
 
+/** unit 円未満を切り捨てる（課税標準の1,000円未満・税額の100円未満） */
+export const floorTo = (amount: number, unit: number): number => Math.floor(amount / unit) * unit;
+
 const YEN_FORMAT = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY' });
 
 /**

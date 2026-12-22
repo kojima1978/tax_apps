@@ -1,3 +1,5 @@
+import { floorTo } from './utils';
+
 export type TaxRate = {
     limit: number;
     rate: number;
@@ -17,7 +19,6 @@ export type CalculationDetail = {
     taxableAmount: number;
     rate: number;
     deduction: number;
-    taxBeforeDeduction: number;
     tax: number;
     bracketIndex: number;
 };
@@ -70,10 +71,11 @@ export const PATTERNS = [
 export const PATTERN_COLORS = ['#166534', '#16a34a', '#4ade80'] as const;
 
 /**
- * 1回あたりの計算詳細を取得
+ * 1回（＝1年分の申告）あたりの計算詳細を取得。
+ * 端数は申告書と同じく、課税価格の1,000円未満と税額の100円未満を切り捨てる。
  */
 export const calcTaxDetail = (amount: number, type: GiftType): CalculationDetail => {
-    const taxable = amount - BASIC_DEDUCTION;
+    const taxable = floorTo(amount - BASIC_DEDUCTION, 1000);
     if (taxable <= 0) {
         return {
             giftAmount: amount,
@@ -81,7 +83,6 @@ export const calcTaxDetail = (amount: number, type: GiftType): CalculationDetail
             taxableAmount: 0,
             rate: 0,
             deduction: 0,
-            taxBeforeDeduction: 0,
             tax: 0,
             bracketIndex: -1,
         };
@@ -91,8 +92,8 @@ export const calcTaxDetail = (amount: number, type: GiftType): CalculationDetail
     const bracketIndex = rates.findIndex((r) => taxable <= r.limit);
     const bracket = rates[bracketIndex]; // 末尾が Infinity なので必ずヒット
 
-    const taxBeforeDeduction = Math.floor(taxable * bracket.rate);
-    const tax = Math.max(0, taxBeforeDeduction - bracket.deduction);
+    // 率は百分率の整数にして掛ける（小数のまま掛けると誤差で100円落ちることがある）
+    const tax = floorTo((taxable / 100) * Math.round(bracket.rate * 100) - bracket.deduction, 100);
 
     return {
         giftAmount: amount,
@@ -100,7 +101,6 @@ export const calcTaxDetail = (amount: number, type: GiftType): CalculationDetail
         taxableAmount: taxable,
         rate: bracket.rate,
         deduction: bracket.deduction,
-        taxBeforeDeduction,
         tax,
         bracketIndex,
     };

@@ -1,7 +1,7 @@
 // 不動産税計算ロジック
 // 不動産取得税と登録免許税の計算
 
-import { formatYen } from './utils';
+import { floorTo, formatYen } from './utils';
 
 export type TransactionType = 'purchase' | 'new_build' | 'inheritance' | 'gift';
 export type LandType = 'residential' | 'other';
@@ -244,7 +244,7 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
 
         // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
         const landValWithShare = hasLandShare ? Math.floor(landValuation * lN / lD) : landValuation;
-        const landRegBase = Math.floor(landValWithShare / 1000) * 1000;
+        const landRegBase = floorTo(landValWithShare, 1000);
         let landRegRate = 0.02;
         let landRegRateNote = '本則税率';
 
@@ -263,7 +263,7 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
         }
 
         const rawLandReg = Math.floor(landRegBase * landRegRate);
-        result.landReg = Math.floor(rawLandReg / 100) * 100;
+        result.landReg = floorTo(rawLandReg, 100);
         if (result.landReg < 1000) result.landReg = 1000;
 
         if (hasLandShare) {
@@ -317,7 +317,7 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
 
         // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
         const bldgValWithShare = hasBldgShare ? Math.floor(buildingValuation * bN / bD) : buildingValuation;
-        const bldgRegBase = Math.floor(bldgValWithShare / 1000) * 1000;
+        const bldgRegBase = floorTo(bldgValWithShare, 1000);
         let bldgRegRate = 0.02;
         let bldgRegRateNote = '本則';
 
@@ -345,7 +345,7 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
         }
 
         const rawBldgReg = Math.floor(bldgRegBase * bldgRegRate);
-        result.bldgReg = Math.floor(rawBldgReg / 100) * 100;
+        result.bldgReg = floorTo(rawBldgReg, 100);
         if (result.bldgReg < 1000) result.bldgReg = 1000;
 
         if (hasBldgShare) {
