@@ -184,7 +184,9 @@ export function FinancialProceduresPage() {
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <p className="text-sm text-slate-600">残高証明書、入出金明細、名義変更に必要な書類と確認先を探せます。</p>
       <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
-        <aside id="financial-list" aria-label="金融機関一覧" className="poa-card min-w-0 scroll-mt-14 space-y-3">
+        {/* 広い画面では一覧の枠を画面の高さに収めて留める（一覧だけ 65vh にしていた頃は枠が画面より約150px高く、
+            ページと一覧の2か所でスクロールが起き、一覧の末尾が画面の外に隠れていた）。137px = 枠の上端117px＋下の余白20px */}
+        <aside id="financial-list" aria-label="金融機関一覧" className="poa-card min-w-0 scroll-mt-14 space-y-3 md:sticky md:top-4 md:flex md:max-h-[calc(100dvh-137px)] md:flex-col">
           <label className="block text-sm font-medium">金融機関名・旧名で検索
             <span className="relative mt-1 block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -217,7 +219,7 @@ export function FinancialProceduresPage() {
               </div>
             </div>
           ) : (
-            <ul className="max-h-64 space-y-1 overflow-y-auto md:max-h-[65vh]">
+            <ul className="max-h-64 space-y-1 overflow-y-auto md:max-h-none md:min-h-48 md:flex-1">
               {filtered.map((item) => {
                 const filled = filledProcedureTypes(item.procedures).length;
                 return (
