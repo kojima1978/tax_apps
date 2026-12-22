@@ -188,7 +188,25 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
         </div>
       </div>
 
-      <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">一覧の上から順に印刷します。</p>
+      {/* 区分への近道。相続手続き用が長いと、その下の区分は10件ぶんスクロールしないと見えない */}
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-sm text-slate-600 dark:text-slate-300">一覧の上から順に印刷します。</p>
+        {master ? (
+          <nav aria-label="区分へ移動" className="flex flex-wrap gap-1.5">
+            {PURPOSES.map((purpose) => (
+              <button
+                key={purpose}
+                type="button"
+                onClick={() => document.getElementById(`poa-matter-section-${purpose}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
+                className="poa-choice inline-flex min-h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-sm font-medium"
+              >
+                {PURPOSE_LABELS[purpose]}
+                <span className="text-xs text-slate-500 dark:text-slate-400">{master.matters[purpose].length}件</span>
+              </button>
+            ))}
+          </nav>
+        ) : null}
+      </div>
 
       {message ? <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Check className="h-4 w-4" />{message}</p> : null}
       {error ? (
@@ -203,7 +221,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
           {PURPOSES.map((purpose) => {
             const list = master.matters[purpose];
             return (
-              <div key={purpose}>
+              <div key={purpose} id={`poa-matter-section-${purpose}`} className="poa-matter-section">
                 <h3 className="text-base font-bold">{PURPOSE_LABELS[purpose]}<span className="ml-2 text-sm font-normal text-slate-500">{list.length}件</span></h3>
                 <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{PURPOSE_NOTES[purpose]}</p>
                 <ol className="poa-matter-list mt-3">

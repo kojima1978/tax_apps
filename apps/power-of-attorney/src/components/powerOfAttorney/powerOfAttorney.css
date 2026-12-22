@@ -408,6 +408,11 @@
     background: var(--poa-surface);
   }
 
+  /* 区分への近道で飛んだとき、見出しが上の帯（1024px・375px とも 77px）の下に隠れないように */
+  .poa-matter-section {
+    scroll-margin-top: 93px;
+  }
+
   /* 文面の長さに合わせて欄の高さを変える（固定の3行だと短い文は空きが、長い文はスクロールが出ていた） */
   .poa-matter-text {
     field-sizing: content;
