@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Router, type Request, type RequestHandler } from 'express';
 import multer from 'multer';
 import {
-  IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGES, MAX_IMPROVEMENT_IMAGE_BYTES, MAX_IMPROVEMENT_LINKS,
+  IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGES, MAX_IMPROVEMENT_IMAGE_BYTES,
   type ImprovementChange, type ImprovementRequest, type ImprovementSnapshot,
 } from '../../src/constants/improvementRequests.js';
+import { parseImprovementLinks } from '../../src/utils/powerOfAttorney/improvementForm.js';
 import { getDb } from '../db.js';
 
 type RequestRow = Omit<ImprovementRequest, 'images' | 'links'>;
@@ -37,20 +38,6 @@ function withAttachments(row: RequestRow): ImprovementRequest {
 
 function snapshot({ title, description, status, response, images, links }: ImprovementRequest): ImprovementSnapshot {
   return { title, description, status, response, images, links };
-}
-
-function parseLinks(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined;
-  const entries: unknown = typeof value === 'string' ? value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : value;
-  if (!Array.isArray(entries) || entries.length > MAX_IMPROVEMENT_LINKS) throw new Error('関連リンクは5件まで登録できます。');
-  return [...new Set(entries.map((entry: unknown) => {
-    if (typeof entry !== 'string' || entry.length > 2000 || !/^https?:\/\//i.test(entry) || !URL.canParse(entry)) {
-      throw new Error('関連リンクはhttp://またはhttps://で始まるURLを1行に1件入力してください。');
-    }
-    const url = new URL(entry);
-    if (url.username || url.password || url.href.length > 2000) throw new Error('関連リンクのURLを確認してください。');
-    return url.href;
-  }))];
 }
 
 function replaceLinks(id: number | bigint, links: string[]): void {
@@ -132,7 +119,7 @@ export function createImprovementsRouter(): Router {
     }
     const db = getDb();
     let links: string[];
-    try { links = parseLinks(req.body?.links) ?? []; }
+    try { links = parseImprovementLinks(req.body?.links ?? []); }
     catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
     const saved = db.transaction(() => {
       const result = db.prepare('INSERT INTO improvement_requests (uuid, app, title, description, reporter, reporter_id) VALUES (?, ?, ?, ?, ?, ?)')
@@ -164,7 +151,7 @@ export function createImprovementsRouter(): Router {
     try { retained = parseRetained(req.body?.retainedImageIds); }
     catch { res.status(400).json({ error: '残す画像の指定が正しくありません。' }); return; }
     let links: string[] | undefined;
-    try { links = parseLinks(req.body?.links); }
+    try { links = req.body?.links === undefined ? undefined : parseImprovementLinks(req.body.links); }
     catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
     const images = readImages(req);
     if (!images) {
@@ -176,7 +163,7 @@ export function createImprovementsRouter(): Router {
       const find = db.prepare(`${SELECT} WHERE id = ?`);
       const row = find.get(req.params.id) as RequestRow | undefined;
       if (!row) return { status: 404, error: '改善依頼が見つかりません。' };
-      if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。入力を控えてから一覧を読み直してください。' };
+      if (row.version !== version) return { status: 409, error: '他の利用者が先に更新しました。最新の内容を取り込んでから、もう一度保存してください。' };
       const previous = withAttachments(row);
       const linksChanged = links !== undefined && (links.length !== previous.links.length || links.some((url, index) => url !== previous.links[index]));
       const keep = retained ?? previous.images;

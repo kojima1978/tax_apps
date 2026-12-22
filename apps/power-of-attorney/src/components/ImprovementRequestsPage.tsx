@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ChevronRight, ImagePlus, MessageSquarePlus, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { operatorRequestHeaders, useOperator, type Operator } from '@/shared/staff-directory/operator';
 import { OperatorPicker } from '@/shared/staff-directory/OperatorPicker';
 import {
-  IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGE_BYTES, MAX_IMPROVEMENT_IMAGES,
+  IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGE_BYTES, MAX_IMPROVEMENT_IMAGES, MAX_IMPROVEMENT_LINKS,
   type ImprovementChange, type ImprovementRequest, type ImprovementStatus,
 } from '@/constants/improvementRequests';
+import {
+  findImprovementError, matchesImprovement, mergeImprovementDraft, toImprovementDraft,
+  type ImprovementConflict, type ImprovementDraft, type ImprovementField, type ImprovementText,
+} from '@/utils/powerOfAttorney/improvementForm';
 import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 const API = '/power-of-attorney/api/improvements';
-const INPUT = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+const INPUT = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal scroll-mt-10 scroll-mb-24 aria-invalid:border-red-600';
+// 欄が多いと保存が画面の下に隠れるので、フォームの下端の帯を画面の下に留める
+const SAVE_BAR = 'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white py-3';
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const SECONDARY = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 // 操作者の部品は既定がヘッダー用の h-7（28px）。フォームの中では隣のボタンと同じ 44px にそろえる
@@ -24,10 +30,19 @@ const STATUS_STYLE: Record<ImprovementStatus, string> = {
   保留: 'bg-slate-100 text-slate-800',
 };
 
+type FieldError = { field: ImprovementField; message: string } | null;
+const EMPTY_TEXT: ImprovementText = { title: '', description: '', links: '' };
+const focusField = (field: ImprovementField) => document.getElementById(`improvement-${field}`)?.focus();
+
+class RequestError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
 async function request<T>(path = '', init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, init);
   const data = await response.json().catch(() => null);
-  if (!response.ok || data === null) throw new Error(data?.error ?? '処理できませんでした。時間をおいてお試しください。');
+  if (!response.ok || data === null) throw new RequestError(data?.error ?? '処理できませんでした。時間をおいてお試しください。', response.status);
   return data as T;
 }
 
@@ -40,7 +55,6 @@ const dateLabel = (utc: string, short = false) => {
   if (!wareki) return western;
   return short ? wareki : `${wareki}（${western}）`;
 };
-const searchKey = (text: string) => text.normalize('NFKC').toLowerCase();
 const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const HISTORY_FIELDS = [
@@ -48,13 +62,6 @@ const HISTORY_FIELDS = [
 ] as const;
 const CHANGE_LABEL = { baseline: '移行時点の記録', create: '登録', update: '編集' } as const;
 const imageUrl = (requestId: number, imageId: number) => `${API}/${requestId}/images/${imageId}`;
-
-function LinkField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <label className="block text-sm font-semibold">関連リンク（任意）
-    <textarea className={INPUT} rows={2} maxLength={10004} placeholder="https://example.com/" value={value} onChange={(event) => onChange(event.target.value)} />
-    <span className="block text-xs font-normal text-slate-600">1行に1件、最大5件</span>
-  </label>;
-}
 
 function LinkList({ links }: { links: string[] }) {
   return <ul className="space-y-1">{links.map((url) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer" className="break-all text-sm text-emerald-800 underline">{url}</a></li>)}</ul>;
@@ -64,9 +71,7 @@ function operatorHeaders(operator: Operator) {
   return { ...operatorRequestHeaders(operator), 'x-operator-id': String(operator.id) };
 }
 
-function mergeImages(event: ChangeEvent<HTMLInputElement>, files: File[], retainedCount = 0) {
-  const selectedFiles = Array.from(event.currentTarget.files ?? []);
-  event.currentTarget.value = '';
+function mergeImages(selectedFiles: File[], files: File[], retainedCount: number) {
   const merged = [...new Map([...files, ...selectedFiles].map((file) => [fileKey(file), file])).values()];
   if (merged.length + retainedCount > MAX_IMPROVEMENT_IMAGES || selectedFiles.some((file) => file.size > MAX_IMPROVEMENT_IMAGE_BYTES)) {
     throw new Error('画像は1枚5MB以内、残す分と合わせて3枚まで登録できます。');
@@ -159,51 +164,144 @@ function DraftImage({ file, onRemove }: { file: File; onRemove: () => void }) {
   );
 }
 
-function RequestDetail({ item, operator, onSave, onDirtyChange }: {
-  item: ImprovementRequest; operator: Operator | null; onSave: (item: ImprovementRequest) => void; onDirtyChange: (dirty: boolean) => void;
+/** 新規・編集の両方で使う、件名・依頼内容・関連リンク */
+function RequestFields({ value, error, onChange }: {
+  value: ImprovementText; error: FieldError; onChange: (value: Partial<ImprovementText>) => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(item.title);
-  const [description, setDescription] = useState(item.description);
-  const [links, setLinks] = useState(item.links.join('\n'));
-  const [status, setStatus] = useState(item.status);
-  const [response, setResponse] = useState(item.response);
+  const props = (field: ImprovementField) => ({
+    id: `improvement-${field}`,
+    'aria-invalid': error?.field === field || undefined,
+    'aria-describedby': error?.field === field ? `improvement-${field}-error` : undefined,
+  });
+  const errorText = (field: ImprovementField) => error?.field === field &&
+    <p id={`improvement-${field}-error`} role="alert" className="mt-1 text-sm text-red-700">{error.message}</p>;
+  const required = <span className="ml-1 text-xs text-red-700">必須</span>;
+  return <>
+    <div><label className="block text-sm font-semibold">件名{required}<input {...props('title')} className={INPUT} placeholder="例：プレビューから入力欄に戻りたい" aria-required="true" maxLength={120} value={value.title} onChange={(event) => onChange({ title: event.target.value })} /></label>{errorText('title')}</div>
+    <div><label className="block text-sm font-semibold">依頼内容{required}<textarea {...props('description')} className={`${INPUT} field-sizing-content max-h-96 min-h-32`} placeholder="どの画面で何に困ったか、どうなると使いやすいかを入力" aria-required="true" maxLength={4000} rows={5} value={value.description} onChange={(event) => onChange({ description: event.target.value })} /></label>{errorText('description')}</div>
+    <div><label className="block text-sm font-semibold">関連リンク（任意）
+      <textarea {...props('links')} className={INPUT} rows={2} maxLength={10004} placeholder="https://example.com/" value={value.links} onChange={(event) => onChange({ links: event.target.value })} />
+      <span className="block text-xs font-normal text-slate-600">1行に1件、最大{MAX_IMPROVEMENT_LINKS}件</span>
+    </label>{errorText('links')}</div>
+  </>;
+}
+
+/** 新規・編集の両方で使う画像の欄。画面の写しは Ctrl+V でも足せる（フォームの onPaste から paste を呼ぶ） */
+function useDraftImages(retainedCount: number) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [error, setError] = useState('');
+  const add = (added: File[]) => {
+    try { setFiles(mergeImages(added, files, retainedCount)); setError(''); }
+    catch (err) { setError((err as Error).message); }
+  };
+  const paste = (event: ClipboardEvent) => {
+    const added = Array.from(event.clipboardData.files);
+    // Word・Excel からの貼り付けは文字と画像の両方を持つ。文字があるときは文字の貼り付けを優先する
+    if (!added.length || event.clipboardData.types.includes('text/plain')) return;
+    event.preventDefault();
+    add(added);
+  };
+  const remove = (file: File) => { setFiles((previous) => previous.filter((entry) => entry !== file)); setError(''); };
+  const reset = () => { setFiles([]); setError(''); };
+  return { files, error, count: retainedCount + files.length, add, paste, remove, reset, clearError: () => setError('') };
+}
+
+function ImageField({ images, children }: { images: ReturnType<typeof useDraftImages>; children?: ReactNode }) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={`${SECONDARY} focus-within:outline-2 ${IMAGE_PICKER_DISABLED}`}><ImagePlus size={16} aria-hidden="true" />画像を追加
+          <input className="sr-only" aria-label="画像を追加" type="file" multiple accept={IMAGE_TYPES.join(',')} disabled={images.count >= MAX_IMPROVEMENT_IMAGES} onChange={(event) => {
+            const added = Array.from(event.currentTarget.files ?? []);
+            event.currentTarget.value = '';
+            images.add(added);
+          }} />
+        </label>
+        <span className="text-xs tabular-nums text-slate-600">{images.count} / {MAX_IMPROVEMENT_IMAGES}枚</span>
+      </div>
+      <p className="mt-1 text-xs text-slate-600">PNG・JPEG・WebP。1枚5MBまで。<span className="hidden md:inline">コピーした画面の画像は Ctrl+V でも貼り付けられます。</span></p>
+      {images.error && <p role="alert" className="mt-2 text-sm text-red-700">{images.error}</p>}
+      {images.count > 0 && <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {children}
+        {images.files.map((file) => <DraftImage key={fileKey(file)} file={file} onRemove={() => images.remove(file)} />)}
+      </ul>}
+    </div>
+  );
+}
+
+function RequestDetail({ item, operator, onSave, onLatest, onDirtyChange }: {
+  item: ImprovementRequest; operator: Operator | null; onSave: (item: ImprovementRequest) => void;
+  onLatest: (item: ImprovementRequest) => void; onDirtyChange: (id: number | undefined) => void;
+}) {
+  // 編集を始めた時点の内容。一覧を更新して item が新しくなっても、入力はこれと比べて残す
+  const [base, setBase] = useState<ImprovementRequest>();
+  const editing = base !== undefined;
+  const [draft, setDraft] = useState(() => toImprovementDraft(item));
+  const images = useDraftImages(draft.images.length);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [keptImages, setKeptImages] = useState(item.images);
-  const [files, setFiles] = useState<File[]>([]);
-  const [imageError, setImageError] = useState('');
-  const changed = title !== item.title || description !== item.description || status !== item.status || response !== item.response ||
-    keptImages.length !== item.images.length || files.length > 0 || links !== item.links.join('\n');
+  const [fieldError, setFieldError] = useState<FieldError>(null);
+  const [outdated, setOutdated] = useState(false);
+  const [conflicts, setConflicts] = useState<ImprovementConflict[]>();
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const conflictRef = useRef<HTMLDivElement>(null);
+  const editDirty = editing && (images.files.length > 0 || JSON.stringify(draft) !== JSON.stringify(toImprovementDraft(base)));
   // 編集中の変更も「未保存」として親へ伝える（別の依頼を開く・画面を切り替えるときに確かめるため）
-  const editDirty = editing && changed;
-  useEffect(() => { onDirtyChange(editDirty); }, [editDirty, onDirtyChange]);
-  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+  useEffect(() => { onDirtyChange(editDirty ? item.id : undefined); }, [editDirty, item.id, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(undefined), [onDirtyChange]);
+  useEffect(() => { if (conflicts) conflictRef.current?.focus(); }, [conflicts]);
+  const change = (value: Partial<ImprovementDraft>) => {
+    setDraft((previous) => ({ ...previous, ...value }));
+    if (fieldError && fieldError.field in value) setFieldError(null);
+  };
   const startEdit = () => {
-    setTitle(item.title);
-    setDescription(item.description);
-    setLinks(item.links.join('\n'));
-    setStatus(item.status);
-    setResponse(item.response);
-    setKeptImages(item.images);
-    setFiles([]);
-    setImageError('');
+    setBase(item);
+    setDraft(toImprovementDraft(item));
+    images.reset();
     setError('');
-    setEditing(true);
+    setFieldError(null);
+    setOutdated(false);
+    setConflicts(undefined);
+    requestAnimationFrame(() => focusField('title'));
+  };
+  const cancel = () => {
+    if (editDirty && !window.confirm('編集した内容を取り消しますか？')) return;
+    setBase(undefined);
+    requestAnimationFrame(() => editButtonRef.current?.focus());
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!operator?.id || !changed || saving) return;
+    if (!base || !operator?.id || !editDirty || saving) return;
+    const found = findImprovementError(draft);
+    setFieldError(found);
+    if (found) { focusField(found.field); return; }
     setSaving(true);
     setError('');
     try {
+      const { title, description, links, status, response } = draft;
       const body = new FormData();
-      body.append('links', links);
-      for (const [key, value] of Object.entries({ title, description, status, response, version: String(item.version), retainedImageIds: JSON.stringify(keptImages) })) body.append(key, value);
-      files.forEach((file) => body.append('images', file));
+      for (const [key, value] of Object.entries({ links, title, description, status, response, version: String(base.version), retainedImageIds: JSON.stringify(draft.images) })) body.append(key, value);
+      images.files.forEach((file) => body.append('images', file));
       const updated = await request<ImprovementRequest>(`/${item.id}`, { method: 'PUT', headers: operatorHeaders(operator), body });
-      setEditing(false);
+      setBase(undefined);
       onSave(updated);
+    } catch (err) {
+      setError((err as Error).message);
+      setOutdated(err instanceof RequestError && err.status === 409);
+    } finally { setSaving(false); }
+  };
+  const takeLatest = async () => {
+    if (!base) return;
+    setSaving(true);
+    try {
+      const latest = await request<ImprovementRequest>(`/by-uuid/${item.uuid}`);
+      const merged = mergeImprovementDraft(base, draft, latest);
+      setDraft(merged.draft);
+      setConflicts(merged.conflicts);
+      setBase(latest);
+      onLatest(latest);
+      setError('');
+      setOutdated(false);
     } catch (err) { setError((err as Error).message); }
     finally { setSaving(false); }
   };
@@ -216,16 +314,16 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
           {/* 編集は件名・内容・状況・メモ全部が対象なので、対応メモの見出しの横ではなく件名の行に置く */}
           <div className="flex shrink-0 items-center gap-2">
             <StatusBadge status={item.status} />
-            {!editing && <button type="button" className={SECONDARY} onClick={startEdit}><Pencil size={15} aria-hidden="true" />編集</button>}
+            {!editing && <button ref={editButtonRef} type="button" className={SECONDARY} onClick={startEdit}><Pencil size={15} aria-hidden="true" />編集</button>}
           </div>
         </div>
         {/* 日付の途中で折れないよう、項目ごとに折り返す */}
-      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-relaxed text-slate-600">
-        {item.app !== IMPROVEMENT_APP && <span>{item.app}</span>}
-        <span className="whitespace-nowrap">受付 {dateLabel(item.createdAt)}</span>
-        <span className="whitespace-nowrap">更新 {dateLabel(item.updatedAt)}</span>
-        {item.reporter && <span>{item.reporter}{item.reporterId !== null && `（社員ID ${item.reporterId}）`}</span>}
-      </p>
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-relaxed text-slate-600">
+          {item.app !== IMPROVEMENT_APP && <span>{item.app}</span>}
+          <span className="whitespace-nowrap">受付 {dateLabel(item.createdAt)}</span>
+          <span className="whitespace-nowrap">更新 {dateLabel(item.updatedAt)}</span>
+          {item.reporter && <span>{item.reporter}{item.reporterId !== null && `（社員ID ${item.reporterId}）`}</span>}
+        </p>
       </div>
       {!editing && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
       {!editing && item.links.length > 0 && <div className="space-y-1"><h3 className="text-sm font-bold">関連リンク</h3><LinkList links={item.links} /></div>}
@@ -241,40 +339,33 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
       )}
       <div className="space-y-3 border-t border-slate-200 pt-4">
         {editing ? (
-          <form onSubmit={save}>
-            <fieldset disabled={saving} className="space-y-3">
-              <label className="block text-sm font-semibold">件名<input className={INPUT} required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-              <label className="block text-sm font-semibold">依頼内容<textarea className={INPUT} required maxLength={4000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-              <LinkField value={links} onChange={setLinks} />
-              <label className="block text-sm font-semibold">対応状況<select className={INPUT} value={status} onChange={(event) => setStatus(event.target.value as ImprovementStatus)}>
+          <form noValidate onSubmit={save} onPaste={images.paste}>
+            <fieldset disabled={saving} className="min-w-0 space-y-3">
+              {conflicts && <div ref={conflictRef} tabIndex={-1} role="status" className="scroll-mt-4 space-y-2 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                <p>{conflicts.length
+                  ? '最新の内容を取り込みました。次の欄は他の利用者も変更しています。このまま保存すると、下の入力で上書きします。'
+                  : editDirty ? '最新の内容を取り込みました。入力した内容は残っています。確かめてから、もう一度保存してください。'
+                    : '最新の内容を取り込みました。入力した内容は、すでに反映されています。'}</p>
+                {conflicts.map(({ label, latest }) => <p key={label} className="whitespace-pre-wrap break-words"><span className="font-semibold">{label}</span>（他の利用者の内容）：{latest || '（空欄）'}</p>)}
+              </div>}
+              <RequestFields value={draft} error={fieldError} onChange={change} />
+              <label className="block text-sm font-semibold">対応状況<select className={INPUT} value={draft.status} onChange={(event) => change({ status: event.target.value as ImprovementStatus })}>
                 {IMPROVEMENT_STATUSES.map((entry) => <option key={entry}>{entry}</option>)}
               </select></label>
-              <label className="block text-sm font-semibold">対応メモ<textarea className={INPUT} rows={3} maxLength={4000} value={response} onChange={(event) => setResponse(event.target.value)} /></label>
-              <div>
-                <label className={`${SECONDARY} focus-within:outline-2 ${IMAGE_PICKER_DISABLED}`}><ImagePlus size={16} aria-hidden="true" />画像を追加
-                  <input className="sr-only" aria-label="画像を追加" type="file" multiple accept={IMAGE_TYPES.join(',')} disabled={keptImages.length + files.length >= MAX_IMPROVEMENT_IMAGES} onChange={(event) => {
-                    try { setFiles(mergeImages(event, files, keptImages.length)); setImageError(''); }
-                    catch (err) { setImageError((err as Error).message); }
-                  }} />
-                </label>
-                <span className="ml-2 text-xs text-slate-600">{keptImages.length + files.length} / {MAX_IMPROVEMENT_IMAGES}枚</span>
-                {imageError && <p role="alert" className="mt-2 text-sm text-red-700">{imageError}</p>}
-                <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {keptImages.map((id, index) => <li key={id} className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-                    <img src={imageUrl(item.id, id)} alt={`登録済み画像 ${index + 1}`} className="aspect-video w-full object-contain" />
-                    <button type="button" aria-label={`登録済み画像 ${index + 1}を外す`} onClick={() => setKeptImages((previous) => previous.filter((image) => image !== id))} className="absolute right-1 top-1 flex h-9 w-9 items-center justify-center rounded-md bg-white shadow-sm"><X size={16} aria-hidden="true" /></button>
-                  </li>)}
-                  {files.map((file) => <DraftImage key={fileKey(file)} file={file} onRemove={() => setFiles((previous) => previous.filter((image) => image !== file))} />)}
-                </ul>
-              </div>
+              <label className="block text-sm font-semibold">対応メモ<textarea className={`${INPUT} field-sizing-content max-h-96 min-h-20`} rows={3} maxLength={4000} value={draft.response} onChange={(event) => change({ response: event.target.value })} /></label>
+              <ImageField images={images}>
+                {draft.images.map((id, index) => <li key={id} className="relative overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                  <img src={imageUrl(item.id, id)} alt={`登録済み画像 ${index + 1}`} className="aspect-video w-full object-contain" />
+                  <button type="button" aria-label={`登録済み画像 ${index + 1}を外す`} onClick={() => { change({ images: draft.images.filter((image) => image !== id) }); images.clearError(); }} className="absolute right-1 top-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md bg-white shadow-sm"><X size={16} aria-hidden="true" /></button>
+                </li>)}
+              </ImageField>
               {!operator?.id && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><p>変更履歴に記録する操作者を選んでください。</p><OperatorPicker usage="改善依頼の変更履歴に社員IDと名前を記録します" className={PICKER_IN_FORM} /></div>}
-              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-              <div className="flex flex-wrap gap-2">
-                <button type="submit" className={PRIMARY} disabled={!changed || !operator?.id}>{saving ? '保存中…' : '変更を保存'}</button>
-                <button type="button" className={SECONDARY} onClick={() => {
-                  if (changed && !window.confirm('編集した内容を取り消しますか？')) return;
-                  setEditing(false);
-                }}>キャンセル</button>
+              <div className={SAVE_BAR}>
+                {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
+                {outdated && <button type="button" className={PRIMARY} onClick={() => void takeLatest()}>最新の内容を取り込む</button>}
+                {!outdated && <button type="submit" className={PRIMARY} disabled={!editDirty || !operator?.id}>{saving ? '保存中…' : '変更を保存'}</button>}
+                <button type="button" className={SECONDARY} onClick={cancel}>キャンセル</button>
+                {!operator?.id && <span className="text-xs text-slate-600">操作者を選ぶと保存できます</span>}
               </div>
             </fieldset>
           </form>
@@ -285,10 +376,15 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
           </>
         )}
       </div>
-      <RequestHistory requestId={item.id} />
+      {/* 保存すると履歴が増えるので、版が変わったら読み直す */}
+      <RequestHistory key={item.version} requestId={item.id} />
     </section>
   );
 }
+
+const UNFINISHED = '完了以外';
+const matchesFilter = (item: ImprovementRequest, filter: string) =>
+  !filter || (filter === UNFINISHED ? item.status !== '完了' : item.status === filter);
 
 export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { selected: operator } = useOperator();
@@ -297,17 +393,20 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
   const [filter, setFilter] = useState('');
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [links, setLinks] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
+  const [text, setText] = useState(EMPTY_TEXT);
+  const [fieldError, setFieldError] = useState<FieldError>(null);
+  const images = useDraftImages(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState('');
-  const [imageError, setImageError] = useState('');
   const [message, setMessage] = useState('');
-  const [editDirty, setEditDirty] = useState(false);
+  // 編集して未保存の依頼。検索や絞り込みから外れても、保存か取消までは開いたままにする
+  const [dirtyId, setDirtyId] = useState<number>();
+  const [saved, setSaved] = useState<{ id: number }>();
+  const [returned, setReturned] = useState<{ rowId: string }>();
+  // 同じ依頼のまま編集を捨てるときに、詳細を作り直す
+  const [detailKey, setDetailKey] = useState(0);
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -323,14 +422,14 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
     void load(controller.signal);
     return () => controller.abort();
   }, []);
-  const keyword = searchKey(query.trim());
-  const matched = items.filter((item) => searchKey(`${item.title} ${item.description}`).includes(keyword));
-  const visible = matched.filter((item) => !filter || item.status === filter);
+  const keyword = query.trim();
+  const matched = items.filter((item) => matchesImprovement(item, keyword));
+  const visible = matched.filter((item) => matchesFilter(item, filter));
   // 絞り込みの選択肢に件数を添える（検索語で絞った後の件数。0件の状況を選んで空振りしないように）
   const statusCounts = Object.fromEntries(IMPROVEMENT_STATUSES.map((entry) => [entry, matched.filter((item) => item.status === entry).length]));
-  const current = visible.find(({ id }) => id === selected) ?? visible[0];
-  const showPanelOnMobile = creating || (selected !== undefined && current?.id === selected);
-  const hasDraft = Boolean(title || description || links || files.length);
+  const current = items.find(({ id }) => id === dirtyId) ?? visible.find(({ id }) => id === selected) ?? visible[0];
+  const showPanelOnMobile = creating || dirtyId !== undefined || (selected !== undefined && current?.id === selected);
+  const hasDraft = Boolean(text.title || text.description || text.links || images.files.length);
   // 1件も無いうちは右の詳細欄に置くものが無い。一覧のカードに案内と登録ボタンを入れて1枚にする
   // （右に案内を置くと狭い画面では詳細欄ごと隠れて、案内が読めなかった）
   const noRequests = !loading && !loadError && items.length === 0 && !creating;
@@ -340,53 +439,66 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
     if (creating || (isMobile && showPanelOnMobile)) panelRef.current?.focus({ preventScroll: true });
     if (isMobile && showPanelOnMobile) panelRef.current?.scrollIntoView({ block: 'start' });
   }, [showPanelOnMobile, creating]);
-  useEffect(() => { onDirtyChange(hasDraft || editDirty); }, [hasDraft, editDirty, onDirtyChange]);
-  const confirmDiscardEdit = () => !editDirty || window.confirm('編集中の内容を保存せずに移りますか？');
+  useEffect(() => { onDirtyChange(hasDraft || dirtyId !== undefined); }, [hasDraft, dirtyId, onDirtyChange]);
+  const confirmDiscardEdit = () => {
+    if (dirtyId === undefined) return true;
+    if (!window.confirm('編集中の内容を保存せずに移りますか？')) return false;
+    setDirtyId(undefined);
+    setDetailKey((key) => key + 1);
+    return true;
+  };
+  // 登録・保存のあと、結果の知らせと一覧のその行が見えるところへ戻す
+  useEffect(() => {
+    if (!saved) return;
+    panelRef.current?.focus({ preventScroll: true });
+    if (panelRef.current && panelRef.current.getBoundingClientRect().top < 0) panelRef.current.scrollIntoView({ block: 'start' });
+    document.getElementById(`improvement-row-${saved.id}`)?.scrollIntoView({ block: 'nearest' });
+  }, [saved]);
+  const clearDraft = () => { setText(EMPTY_TEXT); setFieldError(null); images.reset(); };
   const startCreate = () => {
     if (!confirmDiscardEdit()) return;
     setCreating(true);
     setFormError('');
-    setImageError('');
+    setFieldError(null);
+    images.clearError();
     setMessage('');
   };
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
   const returnToList = () => {
+    if (!confirmDiscardEdit()) return;
+    // 狭い画面では、一覧の先頭ではなく見ていた行へ戻す
+    const rowId = !creating && selected !== undefined ? `improvement-row-${selected}` : '';
     setCreating(false);
     setSelected(undefined);
-    if (window.matchMedia('(max-width: 767px)').matches) {
-      window.requestAnimationFrame(() => listHeadingRef.current?.focus());
-    }
+    setReturned({ rowId });
   };
-
-  const addImages = (event: ChangeEvent<HTMLInputElement>) => {
-    try { setFiles(mergeImages(event, files)); setImageError(''); }
-    catch (err) { setImageError((err as Error).message); }
-  };
+  useEffect(() => {
+    if (returned) (document.getElementById(returned.rowId) ?? listHeadingRef.current)?.focus();
+  }, [returned]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!operator?.id || saving) return;
+    const found = findImprovementError(text);
+    setFieldError(found);
+    if (found) { focusField(found.field); return; }
     setSaving(true);
     setFormError('');
     setMessage('');
     try {
       const form = new FormData();
-      form.append('title', title);
-      form.append('description', description);
-      form.append('links', links);
-      files.forEach((file) => form.append('images', file));
+      for (const [key, value] of Object.entries(text)) form.append(key, value);
+      images.files.forEach((file) => form.append('images', file));
       const item = await request<ImprovementRequest>('', { method: 'POST', body: form, headers: operatorHeaders(operator) });
       setItems((previous) => [item, ...previous]);
       setFilter('');
       setQuery('');
       setSelected(item.id);
       setCreating(false);
-      setTitle('');
-      setDescription('');
-      setLinks('');
-      setFiles([]);
+      clearDraft();
       setMessage('改善依頼を登録しました。');
+      setSaved({ id: item.id });
     } catch (err) { setFormError((err as Error).message); }
     finally { setSaving(false); }
   };
@@ -411,11 +523,11 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
           {(loading || items.length > 0) && <div className="grid gap-2">
             <label className="relative block">
               <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
-              <input type="search" aria-label="改善依頼を検索" placeholder="件名・依頼内容で検索" className={`${INPUT} mt-0 min-h-11 pl-9`} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(undefined); }} />
+              <input type="search" aria-label="改善依頼を検索" placeholder="件名・内容・メモで検索" className={`${INPUT} mt-0 min-h-11 pl-9`} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(dirtyId); }} />
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <select aria-label="対応状況で絞る" className={`${INPUT} mt-0 min-h-10 w-auto max-w-full`} value={filter} onChange={(event) => { setFilter(event.target.value); setSelected(undefined); }}>
-                <option value="">すべての対応状況（{matched.length}）</option>{IMPROVEMENT_STATUSES.map((entry) => <option key={entry} value={entry}>{entry}（{statusCounts[entry]}）</option>)}
+              <select aria-label="対応状況で絞る" className={`${INPUT} mt-0 min-h-10 w-auto max-w-full`} value={filter} onChange={(event) => { setFilter(event.target.value); setSelected(dirtyId); }}>
+                <option value="">すべての対応状況（{matched.length}）</option><option value={UNFINISHED}>完了以外（{matched.length - statusCounts['完了']}）</option>{IMPROVEMENT_STATUSES.map((entry) => <option key={entry} value={entry}>{entry}（{statusCounts[entry]}）</option>)}
               </select>
               <p role="status" className="text-xs tabular-nums text-slate-600">{loading ? '読み込み中…' : `${visible.length}件`}</p>
             </div>
@@ -428,13 +540,14 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
                 <p className="mt-1">使っていて困ったこと・こうなると助かることを、画面の名前と一緒に送ってください。画像も{MAX_IMPROVEMENT_IMAGES}枚まで付けられます。</p>
                 <button type="button" className={`${PRIMARY} mt-3`} onClick={startCreate}><Plus size={16} aria-hidden="true" />{hasDraft ? '入力を再開' : '改善を依頼'}</button>
               </>}
-              {(filter || keyword) && <button type="button" className="mt-2 cursor-pointer text-emerald-800 underline" onClick={() => { setFilter(''); setQuery(''); setSelected(undefined); }}>絞り込みを解除</button>}
+              {(filter || keyword) && <button type="button" className="mt-2 cursor-pointer text-emerald-800 underline" onClick={() => { setFilter(''); setQuery(''); setSelected(dirtyId); }}>絞り込みを解除</button>}
             </div>
           )}
-          <ul className="space-y-1 md:min-h-48 md:flex-1 md:overflow-y-auto">
+          {visible.length > 0 && <ul className="space-y-1 md:min-h-48 md:flex-1 md:overflow-y-auto">
             {visible.map((item) => <li key={item.id}>
-              <button type="button" aria-current={!creating && current?.id === item.id ? 'true' : undefined} disabled={creating} onClick={() => {
+              <button id={`improvement-row-${item.id}`} type="button" aria-current={!creating && current?.id === item.id ? 'true' : undefined} disabled={saving} onClick={() => {
                 if (item.id !== current?.id && !confirmDiscardEdit()) return;
+                setCreating(false);
                 setSelected(item.id);
                 setMessage('');
               }} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-100 aria-current:md:bg-emerald-50 aria-current:md:ring-1 aria-current:md:ring-inset aria-current:md:ring-emerald-700">
@@ -446,56 +559,42 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
                 <ChevronRight size={15} className="shrink-0 text-slate-500 md:hidden" aria-hidden="true" />
               </button>
             </li>)}
-          </ul>
+          </ul>}
         </aside>
         {!noRequests && <div ref={panelRef} tabIndex={-1} className={`min-w-0 space-y-3 ${showPanelOnMobile ? '' : 'hidden md:block'}`}>
           <button type="button" className={`${SECONDARY} md:hidden`} onClick={returnToList} disabled={saving}><ArrowLeft size={16} aria-hidden="true" />依頼一覧へ</button>
           {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p>}
         {creating ? (
-          <form onSubmit={save} className="poa-card min-w-0">
+          <form noValidate onSubmit={save} onPaste={images.paste} className="poa-card min-w-0">
             <h2 className="mb-4 text-lg font-bold">改善依頼を登録</h2>
-            <fieldset disabled={saving} className="space-y-3">
-              <label className="block text-sm font-semibold">件名<input className={INPUT} placeholder="例：プレビューから入力欄に戻りたい" required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-              <label className="block text-sm font-semibold">依頼内容<textarea className={INPUT} placeholder="どの画面で何に困ったか、どうなると使いやすいかを入力" required maxLength={4000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-              <LinkField value={links} onChange={setLinks} />
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className={`${SECONDARY} focus-within:outline-2 ${IMAGE_PICKER_DISABLED}`}><ImagePlus size={16} aria-hidden="true" />画像を追加
-                    <input className="sr-only" aria-label="画像を追加" type="file" multiple accept={IMAGE_TYPES.join(',')} disabled={files.length >= MAX_IMPROVEMENT_IMAGES} onChange={addImages} />
-                  </label>
-                  <span className="text-xs tabular-nums text-slate-600">{files.length} / {MAX_IMPROVEMENT_IMAGES}枚</span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">PNG・JPEG・WebP。1枚5MBまで。</p>
-                {imageError && <p role="alert" className="mt-2 text-sm text-red-700">{imageError}</p>}
-                {files.length > 0 && <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {files.map((file) => <DraftImage key={fileKey(file)} file={file} onRemove={() => {
-                    setFiles((previous) => previous.filter((item) => item !== file));
-                    setImageError('');
-                  }} />)}
-                </ul>}
-              </div>
+            <fieldset disabled={saving} className="min-w-0 space-y-3">
+              <RequestFields value={text} error={fieldError} onChange={(value) => {
+                setText((previous) => ({ ...previous, ...value }));
+                if (fieldError && fieldError.field in value) setFieldError(null);
+              }} />
+              <ImageField images={images} />
               {!operator?.id && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"><p>依頼の登録者を社員台帳から選んでください。</p><OperatorPicker usage="改善依頼の登録者として社員IDと名前を記録します" className={PICKER_IN_FORM} /></div>}
-              {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
-              <div className="flex flex-wrap gap-2">
+              <div className={SAVE_BAR}>
+                {formError && <p role="alert" className="w-full text-sm text-red-700">{formError}</p>}
                 <button type="submit" className={PRIMARY} disabled={!operator?.id}>{saving ? '登録中…' : '登録する'}</button>
                 <button type="button" className={SECONDARY} onClick={returnToList}>いったん閉じる</button>
                 {hasDraft && <button type="button" className="min-h-11 cursor-pointer px-2 text-sm text-red-700 underline" onClick={() => {
                   if (!window.confirm('入力した内容と添付画像を破棄しますか？')) return;
-                  setTitle('');
-                  setDescription('');
-                  setLinks('');
-                  setFiles([]);
+                  clearDraft();
                   returnToList();
                 }}>下書きを破棄</button>}
+                {!operator?.id && <span className="text-xs text-slate-600">登録者を選ぶと登録できます</span>}
               </div>
             </fieldset>
           </form>
-        ) : current ? <RequestDetail key={`${current.id}:${current.version}`} item={current} operator={operator} onSave={(item) => {
+        ) : current ? <RequestDetail key={`${current.id}:${detailKey}`} item={current} operator={operator} onSave={(item) => {
           setItems((previous) => [item, ...previous.filter(({ id }) => id !== item.id)]);
-          if (filter && filter !== item.status) setFilter('');
+          if (!matchesFilter(item, filter)) setFilter('');
+          if (!matchesImprovement(item, keyword)) setQuery('');
           setSelected(item.id);
           setMessage('変更を保存しました。');
-        }} onDirtyChange={setEditDirty} /> : (
+          setSaved({ id: item.id });
+        }} onLatest={(item) => setItems((previous) => previous.map((entry) => entry.id === item.id ? item : entry))} onDirtyChange={setDirtyId} /> : (
           <p className="poa-card text-sm text-slate-600">一覧から依頼を選ぶか、新しく登録してください。</p>
         )}
         </div>}
