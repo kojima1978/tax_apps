@@ -1,11 +1,6 @@
 import type { InheritanceCase } from "@/types/shared"
 import { isAnalyticsConfirmedStatus, isAnalyticsEstimateStatus } from "@/types/constants"
 
-/** 確定/見込のうち適切な方のネット売上を返す */
-export function calcBestNet(c: InheritanceCase): number {
-    return (c.feeAmount || 0) > 0 ? calcNet(c, "fee") : calcNet(c, "estimate")
-}
-
 export function getAnalyticsBaseType(c: InheritanceCase): "fee" | "estimate" | null {
     if (isAnalyticsEstimateStatus(c.status)) return "estimate"
     if (isAnalyticsConfirmedStatus(c.status)) return "fee"
@@ -54,6 +49,20 @@ const currencyFormatter = new Intl.NumberFormat("ja-JP", { style: "currency", cu
 
 export function formatCurrency(amount: number): string {
     return currencyFormatter.format(amount)
+}
+
+function signOf(value: number): string {
+    return value > 0 ? "+" : value < 0 ? "−" : "±"
+}
+
+/** 差額（例: "+￥1,000" / "−￥1,000" / "±￥0"） */
+export function formatSignedCurrency(diff: number): string {
+    return `${signOf(diff)}${formatCurrency(Math.abs(diff))}`
+}
+
+/** 件数の差（例: "+3件"） */
+export function formatSignedCount(diff: number): string {
+    return `${signOf(diff)}${Math.abs(diff)}件`
 }
 
 /** 日付をja-JPロケールでフォーマット */

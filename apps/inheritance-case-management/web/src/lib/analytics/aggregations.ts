@@ -1,5 +1,4 @@
 import type { InheritanceCase } from "@/types/shared"
-import { formatReferrerLabel } from "@/types/shared"
 import { isAccepted, isAnalyticsConfirmedStatus, isCompleted } from "@/types/constants"
 import { calcNet, calcNetPersonal, calcReferralFee, getAnalyticsBaseType, LABEL_NONE, LABEL_UNSET } from "./calculations"
 
@@ -16,17 +15,12 @@ export type RankingData = {
     name: string
     feeTotal: number
     count: number
-    group?: string
     assignedFee?: number
     assignedCount?: number
     referralFee?: number
     referralCount?: number
     confirmedFee?: number
     estimateFee?: number
-    assignedConfirmedFee?: number
-    assignedEstimateFee?: number
-    referralConfirmedFee?: number
-    referralEstimateFee?: number
 }
 
 export type CompanyRankingData = RankingData & {
@@ -36,8 +30,6 @@ export type CompanyRankingData = RankingData & {
 export type AggregationResult = {
     annualData: AnnualData[]
     assigneeRanking: RankingData[]
-    departmentTotals: RankingData[]
-    referrerRanking: RankingData[]
     companyRanking: CompanyRankingData[]
 }
 
@@ -149,11 +141,9 @@ export function computeRollingAnnual(
     return result
 }
 
-export function aggregateCases(cases: InheritanceCase[], deptMap: Map<string, string>): AggregationResult {
+export function aggregateCases(cases: InheritanceCase[]): AggregationResult {
     const annualMap = new Map<number, AnnualData>()
     const assigneeMap = new Map<string, RankingData>()
-    const deptRankingMap = new Map<string, RankingData>()
-    const referrerMap = new Map<string, RankingData>()
     const companyMap = new Map<string, RankingData>()
     const companyDeptMap = new Map<string, Map<string, RankingData>>()
 
@@ -198,25 +188,25 @@ export function aggregateCases(cases: InheritanceCase[], deptMap: Map<string, st
             referralFee = calcReferralFee(c, baseType)
         }
 
-        const initRanking = (name: string): RankingData => ({ name, feeTotal: 0, count: 0, assignedFee: 0, assignedCount: 0, referralFee: 0, referralCount: 0, confirmedFee: 0, estimateFee: 0, assignedConfirmedFee: 0, assignedEstimateFee: 0, referralConfirmedFee: 0, referralEstimateFee: 0 })
+        const initRanking = (name: string): RankingData => ({ name, feeTotal: 0, count: 0, assignedFee: 0, assignedCount: 0, referralFee: 0, referralCount: 0, confirmedFee: 0, estimateFee: 0 })
 
         const addAssigned = (entry: RankingData, amount: number) => {
             entry.feeTotal += amount
             entry.assignedFee! += amount
             entry.assignedCount! ++
-            if (baseType === "fee") { entry.confirmedFee! += amount; entry.assignedConfirmedFee! += amount }
-            else if (baseType === "estimate") { entry.estimateFee! += amount; entry.assignedEstimateFee! += amount }
+            if (baseType === "fee") entry.confirmedFee! += amount
+            else if (baseType === "estimate") entry.estimateFee! += amount
         }
 
         const addReferral = (entry: RankingData, amount: number) => {
             entry.feeTotal += amount
             entry.referralFee! += amount
             entry.referralCount! ++
-            if (baseType === "fee") { entry.confirmedFee! += amount; entry.referralConfirmedFee! += amount }
-            else if (baseType === "estimate") { entry.estimateFee! += amount; entry.referralEstimateFee! += amount }
+            if (baseType === "fee") entry.confirmedFee! += amount
+            else if (baseType === "estimate") entry.estimateFee! += amount
         }
 
-        // 担当者・部門別も売上集計と同じ対象ステータスだけを数える
+        // 担当者別も売上集計と同じ対象ステータスだけを数える
         if (baseType) {
             const assigneeName = c.assignee?.name || LABEL_UNSET
             if (!assigneeMap.has(assigneeName)) assigneeMap.set(assigneeName, initRanking(assigneeName))
@@ -230,29 +220,12 @@ export function aggregateCases(cases: InheritanceCase[], deptMap: Map<string, st
                 if (!assigneeMap.has(refAssigneeName)) assigneeMap.set(refAssigneeName, initRanking(refAssigneeName))
                 addReferral(assigneeMap.get(refAssigneeName)!, referralFee)
             }
-
-            const deptName = deptMap.get(assigneeName) || LABEL_UNSET
-            if (!deptRankingMap.has(deptName)) deptRankingMap.set(deptName, initRanking(deptName))
-            const deptEntry = deptRankingMap.get(deptName)!
-            addAssigned(deptEntry, personalNet)
-            deptEntry.count++
-
-            if (referralFee > 0 && c.internalReferrerId != null) {
-                const refAssigneeName = c.internalReferrer?.name || LABEL_UNSET
-                const refDeptName = deptMap.get(refAssigneeName) || LABEL_UNSET
-                if (!deptRankingMap.has(refDeptName)) deptRankingMap.set(refDeptName, initRanking(refDeptName))
-                addReferral(deptRankingMap.get(refDeptName)!, referralFee)
-            }
         }
 
         // 紹介者ランキング（社外紹介者のみ + 社内紹介者）— 完了・手続中のみ集計
         if (baseType) {
             const refFee = calcReferralFee(c, baseType)
             if (c.referrer) {
-                const referrerKey = formatReferrerLabel(c.referrer)
-                accumulateRanking(referrerMap, referrerKey, refFee, baseType)
-                const refEntry = referrerMap.get(referrerKey)
-                if (refEntry) refEntry.group = c.referrer.company.name
                 const companyName = c.referrer.company.name
                 accumulateRanking(companyMap, companyName, refFee, baseType)
                 const refDept = c.referrer.branch?.name
@@ -262,7 +235,6 @@ export function aggregateCases(cases: InheritanceCase[], deptMap: Map<string, st
                     accumulateRanking(deptMap2, refDept, refFee, baseType)
                 }
             } else if (!c.referrer && !c.internalReferrerId) {
-                accumulateRanking(referrerMap, LABEL_NONE, refFee, baseType)
                 accumulateRanking(companyMap, LABEL_NONE, refFee, baseType)
             }
         }
@@ -271,8 +243,6 @@ export function aggregateCases(cases: InheritanceCase[], deptMap: Map<string, st
     return {
         annualData: Array.from(annualMap.values()).sort((a, b) => b.year - a.year),
         assigneeRanking: Array.from(assigneeMap.values()).sort((a, b) => b.feeTotal - a.feeTotal),
-        departmentTotals: Array.from(deptRankingMap.values()).sort((a, b) => b.feeTotal - a.feeTotal),
-        referrerRanking: Array.from(referrerMap.values()).sort((a, b) => b.feeTotal - a.feeTotal),
         companyRanking: Array.from(companyMap.values())
             .map(c => ({
                 ...c,

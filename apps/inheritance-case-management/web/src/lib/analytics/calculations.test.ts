@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { InheritanceCase } from '@/types/shared';
 import {
-  calcBestNet,
   calcNet,
   calcNetPersonal,
   calcReferralFee,
   fiscalYearWareki,
   formatCurrency,
+  formatSignedCount,
+  formatSignedCurrency,
   formatDateWithWareki,
   getAnalyticsBaseType,
   pinBottomCompare,
@@ -92,16 +93,14 @@ describe('ネット売上', () => {
     expect(calcNetPersonal(external, 'fee')).toBe(850_000);
     expect(calcNetPersonal(internal, 'fee')).toBe(850_000);
   });
+});
 
-  it('報酬額が入っていれば確定、未入力なら見込で計算する', () => {
-    expect(calcBestNet(mkCase({ feeAmount: 1_000_000, referralFeeAmount: 150_000, estimateAmount: 2_000_000 })))
-      .toBe(850_000);
-    expect(calcBestNet(mkCase({ feeAmount: 0, estimateAmount: 2_000_000, estimateReferralFeeAmount: 200_000 })))
-      .toBe(1_800_000);
-  });
-
-  it('報酬額0は「未入力」と同じ扱い（0円で確定した案件は無い）', () => {
-    expect(calcBestNet(mkCase({ feeAmount: 0, estimateAmount: 500_000, estimateReferralFeeAmount: 0 }))).toBe(500_000);
+describe('差の表示', () => {
+  it('増減の符号を付け、同じなら±にする', () => {
+    expect(formatSignedCurrency(1000)).toBe(`+${formatCurrency(1000)}`);
+    expect(formatSignedCurrency(-1000)).toBe(`−${formatCurrency(1000)}`);
+    expect(formatSignedCurrency(0)).toBe(`±${formatCurrency(0)}`);
+    expect(formatSignedCount(-3)).toBe('−3件');
   });
 });
 

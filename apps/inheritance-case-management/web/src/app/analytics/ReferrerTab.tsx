@@ -1,11 +1,10 @@
-import { useMemo } from "react"
 import { RankingTable } from "./RankingTable"
 import { AnalyticsRules } from "./AnalyticsRules"
-import { formatCurrency } from "@/lib/analytics-utils"
+import { formatCurrency, LABEL_NONE, type CompanyRankingData } from "@/lib/analytics-utils"
 import { appendAnalyticsStatuses, appendSelectedYears } from "./drilldown-utils"
 
 interface ReferrerTabProps {
-    sortedCompanyRanking: { name: string; feeTotal: number; count: number; departments?: { name: string; feeTotal: number; count: number }[] }[]
+    companyRanking: CompanyRankingData[]
     companySort: { col: string; desc: boolean }
     onCompanySort: (col: string) => void
     selectedYears: Set<number>
@@ -13,7 +12,7 @@ interface ReferrerTabProps {
 
 function buildCompanyHref(companyName: string, selectedYears: Set<number>): string {
     const params = new URLSearchParams()
-    if (companyName === "なし") {
+    if (companyName === LABEL_NONE) {
         params.set("noReferrer", "true")
     } else {
         params.set("referrerCompany", companyName)
@@ -23,46 +22,26 @@ function buildCompanyHref(companyName: string, selectedYears: Set<number>): stri
     return `/?${params.toString()}`
 }
 
-export function ReferrerTab({ sortedCompanyRanking, companySort, onCompanySort, selectedYears }: ReferrerTabProps) {
-    const referrerTotal = useMemo(
-        () => sortedCompanyRanking.reduce((sum, row) => sum + row.feeTotal, 0),
-        [sortedCompanyRanking],
-    )
-    const referrerCountTotal = useMemo(
-        () => sortedCompanyRanking.reduce((sum, row) => sum + row.count, 0),
-        [sortedCompanyRanking],
-    )
+export function ReferrerTab({ companyRanking, companySort, onCompanySort, selectedYears }: ReferrerTabProps) {
+    const referred = companyRanking.filter(row => row.name !== LABEL_NONE)
+    const feeTotal = referred.reduce((sum, row) => sum + row.feeTotal, 0)
+    const countTotal = referred.reduce((sum, row) => sum + row.count, 0)
 
     return (
-        <div className="space-y-4">
-            <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
-                    <h2 className="text-xl font-semibold">外部紹介者</h2>
-                    <div className="text-right text-sm font-semibold text-foreground">
-                        合計 {formatCurrency(referrerTotal)}
-                    </div>
-                    <div className="text-center text-sm font-semibold text-foreground">
-                        件数 {referrerCountTotal}件
-                    </div>
-                </div>
-                <AnalyticsRules referral />
-                <p className="text-sm text-slate-600">会社名から対象案件を開けます。支店の内訳は展開して確認できます。</p>
-                <div className="space-y-2">
-                    <RankingTable
-                        data={sortedCompanyRanking}
-                        columns={[
-                            { label: "会社名" },
-                            { label: "紹介料合計", align: "right", sortKey: "feeTotal" },
-                            { label: "件数", align: "center", sortKey: "count" },
-                        ]}
-                        onSort={onCompanySort}
-                        sortState={companySort}
-                        showSubRows
-                        showBreakdown
-                        buildHref={(name) => buildCompanyHref(name, selectedYears)}
-                    />
-                </div>
+        <div className="space-y-3">
+            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2">
+                <h2 className="text-lg font-semibold">外部紹介者</h2>
+                <span className="font-semibold tabular-nums">紹介料合計 {formatCurrency(feeTotal)}</span>
+                <span className="tabular-nums text-slate-600">紹介のあった案件 {countTotal}件</span>
             </div>
+            <p className="text-sm text-slate-600">会社名から対象案件を開けます。支店の内訳は左の矢印で開きます。</p>
+            <AnalyticsRules referral />
+            <RankingTable
+                data={companyRanking}
+                onSort={onCompanySort}
+                sortState={companySort}
+                buildHref={(name) => buildCompanyHref(name, selectedYears)}
+            />
         </div>
     )
 }

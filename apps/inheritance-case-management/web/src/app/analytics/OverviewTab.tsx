@@ -1,11 +1,12 @@
 import { AnalyticsRules } from "./AnalyticsRules"
-import { formatCurrency, fiscalYearWareki } from "@/lib/analytics-utils"
+import { formatCurrency, formatSignedCurrency, fiscalYearWareki } from "@/lib/analytics-utils"
 import type { AnnualData } from "@/lib/analytics-utils"
 import Link from "next/link"
 import { ArrowUpRight, CircleDollarSign, CheckCircle2, Clock3 } from "lucide-react"
 import { ANALYTICS_CONFIRMED_STATUSES, ANALYTICS_ESTIMATE_STATUSES, ANALYTICS_STATUS_CSV } from "@/types/constants"
 import { appendSelectedYears } from "./drilldown-utils"
 import { AnnualComparison } from "./AnnualComparison"
+import { annualTotal, findPreviousYear, pickComparisonRows } from "./analytics-rows"
 
 type StatusTableConfig = {
     title: string
@@ -32,14 +33,6 @@ const SUMMARY_CARDS = [
     { title: "見込売上", detail: "受託〜申告済", cardClass: "border-l-4 border-l-amber-500 bg-white", valueClass: "text-2xl font-bold text-amber-900 lg:text-3xl", icon: Clock3, statuses: ANALYTICS_ESTIMATE_STATUSES.join(",") },
 ] as const
 
-const PERFORMANCE_HEADERS = [
-    { title: "売上", detail: "（確定＋見込）" },
-    { title: "売上", detail: "（確定）" },
-    { title: "売上", detail: "（見込）" },
-    { title: "件数", detail: "（確定＋見込）" },
-    { title: "平均単価", detail: undefined },
-] as const
-
 interface SummaryTotals {
     grandTotalNet: number; grandTotalGross: number; grandCount: number
     salesTotalNet: number; salesTotalGross: number; salesCount: number
@@ -51,13 +44,17 @@ interface SummaryTotals {
 
 interface OverviewTabProps {
     summaryTotals: SummaryTotals
-    annualData: AnnualData[]
+    /** 選択に関係なく全年度分 */
+    allYears: AnnualData[]
     yearLabel: string
     selectedYears: Set<number>
 }
 
-export function OverviewTab({ summaryTotals, annualData, yearLabel, selectedYears }: OverviewTabProps) {
+export function OverviewTab({ summaryTotals, allYears, yearLabel, selectedYears }: OverviewTabProps) {
     const s = summaryTotals
+    const rows = pickComparisonRows(allYears, selectedYears)
+    const previous = selectedYears.size === 1 ? findPreviousYear(allYears, [...selectedYears][0]) : undefined
+    const previousNets = previous && [annualTotal(previous), previous.feeTotal, previous.estimateTotal]
 
     const cardData: { net: number; count: number; gross: number; referralFee: number; refInternal: number; refExternal: number }[] = [
         { net: s.grandTotalNet, count: s.grandCount, gross: s.grandTotalGross, referralFee: s.grandTotalGross - s.grandTotalNet, refInternal: s.grandReferralInternal, refExternal: s.grandReferralExternal },
@@ -83,6 +80,7 @@ export function OverviewTab({ summaryTotals, annualData, yearLabel, selectedYear
                             <div className={`${card.valueClass} break-all tabular-nums`}>{formatCurrency(cardData[i].net)}</div>
                             <div className={`text-sm ${i === 0 ? "text-blue-100" : "text-slate-600"}`}>{cardData[i].count} 件</div>
                         </div>
+                        {previous && previousNets && <p className={`mt-1 text-xs tabular-nums ${i === 0 ? "text-blue-100" : "text-slate-600"}`}>{previous.year}年度との差 {formatSignedCurrency(cardData[i].net - previousNets[i])}</p>}
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                         <details className={`text-xs ${i === 0 ? "text-blue-100" : "text-slate-600"}`}>
                             <summary className="min-h-11 w-fit cursor-pointer py-3">計算内訳</summary>
@@ -97,75 +95,38 @@ export function OverviewTab({ summaryTotals, annualData, yearLabel, selectedYear
                 )})}
             </div>
             <AnalyticsRules />
-            <AnnualComparison data={annualData} />
+            <AnnualComparison allYears={allYears} selectedYears={selectedYears} />
 
-            {/* Annual Performance */}
-            <div className="space-y-4">
-                <h2 className="border-b pb-1.5 text-lg font-semibold">
-                    {yearLabel === "全期間" ? "年度別 業績推移" : `${yearLabel} 業績詳細`}
-                </h2>
-                <p className="text-xs text-slate-600 md:hidden">業績詳細の表は横にスクロールできます。</p>
-                <div className="bg-card rounded-lg border shadow-sm overflow-x-auto" role="region" aria-label="年度別業績詳細表・横スクロール可能" tabIndex={0}>
-                    <table className="min-w-[680px] w-full text-left text-xs">
-                        <caption className="sr-only">{yearLabel}の売上・件数・平均単価</caption>
-                        <thead className="bg-muted text-muted-foreground font-medium">
-                            <tr>
-                                <th className="w-28 p-2">年度</th>
-                                {PERFORMANCE_HEADERS.map((header) => (
-                                    <th key={`${header.title}-${header.detail || ""}`} className={`p-2 align-middle ${header.title === "件数" ? "text-center" : "text-right"}`}>
-                                        <span className="block whitespace-nowrap text-xs">{header.title}</span>
-                                        {header.detail && <span className="block whitespace-nowrap text-[11px] font-normal">{header.detail}</span>}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {annualData.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-slate-600">選択した年度の案件はありません。</td></tr>}
-                            {annualData.map(d => (
-                                <tr key={d.year}>
-                                    <th scope="row" className="p-2 font-medium">{d.year}年度<span className="ml-1 text-[11px] text-muted-foreground">({fiscalYearWareki(d.year)})</span></th>
-                                    <td className="p-2 text-right text-sm font-bold">{formatCurrency(d.feeTotal + d.estimateTotal)}</td>
-                                    <td className="p-2 text-right">{formatCurrency(d.feeTotal)}</td>
-                                    <td className="p-2 text-right text-muted-foreground">{formatCurrency(d.estimateTotal)}</td>
-                                    <td className="p-2 text-center">{d.count}件</td>
-                                    <td className="p-2 text-right">{formatCurrency(d.count > 0 ? (d.feeTotal + d.estimateTotal) / d.count : 0)}</td>
+            {/* 年度別の内訳。比較の表と同じ年度を同じ順に並べる */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {STATUS_TABLES.map((table) => (
+                    <div key={table.title} className="bg-card rounded-lg border shadow-sm overflow-hidden">
+                        <div className="p-3 bg-muted border-b text-sm font-medium text-muted-foreground">{table.title}</div>
+                        <table className="w-full text-center text-xs">
+                            <thead className="text-muted-foreground border-b bg-card">
+                                <tr>
+                                    <th className="p-2">年度</th>
+                                    {table.columns.map((col) => (
+                                        <th key={col.label} className={`p-2 ${col.highlight ? "text-foreground font-bold" : "text-muted-foreground"}`}>{col.label}</th>
+                                    ))}
+                                    <th className="p-2">合計</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                {/* Status Breakdown Tables */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                    {STATUS_TABLES.map((table) => (
-                        <div key={table.title} className="bg-card rounded-lg border shadow-sm overflow-hidden">
-                            <div className="p-3 bg-muted border-b text-sm font-medium text-muted-foreground">{table.title}</div>
-                            <table className="w-full text-center text-xs">
-                                <thead className="text-muted-foreground border-b bg-card">
-                                    <tr>
-                                        <th className="p-2">年度</th>
-                                        {table.columns.map((col) => (
-                                            <th key={col.label} className={`p-2 ${col.highlight ? "text-foreground font-bold" : "text-muted-foreground"}`}>{col.label}</th>
-                                        ))}
-                                        <th className="p-2">合計</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                    {annualData.map(d => {
-                                        const values = table.getValues(d)
-                                        return (
-                                            <tr key={d.year}>
-                                                <td className="p-2 font-medium">{d.year}年度<span className="text-muted-foreground text-xs ml-1">({fiscalYearWareki(d.year)})</span></td>
-                                                {values.map((v, i) => <td key={i} className="p-2">{v}</td>)}
-                                                <td className="p-2 font-bold">{values.reduce((a, b) => a + b, 0)}</td>
-                                            </tr>
-                                        )
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    ))}
-                </div>
+                            </thead>
+                            <tbody className="divide-y">
+                                {rows.map(d => {
+                                    const values = table.getValues(d)
+                                    return (
+                                        <tr key={d.year} className={selectedYears.size === 1 && selectedYears.has(d.year) ? "bg-blue-50" : ""}>
+                                            <td className="p-2 font-medium">{d.year}年度<span className="text-muted-foreground text-xs ml-1">({fiscalYearWareki(d.year)})</span></td>
+                                            {values.map((v, i) => <td key={i} className="p-2">{v}</td>)}
+                                            <td className="p-2 font-bold">{values.reduce((a, b) => a + b, 0)}</td>
+                                        </tr>
+                                    )
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ))}
             </div>
         </div>
     )

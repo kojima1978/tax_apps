@@ -7,7 +7,9 @@ export function YearFilter({ years, selected, onChange }: {
     selected: Set<number>
     onChange: (years: Set<number>) => void
 }) {
-    const [compare, setCompare] = useState(() => selected.size > 1)
+    // 複数年度が選ばれていれば必ず比較の形にする（ブックマークから複数年度で開くことがある）
+    const [manualCompare, setManualCompare] = useState(false)
+    const compare = manualCompare || selected.size > 1
     return <div className="flex flex-wrap items-center gap-3" aria-label="分析対象年度">
         {!compare && <label className="flex items-center gap-2 text-sm text-slate-600">
             対象年度
@@ -20,13 +22,14 @@ export function YearFilter({ years, selected, onChange }: {
         </label>}
         <label className="flex min-h-11 items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" checked={compare} className="h-4 w-4 accent-blue-700" onChange={e => {
-                setCompare(e.target.checked)
+                setManualCompare(e.target.checked)
                 if (!e.target.checked && selected.size > 1) onChange(new Set([Math.max(...selected)]))
             }} />複数年度で比較
         </label>
         {compare && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="比較する年度">
             {years.map(year => <label key={year} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm ${selected.has(year) ? "border-blue-300 bg-blue-50 text-blue-800" : "bg-white"}`}>
                 <input type="checkbox" checked={selected.has(year)} className="accent-blue-700" onChange={() => {
+                    setManualCompare(true)
                     const next = new Set(selected)
                     if (next.has(year)) next.delete(year); else next.add(year)
                     onChange(next)

@@ -9,7 +9,7 @@ interface RankingSortState {
     desc: boolean
 }
 
-export function useRankingSort(data: RankingItem[], initialCol: SortCol = "count") {
+export function useRankingSort<T extends RankingItem>(data: T[], initialCol: SortCol = "count") {
     const [sort, setSort] = useState<RankingSortState>({ col: initialCol, desc: true })
 
     const sorted = useMemo(() => {

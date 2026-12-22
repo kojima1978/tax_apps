@@ -4,8 +4,6 @@ import { useCallback, useEffect, useState, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { getAnalyticsCases } from "@/lib/api/cases"
 import { getAssignees } from "@/lib/api/assignees"
-import type { Assignee } from "@/types/shared"
-import type { RankingData } from "@/lib/analytics-utils"
 import { calcNet, calcReferralFee, getAnalyticsBaseType, aggregateCases, computeRollingAnnual, LABEL_UNSET } from "@/lib/analytics-utils"
 import { isAccepted } from "@/types/constants"
 import { RefreshCw } from "lucide-react"
@@ -18,9 +16,10 @@ import { OverviewTab } from "./OverviewTab"
 import { BreakdownTab } from "./BreakdownTab"
 import { ReferrerTab } from "./ReferrerTab"
 import dynamic from "next/dynamic"
-import { parseAnalyticsView, updateAnalyticsUrl, ALL_DEPARTMENTS_VALUE, type AnalyticsTab as TabId } from "./analytics-view-state"
-const AnnualTrendTab = dynamic(() => import("./AnnualTrendTab").then(m => m.AnnualTrendTab), { ssr: false, loading: () => <div role="status" className="rounded-xl border bg-white p-8 text-center text-slate-600">年計表を読み込み中…</div> })
+import { parseAnalyticsView, updateAnalyticsUrl, getCurrentMonth, ALL_DEPARTMENTS_VALUE, type AnalyticsTab as TabId } from "./analytics-view-state"
+import type { DepartmentGroup } from "./analytics-rows"
 
+const AnnualTrendTab = dynamic(() => import("./AnnualTrendTab").then(m => m.AnnualTrendTab), { ssr: false, loading: () => <div role="status" className="rounded-xl border bg-white p-8 text-center text-slate-600">年計表を読み込み中…</div> })
 
 const TABS: { id: TabId; label: string }[] = [
     { id: "overview", label: "売上・件数" },
@@ -28,11 +27,6 @@ const TABS: { id: TabId; label: string }[] = [
     { id: "breakdown", label: "部門・担当者" },
     { id: "referrer", label: "外部紹介者" },
 ]
-
-function getCurrentMonth(): string {
-    const now = new Date()
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
-}
 
 export default function AnalyticsPage() {
     const { data: loaded, dataUpdatedAt, isPending: isLoading, isFetching, error: loadError, refetch } = useQuery({
@@ -72,10 +66,9 @@ export default function AnalyticsPage() {
         return `${sorted.join("・")}年度`
     }, [selectedYears, isAllYears])
 
-    const aggregation = useMemo(
-        () => aggregateCases(filteredData, deptMap),
-        [filteredData, deptMap]
-    )
+    const aggregation = useMemo(() => aggregateCases(filteredData), [filteredData])
+    // 前年度との差は、選んでいない年度とも比べる
+    const allAnnualData = useMemo(() => aggregateCases(data).annualData, [data])
 
     const annualDepartmentOptions = useMemo(() => {
         const options = new Map<string, number>()
@@ -126,49 +119,25 @@ export default function AnalyticsPage() {
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return
         const normalized = value > getCurrentMonth() ? getCurrentMonth() : value
         setAnnualBaseMonth(normalized)
-
     }, [])
 
     const { sorted: sortedCompanyRanking, sort: companySort, handleSort: handleCompanySort } = useRankingSort(aggregation.companyRanking)
 
-    // 部門→担当者の階層グループを構築
+    // 部門→担当者の階層。部門は台帳の表示順、担当者は登録順
     const departmentGroups = useMemo(() => {
-        const rankingMap = new Map<string, RankingData>()
-        aggregation.assigneeRanking.forEach((r: RankingData) => rankingMap.set(r.name, r))
-
-        // 担当者をid順で部門ごとにグループ化
-        type GroupEntry = { departmentName: string; sortOrder: number; assignees: { id: number; ranking: RankingData }[] }
-        const groups = new Map<string, GroupEntry>()
-
-        assigneesData.forEach((a: Assignee) => {
-            const deptName = a.department?.name || "未設定"
-            const sortOrder = a.department?.sortOrder ?? Number.MAX_SAFE_INTEGER
-            const ranking = rankingMap.get(a.name)
-            if (!ranking) return // この担当者にデータなし
-            if (!groups.has(deptName)) {
-                groups.set(deptName, { departmentName: deptName, sortOrder, assignees: [] })
-            }
-            groups.get(deptName)!.assignees.push({ id: a.id, ranking })
-        })
-
-        // assigneeRankingにあるがassigneesDataにない名前（「未設定」等）を拾う
-        aggregation.assigneeRanking.forEach((r: RankingData) => {
-            const found = assigneesData.some((a: Assignee) => a.name === r.name)
-            if (!found) {
-                const deptName = "未設定"
-                if (!groups.has(deptName)) {
-                    groups.set(deptName, { departmentName: deptName, sortOrder: Number.MAX_SAFE_INTEGER, assignees: [] })
-                }
-                groups.get(deptName)!.assignees.push({ id: Number.MAX_SAFE_INTEGER, ranking: r })
-            }
-        })
-
-        return Array.from(groups.values())
+        const assigneesByName = new Map(assigneesData.map(a => [a.name, a]))
+        const groups = new Map<string, DepartmentGroup & { sortOrder: number }>()
+        for (const ranking of aggregation.assigneeRanking) {
+            // 「未設定」や台帳に無い名前は、未設定の部門の末尾に置く
+            const assignee = assigneesByName.get(ranking.name)
+            const departmentName = assignee?.department?.name || LABEL_UNSET
+            const sortOrder = assignee?.department?.sortOrder ?? Number.MAX_SAFE_INTEGER
+            if (!groups.has(departmentName)) groups.set(departmentName, { departmentName, sortOrder, assignees: [] })
+            groups.get(departmentName)!.assignees.push({ ...ranking, assigneeId: assignee?.id ?? Number.MAX_SAFE_INTEGER })
+        }
+        return [...groups.values()]
             .sort((a, b) => a.sortOrder - b.sortOrder)
-            .map(g => ({
-                departmentName: g.departmentName,
-                assignees: g.assignees.sort((a, b) => a.id - b.id).map(a => ({ ...a.ranking, assigneeId: a.id })),
-            }))
+            .map(({ departmentName, assignees }): DepartmentGroup => ({ departmentName, assignees: assignees.toSorted((a, b) => a.assigneeId - b.assigneeId) }))
     }, [aggregation.assigneeRanking, assigneesData])
 
     const summaryTotals = useMemo(() => {
@@ -230,19 +199,19 @@ export default function AnalyticsPage() {
     }
 
     if (loadError) {
-        return <div className="container mx-auto px-4 py-10"><h1 className="text-xl font-bold">経営分析ダッシュボード</h1><ErrorDisplay error={parseError(loadError)} onRetry={() => void refetch()} /></div>
+        return <div className="container mx-auto px-4 py-10"><h1 className="text-xl font-bold">経営分析</h1><ErrorDisplay error={parseError(loadError)} onRetry={() => void refetch()} /></div>
     }
 
     return (
         <div className="case-workspace analytics-workspace mx-auto max-w-[1600px] space-y-3 px-3 py-4 text-sm lg:px-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h1 className="text-xl font-bold sm:text-2xl">経営分析ダッシュボード</h1><p className="mt-1 text-sm text-slate-600">売上の見通しから、部門・紹介者ごとの内訳まで確認できます。</p></div>
+                <div><h1 className="text-xl font-bold sm:text-2xl">経営分析</h1><p className="mt-1 text-sm text-slate-600">売上の見通しから、部門・紹介者ごとの内訳まで確認できます。</p></div>
                 <div className="flex flex-wrap items-center gap-3"><span role="status" className="text-xs text-slate-600">{isFetching ? "最新データを取得中…" : `最終更新 ${new Date(dataUpdatedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" })}`}</span><Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />{isFetching ? "更新中…" : "データを更新"}</Button></div>
             </div>
 
             {/* Tab Navigation */}
             <div className="sticky top-14 z-20 lg:top-0 rounded-xl border bg-white shadow-sm">
-            <div className="flex gap-1 overflow-x-auto p-2" role="tablist" aria-label="分析の表示切替">
+            <div className="flex gap-1 p-1.5 sm:p-2" role="tablist" aria-label="分析の表示切替">
                 {TABS.map((tab, index) => (
                     <button
                         key={tab.id}
@@ -258,7 +227,7 @@ export default function AnalyticsPage() {
                             if (next === null) return
                             event.preventDefault(); setActiveTab(TABS[next].id); document.getElementById(`analytics-tab-${TABS[next].id}`)?.focus()
                         }}
-                        className={`min-h-11 shrink-0 cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring ${activeTab === tab.id ? "bg-blue-700 text-white" : "text-muted-foreground hover:bg-slate-50"}`}
+                        className={`min-h-11 flex-1 cursor-pointer whitespace-nowrap rounded-lg px-1 py-2 text-[13px] font-semibold sm:flex-none sm:px-4 sm:text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring ${activeTab === tab.id ? "bg-blue-700 text-white" : "text-muted-foreground hover:bg-slate-50"}`}
                     >
                         {tab.label}
                     </button>
@@ -275,7 +244,7 @@ export default function AnalyticsPage() {
             {activeTab === "overview" && (
                 <OverviewTab
                     summaryTotals={summaryTotals}
-                    annualData={aggregation.annualData}
+                    allYears={allAnnualData}
                     yearLabel={yearLabel}
                     selectedYears={selectedYears}
                 />
@@ -301,7 +270,7 @@ export default function AnalyticsPage() {
 
             {activeTab === "referrer" && (
                 <ReferrerTab
-                    sortedCompanyRanking={sortedCompanyRanking}
+                    companyRanking={sortedCompanyRanking}
                     companySort={companySort}
                     onCompanySort={handleCompanySort}
                     selectedYears={selectedYears}

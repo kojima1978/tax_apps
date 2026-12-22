@@ -30,7 +30,7 @@ describe('compact analytics data', () => {
     const compact = JSON.parse(JSON.stringify(await getAnalyticsCases())) as InheritanceCase[];
     const full = JSON.parse(JSON.stringify(records)) as InheritanceCase[];
     const departments = new Map([['担当', '相続部']]);
-    expect(aggregateCases(compact, departments)).toEqual(aggregateCases(full, departments));
+    expect(aggregateCases(compact)).toEqual(aggregateCases(full));
     for (const department of [undefined, '相続部']) {
       expect(computeRollingAnnual(compact, '2026-10', department, departments))
         .toEqual(computeRollingAnnual(full, '2026-10', department, departments));

@@ -2,6 +2,12 @@ export const ANALYTICS_TABS = ["overview", "trend", "breakdown", "referrer"] as 
 export type AnalyticsTab = typeof ANALYTICS_TABS[number]
 export const ALL_DEPARTMENTS_VALUE = "__all__"
 
+/** "2026-12" 形式の当月 */
+export function getCurrentMonth(): string {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`
+}
+
 export function parseAnalyticsView(search: string, currentYear: number, currentMonth: string) {
     const params = new URLSearchParams(search)
     const rawYears = params.get("years")
