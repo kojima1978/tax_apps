@@ -195,6 +195,40 @@ export const formatValue = (value: FlatValue | undefined): string => {
   return String(value);
 };
 
+const EXCERPT_LENGTH = 30;
+const quote = (value: FlatValue | undefined): string => {
+  const text = [...formatValue(value).replace(/\s+/g, ' ')];
+  return `「${text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).join('')}…` : text.join('')}」`;
+};
+
+/**
+ * 一覧の行に添える「何がどう変わったか」の短い抜き書き（最初の1項目）。長い文は変わった部分だけにする。
+ * 例：`「並びに払戻金等」→「、払戻金等の振込先」`、`「貸金庫の開扉…」を追加`
+ */
+export const diffExcerpt = (rows: DiffRow[]): string => {
+  const row = rows[0];
+  if (!row) return '';
+  if (row.movedFrom !== undefined) return `${quote(row.after)}を移動`;
+  if (row.before === undefined) return `${quote(row.after)}を追加`;
+  if (row.after === undefined) return `${quote(row.before)}を削除`;
+  const change = textChange(row.before, row.after);
+  if (change && !change.removed) return `${quote(change.added)}を追加`;
+  if (change && !change.added) return `${quote(change.removed)}を削除`;
+  return change ? `${quote(change.removed)}→${quote(change.added)}` : `${quote(row.before)}→${quote(row.after)}`;
+};
+
+const searchKey = (text: string) => text.normalize('NFKC').toLowerCase();
+
+/** 検索の対象にする文字。名前などに加えて、全項目の場所と変更前・変更後の値を含める */
+export const auditSearchText = (labels: string[], rows: DiffRow[]): string => searchKey([
+  ...labels,
+  ...rows.flatMap((row) => [formatPath(row.path).replaceAll(' › ', ' '), formatValue(row.before), formatValue(row.after)]),
+].join('\n'));
+
+/** 空白で区切った語をすべて含むか（text は auditSearchText の結果） */
+export const matchesAuditSearch = (text: string, query: string): boolean =>
+  searchKey(query).split(/\s+/).every((word) => text.includes(word));
+
 export type TextChange = { prefix: string; removed: string; added: string; suffix: string };
 
 /**

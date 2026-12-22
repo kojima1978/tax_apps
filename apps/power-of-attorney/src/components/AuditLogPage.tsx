@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, RefreshCw, Search } from 'lucide-react';
-import { buildDiff, diffSummary, formatPath, formatValue, textChange, type DiffRow } from '@/utils/powerOfAttorney/auditDiff';
+import { auditSearchText, buildDiff, diffExcerpt, diffSummary, formatPath, formatValue, matchesAuditSearch, textChange, type DiffRow } from '@/utils/powerOfAttorney/auditDiff';
 import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
@@ -66,7 +66,6 @@ const dayLabel = (utc: string) => {
   return `${warekiFromIsoDate(iso) || iso}（${weekday}）`;
 };
 const timeLabel = (utc: string) => toDate(utc).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
-const searchKey = (text: string) => text.normalize('NFKC').toLowerCase();
 
 /** 変更前と変更後。長い文は変わった部分に印を付ける */
 function DiffValues({ row }: { row: DiffRow }) {
@@ -99,7 +98,11 @@ export const AuditLogPage = () => {
   const [query, setQuery] = useState('');
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
+  const latestLoad = useRef(0);
+
+  // 絞り込みを続けて変えると応答の順が前後しうるので、最後に出した読み込みの結果だけを使う
   const load = useCallback(async () => {
+    const ticket = ++latestLoad.current;
     setLoading(true);
     setError('');
     try {
@@ -108,28 +111,35 @@ export const AuditLogPage = () => {
       if (actionFilter !== 'all') params.set('action', actionFilter);
       const response = await fetch(`${API_BASE}?${params}`);
       if (!response.ok) throw new Error('操作履歴を読み込めませんでした');
-      setLogs(await response.json() as AuditLog[]);
+      const loaded = await response.json() as AuditLog[];
+      if (ticket === latestLoad.current) setLogs(loaded);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '操作履歴を読み込めませんでした');
+      if (ticket === latestLoad.current) setError(reason instanceof Error ? reason.message : '操作履歴を読み込めませんでした');
     } finally {
-      setLoading(false);
+      if (ticket === latestLoad.current) setLoading(false);
     }
   }, [actionFilter, targetFilter]);
 
   useEffect(() => { void load(); }, [load]);
 
-  // 行ごとの変更項目数と「どこが変わったか」の要約。検索は要約で省いた分も含めた全項目の場所で引く（委任事項は
-  // 名前が全部「委任事項」なので、「相続手続き用」「8件目」などで探せるように）。追加・復元の委任者などは
+  // 行ごとの変更項目数と「どこが変わったか」の要約。検索は要約で省いた分も含めた全項目の場所と文面で引く
+  // （委任事項は名前が全部「委任事項」なので、「8件目」「貸金庫」などで探せるように）。追加・復元の委任者などは
   // 全項目が並ぶだけなので要約を出さない
   const digests = useMemo(() => new Map(logs.map((log) => {
     const rows = buildDiff(log.before, log.after);
     const summarize = log.action === 'update' || log.action === 'reorder' || log.targetType === 'poa_matter';
-    const places = rows.map((row) => formatPath(row.path).replaceAll(' › ', ' ')).join(' ');
-    return [log.id, { count: rows.length, summary: summarize ? diffSummary(rows) : '', places }];
+    return [log.id, {
+      count: rows.length,
+      summary: summarize ? diffSummary(rows) : '',
+      excerpt: summarize ? diffExcerpt(rows) : '',
+      text: auditSearchText([log.targetName, TARGET_LABELS[log.targetType], actionLabel(log), log.actor], rows),
+    }];
   })), [logs]);
-  const keyword = searchKey(query.trim());
-  const visible = useMemo(() => logs.filter((log) => !keyword
-    || searchKey(`${log.targetName} ${log.actor} ${digests.get(log.id)?.places ?? ''}`).includes(keyword)), [logs, keyword, digests]);
+  const keyword = query.trim();
+  // 対象・操作はサーバーでも絞るが、読み直しの間や失敗したときに条件外の行を見せないよう画面でも絞る
+  const visible = useMemo(() => logs.filter((log) => (targetFilter === 'all' || log.targetType === targetFilter)
+    && (actionFilter === 'all' || log.action === actionFilter)
+    && (!keyword || matchesAuditSearch(digests.get(log.id)?.text ?? '', keyword))), [logs, targetFilter, actionFilter, keyword, digests]);
   // 同じ日の操作を1つの見出しの下へまとめる（API は新しい順）
   const days = useMemo(() => {
     const groups: { key: string; label: string; logs: AuditLog[] }[] = [];
@@ -149,14 +159,15 @@ export const AuditLogPage = () => {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+  const allExpanded = visible.length > 0 && visible.every((log) => expandedIds.has(log.id));
+  const toggleAll = () => setExpandedIds(allExpanded ? new Set() : new Set(visible.map((log) => log.id)));
   // 下の「この変更を閉じる」は押すと消えるので、フォーカスがページの先頭へ飛んでいた。見出しの行へ戻して画面にも入れる
+  // （見出しの行は閉じても残り、位置も変わらないので、閉じる前に移してよい）
   const closeFromBottom = (id: number) => {
+    const row = document.querySelector<HTMLButtonElement>(`[aria-controls="audit-diff-${id}"]`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
     toggle(id);
-    window.requestAnimationFrame(() => {
-      const row = document.querySelector<HTMLButtonElement>(`[aria-controls="audit-diff-${id}"]`);
-      row?.focus({ preventScroll: true });
-      row?.scrollIntoView({ block: 'nearest' });
-    });
   };
 
   return (
@@ -166,12 +177,12 @@ export const AuditLogPage = () => {
           <h2 className="text-base font-bold">変更履歴一覧</h2>
           <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
-        {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される）。検索の最小幅 280px は案内文14文字が切れない幅（250px では末尾が欠けた） */}
-        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(280px,1fr)_auto_auto]">
+        {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される）。検索の最小幅 280px は案内文が切れない幅（250px では末尾が欠けた） */}
+        <div className="no-print grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(280px,1fr)_auto_auto]">
           <label className="relative col-span-2 block sm:col-span-1">
-            <span className="sr-only">名前・操作者・変更箇所で検索</span>
+            <span className="sr-only">名前・操作者・変更箇所・文面で検索</span>
             <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名前・操作者・変更箇所で検索" className={`${SELECT} w-full cursor-text pl-9`} />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名前・操作者・文面などで検索" className={`${SELECT} w-full cursor-text pl-9`} />
           </label>
           <select aria-label="対象で絞る" value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className={`${SELECT} min-w-0`}>
             <option value="all">すべての対象</option>{Object.entries(TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -183,14 +194,15 @@ export const AuditLogPage = () => {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
-        <p role="status" className="tabular-nums">{loading ? '読み込み中…' : keyword ? `${visible.length}件 / ${logs.length}件` : `${logs.length}件`}</p>
+        <p role="status" className="tabular-nums">{loading ? '読み込み中…' : keyword ? `${visible.length}件 / ${logs.length}件` : `${visible.length}件`}</p>
         {!loading && logs.length >= SERVER_LIMIT && <p>新しい順に{SERVER_LIMIT}件まで表示しています。古い履歴は対象・操作で絞ると出ます。</p>}
-        {filtering && visible.length > 0 && <button type="button" onClick={clearFilters} className="cursor-pointer text-emerald-800 underline dark:text-emerald-300">条件をクリア</button>}
+        {filtering && visible.length > 0 && <button type="button" onClick={clearFilters} className="no-print min-h-8 cursor-pointer text-emerald-800 underline dark:text-emerald-300">条件をクリア</button>}
+        {visible.length > 1 && <button type="button" onClick={toggleAll} className="no-print ml-auto min-h-8 cursor-pointer text-emerald-800 underline dark:text-emerald-300">{allExpanded ? 'すべて閉じる' : 'すべて開く'}</button>}
       </div>
 
       {error ? <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{error} <button type="button" className="min-h-11 cursor-pointer px-1 underline" onClick={() => void load()}>読み直す</button></p> : null}
 
-      {loading && logs.length === 0 ? <p className="py-12 text-center text-sm text-slate-500">読み込み中…</p> : !error && visible.length === 0 ? (
+      {loading && visible.length === 0 ? <p className="py-12 text-center text-sm text-slate-500">読み込み中…</p> : !error && visible.length === 0 ? (
         <div className="mt-4 rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">
           <p>{filtering ? '条件に合う操作履歴はありません。' : '操作履歴はまだありません。委任者・被相続人・委任事項・金融機関を変更すると、ここに記録されます。'}</p>
           {filtering && <button type="button" onClick={clearFilters} className="poa-secondary poa-next mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-4 font-semibold">条件をクリア</button>}
@@ -204,7 +216,7 @@ export const AuditLogPage = () => {
                 {day.logs.map((log) => {
                   const expanded = expandedIds.has(log.id);
                   const diff = expanded ? buildDiff(log.before, log.after) : [];
-                  const { count = 0, summary = '' } = digests.get(log.id) ?? {};
+                  const { count = 0, summary = '', excerpt = '' } = digests.get(log.id) ?? {};
                   const panelId = `audit-diff-${log.id}`;
                   return (
                     <li key={log.id}>
@@ -220,11 +232,13 @@ export const AuditLogPage = () => {
                             <strong className="break-words text-sm">{log.targetName}</strong>
                           </span>
                           {summary && <span className="mt-1 block break-words text-xs text-slate-700 dark:text-slate-300">変更箇所: {summary}</span>}
+                          {/* 開くと下に全文が出るので、抜き書きは閉じている間だけ */}
+                          {excerpt && !expanded && <span className="mt-0.5 block break-words text-xs text-slate-700 dark:text-slate-300">{excerpt}{count > 1 && ' ほか'}</span>}
                           <span className="mt-1 block break-words text-xs text-slate-500 dark:text-slate-400">操作者: {log.actor}</span>
                         </span>
                         <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs tabular-nums text-slate-500">
                           {count > 0 && <span>{count}項目</span>}
-                          {expanded ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                          {expanded ? <ChevronDown className="no-print h-4 w-4" aria-hidden="true" /> : <ChevronRight className="no-print h-4 w-4" aria-hidden="true" />}
                         </span>
                       </button>
                       {expanded ? (
@@ -245,7 +259,7 @@ export const AuditLogPage = () => {
                             </dl>
                           )}
                           {/* 長い差分を読み終えた位置から閉じられるように、下にも閉じるを置く（見出しの行まで戻らなくて済む） */}
-                          {diff.length >= 3 && <button type="button" onClick={() => closeFromBottom(log.id)} className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline dark:text-slate-300"><ChevronUp size={14} aria-hidden="true" />この変更を閉じる</button>}
+                          {diff.length >= 3 && <button type="button" onClick={() => closeFromBottom(log.id)} className="no-print mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline dark:text-slate-300"><ChevronUp size={14} aria-hidden="true" />この変更を閉じる</button>}
                         </div>
                       ) : null}
                     </li>

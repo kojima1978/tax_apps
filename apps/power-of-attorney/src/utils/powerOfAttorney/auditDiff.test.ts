@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDiff, diffSummary, formatPath, formatValue, textChange } from './auditDiff';
+import { auditSearchText, buildDiff, diffExcerpt, diffSummary, formatPath, formatValue, matchesAuditSearch, textChange } from './auditDiff';
 
 describe('buildDiff', () => {
   it('変わった項目だけを返す', () => {
@@ -104,5 +104,42 @@ describe('diffSummary', () => {
 
   it('変更が無ければ空', () => {
     expect(diffSummary([])).toBe('');
+  });
+});
+
+describe('diffExcerpt', () => {
+  it('変わった部分だけを抜き書きする', () => {
+    expect(diffExcerpt([{ path: 'a', before: '残高証明書の請求', after: '残高証明書及び明細書の請求' }])).toBe('「及び明細書」を追加');
+    expect(diffExcerpt([{ path: 'a', before: '口座の解約の権限', after: '口座の権限' }])).toBe('「解約の」を削除');
+    expect(diffExcerpt([{ path: 'a', before: '架空 花子', after: '架空 太郎' }])).toBe('「花子」→「太郎」');
+    expect(diffExcerpt([{ path: 'a', before: null, after: 'メモ' }])).toBe('「なし」→「メモ」');
+  });
+
+  it('追加・削除・移動の行', () => {
+    expect(diffExcerpt([{ path: 'a', before: undefined, after: 'あ' }])).toBe('「あ」を追加');
+    expect(diffExcerpt([{ path: 'a', before: 'あ', after: undefined }])).toBe('「あ」を削除');
+    expect(diffExcerpt([{ path: 'a', before: 'あ', after: 'あ', movedFrom: 2 }])).toBe('「あ」を移動');
+  });
+
+  it('長い文は30文字で切り、変更が無ければ空', () => {
+    expect(diffExcerpt([{ path: 'a', before: undefined, after: 'あ'.repeat(31) }])).toBe(`「${'あ'.repeat(30)}…」を追加`);
+    expect(diffExcerpt([])).toBe('');
+  });
+});
+
+describe('matchesAuditSearch', () => {
+  const text = auditSearchText(['委任事項', '追加', '架空 花子'], [
+    { path: '相続手続き用[3].文面', before: undefined, after: '貸金庫の開扉' },
+    { path: '相続手続き用[8].文面', before: 'ＡＴＭの利用', after: 'なし' },
+  ]);
+
+  it('空白で区切った語をすべて含むものだけ', () => {
+    expect(matchesAuditSearch(text, '委任事項　貸金庫')).toBe(true);
+    expect(matchesAuditSearch(text, '相続手続き用 8件目')).toBe(true);
+    expect(matchesAuditSearch(text, '貸金庫 名寄帳')).toBe(false);
+  });
+
+  it('変更前の文と操作の名前でも当たり、全角と半角を区別しない', () => {
+    expect(matchesAuditSearch(text, 'atm 追加')).toBe(true);
   });
 });
