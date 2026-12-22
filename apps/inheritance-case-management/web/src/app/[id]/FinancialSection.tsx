@@ -27,7 +27,8 @@ export function FinancialSection({
             <dl className="mb-3 flex flex-wrap items-baseline gap-x-8 gap-y-1 rounded-lg bg-blue-50 px-3 py-2" aria-label="主要な金額">
                 {[{ label: "報酬額（税抜）", value: formData.feeAmount }, { label: "紹介料", value: formData.referralFeeAmount }, { label: "手取り", value: netRevenue }].map(item => <div key={item.label} className="flex items-baseline gap-2"><dt className="text-xs text-slate-600">{item.label}</dt><dd className="text-lg font-bold tabular-nums text-blue-900">{formatCurrency(item.value || 0)}</dd></div>)}
             </dl>
-            <h3 className="mb-3 font-semibold">報酬計算</h3>            <div className="space-y-4">
+            <h3 className="mb-3 font-semibold">報酬計算</h3>
+            <div className="space-y-4">
             <div className="rounded-lg border bg-white p-3">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
                 <div className="w-56 max-w-full space-y-1.5">

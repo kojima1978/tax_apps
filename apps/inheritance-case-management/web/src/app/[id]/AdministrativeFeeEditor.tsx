@@ -27,7 +27,8 @@ import { CSS } from "@dnd-kit/utilities"
 
 export const ADMINISTRATIVE_FEE_ITEMS_QUERY_KEY = ["administrative-fee-items"] as const
 
-const ROW_LAYOUT = "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[24px_140px_minmax(200px,1.6fr)_64px_124px_96px_minmax(96px,0.8fr)_44px]"
+// 狭い画面は2列（つまみ｜削除、分類、内容、件数｜単価、小計｜備考）に詰める
+const ROW_LAYOUT = "grid grid-cols-2 gap-2 lg:grid-cols-[24px_140px_minmax(200px,1.6fr)_64px_124px_96px_minmax(96px,0.8fr)_44px]"
 
 function SortableFeeRow({
     fee,
@@ -54,13 +55,13 @@ function SortableFeeRow({
             <button
                 type="button"
                 aria-label="ドラッグして順序変更"
-                className="flex h-11 w-10 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing sm:col-span-2 lg:col-span-1 lg:w-6"
+                className="flex h-11 w-10 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing -order-2 lg:order-none lg:w-6"
                 {...attributes}
                 {...listeners}
             >
                 <GripVertical className="h-4 w-4" />
             </button>
-            <div className="min-w-0">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">手続き分類</span>
                 <SelectField
                     aria-label={`${index + 1}行目の手続き分類`}
@@ -74,7 +75,7 @@ function SortableFeeRow({
                     ))}
                 </SelectField>
             </div>
-            <div className="min-w-0">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">手続き内容</span>
                 <Input
                     aria-label={`${index + 1}行目の手続き内容`}
@@ -120,7 +121,7 @@ function SortableFeeRow({
                     onChange={(e) => onFieldChange(index, "memo", e.target.value)}
                 />
             </div>
-            <div className="sm:col-span-2 lg:col-span-1">
+            <div className="-order-1 flex justify-end lg:order-none lg:block">
                 <Button
                     type="button"
                     variant="ghost"

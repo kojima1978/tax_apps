@@ -3,8 +3,50 @@ import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { Label } from "@/components/ui/Label"
 import { formatCurrency } from "@/lib/analytics-utils"
+import { cn } from "@/lib/utils"
 import type { InheritanceCase } from "@/types/shared"
 import { getReferralAmount } from "./financial-section-utils"
+
+interface RevenueBlockProps {
+    title: string
+    amount: { id: "estimateAmount" | "feeAmount"; label: string; value: number; onChange: (value: string | undefined) => void }
+    referral: { id: "estimateReferralFeeAmount" | "referralFeeAmount"; value: number; isManual: boolean; onChange: (value: string | undefined) => void; onRecalculate: () => void }
+    netRevenue: number
+    highlight?: boolean
+}
+
+const FIELD_ROW = "grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_14rem]"
+
+/** 見積書・請求書のそれぞれの金額。欄の並びは同じ */
+function RevenueBlock({ title, amount, referral, netRevenue, highlight = false }: RevenueBlockProps) {
+    return (
+        <section aria-label={title} className={cn("space-y-3 rounded-lg border p-3 transition-colors duration-200", highlight ? "bg-amber-50 ring-1 ring-amber-300" : "bg-white")}>
+            <h4 className="text-sm font-semibold">{title}</h4>
+            <div className={FIELD_ROW}>
+                <Label htmlFor={amount.id} className="text-xs">{amount.label}{highlight && <span className="ml-1 text-black">← 入力してください</span>}</Label>
+                <CurrencyField id={amount.id} name={amount.id} className="w-56 max-w-full" value={amount.value} onValueChange={amount.onChange} />
+            </div>
+            <div className={FIELD_ROW}>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Label htmlFor={referral.id} className="text-xs">
+                        紹介料額
+                        <span className="ml-1 text-[11px] text-muted-foreground">{referral.isManual ? "手動" : "自動"}</span>
+                    </Label>
+                    {referral.isManual && (
+                        <Button type="button" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={referral.onRecalculate}>
+                            率から再計算
+                        </Button>
+                    )}
+                </div>
+                <CurrencyField id={referral.id} name={referral.id} className="w-56 max-w-full" value={referral.value} onValueChange={referral.onChange} />
+            </div>
+            <div className="flex items-end justify-between border-t pt-1.5">
+                <span className="text-[11px] font-medium">手取り</span>
+                <span className="text-sm font-bold tabular-nums">{formatCurrency(netRevenue)}</span>
+            </div>
+        </section>
+    )
+}
 
 interface FinancialRevenuePanelProps {
     formData: InheritanceCase
@@ -12,7 +54,6 @@ interface FinancialRevenuePanelProps {
     estimateNetRevenue: number
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
     highlightFee?: boolean
-    mode?: "estimate" | "invoice"
 }
 
 export function FinancialRevenuePanel({
@@ -21,7 +62,6 @@ export function FinancialRevenuePanel({
     estimateNetRevenue,
     setFormData,
     highlightFee,
-    mode,
 }: FinancialRevenuePanelProps) {
     const handleReferralFeeRateChange = (value: string) => {
         const rate = value === "" ? undefined : Number(value)
@@ -79,95 +119,37 @@ export function FinancialRevenuePanel({
     }
 
     return (
-        <div className="max-w-xl space-y-3 rounded-lg border bg-white p-3">
-            <Label className="text-sm font-semibold">紹介料・担当者売上</Label>
-            <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3 border-b pb-3">
-                    <Label htmlFor="referralFeeRate" className="text-[11px]">紹介料率 (%)</Label>
-                    <Input id="referralFeeRate" name="referralFeeRate" type="number" min="0" max="100" step="0.1" inputMode="decimal" className="w-24 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" value={formData.referralFeeRate?.toString() ?? ""} onChange={(e) => handleReferralFeeRateChange(e.target.value)} />
-                </div>
-                {mode !== "invoice" && <div className="space-y-3">
-                    <Label className="text-xs font-semibold text-muted-foreground">見積書</Label>
-                    <div className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                        <Label htmlFor="estimateAmount" className="text-xs">見積額（税抜）</Label>
-                        <CurrencyField
-                            id="estimateAmount"
-                            className="w-56 max-w-full"
-                            name="estimateAmount"
-                            value={formData.estimateAmount}
-                            onValueChange={handleEstimateAmountChange}
-                        />
-                    </div>
-                    <div className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Label htmlFor="estimateReferralFeeAmount" className="text-xs">
-                                紹介料額
-                                <span className="ml-1 text-[11px] text-muted-foreground">
-                                    {formData.isEstimateReferralFeeManual ? "手動" : "自動"}
-                                </span>
-                            </Label>
-                            {formData.isEstimateReferralFeeManual && (
-                                <Button type="button" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={() => recalculateReferralAmount("estimate")}>
-                                    率から再計算
-                                </Button>
-                            )}
-                        </div>
-                        <CurrencyField
-                            id="estimateReferralFeeAmount"
-                            className="w-56 max-w-full"
-                            name="estimateReferralFeeAmount"
-                            value={formData.estimateReferralFeeAmount || 0}
-                            onValueChange={(value) => handleReferralAmountChange("estimate", value)}
-                        />
-                    </div>
-                    <div className="border-t pt-1.5">
-                        <div className="flex justify-between items-end">
-                            <span className="text-[11px] font-medium">手取り</span>
-                            <span className="text-sm font-bold">{formatCurrency(estimateNetRevenue)}</span>
-                        </div>
-                    </div>
-                </div>}
-                {mode !== "estimate" && <div className={`space-y-3 rounded-md transition-colors duration-200 ${highlightFee ? "bg-amber-50 p-2 ring-1 ring-amber-300" : ""}`}>
-                    <Label className="text-xs font-semibold">請求書</Label>
-                    <div className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                        <Label htmlFor="feeAmount" className="text-xs">報酬額（税抜）{highlightFee && <span className="text-black ml-1">← 入力してください</span>}</Label>
-                        <CurrencyField
-                            id="feeAmount"
-                            className="w-56 max-w-full"
-                            name="feeAmount"
-                            value={formData.feeAmount}
-                            onValueChange={handleFeeAmountChange}
-                        />
-                    </div>
-                    <div className="grid grid-cols-1 items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Label htmlFor="referralFeeAmount" className="text-xs">
-                                紹介料額
-                                <span className="ml-1 text-[11px] text-muted-foreground">
-                                    {formData.isReferralFeeManual ? "手動" : "自動"}
-                                </span>
-                            </Label>
-                            {formData.isReferralFeeManual && (
-                                <Button type="button" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={() => recalculateReferralAmount("fee")}>
-                                    率から再計算
-                                </Button>
-                            )}
-                        </div>
-                        <CurrencyField
-                            id="referralFeeAmount"
-                            className="w-56 max-w-full"
-                            name="referralFeeAmount"
-                            value={formData.referralFeeAmount || 0}
-                            onValueChange={(value) => handleReferralAmountChange("fee", value)}
-                        />
-                    </div>
-                    <div className="border-t pt-1.5">
-                        <div className="flex justify-between items-end">
-                            <span className="text-[11px] font-medium">手取り</span>
-                            <span className="text-sm font-bold">{formatCurrency(netRevenue)}</span>
-                        </div>
-                    </div>
-                </div>}
+        <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="referralFeeRate" className="text-xs">紹介料率 (%)</Label>
+                <Input id="referralFeeRate" name="referralFeeRate" type="number" min="0" max="100" step="0.1" inputMode="decimal" className="w-24 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" value={formData.referralFeeRate?.toString() ?? ""} onChange={(e) => handleReferralFeeRateChange(e.target.value)} />
+            </div>
+            <div className="grid gap-3 lg:grid-cols-2">
+                <RevenueBlock
+                    title="見積書"
+                    amount={{ id: "estimateAmount", label: "見積額（税抜）", value: formData.estimateAmount, onChange: handleEstimateAmountChange }}
+                    referral={{
+                        id: "estimateReferralFeeAmount",
+                        value: formData.estimateReferralFeeAmount || 0,
+                        isManual: !!formData.isEstimateReferralFeeManual,
+                        onChange: (value) => handleReferralAmountChange("estimate", value),
+                        onRecalculate: () => recalculateReferralAmount("estimate"),
+                    }}
+                    netRevenue={estimateNetRevenue}
+                />
+                <RevenueBlock
+                    title="請求書"
+                    amount={{ id: "feeAmount", label: "報酬額（税抜）", value: formData.feeAmount, onChange: handleFeeAmountChange }}
+                    referral={{
+                        id: "referralFeeAmount",
+                        value: formData.referralFeeAmount || 0,
+                        isManual: !!formData.isReferralFeeManual,
+                        onChange: (value) => handleReferralAmountChange("fee", value),
+                        onRecalculate: () => recalculateReferralAmount("fee"),
+                    }}
+                    netRevenue={netRevenue}
+                    highlight={highlightFee}
+                />
             </div>
         </div>
     )

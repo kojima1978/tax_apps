@@ -93,7 +93,8 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
 
 const OTHER_VALUE = "__other__"
 // lg（サイドバー込みで行の幅が 860px 前後）でも1行に収まる下限。広い画面では内容・法人・備考が上限まで伸びて止まる
-const EXPENSE_ROW_LAYOUT = "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[24px_128px_minmax(160px,320px)_112px_minmax(140px,208px)_minmax(120px,320px)_104px]"
+// 狭い画面は2列（つまみ｜操作、日付｜金額、内容、法人｜備考）に詰める。並び替えは order で行い、lg では見出しの順に戻す
+const EXPENSE_ROW_LAYOUT = "grid grid-cols-2 gap-2 lg:grid-cols-[24px_128px_minmax(160px,320px)_112px_minmax(140px,208px)_minmax(120px,320px)_104px]"
 
 function isPresetValue(value: string): boolean {
     return (EXPENSE_DESCRIPTION_PRESETS as readonly string[]).includes(value)
@@ -190,7 +191,7 @@ function SortableExpenseRow({
             <button
                 type="button"
                 aria-label="ドラッグして順序変更"
-                className="flex h-11 w-10 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing sm:col-span-2 lg:col-span-1 lg:w-6"
+                className="flex h-11 w-10 cursor-grab touch-none items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing col-start-1 row-start-1 lg:col-auto lg:row-auto lg:w-6"
                 {...attributes}
                 {...listeners}
             >
@@ -201,11 +202,12 @@ function SortableExpenseRow({
                 <Input
                     aria-label="立替日"
                     type="date"
+                    className="px-2 lg:px-3"
                     value={expense.date}
                     onChange={(e) => onFieldChange(index, "date", e.target.value)}
                 />
             </div>
-            <div className="min-w-0">
+            <div className="order-1 col-span-2 min-w-0 lg:order-none lg:col-span-1">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">内容</span>
                 <DescriptionField
                     value={expense.description}
@@ -222,7 +224,7 @@ function SortableExpenseRow({
                     onValueChange={(value) => onFieldChange(index, "amount", value ? Number(value) : 0)}
                 />
             </div>
-            <div className="min-w-0">
+            <div className="order-2 min-w-0 lg:order-none">
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">立替えた法人</span>
                 <SelectField
                     aria-label="立替えた法人"
@@ -236,8 +238,8 @@ function SortableExpenseRow({
                     ))}
                 </SelectField>
             </div>
-            <div className="min-w-0 sm:col-span-2 lg:col-span-1">
-                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">備考（購入場所など）</span>
+            <div className="order-2 min-w-0 lg:order-none">
+                <span className="mb-1 block text-xs text-muted-foreground lg:hidden">備考</span>
                 <Input
                     aria-label="立替金メモ"
                     placeholder="備考（購入場所など）"
@@ -245,7 +247,7 @@ function SortableExpenseRow({
                     onChange={(e) => onFieldChange(index, "memo", e.target.value)}
                 />
             </div>
-            <div className="flex items-center justify-end sm:col-span-2 lg:col-span-1">
+            <div className="col-start-1 col-end-3 row-start-1 flex items-center justify-self-end lg:col-auto lg:row-auto">
                 <label title="チェックした行を印刷" className="flex h-11 cursor-pointer items-center gap-2 pr-2 text-xs lg:w-8 lg:pr-0">
                     <input
                         type="checkbox"

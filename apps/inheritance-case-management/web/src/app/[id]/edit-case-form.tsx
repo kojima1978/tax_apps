@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback , type ReactNode } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { flushSync } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -24,7 +24,7 @@ import { FinancialSection } from "./FinancialSection"
 import { SectionPanel } from "@/components/ui/SectionPanel"
 import { DocumentExportModal } from "./DocumentExportModal"
 import { AuditLogSection } from "./AuditLogSection"
-import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText } from "lucide-react"
+import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
 import { isConflictError, CONFLICT_MESSAGE } from "@/lib/error-utils"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import {
@@ -36,7 +36,6 @@ import {
     hasInvalidExpense,
     hasInvalidSpecialAddition,
     parseCaseFieldValue,
-    shouldPromptForConfirmedFee,
 } from "./edit-case-form-utils"
 import { useEditCaseMasters } from "./use-edit-case-masters"
 import {
@@ -62,7 +61,20 @@ import {
 } from "./case-detail-tabs"
 import { CaseTabNavigation, getCaseTabButtonId, getCaseTabPanelId } from "./CaseTabNavigation"
 
-export function EditCaseForm({ initialData, isCreateMode = false, headerActions }: { initialData: InheritanceCase, isCreateMode?: boolean, headerActions?: ReactNode }) {
+const EXPORT_DOCUMENTS = [
+    { type: "estimate", label: "見積書" },
+    { type: "invoice", label: "請求書" },
+    { type: "invoice-request", label: "依頼票" },
+] as const
+
+interface EditCaseFormProps {
+    initialData: InheritanceCase
+    isCreateMode?: boolean
+    onDelete?: () => void
+    isDeleting?: boolean
+}
+
+export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDeleting = false }: EditCaseFormProps) {
     const router = useRouter()
     const queryClient = useQueryClient()
     const toast = useToast()
@@ -111,7 +123,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
     const [showLeaveModal, setShowLeaveModal] = useState(false)
     const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
     const [showOtherActions, setShowOtherActions] = useState(false)
-    const [exportDocType, setExportDocType] = useState<"estimate" | "invoice" | "invoice-request" | null>(null)
+    const [exportDocType, setExportDocType] = useState<(typeof EXPORT_DOCUMENTS)[number]["type"] | null>(null)
     const {
         assignees,
         referrers,
@@ -133,6 +145,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
     const [isSaving, setIsSaving] = useState(false)
     const [duplicateConfirmation, setDuplicateConfirmation] = useState<CaseDuplicateResult | null>(null)
     const [showCreateChecks, setShowCreateChecks] = useState(false)
+    const isBusy = isSaving || isDeleting
     const [saveFailed, setSaveFailed] = useState(false)
     const [lastSavedAt, setLastSavedAt] = useState<string | null>(null)
     const [auditRefreshKey, setAuditRefreshKey] = useState(0)
@@ -140,16 +153,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
     const currencyChange = (field: keyof InheritanceCase) => (value: string | undefined) =>
         setFormData((prev) => ({ ...prev, [field]: value ? Number(value) : 0 }))
 
-    const openFeeInput = () => {
-        selectTab(getTabForSectionKey("financial"), { replaceHistory: true })
-        window.dispatchEvent(new Event("itcm:focus-fee"))
-    }
-
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value } = e.target
-        if (shouldPromptForConfirmedFee(name, value, formData)) {
-            openFeeInput()
-        }
         setFormData((prev) => ({
             ...prev,
             [name]: parseCaseFieldValue(name, value),
@@ -273,10 +278,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
 
     /** 入力チェックの一覧から、その欄があるタブへ切り替えて欄まで移動する */
     const navigateToMissingInput = (item: MissingCaseInput) => {
-        flushSync(() => {
-            selectTab(getTabForSectionKey(item.sectionKey))
-            if (item.sectionKey === "financial") window.dispatchEvent(new Event("itcm:focus-fee"))
-        })
+        flushSync(() => selectTab(getTabForSectionKey(item.sectionKey)))
         const section = document.getElementById(item.targetId)
         section?.scrollIntoView({ block: "start" })
         if (item.field) {
@@ -314,7 +316,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                 </>
             ) : (
                 <>
-                    <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} actions={headerActions} />
+                    <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} />
                     <CaseDetailHeader formData={formData} actions={<CaseFavoriteButton id={formData.id} name={baselineData.deceasedName} />} />
                 </>
             )}
@@ -358,10 +360,9 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                             progress={toProgressSteps(formData.progress ?? [])}
                             onChange={(steps) => setFormData(prev => ({ ...prev, progress: toProgressItems(steps) }))}
                             formData={formData}
-                            isCreateMode={isCreateMode}
+                            savedData={baselineData}
                             handleChange={handleChange}
                             setFormData={setFormData}
-                            onNeedsConfirmedFee={openFeeInput}
                         />
                     </SectionPanel>
                 </div>
@@ -457,34 +458,25 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                 </div>
             )}
 
-            {activeTab !== "history" && <StickyActionBar className="flex-wrap items-center gap-2 !p-3">
+            {/* 変更履歴は見るだけなので普段は出さない。ほかのタブに未保存の変更があるときは出す */}
+            {(activeTab !== "history" || isDirty) && <StickyActionBar className="flex-wrap items-center gap-2 !p-3">
                 <span role="status" className={`mr-auto w-full text-xs sm:w-auto ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
                     {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>
-                <Button
-                    onClick={() => navigate(getCaseListReturnHref(formData.id))}
-                    variant="ghost"
-                    className="min-w-0 !px-3"
-                    disabled={isSaving}
-                >
-                    戻る
-                </Button>
                 <div className="flex min-w-0 flex-1 justify-end gap-2 sm:flex-none">
                     {!isCreateMode && (
                         <>
-                            <Button variant="outline" className="!px-3 sm:hidden" onClick={() => setShowOtherActions(true)} disabled={isSaving}>その他の操作</Button>
-                            <Button variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType("estimate")} disabled={isSaving}>
-                                <FileText className="mr-1.5 h-4 w-4" />見積書
-                            </Button>
-                            <Button variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType("invoice")} disabled={isSaving}>
-                                <FileText className="mr-1.5 h-4 w-4" />請求書
-                            </Button>
-                            <Button variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType("invoice-request")} disabled={isSaving}>
-                                <FileText className="mr-1.5 h-4 w-4" />依頼票
+                            {EXPORT_DOCUMENTS.map(item => (
+                                <Button key={item.type} variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
+                                    <FileText className="mr-1.5 h-4 w-4" />{item.label}
+                                </Button>
+                            ))}
+                            <Button variant="outline" className="!px-3" aria-haspopup="dialog" onClick={() => setShowOtherActions(true)} disabled={isBusy}>
+                                {isDeleting ? "削除中..." : "その他"}
                             </Button>
                         </>
                     )}
-                    <Button onClick={() => void handleSave()} disabled={isSaving} className="min-w-[110px] !px-3">
+                    <Button onClick={() => void handleSave()} disabled={isBusy} className="min-w-[110px] !px-3">
                         {isSaving ? "処理中..." : isCreateMode ? "新規登録" : "変更を保存"}
                     </Button>
                 </div>
@@ -525,7 +517,22 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
             </Modal>
 
             <Modal isOpen={showOtherActions} onClose={() => setShowOtherActions(false)} title="その他の操作">
-                <div className="grid gap-3">{([{ type: "estimate", label: "見積書" }, { type: "invoice", label: "請求書" }, { type: "invoice-request", label: "依頼票" }] as const).map(item => <Button key={item.type} variant="outline" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }} disabled={isSaving}><FileText className="mr-2 h-4 w-4" />{item.label}</Button>)}</div>
+                <div className="grid gap-3">
+                    {/* 広い画面では書類のボタンが操作バーに並んでいるので、ここには出さない */}
+                    {EXPORT_DOCUMENTS.map(item => (
+                        <Button key={item.type} variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
+                            <FileText className="mr-2 h-4 w-4" />{item.label}
+                        </Button>
+                    ))}
+                    {onDelete && (
+                        <div className="grid gap-2 border-t border-slate-200 pt-3 sm:border-t-0 sm:pt-0">
+                            <Button variant="outline" className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => { setShowOtherActions(false); onDelete() }}>
+                                <Trash2 className="mr-2 h-4 w-4" />この案件を削除
+                            </Button>
+                            <p className="text-xs text-muted-foreground">押すと確認が出ます。削除した案件は元に戻せません。</p>
+                        </div>
+                    )}
+                </div>
             </Modal>
 
             {exportDocType && (

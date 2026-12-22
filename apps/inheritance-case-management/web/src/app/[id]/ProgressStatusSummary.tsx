@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { CalendarCheck } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
@@ -6,38 +7,25 @@ import { cn } from "@/lib/utils"
 import type { InheritanceCase } from "@/types/shared"
 import {
     CASE_STATUS_OPTIONS,
-    COMPLETED_STATUSES,
     MILESTONE_DATES,
     isMilestoneTriggered,
     type MilestoneDateField,
 } from "@/types/constants"
 import { todayIsoDate } from "@/lib/date-utils"
+import { emptyMilestoneMemory, selectStatusWithMilestones } from "./status-milestones"
 
 interface ProgressStatusSummaryProps {
     formData: InheritanceCase
-    isCreateMode?: boolean
+    /** 保存済みの内容。戻したステータスの日付を元へ戻すのに使う */
+    savedData: InheritanceCase
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
-    onNeedsConfirmedFee?: () => void
 }
 
 // メインフロー（見送りは分岐・終端のため分離して表示）
 const MAIN_FLOW = CASE_STATUS_OPTIONS.filter(s => s !== "見送り")
 
-function FieldBadge({ children, variant = "required" }: { children: React.ReactNode; variant?: "required" | "info" }) {
-    return (
-        <span
-            className={cn(
-                "rounded-full px-2 py-0.5 text-[11px] font-medium leading-none",
-                variant === "required" ? "bg-white text-black border border-black/10" : "bg-muted text-muted-foreground",
-            )}
-        >
-            {children}
-        </span>
-    )
-}
-
-function StatusButton({ value, selected, onSelect }: { value: string; selected: boolean; onSelect: (v: string) => void }) {
+function StatusButton({ value, selected, onSelect }: { value: InheritanceCase["status"]; selected: boolean; onSelect: (v: InheritanceCase["status"]) => void }) {
     return (
         <button
             type="button"
@@ -46,7 +34,7 @@ function StatusButton({ value, selected, onSelect }: { value: string; selected: 
             className={cn(
                 "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors",
                 selected
-                    ? "border-gray-900 bg-gray-900 text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-input bg-white text-muted-foreground hover:bg-muted",
             )}
         >
@@ -82,9 +70,9 @@ function MilestoneDate({
         <div className={cn("space-y-1", !relevant && "opacity-50")}>
             <Label htmlFor={field} className="flex items-center gap-1.5 text-xs">
                 {label}日
-                <FieldBadge variant={relevant ? "required" : "info"}>
-                    {relevant ? "必須・手動修正可" : "未到達"}
-                </FieldBadge>
+                {relevant
+                    ? <span className="text-gray-500">*</span>
+                    : <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">未到達</span>}
             </Label>
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <Input id={field} name={field} type="date" value={value} onChange={handleChange} disabled={!relevant} />
@@ -100,32 +88,18 @@ function MilestoneDate({
 
 export function ProgressStatusSummary({
     formData,
+    savedData,
     handleChange,
     setFormData,
-    onNeedsConfirmedFee,
 }: ProgressStatusSummaryProps) {
-    const selectStatus = (val: string) => {
-        // 既存の handleChange（status更新＋報酬確認セクション展開）を流用
-        handleChange({ target: { name: "status", value: val } } as React.ChangeEvent<HTMLSelectElement>)
-        // 到達した全マイルストンの日付を自動セット（空欄のみ）
-        setFormData(prev => {
-            const patch: Partial<InheritanceCase> = {}
-            for (const { field } of MILESTONE_DATES) {
-                if (isMilestoneTriggered(field, val) && !prev[field]) {
-                    (patch as Record<string, string>)[field] = todayIsoDate()
-                } else if (!isMilestoneTriggered(field, val)) {
-                    (patch as Record<string, string | null>)[field] = null
-                }
-            }
-            return { ...prev, ...patch }
-        })
-        // 申告済以降で報酬額チェック
-        if ((COMPLETED_STATUSES as readonly string[]).includes(val) && !formData.feeAmount) onNeedsConfirmedFee?.()
-    }
+    const milestoneMemory = useRef(emptyMilestoneMemory())
 
-    const setDateField = (field: MilestoneDateField, value: string | null) => {
-        if (field === "caseCompletedDate" && value && !formData.feeAmount) onNeedsConfirmedFee?.()
-        setFormData(prev => ({ ...prev, [field]: value }))
+    const selectStatus = (status: InheritanceCase["status"]) => {
+        const { patch, memory } = selectStatusWithMilestones({
+            data: formData, status, memory: milestoneMemory.current, saved: savedData, today: todayIsoDate(),
+        })
+        milestoneMemory.current = memory
+        setFormData(prev => ({ ...prev, ...patch }))
     }
 
     return (
@@ -133,15 +107,12 @@ export function ProgressStatusSummary({
             <div className="mb-2.5">
                 <h3 className="text-sm font-semibold">案件ステータスと日付</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                    ステータスをクリックで選択（1つ）。到達した日付は自動入力され、手動修正もできます
+                    到達した日付は自動で入ります。日付は手で直せます
                 </p>
             </div>
 
             <div className="space-y-1.5">
-                <Label className="flex items-center gap-1.5 text-xs">
-                    ステータス
-                    <FieldBadge>必須</FieldBadge>
-                </Label>
+                <Label className="text-xs">ステータス <span className="text-gray-500">*</span></Label>
                 <div className="flex flex-wrap items-center gap-1.5">
                     {MAIN_FLOW.map(s => (
                         <StatusButton key={s} value={s} selected={formData.status === s} onSelect={selectStatus} />
@@ -173,7 +144,7 @@ export function ProgressStatusSummary({
                         value={(formData[field] as string | null) || ""}
                         relevant={isMilestoneTriggered(field, formData.status)}
                         handleChange={handleChange}
-                        onSet={() => setDateField(field, todayIsoDate())}
+                        onSet={() => setFormData(prev => ({ ...prev, [field]: todayIsoDate() }))}
                     />
                 ))}
             </div>

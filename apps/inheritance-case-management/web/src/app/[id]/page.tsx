@@ -1,19 +1,13 @@
 "use client"
 
-import { useEffect, useState, use, Suspense, type ReactNode } from "react"
+import { useEffect, useState, use, Suspense } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import type { InheritanceCase } from "@/types/shared"
-import { Button } from "@/components/ui/Button"
 import { EditCaseForm } from "./edit-case-form"
 import { getCase, deleteCase } from "@/lib/api/cases"
 import { CASES_QUERY_KEY } from "@/hooks/use-cases"
 import { useToast } from "@/components/ui/Toast"
-import { Trash2 } from "lucide-react"
-
-function EditCaseFormPanel({ caseItem, headerActions }: { caseItem: InheritanceCase; headerActions: ReactNode }) {
-    return <EditCaseForm key={caseItem.id} initialData={caseItem} headerActions={headerActions} />
-}
 
 export default function InheritanceCaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params)
@@ -77,18 +71,7 @@ export default function InheritanceCaseDetailPage({ params }: { params: Promise<
         <div className="case-workspace container mx-auto max-w-7xl px-2.5 py-3 lg:px-3">
             <div className="rounded-lg border bg-card p-3 text-card-foreground shadow-sm lg:p-3.5">
                 <Suspense fallback={<div>Loading...</div>}>
-                    <EditCaseFormPanel caseItem={caseItem} headerActions={
-                        <Button
-                            variant="outline"
-                            onClick={handleDelete}
-                            disabled={isDeleting}
-                            size="sm"
-                            className="h-8 shrink-0 px-2.5 text-xs text-black hover:bg-white hover:text-black border-black/20"
-                        >
-                            <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                            {isDeleting ? "削除中..." : "この案件を削除"}
-                        </Button>
-                    } />
+                    <EditCaseForm key={caseItem.id} initialData={caseItem} onDelete={handleDelete} isDeleting={isDeleting} />
                 </Suspense>
             </div>
         </div>

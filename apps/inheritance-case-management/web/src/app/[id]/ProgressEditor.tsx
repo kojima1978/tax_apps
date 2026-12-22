@@ -15,20 +15,18 @@ interface ProgressEditorProps {
     progress: ProgressStep[]
     onChange: (progress: ProgressStep[]) => void
     formData: InheritanceCase
-    isCreateMode?: boolean
+    savedData: InheritanceCase
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
-    onNeedsConfirmedFee?: () => void
 }
 
 export function ProgressEditor({
     progress,
     onChange,
     formData,
-    isCreateMode,
+    savedData,
     handleChange,
     setFormData,
-    onNeedsConfirmedFee,
 }: ProgressEditorProps) {
     const {
         sensors, stepIds, checkedIds,
@@ -43,10 +41,9 @@ export function ProgressEditor({
     const statusSummary = (
         <ProgressStatusSummary
             formData={formData}
-            isCreateMode={isCreateMode}
+            savedData={savedData}
             handleChange={handleChange}
             setFormData={setFormData}
-            onNeedsConfirmedFee={onNeedsConfirmedFee}
         />
     )
 

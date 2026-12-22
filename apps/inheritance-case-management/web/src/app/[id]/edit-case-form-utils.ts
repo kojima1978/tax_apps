@@ -17,12 +17,6 @@ export function parseCaseFieldValue(name: string, value: string) {
     return value
 }
 
-export function shouldPromptForConfirmedFee(name: string, value: string, formData: InheritanceCase): boolean {
-    const completedStatusSelected = name === "status" && (COMPLETED_STATUSES as readonly string[]).includes(value)
-    const completedDateEntered = name === "caseCompletedDate" && !!value
-    return (completedStatusSelected || completedDateEntered) && !formData.feeAmount
-}
-
 export function hasInvalidSpecialAddition(formData: InheritanceCase): boolean {
     return (formData.specialAdditions || []).some(
         (addition) => !addition.description.trim() && (addition.amount || 0) > 0,
