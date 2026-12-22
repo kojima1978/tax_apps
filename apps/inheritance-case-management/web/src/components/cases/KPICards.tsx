@@ -27,18 +27,18 @@ interface KPICardsProps {
 export function KPICards({ data, scopeLabel, activeFilter, onFilterClick }: KPICardsProps) {
     return (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 border-b pb-2">
-            <div className="grid w-full grid-cols-2 gap-1 sm:flex sm:w-auto sm:flex-wrap">
+            <div className="grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto sm:flex-wrap">
             {KPI_CARD_DEFS.map(({ key, label, icon: Icon, color }) => {
                 const isActive = activeFilter === key
                 const className = [
-                    "flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-left transition-colors",
+                    "flex min-h-11 items-center gap-2 rounded-md px-2 py-2 sm:px-3 text-left transition-colors",
                     onFilterClick ? "cursor-pointer hover:border-black/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" : "",
                     isActive ? "bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-300" : "",
                 ].filter(Boolean).join(" ")
 
                 const content = (
                     <>
-                        <div className={`rounded p-1 ${color}`}>
+                        <div className={`hidden rounded p-1 sm:block ${color}`}>
                             <Icon className="h-3.5 w-3.5" />
                         </div>
                         <div className="flex min-w-0 items-baseline gap-2">

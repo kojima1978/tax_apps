@@ -77,6 +77,8 @@ function InheritanceMockupPageContent() {
 
     const { data, isLoading, isError, error, refetch, isFetching } = useCases(queryParams)
     const { exportCSV, isExporting } = useExportCSV()
+    // 狭い画面では絞り込みの欄を閉じておき、最初の案件を1画面目に出す
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
     const [showImportModal, setShowImportModal] = useState(false)
     const [showBulkDelete, setShowBulkDelete] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
@@ -231,6 +233,8 @@ function InheritanceMockupPageContent() {
                 searchInput={searchInput}
                 setSearchInput={setSearchInput}
                 onSearch={handleSearch}
+                mobileOpen={mobileFiltersOpen}
+                onToggleMobile={() => setMobileFiltersOpen(open => !open)}
                 onFilterChange={handleFilterChange}
                 onClearAll={handleClearAll}
                 onResetDefaults={handleResetDefaults}
@@ -243,7 +247,7 @@ function InheritanceMockupPageContent() {
             />
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t bg-slate-50/70 px-3 py-2 sm:px-4">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1" role="group" aria-label="対応待ち案件">
+                <div className={`${mobileFiltersOpen ? "flex" : "hidden"} min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:flex`} role="group" aria-label="対応待ち案件">
                     <span className="mr-1 text-xs font-medium text-slate-500">クイック絞り込み</span>
                     {[{ label: "申告済・未請求", status: "申告済" }, { label: "請求済・未入金", status: "請求済" }, { label: "担当者未設定", status: null }].map(item => {
                         const active = item.status ? queryParams.status === item.status : Boolean(queryParams.unassigned)

@@ -10,9 +10,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
         destructive:
-          "bg-black text-white shadow-[0_4px_0_0_#000000] hover:bg-black/90 hover:shadow-[0_2px_0_0_#000000] hover:translate-y-[2px]",
-        secondary:
-          "border-2 border-black bg-white text-black shadow-[0_4px_0_0_#000000] hover:bg-gray-50 hover:shadow-[0_2px_0_0_#000000] hover:translate-y-[2px]",
+          "bg-red-700 text-white shadow-sm hover:bg-red-800",
         outline:
           "border-2 border-input bg-background hover:bg-accent hover:text-accent-foreground shadow-sm",
         ghost: "hover:bg-accent hover:text-accent-foreground",

@@ -132,6 +132,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
 
     const [isSaving, setIsSaving] = useState(false)
     const [duplicateConfirmation, setDuplicateConfirmation] = useState<CaseDuplicateResult | null>(null)
+    const [showCreateChecks, setShowCreateChecks] = useState(false)
     const [saveFailed, setSaveFailed] = useState(false)
     const [lastSavedAt, setLastSavedAt] = useState<string | null>(null)
     const [auditRefreshKey, setAuditRefreshKey] = useState(0)
@@ -159,17 +160,19 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
         saveCaseFormDraft(draftKey, formData, isCreateMode)
     }
 
-    const doSave = async (): Promise<boolean> => {
+    /** openCreated: 新規登録のあと、その案件の詳細を開くか（別の画面へ移る途中の保存では開かない） */
+    const doSave = async (openCreated = true): Promise<boolean> => {
         setIsSaving(true)
         setSaveFailed(false)
         try {
             const payload = getCaseApiPayload(formData)
             if (isCreateMode) {
-                await createCase(payload)
+                const created = await createCase(payload)
                 await queryClient.invalidateQueries({ queryKey: CASES_QUERY_KEY })
                 discardCaseFormDraft(draftKey)
                 toast.success("新規登録しました")
-                router.push("/")
+                // 履歴に空の登録画面を残さない（「戻る」で一覧へ帰れる）
+                if (openCreated) router.replace(`/${created.id}`)
                 return true
             } else {
                 const updatedAt = formData.updatedAt ? new Date(formData.updatedAt).toISOString() : undefined
@@ -203,10 +206,17 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
         focus?.()
     }
 
-    const handleSave = async (): Promise<boolean> => {
+    const handleSave = async (openCreated = true): Promise<boolean> => {
+        setShowCreateChecks(true)
         if (!formData.deceasedName || formData.deceasedName.trim() === "") {
             toast.warning("被相続人氏名を入力してください")
             focusInvalidInput("basicInfo", () => document.getElementById("deceasedName")?.focus())
+            return false
+        }
+
+        if (!formData.dateOfDeath) {
+            toast.warning("相続開始日を入力してください")
+            focusInvalidInput("basicInfo", () => document.getElementById("dateOfDeath")?.focus())
             return false
         }
 
@@ -240,7 +250,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                 setIsSaving(false)
             }
         }
-        return doSave()
+        return doSave(openCreated)
     }
 
     const performNavigation = (href: string) => {
@@ -294,7 +304,15 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
             const href = url.pathname.replace(/^\/itcm/, "") || "/"
             setPendingNavigation(href + url.search + url.hash); setShowLeaveModal(true)
         }}>
-            {!isCreateMode && (
+            {isCreateMode ? (
+                <>
+                    <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} />
+                    <div className="mb-2 border-b pb-2">
+                        <h1 className="text-xl font-bold tracking-tight">新規案件登録</h1>
+                        <p className="text-xs text-muted-foreground">氏名と相続開始日があれば登録できます。ほかの項目は登録後にも入力できます。</p>
+                    </div>
+                </>
+            ) : (
                 <>
                     <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} actions={headerActions} />
                     <CaseDetailHeader formData={formData} actions={<CaseFavoriteButton id={formData.id} name={baselineData.deceasedName} />} />
@@ -303,7 +321,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
 
             <CaseTabNavigation tabs={tabs} activeTab={activeTab} onSelect={selectTab} />
 
-            <CaseWorkspaceSummary data={formData} onNavigate={navigateToMissingInput} />
+            {/* 新規登録は、まだ何も入れていない画面で不足を並べない。登録を押して足りなかったときから出す */}
+            {(!isCreateMode || showCreateChecks) && <CaseWorkspaceSummary data={formData} onNavigate={navigateToMissingInput} />}
 
             <div {...tabPanelProps("basic")} className="space-y-3">
                 <div id={CASE_SECTION_ANCHORS.basicInfo} className="scroll-mt-28">
@@ -465,7 +484,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                             </Button>
                         </>
                     )}
-                    <Button onClick={handleSave} disabled={isSaving} className="min-w-[110px] !px-3">
+                    <Button onClick={() => void handleSave()} disabled={isSaving} className="min-w-[110px] !px-3">
                         {isSaving ? "処理中..." : isCreateMode ? "新規登録" : "変更を保存"}
                     </Button>
                 </div>
@@ -484,7 +503,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                     <Button
                         disabled={isSaving}
                         onClick={async () => {
-                            const saved = await handleSave()
+                            const saved = await handleSave(false)
                             if (saved) {
                                 setShowLeaveModal(false)
                                 performNavigation(pendingNavigation ?? getCaseListReturnHref(formData.id))
@@ -516,7 +535,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, headerActions 
                     caseData={formData}
                     docType={exportDocType}
                     hasUnsavedChanges={isDirty}
-                    onSave={handleSave}
+                    onSave={() => handleSave()}
                 />
             )}
         </div>

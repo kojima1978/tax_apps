@@ -183,8 +183,9 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
                     : deadlineStatus.className
             return (
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-2 gap-y-1 text-[11px] leading-tight" aria-label="申告期限と相続開始日">
-                        <dt className="whitespace-nowrap font-normal text-muted-foreground">期限</dt>
-                        <dd className={`flex min-w-0 flex-wrap items-center gap-1 ${deadlineClassName}`}>
+                        {/* 見出しが「申告期限」なので、画面では2段目の相続開始日にだけ名前を付ける */}
+                        <dt className="sr-only">申告期限</dt>
+                        <dd className={`col-span-2 flex min-w-0 flex-wrap items-center gap-1 ${deadlineClassName}`}>
                             <time className="min-w-0 break-words tabular-nums" dateTime={formatSlashDate(deadline).replaceAll("/", "-")}>{deadlineDate}</time>
                             <span className={`shrink-0 rounded px-1 py-0.5 text-[11px] font-medium ${tracked ? deadlineStatus.badgeClassName : "text-slate-600"}`}>{remainingLabel}</span>
                         </dd>
@@ -214,7 +215,7 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
             return (
                 <div className="min-w-0 leading-tight">
                     <div className="truncate text-xs font-medium text-foreground">
-                        <span className="mr-1 text-[11px] text-slate-500">担当</span>{c.assignee?.name || <span className="text-muted-foreground">-</span>}
+                        {c.assignee?.name || <span className="text-muted-foreground">-</span>}
                     </div>
                     {c.internalReferrer?.name && (
                         <div className="mt-0.5 truncate text-[11px] text-muted-foreground">

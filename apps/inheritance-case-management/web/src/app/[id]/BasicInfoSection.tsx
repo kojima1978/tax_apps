@@ -49,7 +49,7 @@ export function BasicInfoSection({
                 </div>
 
                 <div className="space-y-1.5">
-                    <Label htmlFor="dateOfDeath" className="text-xs">相続開始日{formData.dateOfDeath ? `（${toWareki(formData.dateOfDeath)}）` : ""}</Label>
+                    <Label htmlFor="dateOfDeath" className="text-xs">相続開始日{formData.dateOfDeath ? `（${toWareki(formData.dateOfDeath)}）` : ""} <span className="text-gray-500">*</span></Label>
                     <Input id="dateOfDeath" name="dateOfDeath" type="date" value={formData.dateOfDeath} onChange={handleChange} />
                 </div>
 

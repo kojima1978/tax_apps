@@ -47,7 +47,7 @@ export const CLOSED_STATUSES: readonly CaseStatus[] = ['見送り', '入金済']
 export const isHandlingEnded = (status: string, isUndivided?: boolean): boolean =>
     (CLOSED_STATUSES as readonly string[]).includes(status) || !!isUndivided
 /**
- * 申告期限を追うステータス（行の「残N日」「期限超過」の札と、一覧の「14日以内」「期限超過」の件数・絞り込みの両方）。
+ * 申告期限を追うステータス（行の「残N日」「N日超過」の札と、一覧の「14日以内」「期限超過」の件数・絞り込みの両方）。
  * 申告期限は受任したかどうかに関係なく来るので、受任前（見積前・見積中）も入れる。未分割はここに関係なく除く。
  */
 export const DEADLINE_TRACKED_STATUSES: readonly CaseStatus[] = ['見積前', '見積中', '受託', '手続中', '最終確認'] as const

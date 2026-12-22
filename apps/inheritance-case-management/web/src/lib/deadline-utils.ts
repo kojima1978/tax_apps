@@ -23,7 +23,7 @@ export function getDeadlineStatus(deadline: Date): { className: string; badge: s
     if (daysLeft < 0) {
         return {
             className: "text-red-700 font-bold",
-            badge: "期限超過",
+            badge: `${-daysLeft}日超過`,
             badgeClassName: "border border-red-200 bg-red-50 text-red-700",
         }
     }

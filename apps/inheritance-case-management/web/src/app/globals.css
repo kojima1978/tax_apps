@@ -21,6 +21,12 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
 
+/* 色を指定していない枠線の既定。Tailwind v4 の既定は文字色なので、置かないと黒い線になる。
+   base 層なので border-blue-200 などの指定がそのまま勝つ */
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: #e2e8f0; }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

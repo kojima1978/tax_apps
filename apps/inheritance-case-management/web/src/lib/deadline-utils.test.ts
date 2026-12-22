@@ -41,9 +41,10 @@ describe('期限バッジ', () => {
     expect(badgeAt('2026-10-04', '2026-11-04').badge).toBe('残31日');
   });
 
-  it('1日でも過ぎたら期限超過', () => {
+  it('過ぎたら超過した日数を出す', () => {
     const over = badgeAt('2026-10-04', '2026-10-03');
-    expect(over.badge).toBe('期限超過');
+    expect(over.badge).toBe('1日超過');
+    expect(badgeAt('2026-10-04', '2026-06-30').badge).toBe('96日超過');
     expect(over.className).toContain('red');
   });
 });

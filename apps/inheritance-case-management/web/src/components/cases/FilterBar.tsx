@@ -38,6 +38,9 @@ interface FilterBarProps {
     queryParams: CasesQueryParams
     searchInput: string
     setSearchInput: (val: string) => void
+    /** 狭い画面で条件の欄を開いているか。広い画面では常に出す */
+    mobileOpen: boolean
+    onToggleMobile: () => void
     onSearch: () => void
     onFilterChange: (key: keyof CasesQueryParams, value: string | undefined) => void
     onClearAll: () => void
@@ -54,8 +57,9 @@ interface FilterBarProps {
 const STATUS_FILTER_DEF: FilterDef = { key: "status", placeholder: "ステータス", options: CASE_STATUS_FILTER_OPTIONS, multiSelect: true }
 
 export function FilterBar({
-    queryParams, searchInput, setSearchInput, onSearch, onFilterChange, onClearAll, onResetDefaults, assignees, departments, totalCount, isUpdating, fiscalYears,
+    queryParams, searchInput, setSearchInput, onSearch, onFilterChange, onClearAll, onResetDefaults, assignees, departments, totalCount, isUpdating, fiscalYears, mobileOpen, onToggleMobile,
 }: FilterBarProps) {
+    const mobileVisibility = mobileOpen ? "flex" : "hidden"
     const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(
         queryParams.department || queryParams.internalReferrerId
     ))
@@ -275,6 +279,7 @@ export function FilterBar({
                 </div>
 
 
+                <div id="mobile-case-filters" className={`${mobileVisibility} basis-full flex-wrap items-center gap-2 md:contents`}>
                 {filterDefs.slice(0, 2).map(renderFilter)}
                 <AssigneeFilter assignees={assignees} value={queryParams.assigneeId} onChange={value => onFilterChange("assigneeId", value)} />
                 <button
@@ -292,19 +297,23 @@ export function FilterBar({
                         </span>
                     )}
                 </button>
-
+                </div>
             </div>
 
             <section aria-label="現在の絞り込み条件" aria-busy={isUpdating || searchPending} className="border-t border-slate-100 pt-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex w-full shrink-0 items-center gap-3 md:w-auto">
                         <p role="status" className="whitespace-nowrap text-xs text-slate-600">{isUpdating || searchPending ? "検索結果を更新中…" : totalCount !== undefined ? <>検索結果 <strong className="text-sm font-semibold tabular-nums text-slate-900">{totalCount}件</strong></> : "検索結果を読み込み中…"}</p>
                         <div className="flex items-center gap-2" role="status">
                         <h2 className="text-xs font-medium text-slate-600">{activeFilters.length ? "絞り込み中" : "絞り込みなし"}</h2>
                         {activeFilters.length > 0 && <span className="text-xs font-semibold tabular-nums text-slate-600">{activeFilters.length}条件</span>}
                         </div>
+                        <button type="button" onClick={onToggleMobile} aria-expanded={mobileOpen} aria-controls="mobile-case-filters"
+                            className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 md:hidden">
+                            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{mobileOpen ? "閉じる" : "条件を変更"}
+                        </button>
                     </div>
-                    {activeFilters.length > 0 ? <ul className="order-last flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 lg:order-none lg:flex-1 lg:basis-0">
+                    {activeFilters.length > 0 ? <ul className={`order-last ${mobileVisibility} md:flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 lg:order-none lg:flex-1 lg:basis-0`}>
                         {activeFilters.map(f => <li key={f.key} className={`inline-flex max-w-full items-center rounded-lg pl-2.5 text-xs font-medium ${f.chipStyle}`}>
                             <span className="min-w-0 break-all">{f.label}</span>
                             <button type="button" onClick={f.onClear} aria-label={`${f.label}を解除`}
@@ -313,7 +322,7 @@ export function FilterBar({
                             </button>
                         </li>)}
                     </ul> : <p className="order-last min-w-0 basis-full text-xs text-slate-600 lg:order-none lg:flex-1 lg:basis-0">全年度・すべてのステータス</p>}
-                    <div className="ml-auto flex max-w-full flex-wrap items-center gap-x-1">
+                    <div className={`ml-auto ${mobileVisibility} md:flex max-w-full flex-wrap items-center gap-x-1`}>
                     <button type="button" onClick={onClearAll} disabled={!canClear} aria-label="条件をすべてクリア"
                         title="年度・担当者などを解除し、終了案件も含む全件を表示"
                         className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
@@ -329,7 +338,7 @@ export function FilterBar({
 
 
             {advancedOpen && (
-                <div id="advanced-case-filters" className="flex flex-wrap items-center gap-2 rounded-xl border bg-muted/30 p-3">
+                <div id="advanced-case-filters" className={`${mobileVisibility} flex-wrap items-center gap-2 rounded-xl border bg-muted/30 p-3 md:flex`}>
                     <span className="w-full text-xs font-medium text-muted-foreground sm:w-auto">詳細条件</span>
                     {filterDefs.slice(2).filter(f => f.key !== "assigneeId").map(renderFilter)}
                     <label className="flex min-h-11 items-center gap-2 text-sm text-slate-600">

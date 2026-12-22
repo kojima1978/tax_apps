@@ -4,15 +4,13 @@ import { EditCaseForm } from "../[id]/edit-case-form"
 import { Suspense } from "react"
 import type { InheritanceCase } from "@/types/shared"
 import { DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
-import { todayIsoDate } from "@/lib/date-utils"
-import Link from "next/link"
-import { ChevronRight } from "lucide-react"
 
 const emptyCase: InheritanceCase = {
     id: 0,
     deceasedName: "",
     deceasedNameKana: "",
-    dateOfDeath: todayIsoDate(),
+    // 既定値を入れない。今日の日付を入れておくと、直し忘れたまま申告期限が決まってしまう
+    dateOfDeath: "",
     status: "見積前",
     taxAmount: 0,
     assigneeId: null,
@@ -37,19 +35,8 @@ const emptyCase: InheritanceCase = {
 
 export default function NewCasePage() {
     return (
-        <div className="container mx-auto py-10 max-w-5xl px-4">
-            <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-6">
-                <Link href="/" className="hover:text-foreground transition-colors">案件一覧</Link>
-                <ChevronRight className="h-3.5 w-3.5" />
-                <span className="text-foreground font-medium">新規案件登録</span>
-            </nav>
-
-            <div className="bg-card text-card-foreground rounded-lg border shadow-sm p-6">
-                <div className="mb-8 border-b pb-4">
-                    <h1 className="text-xl font-bold tracking-tight">新規案件登録</h1>
-                    <p className="text-muted-foreground">基本情報を入力して案件を登録します</p>
-                </div>
-
+        <div className="case-workspace container mx-auto max-w-7xl px-2.5 py-3 lg:px-3">
+            <div className="rounded-lg border bg-card p-3 text-card-foreground shadow-sm lg:p-3.5">
                 <Suspense fallback={<div>Loading...</div>}>
                     <EditCaseForm initialData={emptyCase} isCreateMode={true} />
                 </Suspense>
