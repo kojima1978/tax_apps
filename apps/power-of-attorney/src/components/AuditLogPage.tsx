@@ -149,13 +149,22 @@ export const AuditLogPage = () => {
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
+  // 下の「この変更を閉じる」は押すと消えるので、フォーカスがページの先頭へ飛んでいた。見出しの行へ戻して画面にも入れる
+  const closeFromBottom = (id: number) => {
+    toggle(id);
+    window.requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLButtonElement>(`[aria-controls="audit-diff-${id}"]`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'nearest' });
+    });
+  };
 
   return (
     <section aria-label="変更履歴一覧" className="poa-card">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-base font-bold">変更履歴一覧</h2>
-          <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
+          <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
         {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される）。検索の最小幅 280px は案内文14文字が切れない幅（250px では末尾が欠けた） */}
         <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(280px,1fr)_auto_auto]">
@@ -179,7 +188,7 @@ export const AuditLogPage = () => {
         {filtering && visible.length > 0 && <button type="button" onClick={clearFilters} className="cursor-pointer text-emerald-800 underline dark:text-emerald-300">条件をクリア</button>}
       </div>
 
-      {error ? <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{error} <button type="button" className="underline" onClick={() => void load()}>読み直す</button></p> : null}
+      {error ? <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{error} <button type="button" className="min-h-11 cursor-pointer px-1 underline" onClick={() => void load()}>読み直す</button></p> : null}
 
       {loading && logs.length === 0 ? <p className="py-12 text-center text-sm text-slate-500">読み込み中…</p> : !error && visible.length === 0 ? (
         <div className="mt-4 rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">
@@ -236,7 +245,7 @@ export const AuditLogPage = () => {
                             </dl>
                           )}
                           {/* 長い差分を読み終えた位置から閉じられるように、下にも閉じるを置く（見出しの行まで戻らなくて済む） */}
-                          {diff.length >= 3 && <button type="button" onClick={() => toggle(log.id)} className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline dark:text-slate-300"><ChevronUp size={14} aria-hidden="true" />この変更を閉じる</button>}
+                          {diff.length >= 3 && <button type="button" onClick={() => closeFromBottom(log.id)} className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline dark:text-slate-300"><ChevronUp size={14} aria-hidden="true" />この変更を閉じる</button>}
                         </div>
                       ) : null}
                     </li>
