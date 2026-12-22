@@ -59,6 +59,22 @@ describe('buildSheets', () => {
     expect(buildSheets(base({ purpose: 'personal', documents: 'messenger' }))).toEqual([]);
   });
 
+  it('委任状＋使者証明書は、委任者ごとの委任状と使者証明書1枚。委任状の２は使者の承諾にする', () => {
+    const sheets = buildSheets(base({ documents: 'principal-messenger', principals: [person, corporation] }));
+    expect(sheets.map((s) => s.title)).toEqual(['委任状（原本還付希望）', '委任状（原本還付希望）', '使者証明書']);
+    for (const sheet of sheets.slice(0, 2)) {
+      expect(sheet.matters).toEqual(['事項A']);
+      expect(sheet.closingItems).toEqual([
+        '２．前項の権限の行使にあたり、申請書・届出書等の提出、交付申請、証明書・払戻書類等の受領その他これらに付随する事実行為を、受任者の補助者（使者・事務代行者）をして行わせることの承諾',
+        '３．本委任状の原本還付請求及び受領に関する一切の権限',
+      ]);
+    }
+    for (const documents of ['both', 'principal'] as const) {
+      expect(buildSheets(base({ documents }))[0].closingItems[0]).toBe('２．代理人の復代理人選任に関する一切の権限');
+    }
+    expect(buildSheets(base({ purpose: 'personal', documents: 'principal-messenger' }))).toEqual([]);
+  });
+
   it('委任者ごとに 委任状 → 復代理委任状 の順で並べる', () => {
     const sheets = buildSheets(base({ principals: [person, corporation] }));
     expect(sheets.map((s) => s.title)).toEqual(['委任状（原本還付希望）', '復代理委任状', '委任状（原本還付希望）', '復代理委任状']);

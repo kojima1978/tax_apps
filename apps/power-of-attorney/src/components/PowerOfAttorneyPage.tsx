@@ -20,7 +20,7 @@ import { PreviewPane, sheetDomId } from '@/components/powerOfAttorney/PreviewPan
 import '@/components/powerOfAttorney/powerOfAttorney.css';
 import { StaffCombobox } from '@/components/powerOfAttorney/StaffCombobox';
 import { MATTER_PRESETS, editedText, splitExtraMatters } from '@/utils/powerOfAttorney/matters';
-import type { DocumentKind, NameMode } from '@/utils/powerOfAttorney/record';
+import { usesMessenger, type DocumentKind, type NameMode } from '@/utils/powerOfAttorney/record';
 import { deceasedDiffersFromRecord, slotDiffersFromRecord } from '@/utils/powerOfAttorney/principalLink';
 import { exportFileName } from '@/utils/exportFileName';
 import { nextTab, tabStatuses, type InputTab } from '@/utils/powerOfAttorney/tabStatus';
@@ -51,7 +51,8 @@ const DOCUMENT_OPTIONS: { value: DocumentKind; label: string }[] = [
 ];
 const INHERITANCE_DOCUMENT_OPTIONS: typeof DOCUMENT_OPTIONS = [
   ...DOCUMENT_OPTIONS,
-  { value: 'messenger', label: '使者証明書' },
+  { value: 'principal-messenger', label: '委任状＋使者証明書' },
+  { value: 'messenger', label: '使者証明書だけ' },
 ];
 const NAME_MODE_OPTIONS: { value: NameMode; label: string }[] = [
   { value: 'printed', label: '印字する' },
@@ -123,13 +124,16 @@ export const PowerOfAttorneyPage = () => {
   }, []);
   const errorCount = Object.keys(form.birthErrors).length;
   const { company } = form;
+  // 使者証明書だけ（委任状を刷らない）か、職員を使者として立てるか
   const isMessenger = form.documents === 'messenger';
+  const withMessenger = usesMessenger(form.documents);
+  const staffRole = withMessenger ? '使者' : '復代理人';
   const hasStaff = form.documents !== 'principal';
   const tabs: { id: InputTab; label: string }[] = [
     { id: 'settings', label: '基本設定' },
     { id: 'principals', label: '委任者' },
     ...(!isMessenger ? [{ id: 'matters' as const, label: '委任事項' }] : []),
-    { id: 'agent', label: isMessenger ? '証明者・使者' : hasStaff ? '受任者・復代理人' : '受任者' },
+    { id: 'agent', label: isMessenger ? '証明者・使者' : hasStaff ? `受任者・${staffRole}` : '受任者' },
   ];
   const activeTab = isMessenger && inputTab === 'matters' ? 'settings' : inputTab;
   const statuses = tabStatuses({
@@ -137,6 +141,7 @@ export const PowerOfAttorneyPage = () => {
     principalNames: form.principals.map(({ name }) => name),
     matterCount: form.matters.length,
     isMessenger,
+    staffRole,
     hasStaff,
     hasSubAgent: Boolean(form.subAgent),
   });
@@ -318,7 +323,7 @@ export const PowerOfAttorneyPage = () => {
                       onChange={(v) => form.setPrintDetails(v === 'print')}
                     />
                     <RadioGroup label="委任者の氏名（個人）" name="name-mode" options={NAME_MODE_OPTIONS} value={form.nameMode} onChange={form.setNameMode} /></>}
-                    <RadioGroup label={isMessenger ? '証明日' : '委任日（両方の書類に同じ日付）'} name="date" options={DATE_OPTIONS} value={form.dateMode} onChange={form.setDateMode} />
+                    <RadioGroup label={isMessenger ? '証明日' : form.documents === 'both' ? '委任日（両方の書類に同じ日付）' : withMessenger ? '委任日・証明日（両方の書類に同じ日付）' : '委任日'} name="date" options={DATE_OPTIONS} value={form.dateMode} onChange={form.setDateMode} />
                     {form.dateMode === 'pick' && (
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -372,7 +377,7 @@ export const PowerOfAttorneyPage = () => {
                 </Section>
               )}
 
-              <Section id="poa-principals" title={PRINCIPALS_TITLE[form.subject]} note={isMessenger ? '入力した委任者名を証明書の本文に記載します。' : form.documents === 'both' ? '委任者1人につき2枚印刷します。' : '委任者1人につき1枚印刷します。'} action={<DirectoryLink tab="people" />}>
+              <Section id="poa-principals" title={PRINCIPALS_TITLE[form.subject]} note={isMessenger ? '入力した委任者名を証明書の本文に記載します。' : form.documents === 'both' ? '委任者1人につき2枚印刷します。' : withMessenger ? '委任者1人につき委任状を1枚、使者証明書は全員分で1枚印刷します。' : '委任者1人につき1枚印刷します。'} action={<DirectoryLink tab="people" />}>
                 {form.principals.map((principal, index) => (
                   <div
                     key={principal.id}
@@ -652,15 +657,15 @@ export const PowerOfAttorneyPage = () => {
               </Section>
 
               {hasStaff && (
-                <Section id="poa-staff" title={isMessenger ? '使者（社員台帳から）' : '復代理人（社員台帳から）'}>
+                <Section id="poa-staff" title={`${staffRole}（社員台帳から）`}>
                   <StaffCombobox
-                    label={isMessenger ? '使者' : '復代理人'}
+                    label={staffRole}
                     currentId={form.subAgent?.staffId ?? null}
                     currentName={form.subAgent?.name ?? null}
                     onPick={(person) => void form.pickSubAgent(person)}
-                    clearLabel={isMessenger ? '使者を外す' : '復代理人を外す'}
+                    clearLabel={`${staffRole}を外す`}
                   />
-                  {!isMessenger && form.subAgent && (
+                  {!withMessenger && form.subAgent && (
                     <>
                       {form.subAgent.status === 'loading' && <p className="text-xs text-slate-500">住所・生年月日を読み込み中…</p>}
                       {form.subAgent.status === 'missing' && (

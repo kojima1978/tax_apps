@@ -41,6 +41,7 @@ import {
 } from '@/utils/powerOfAttorney/matters';
 import {
   buildSheets,
+  usesMessenger,
   type DocumentKind,
   type NameMode,
   type PrincipalInput,
@@ -117,7 +118,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
   // ②③は区分が決まる。①は相続人ごとに選べる（法人の受遺者がいるため）
   const forcedKind: PrincipalKind | null = subject === 'deceased' ? null : subject;
   const [documentKind, setDocuments] = useState<DocumentKind>('both');
-  const documents = subject !== 'deceased' && documentKind === 'messenger' ? 'both' : documentKind;
+  const documents = subject !== 'deceased' && usesMessenger(documentKind) ? 'both' : documentKind;
   const [printDetails, setPrintDetails] = useState(true);
   const [nameMode, setNameMode] = useState<NameMode>('printed');
   const [dateMode, setDateMode] = useState<DateMode>('blank');
@@ -489,7 +490,8 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     if (subject === 'deceased') check('deceased', deceased.birthInput);
     if (documents !== 'messenger') {
       principals.forEach((p) => p.kind === 'individual' && check(`principal-${p.id}`, p.birthInput));
-      if (documents !== 'principal' && subAgent) check('subAgent', subAgent.birthInput);
+      // 使者は氏名だけを刷るので、生年月日の誤りで印刷を止めない
+      if (documents !== 'principal' && !usesMessenger(documents) && subAgent) check('subAgent', subAgent.birthInput);
     }
     return errors;
   }, [subject, documents, deceased.birthInput, principals, subAgent]);

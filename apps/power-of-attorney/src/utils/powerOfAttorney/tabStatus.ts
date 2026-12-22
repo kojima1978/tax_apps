@@ -14,7 +14,10 @@ export type TabStatusInput = {
   principalNames: string[];
   /** 選ばれた委任事項の件数（その他の委任事項を含む） */
   matterCount: number;
+  /** 使者証明書だけ（委任事項を刷らない） */
   isMessenger: boolean;
+  /** 選ぶ職員の呼び方 */
+  staffRole: '復代理人' | '使者';
   /** 復代理人・使者の欄があるか（委任状だけのときは無い） */
   hasStaff: boolean;
   hasSubAgent: boolean;
@@ -40,7 +43,7 @@ export const tabStatuses = (input: TabStatusInput): Partial<Record<InputTab, Tab
       : { text: `${input.matterCount}件`, tone: 'ok', title: `委任事項${input.matterCount}件を記載します` };
   }
 
-  const who = input.isMessenger ? '使者' : '復代理人';
+  const who = input.staffRole;
   if (errorsIn(input.birthErrorKeys, 'agent') > 0) {
     result.agent = { text: '誤り', tone: 'error', title: `${who}の生年月日に誤りがあります` };
   } else if (input.hasStaff && !input.hasSubAgent) {

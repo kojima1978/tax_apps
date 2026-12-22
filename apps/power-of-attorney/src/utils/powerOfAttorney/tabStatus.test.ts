@@ -6,6 +6,7 @@ const base: TabStatusInput = {
   principalNames: ['架空 花子', ''],
   matterCount: 3,
   isMessenger: false,
+  staffRole: '復代理人',
   hasStaff: true,
   hasSubAgent: true,
 };
@@ -36,8 +37,14 @@ describe('入力タブの状態', () => {
   });
 
   it('使者証明書には委任事項のタブが無く、未選択は使者と書く', () => {
-    const s = tabStatuses({ ...base, isMessenger: true, hasSubAgent: false });
+    const s = tabStatuses({ ...base, isMessenger: true, staffRole: '使者', hasSubAgent: false });
     expect(s.matters).toBeUndefined();
+    expect(s.agent?.title).toContain('使者');
+  });
+
+  it('委任状＋使者証明書は委任事項も数え、未選択は使者と書く', () => {
+    const s = tabStatuses({ ...base, staffRole: '使者', hasSubAgent: false });
+    expect(s.matters).toMatchObject({ text: '3件' });
     expect(s.agent?.title).toContain('使者');
   });
 

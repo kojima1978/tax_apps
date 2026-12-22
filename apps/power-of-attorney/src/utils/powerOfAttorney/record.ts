@@ -7,7 +7,10 @@
  */
 import type { Purpose } from './matters';
 
-export type DocumentKind = 'both' | 'principal' | 'subdelegate' | 'messenger';
+export type DocumentKind = 'both' | 'principal' | 'subdelegate' | 'principal-messenger' | 'messenger';
+
+/** 使者（事務代行者）を立てる書類か。使者証明書は被相続人の案件でだけ作る */
+export const usesMessenger = (documents: DocumentKind) => documents === 'principal-messenger' || documents === 'messenger';
 export type NameMode = 'printed' | 'signature';
 
 export type PrincipalInput = {
@@ -113,6 +116,10 @@ const agentRows = (input: PowerOfAttorneyInput, seal?: string): SheetRow[] => [
   { label: '法人名・代表', value: join(input.agent.name, input.agent.representative), ...(seal ? { seal } : {}) },
 ];
 
+const SUBDELEGATION_ITEM = '２．代理人の復代理人選任に関する一切の権限';
+/** 使者は判断も書類の作成もしない。提出・受領などの事実行為だけを行わせる承諾にとどめる */
+const MESSENGER_ITEM = '２．前項の権限の行使にあたり、申請書・届出書等の提出、交付申請、証明書・払戻書類等の受領その他これらに付随する事実行為を、受任者の補助者（使者・事務代行者）をして行わせることの承諾';
+
 function principalSheet(input: PowerOfAttorneyInput, principal: PrincipalInput, index: number): PowerOfAttorneySheet {
   return {
     key: `${index}-principal`,
@@ -120,11 +127,11 @@ function principalSheet(input: PowerOfAttorneyInput, principal: PrincipalInput, 
     title: '委任状（原本還付希望）',
     upperHeading: '【受任者】',
     upperRows: agentRows(input),
-    // 復委任は下の「２．代理人の復代理人選任」にだけ書く（冒頭にも書くと重複する）
+    // 復委任・使者の承諾は下の「２．」にだけ書く（冒頭にも書くと重複する）
     delegation: ['私は、上記の者を代理人と定め、下記事項を委任します。'],
     matterHeading: matterHeading(input),
     matters: input.matters,
-    closingItems: ['２．代理人の復代理人選任に関する一切の権限', '３．本委任状の原本還付請求及び受領に関する一切の権限'],
+    closingItems: [usesMessenger(input.documents) ? MESSENGER_ITEM : SUBDELEGATION_ITEM, '３．本委任状の原本還付請求及び受領に関する一切の権限'],
     date: input.date.trim() || BLANK_DATE,
     principalHeading: principalHeading(input, principal, false),
     principalRows: principalRows(input, principal, input.nameMode, true),
@@ -194,9 +201,15 @@ function messengerSheet(input: PowerOfAttorneyInput): PowerOfAttorneySheet {
   };
 }
 
-/** 委任者1人につき、委任状 → 復代理委任状 の順で並べる（作らない方は飛ばす） */
+/** 委任者1人につき、委任状 → 復代理委任状 の順で並べる（作らない方は飛ばす）。使者証明書は最後に1枚 */
 export function buildSheets(input: PowerOfAttorneyInput): PowerOfAttorneySheet[] {
-  if (input.documents === 'messenger') return input.purpose === 'inheritance' ? [messengerSheet(input)] : [];
+  if (usesMessenger(input.documents)) {
+    if (input.purpose !== 'inheritance') return [];
+    const principalSheets = input.documents === 'principal-messenger'
+      ? input.principals.map((principal, index) => principalSheet(input, principal, index))
+      : [];
+    return [...principalSheets, messengerSheet(input)];
+  }
   return input.principals.flatMap((principal, index) => [
     ...(input.documents !== 'subdelegate' ? [principalSheet(input, principal, index)] : []),
     ...(input.documents !== 'principal' ? [subdelegateSheet(input, principal, index, input.nameMode)] : []),
