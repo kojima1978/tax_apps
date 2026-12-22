@@ -396,6 +396,25 @@
     background: var(--poa-selection);
   }
 
+  /* 委任事項マスタの見出しと保存ボタンの帯。事項が多くてもスクロール中に保存できるよう上に留める */
+  .poa-matter-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: calc(-1 * clamp(16px, 1.5vw, 22px)) calc(-1 * clamp(16px, 1.5vw, 22px)) 0;
+    padding: clamp(16px, 1.5vw, 22px);
+    border-bottom: 1px solid var(--poa-line);
+    border-radius: 12px 12px 0 0;
+    background: var(--poa-surface);
+  }
+
+  /* 文面の長さに合わせて欄の高さを変える（固定の3行だと短い文は空きが、長い文はスクロールが出ていた） */
+  .poa-matter-text {
+    field-sizing: content;
+    min-height: calc(2lh + 18px);
+    resize: vertical;
+  }
+
   .poa-quiet:not(:disabled):hover {
     background: var(--poa-form);
   }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import {
   MATTER_PRESETS,
@@ -41,6 +41,9 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  // 足した事項の欄へカーソルを移す（一覧の下に足されるので、見えないまま空の欄が増えていた）
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const saveRef = useRef<() => void>(() => {});
 
   const dirty = master !== null && JSON.stringify(master) !== savedJson;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -76,7 +79,19 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const setMatters = (purpose: Purpose, updater: (list: MatterMaster['matters'][Purpose]) => MatterMaster['matters'][Purpose]) =>
     update((current) => ({ ...current, matters: { ...current.matters, [purpose]: updater(current.matters[purpose]) } }));
 
-  const addMatter = (purpose: Purpose) => setMatters(purpose, (list) => [...list, { id: createId(), text: '' }]);
+  const addMatter = (purpose: Purpose) => {
+    const id = createId();
+    setMatters(purpose, (list) => [...list, { id, text: '' }]);
+    setFocusId(id);
+  };
+
+  useEffect(() => {
+    if (!focusId) return;
+    const field = document.getElementById(`poa-matter-${focusId}`);
+    field?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    field?.focus({ preventScroll: true });
+    setFocusId(null);
+  }, [focusId]);
 
   const removeMatter = (purpose: Purpose, matterId: string, text: string) => {
     if (!window.confirm(`次の事項を削除しますか？（保存するまでは反映されません）\n\n${text || '（空の事項）'}`)) return;
@@ -121,6 +136,19 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
     }
   };
 
+  saveRef.current = () => { if (dirty && status === 'idle') void save(); };
+  // Ctrl+S（Mac は ⌘S）で保存。ブラウザの「ページを保存」は出さない
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const discard = () => {
     if (!window.confirm('保存していない変更を取り消しますか？')) return;
     setMaster(JSON.parse(savedJson) as MatterMaster);
@@ -139,14 +167,21 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
 
   return (
     <section aria-labelledby="poa-matter-list-heading" className="poa-card">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* 事項が多いと保存ボタンが画面の外へ出るので、見出しの帯ごと上に留める */}
+      <div className="poa-matter-toolbar flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 id="poa-matter-list-heading" className="text-base font-bold">定型文一覧</h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">一覧の上から順に印刷します。</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {dirty ? (
+            <span role="status" className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+              <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+              未保存の変更があります
+            </span>
+          ) : null}
           <button type="button" onClick={discard} disabled={disabled || !dirty} className={secondaryButtonClass}><RotateCcw className="h-4 w-4" />取り消す</button>
-          <button type="button" onClick={() => void save()} disabled={disabled || !dirty} className="poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" />保存</button>
+          <button type="button" onClick={() => void save()} disabled={disabled || !dirty} className="poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50" title="保存（Ctrl+S）"><Save className="h-4 w-4" />保存</button>
         </div>
       </div>
 
@@ -170,17 +205,19 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                   {list.map((matter, index) => (
                     <li key={matter.id} className="py-3">
                       <div className="flex items-start gap-3">
-                        <span className="shrink-0 pt-2 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
+                        <span className="w-6 shrink-0 pt-2 text-right text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
                         <div className="min-w-0 flex-1 space-y-2">
                           <label className="sr-only" htmlFor={`poa-matter-${matter.id}`}>{PURPOSE_LABELS[purpose]}の{index + 1}番目の文面</label>
                           <textarea
                             id={`poa-matter-${matter.id}`}
-                            rows={3}
+                            rows={2}
                             value={matter.text}
                             onChange={(event) => setMatters(purpose, (current) => current.map((item) => item.id === matter.id ? { ...item, text: event.target.value } : item))}
                             disabled={disabled}
-                            className={`${inputClass} leading-6 ${matter.text.trim() ? '' : 'border-red-500 dark:border-red-500'}`}
+                            aria-invalid={!matter.text.trim()}
+                            className={`${inputClass} poa-matter-text leading-6 ${matter.text.trim() ? '' : 'border-red-500 dark:border-red-500'}`}
                           />
+                          {matter.text.trim() ? null : <p className="text-xs text-red-600 dark:text-red-400">文面を入れるか、右の削除で消してください。空のままでは保存できません。</p>}
                           {purpose === 'inheritance' ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-xs">
                               <span className="text-slate-500">提出先ボタン:</span>
@@ -203,9 +240,9 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                           ) : null}
                         </div>
                         <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
-                          <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, -1))} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`}><ArrowUp className="h-4 w-4" /></button>
-                          <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, 1))} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`}><ArrowDown className="h-4 w-4" /></button>
-                          <button type="button" onClick={() => removeMatter(purpose, matter.id, matter.text)} disabled={disabled} className={`${iconButtonClass} text-red-600 dark:text-red-400`} aria-label={`${index + 1}番目の事項を削除`}><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, -1))} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`} title="上へ"><ArrowUp className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, 1))} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`} title="下へ"><ArrowDown className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => removeMatter(purpose, matter.id, matter.text)} disabled={disabled} className={`${iconButtonClass} text-red-600 dark:text-red-400`} aria-label={`${index + 1}番目の事項を削除`} title="削除"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>
                     </li>

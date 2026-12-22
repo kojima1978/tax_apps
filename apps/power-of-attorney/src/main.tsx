@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { ClipboardList, Database, FilePenLine, History, Home, Landmark, Menu, MessageSquarePlus, X, type LucideIcon } from 'lucide-react';
 import { PowerOfAttorneyPage } from '@/components/PowerOfAttorneyPage';
 import { PoaPrincipalsPage } from '@/components/PoaPrincipalsPage';
@@ -109,6 +109,8 @@ function App() {
             <PoaMatterMasterPage onDirtyChange={setDirty} />
           </ManagementPage>
         } />
+        {/* 旧アプリ（inheritance-tax-docs の /masters?tab=poa-matters）の呼び名で来ても委任事項マスタを開く */}
+        <Route path="/masters" element={<Navigate to="/matters" replace />} />
         <Route path="/history" element={
           <ManagementPage icon={History} title="操作履歴" description="委任者、被相続人、委任事項、金融機関の変更を時系列で確認できます。">
             <AuditLogPage />
