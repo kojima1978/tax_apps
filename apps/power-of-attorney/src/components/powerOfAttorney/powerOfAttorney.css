@@ -106,12 +106,15 @@
 }
 
 .poa-matters li {
-  padding-left: 1em;
-  text-indent: -1em;
+  padding-left: 2.3em;
+  text-indent: -2.3em;
 }
 
-.poa-matters li::before {
-  content: '・';
+/* 2行目以降を本文の頭にそろえる（(10) までこの幅に入る） */
+.poa-matter-number {
+  display: inline-block;
+  width: 2.3em;
+  text-indent: 0;
 }
 
 /* 委任事項が多い復代理委任状は、文字を小さくする前に縦の余白を詰める */

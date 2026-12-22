@@ -124,11 +124,12 @@ export const PowerOfAttorneySheetView = ({ sheet }: { sheet: PowerOfAttorneyShee
 
             <p className="poa-heading poa-center">【委任事項】</p>
             <p className="poa-item">{sheet.matterHeading}</p>
-            <ul className="poa-matters">
+            {/* 提出先が「(3) の事項」と指せるよう番号を振る。CSS で付けると写した文に残らないので文字で出す */}
+            <ol className="poa-matters">
               {sheet.matters.map((text, index) => (
-                <li key={`${index}-${text}`}>{text}</li>
+                <li key={`${index}-${text}`}><span className="poa-matter-number">({index + 1})</span>{text}</li>
               ))}
-            </ul>
+            </ol>
             {sheet.closingItems.map((text) => (
               <p key={text} className="poa-item">{text}</p>
             ))}

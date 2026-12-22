@@ -150,6 +150,29 @@ describe('委任事項マスタAPI', () => {
     expect(loaded.body.version).toBe(saved.body.version + 1);
   });
 
+  it.each([false, true])('固定資産の証明書の旧初期文言を両方の区分で一度だけ更新し、編集した文言は保つ (編集済み: %s)', async (edited) => {
+    const legacy = structuredClone(DEFAULT_MATTER_MASTER);
+    const inherited = legacy.matters.inheritance.find(({ id }) => id === 'property-certificates')!;
+    const own = legacy.matters.personal.find(({ id }) => id === 'own-property-certificates')!;
+    inherited.text = '被相続人が所有する不動産（共有名義のものを含む。）に係る固定資産評価証明書、名寄帳の写し、固定資産課税台帳記載事項証明書、公課証明書及び無資産証明書の交付申請及び受領に関する一切の権限';
+    own.text = edited ? '個別に編集した固定資産の文言' : '委任者所有（共有名義のものを含む）の不動産の評価証明書・名寄帳・課税証明書・無資産証明書の交付申請並びに受領に関する一切の権限';
+    const saved = await save(legacy, 1);
+    expect(saved.response.status).toBe(200);
+
+    const { runMasterMigrations } = await import('../masterMigrations.js');
+    runMasterMigrations();
+    runMasterMigrations();
+
+    const expected = structuredClone(DEFAULT_MATTER_MASTER);
+    if (edited) expected.matters.personal.find(({ id }) => id === 'own-property-certificates')!.text = own.text;
+    const loaded = await load();
+    expect(masterOf(loaded.body)).toEqual(expected);
+    expect(loaded.body.version).toBe(saved.body.version + 1);
+    for (const text of [inherited.id, own.id].flatMap((id) => [...DEFAULT_MATTER_MASTER.matters.inheritance, ...DEFAULT_MATTER_MASTER.matters.personal].filter((m) => m.id === id).map((m) => m.text))) {
+      expect(text).toContain('無資産証明書その他これらに類する証明書の交付申請');
+    }
+  });
+
   it('登録済みの付帯事項を相続手続き用の末尾へ一度だけ移す', async () => {
     const legacy = structuredClone(DEFAULT_MATTER_MASTER);
     const incidental = legacy.matters.inheritance.pop();

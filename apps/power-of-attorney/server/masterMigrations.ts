@@ -41,6 +41,34 @@ export function runMasterMigrations(): void {
     'update',
     (before) => replacePoaDefaultText(before, BANK_STATEMENTS_MATTER, PREVIOUS_BANK_STATEMENTS_TEXT),
   );
+  migratePoaMatterMaster(
+    'clarify-poa-property-certificates',
+    'システム（固定資産の証明書・名寄帳の文言を更新）',
+    'update',
+    withRevisedPropertyCertificates,
+  );
+}
+
+const PREVIOUS_PROPERTY_CERTIFICATES_TEXT: Readonly<Record<string, string>> = {
+  'property-certificates': '被相続人が所有する不動産（共有名義のものを含む。）に係る固定資産評価証明書、名寄帳の写し、固定資産課税台帳記載事項証明書、公課証明書及び無資産証明書の交付申請及び受領に関する一切の権限',
+  'own-property-certificates': '委任者所有（共有名義のものを含む）の不動産の評価証明書・名寄帳・課税証明書・無資産証明書の交付申請並びに受領に関する一切の権限',
+};
+
+/** 固定資産の証明書は相続手続き用と本人の手続き用の両方にある。初期文言のままの項目だけ直す。 */
+function withRevisedPropertyCertificates(before: MatterMaster): MatterMaster | null {
+  let changed = false;
+  const defaults = Object.values(DEFAULT_MATTER_MASTER.matters).flat();
+  const revise = (list: Matter[]) => list.map((matter) => {
+    const revised = defaults.find(({ id }) => id === matter.id);
+    if (!revised || matter.text !== PREVIOUS_PROPERTY_CERTIFICATES_TEXT[matter.id]) return matter;
+    changed = true;
+    return { ...matter, text: revised.text };
+  });
+  // 旧DBから写したマスタは区分がそろっていないことがあるので、ある区分だけを見る
+  const matters = Object.fromEntries(
+    Object.entries(before.matters).map(([purpose, list]) => [purpose, revise(list)]),
+  ) as MatterMaster['matters'];
+  return changed ? { ...before, matters } : null;
 }
 
 const PREVIOUS_BANK_STATEMENTS_TEXT = '被相続人名義の全取引に係る残高証明書、利息計算書、取引明細書等の発行請求及び受領に関する一切の権限';
