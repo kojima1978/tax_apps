@@ -92,6 +92,12 @@ describe('buildSheets', () => {
     expect(sub.delegation[0]).toContain('委任者　株式会社架空　代表取締役 架空一郎　より');
   });
 
+  it('委任状: 復委任のことは事項の２にだけ書く（冒頭の文と重複させない）', () => {
+    const [principal] = buildSheets(base());
+    expect(principal.delegation).toEqual(['私は、上記の者を代理人と定め、下記事項を委任します。']);
+    expect(principal.closingItems[0]).toBe('２．代理人の復代理人選任に関する一切の権限');
+  });
+
   it('署名にすると個人の氏名は空欄（行は残す）', () => {
     const [principal, sub] = buildSheets(base({ nameMode: 'signature' }));
     expect(row(principal.principalRows, '氏名')?.value).toBe('');
