@@ -19,14 +19,14 @@ const SummaryPatterns = ({ results, activeIndices }: SummaryPatternsProps) => (
             return (
                 <div key={i} className={`summary-pattern pattern-bg-${i}`}>
                     <span className="pattern-header">{PATTERN_LABELS[i]}</span>
-                    <div className="pattern-summary-row">
+                    <dl className="pattern-summary">
                         {SUMMARY_ITEMS.map((item) => (
                             <div key={item.label} className="pattern-summary-item">
-                                <span className="ps-label">{item.label}</span>
-                                <span className="ps-value">{item.getValue(r)}</span>
+                                <dt>{item.label}</dt>
+                                <dd>{item.getValue(r)}</dd>
                             </div>
                         ))}
-                    </div>
+                    </dl>
                 </div>
             );
         })}

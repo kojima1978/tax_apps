@@ -1,3 +1,5 @@
+import { parseIsoDate } from "./retirement-tax";
+
 const NUMBER_FORMAT = new Intl.NumberFormat('ja-JP');
 
 export function formatCurrency(num: number): string {
@@ -37,13 +39,25 @@ export const parseFormattedNumber = (val: string): number => {
     return isNaN(num) ? 0 : num;
 };
 
-/**
- * input[type="number"] の値を非負整数にパースする
- */
-export const parseIntInput = (val: string): number => Math.max(0, parseInt(val) || 0);
+/** 数字だけを取り出し、桁数を抑える（年数の欄） */
+export const toDigits = (val: string, maxLength: number): string =>
+    normalizeNumberString(val).slice(0, maxLength);
 
-/**
- * 日付を「YYYY年M月D日」形式にフォーマットする
- */
-export const formatJapaneseDate = (date: Date): string =>
-    `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+/** 小数の入力（倍率）。全角を半角へ直し、小数点は1つ・整数2桁・小数2桁まで */
+export const formatDecimalInput = (val: string): string => {
+    const [integer, ...rest] = val.replace(/[．。]/g, ".").split(".");
+    const head = toDigits(integer, 2);
+    return rest.length > 0 ? `${head || "0"}.${toDigits(rest.join(""), 2)}` : head;
+};
+
+const warekiFormat = (timeZone: string) =>
+    new Intl.DateTimeFormat("ja-JP-u-ca-japanese", { dateStyle: "long", timeZone });
+
+/** 「令和8年12月23日」（日本時間の暦日） */
+export const formatWareki = (date: Date): string => warekiFormat("Asia/Tokyo").format(date);
+
+/** "YYYY-MM-DD" を「令和8年12月23日」に。未入力・実在しない日は空文字 */
+export const formatIsoDateWareki = (value: string): string => {
+    const date = parseIsoDate(value);
+    return date ? warekiFormat("UTC").format(date) : "";
+};

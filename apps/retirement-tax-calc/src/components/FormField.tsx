@@ -3,22 +3,24 @@ import { useId } from "react";
 type FormFieldProps = {
     label: string;
     htmlFor?: string;
+    /** 欄の下に出すエラー。欄の側は aria-describedby に `errorId` を渡す */
+    error?: string;
+    errorId?: string;
+    className?: string;
     children: React.ReactNode;
 };
 
-const FormField = ({ label, htmlFor, children }: FormFieldProps) => {
-    const autoId = useId();
-    const labelId = htmlFor ? undefined : `${autoId}-label`;
+const FormField = ({ label, htmlFor, error, errorId, className = "", children }: FormFieldProps) => {
+    const labelId = useId();
+    const groupProps = htmlFor ? {} : { role: "group", "aria-labelledby": labelId };
 
-    return htmlFor ? (
-        <div className="input-item">
-            <label htmlFor={htmlFor}>{label}</label>
+    return (
+        <div className={`input-item ${className}`} {...groupProps}>
+            {htmlFor
+                ? <label className="field-label" htmlFor={htmlFor}>{label}</label>
+                : <span className="field-label" id={labelId}>{label}</span>}
             {children}
-        </div>
-    ) : (
-        <div className="input-item" role="group" aria-labelledby={labelId}>
-            <label id={labelId}>{label}</label>
-            {children}
+            {error && <p className="field-error" id={errorId} role="alert">{error}</p>}
         </div>
     );
 };

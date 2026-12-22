@@ -1,53 +1,53 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, type FormEvent } from "react";
 import Header from "@/components/Header";
 import RetirementForm from "@/components/RetirementForm";
 import ResultSection from "@/components/ResultSection";
 import PrintFooter from "@/components/PrintFooter";
 import { useRetirementTaxForm } from "@/hooks/useRetirementTaxForm";
-import { usePdfExport } from "@/hooks/usePdfExport";
+import { usePrintFileName } from "@/hooks/usePrintFileName";
 
 export default function App() {
-    const { formProps, results, isDirty } = useRetirementTaxForm();
+    const formApi = useRetirementTaxForm();
+    const formRef = useRef<HTMLFormElement>(null);
     const resultRef = useRef<HTMLDivElement>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const { handlePdf, isExporting } = usePdfExport(containerRef);
+    usePrintFileName();
 
-    // 計算後に結果セクションへスムーズスクロール
-    const handleCalculateWithScroll = useCallback(() => {
-        formProps.onCalculate();
+    // 計算できたら結果へ、足りない欄があればその欄へ移る
+    const handleSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        const ok = formApi.calculate();
         requestAnimationFrame(() => {
-            resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
-    }, [formProps.onCalculate]);
-
-    // Ctrl+Enter で計算実行
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.ctrlKey && e.key === "Enter" && formProps.canCalculate) {
-                e.preventDefault();
-                handleCalculateWithScroll();
+            if (!ok) {
+                formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+                return;
             }
-        };
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            resultRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        });
+    };
+
+    // Ctrl+Enter はフォームの外にいても計算する（欄の中の Enter はフォームの送信で動く）
+    const handleKeyDown = useCallback((e: KeyboardEvent) => {
+        if (e.ctrlKey && e.key === "Enter") {
+            e.preventDefault();
+            formRef.current?.requestSubmit();
+        }
+    }, []);
+    useEffect(() => {
         document.addEventListener("keydown", handleKeyDown);
         return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [handleCalculateWithScroll, formProps.canCalculate]);
+    }, [handleKeyDown]);
 
     return (
-        <div className="container-custom" ref={containerRef}>
-            <Header
-                onPrint={() => window.print()}
-                onPdf={handlePdf}
-                isExporting={isExporting}
-            />
-            <div className="main-layout">
-                <RetirementForm
-                    {...formProps}
-                    onCalculate={handleCalculateWithScroll}
-                />
-                <div ref={resultRef}>
-                    <ResultSection results={results} isDirty={isDirty} />
+        <div className="container-custom">
+            <Header onPrint={() => window.print()} />
+            <main className="main-layout">
+                <h1 className="page-title">退職金 税額計算シミュレーター</h1>
+                <RetirementForm ref={formRef} formApi={formApi} onSubmit={handleSubmit} />
+                <div ref={resultRef} className="result-anchor">
+                    <ResultSection results={formApi.results} isDirty={formApi.isDirty} />
                 </div>
-            </div>
+            </main>
             <PrintFooter />
         </div>
     );

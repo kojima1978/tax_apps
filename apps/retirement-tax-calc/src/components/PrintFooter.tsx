@@ -1,11 +1,11 @@
 import { useState, useId } from "react";
-import { formatJapaneseDate } from "@/lib/utils";
+import { formatWareki } from "@/lib/utils";
 import { getFullAddress, useCompanyInfo } from "@/shared/staff-directory/company";
 import { CompanySwitcher } from "@/shared/staff-directory/CompanySwitcher";
 
 const PrintFooter = () => {
     const [staff, setStaff] = useState("");
-    const [today] = useState(() => formatJapaneseDate(new Date()));
+    const [today] = useState(() => formatWareki(new Date()));
     const staffId = useId();
     const { company } = useCompanyInfo();
 

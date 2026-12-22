@@ -135,6 +135,15 @@ describe("calcOfficerLimit / calcEffectiveTaxRate", () => {
         expect(calcOfficerLimit(1_000_000, 3, 30)).toBe(90_000_000);
     });
 
+    it("小数の倍率でも限度額は整数の円になる", () => {
+        expect(calcOfficerLimit(700_000, 2.3, 30)).toBe(48_300_000);
+        expect(calcOfficerLimit(1_100_000, 1.1, 7)).toBe(8_470_000);
+        expect(calcOfficerLimit(333_333, 2.55, 1)).toBe(849_999);
+        for (let tenths = 1; tenths <= 50; tenths++) {
+            expect(calcOfficerLimit(700_000, tenths / 10, 37)).toBe(70_000 * tenths * 37);
+        }
+    });
+
     it("実効税率は小数2桁、支給額 0 なら 0.00", () => {
         expect(calcEffectiveTaxRate(30_000_000, 2_932_123)).toBe("9.77");
         expect(calcEffectiveTaxRate(0, 0)).toBe("0.00");

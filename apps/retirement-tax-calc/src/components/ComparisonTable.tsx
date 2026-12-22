@@ -56,7 +56,7 @@ const ComparisonTable = ({ results, activeIndices }: ComparisonTableProps) => {
 
     return (
         <div className="table-container">
-            <table>
+            <table className="comparison-table">
                 <thead>
                     <tr>
                         <th className="label-col">項目</th>

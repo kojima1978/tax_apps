@@ -1,12 +1,10 @@
-import { HomeIcon, DownloadIcon } from "./Icons";
+import { HomeIcon, PrinterIcon } from "./Icons";
 
 type HeaderProps = {
     onPrint: () => void;
-    onPdf: () => void;
-    isExporting: boolean;
 };
 
-const Header = ({ onPrint, onPdf, isExporting }: HeaderProps) => {
+const Header = ({ onPrint }: HeaderProps) => {
     return (
         <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60 no-print">
             <div className="max-w-7xl mx-auto flex items-center h-14 px-4 gap-2">
@@ -23,21 +21,15 @@ const Header = ({ onPrint, onPdf, isExporting }: HeaderProps) => {
 
                 <div className="flex-1" />
 
-                {/* Right: PDF + Print */}
+                {/* Right: 印刷（印刷の画面で「PDF に保存」を選べば PDF になる） */}
                 <button
-                    onClick={onPdf}
-                    disabled={isExporting}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors border border-transparent hover:border-slate-200 flex-shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="PDFダウンロード"
-                >
-                    <DownloadIcon />
-                    <span>{isExporting ? "生成中…" : "PDF"}</span>
-                </button>
-                <button
+                    type="button"
                     onClick={onPrint}
+                    title="印刷の画面で「PDF に保存」を選ぶと PDF にできます"
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors border border-transparent hover:border-slate-200 flex-shrink-0 cursor-pointer"
                 >
-                    印刷
+                    <PrinterIcon />
+                    印刷・PDF
                 </button>
             </div>
         </header>

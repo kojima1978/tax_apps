@@ -6,16 +6,19 @@ type CheckboxFieldProps = {
 };
 
 const CheckboxField = ({ checked, onChange, label, description }: CheckboxFieldProps) => (
-    <div className="input-item checkbox-item">
+    // 付けていない項目は印刷に出さない
+    <div className={`input-item checkbox-item${checked ? "" : " no-print"}`}>
         <label className="checkbox-label">
             <input
                 type="checkbox"
                 checked={checked}
                 onChange={(e) => onChange(e.target.checked)}
             />
-            <span>{label}</span>
+            <span>
+                {label}
+                <small>{description}</small>
+            </span>
         </label>
-        <small>{description}</small>
     </div>
 );
 

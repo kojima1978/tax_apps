@@ -33,12 +33,10 @@ const ResultSection = ({ results, isDirty }: ResultSectionProps) => {
 
     if (activeIndices.length === 0) {
         return (
-            <div className="result-section result-empty">
+            <div className="result-section result-empty no-print">
                 <div className="empty-state">
                     <span className="empty-icon"><BarChartIcon /></span>
-                    <p>退職金額と勤続年数を入力し</p>
-                    <p>「計算する」ボタンを押してください</p>
-                    <p className="empty-sub">最大3パターンの比較ができます</p>
+                    <p>退職金支給額と勤続年数を入力し、「計算する」を押してください</p>
                 </div>
             </div>
         );
@@ -52,8 +50,8 @@ const ResultSection = ({ results, isDirty }: ResultSectionProps) => {
             <h2 className="result-title">計算結果</h2>
 
             {isDirty && (
-                <div className="dirty-notice">
-                    入力が変更されました。「計算する」ボタンで再計算してください。
+                <div className="dirty-notice" role="status">
+                    入力が変更されています。下の結果は変更前の入力で計算したものです。もう一度「計算する」を押してください。
                 </div>
             )}
 
@@ -70,7 +68,7 @@ const ResultSection = ({ results, isDirty }: ResultSectionProps) => {
 
             <ReferenceTables
                 serviceYears={first.serviceYears}
-                taxableIncome={first.taxableIncome}
+                taxableIncomes={results.map((r) => r?.taxableIncome ?? null)}
                 taxYear={first.taxYear}
             />
 

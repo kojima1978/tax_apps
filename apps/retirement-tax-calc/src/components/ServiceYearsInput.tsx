@@ -1,91 +1,77 @@
-import { useState, useId, useEffect } from "react";
+import { useId } from "react";
 import InputWithUnit from "./InputWithUnit";
 import FormField from "./FormField";
 import ToggleButtonGroup from "./ToggleButtonGroup";
-import { calcServiceYears } from "@/lib/retirement-tax";
-import { parseIntInput } from "@/lib/utils";
+import type { FormState } from "@/lib/form-state";
+import { formatIsoDateWareki, toDigits } from "@/lib/utils";
 
 const MODES = [
     { value: "direct", label: "直接入力" },
     { value: "date", label: "日付から計算" },
 ] as const;
 
-type Mode = (typeof MODES)[number]["value"];
+const DATE_FIELDS = [
+    { key: "startDate", label: "勤続開始日" },
+    { key: "endDate", label: "退職日" },
+] as const;
 
 type ServiceYearsInputProps = {
-    value: number;
-    onChange: (years: number) => void;
+    form: FormState;
+    serviceYears: number;
+    error?: string;
+    onChange: (patch: Partial<FormState>) => void;
 };
 
-const ServiceYearsInput = ({ value, onChange }: ServiceYearsInputProps) => {
-    const [mode, setMode] = useState<Mode>("direct");
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
-    const yearsId = useId();
-    const startId = useId();
-    const endId = useId();
-
-    const handleModeChange = (newMode: Mode) => {
-        setMode(newMode);
-        if (newMode === "direct") {
-            setStartDate("");
-            setEndDate("");
-        }
-    };
-
-    // 日付モード時、両方の日付が入力されたら自動計算
-    useEffect(() => {
-        if (mode === "date" && startDate && endDate) {
-            const years = calcServiceYears(startDate, endDate);
-            if (years > 0) {
-                onChange(years);
-            }
-        }
-    }, [mode, startDate, endDate, onChange]);
+const ServiceYearsInput = ({ form, serviceYears, error, onChange }: ServiceYearsInputProps) => {
+    const baseId = useId();
+    const errorId = `${baseId}-error`;
+    const invalidProps = error ? { "aria-invalid": true, "aria-describedby": errorId } : {};
 
     return (
-        <div className="service-years-section">
-            <ToggleButtonGroup options={MODES} selected={mode} onChange={handleModeChange} />
+        <FormField label="勤続年数" error={error} errorId={errorId}>
+            <ToggleButtonGroup
+                options={MODES}
+                selected={form.yearsMode}
+                onChange={(yearsMode) => onChange({ yearsMode })}
+                label="勤続年数の入力方法"
+            />
 
-            {mode === "direct" ? (
-                <FormField label="勤続年数" htmlFor={yearsId}>
-                    <InputWithUnit
-                        unit="年"
-                        type="number"
-                        id={yearsId}
-                        min={1}
-                        max={99}
-                        value={value || ""}
-                        onChange={(e) => onChange(parseIntInput(e.target.value))}
-                        placeholder="例: 30"
-                    />
-                </FormField>
+            {form.yearsMode === "direct" ? (
+                <InputWithUnit
+                    unit="年"
+                    className="w-years"
+                    aria-label="勤続年数"
+                    value={form.directYears}
+                    onChange={(e) => onChange({ directYears: toDigits(e.target.value, 2) })}
+                    placeholder="30"
+                    {...invalidProps}
+                />
             ) : (
-                <div className="date-inputs">
-                    <FormField label="勤続開始日" htmlFor={startId}>
-                        <input
-                            type="date"
-                            id={startId}
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                        />
-                    </FormField>
-                    <FormField label="退職日" htmlFor={endId}>
-                        <input
-                            type="date"
-                            id={endId}
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                        />
-                    </FormField>
-                    {startDate && endDate && value > 0 && (
+                <>
+                    <div className="date-inputs">
+                        {DATE_FIELDS.map(({ key, label }) => (
+                            <div key={key} className="date-field">
+                                <label htmlFor={`${baseId}-${key}`}>{label}</label>
+                                <input
+                                    type="date"
+                                    id={`${baseId}-${key}`}
+                                    max="9999-12-31"
+                                    value={form[key]}
+                                    onChange={(e) => onChange({ [key]: e.target.value })}
+                                    {...invalidProps}
+                                />
+                                <span className="wareki">{formatIsoDateWareki(form[key])}</span>
+                            </div>
+                        ))}
+                    </div>
+                    {serviceYears > 0 && (
                         <p className="calc-result-note">
-                            → 勤続年数: <strong>{value}年</strong>（1年未満切上げ）
+                            勤続年数 <strong>{serviceYears}年</strong>（1年未満切上げ）
                         </p>
                     )}
-                </div>
+                </>
             )}
-        </div>
+        </FormField>
     );
 };
 

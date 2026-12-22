@@ -1,14 +1,21 @@
 import { TAX_RATES, formatBracketRange, isBracketActive } from "@/lib/tax-rates";
+import { PATTERN_LABELS } from "@/lib/retirement-tax";
 import { formatCurrency, formatYen } from "@/lib/utils";
 
 type ReferenceTablesProps = {
     serviceYears: number;
-    taxableIncome: number;
+    /** 案ごとの課税退職所得金額（計算していない案は null） */
+    taxableIncomes: (number | null)[];
     taxYear: string;
 };
 
-const ReferenceTables = ({ serviceYears, taxableIncome, taxYear }: ReferenceTablesProps) => {
+const ReferenceTables = ({ serviceYears, taxableIncomes, taxYear }: ReferenceTablesProps) => {
     const brackets = TAX_RATES[taxYear].brackets;
+    /** その行に当たる案（金額が違えば案ごとに別の行になる） */
+    const patternsInBracket = (idx: number) =>
+        taxableIncomes.flatMap((income, i) =>
+            income !== null && isBracketActive(income, idx, brackets) ? [i] : [],
+        );
 
     return (
         <div className="ref-tables">
@@ -47,13 +54,21 @@ const ReferenceTables = ({ serviceYears, taxableIncome, taxYear }: ReferenceTabl
                         </tr>
                     </thead>
                     <tbody>
-                        {brackets.map((bracket, idx) => (
-                            <tr key={idx} className={isBracketActive(taxableIncome, idx, brackets) ? "ref-active" : ""}>
-                                <td>{formatBracketRange(idx, bracket, brackets, formatCurrency)}</td>
-                                <td className="value-cell">{(bracket.rate * 100).toFixed(0)}%</td>
-                                <td className="value-cell">{formatYen(bracket.deduction)}</td>
-                            </tr>
-                        ))}
+                        {brackets.map((bracket, idx) => {
+                            const patterns = patternsInBracket(idx);
+                            return (
+                                <tr key={idx} className={patterns.length > 0 ? "ref-active" : ""}>
+                                    <td>
+                                        {formatBracketRange(idx, bracket, brackets, formatCurrency)}
+                                        {patterns.map((i) => (
+                                            <span key={i} className={`bracket-pattern pattern-${i}`}>{PATTERN_LABELS[i]}</span>
+                                        ))}
+                                    </td>
+                                    <td className="value-cell">{(bracket.rate * 100).toFixed(0)}%</td>
+                                    <td className="value-cell">{formatYen(bracket.deduction)}</td>
+                                </tr>
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>

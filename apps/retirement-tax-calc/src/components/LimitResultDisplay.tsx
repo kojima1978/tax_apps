@@ -4,30 +4,26 @@ import { AlertTriangleIcon } from "./Icons";
 
 type LimitResultDisplayProps = {
     limit: number;
-    monthlyComp: number;
-    multiplier: string;
-    serviceYears: number;
-    retirementAmount: number;
-    isOverLimit: boolean;
-    onApplyToAmount: (amount: number, index: number) => void;
+    formula: string;
+    /** 案ごとの支給額（未入力は 0） */
+    amounts: number[];
+    onApplyToAmount: (index: number) => void;
 };
 
-const LimitResultDisplay = ({ limit, monthlyComp, multiplier, serviceYears, retirementAmount, isOverLimit, onApplyToAmount }: LimitResultDisplayProps) => (
+const LimitResultDisplay = ({ limit, formula, amounts, onApplyToAmount }: LimitResultDisplayProps) => (
     <div className="limit-result">
-        <div className="limit-formula">
-            {formatYen(monthlyComp)} × {multiplier} × {serviceYears}年
-        </div>
         <div className="limit-value-row">
             <div className="limit-value">
-                限度額: <strong>{formatYen(limit)}</strong>
+                限度額 <strong>{formatYen(limit)}</strong>
+                <span className="limit-formula">{formula}</span>
             </div>
-            <div className="limit-apply-buttons">
+            <div className="limit-apply-buttons no-print">
                 {PATTERN_LABELS.map((label, i) => (
                     <button
                         key={label}
                         type="button"
-                        className={`btn-apply-limit pattern-apply-${i}`}
-                        onClick={() => onApplyToAmount(limit, i)}
+                        className={`btn-apply-limit pattern-${i}`}
+                        onClick={() => onApplyToAmount(i)}
                     >
                         {label}に反映
                     </button>
@@ -35,23 +31,22 @@ const LimitResultDisplay = ({ limit, monthlyComp, multiplier, serviceYears, reti
             </div>
         </div>
 
-        {isOverLimit && (
-            <div className="limit-warning">
-                <span className="warning-icon"><AlertTriangleIcon /></span>
-                <div>
-                    <p className="warning-title">限度額を超過しています</p>
-                    <p className="warning-detail">
-                        支給額 {formatYen(retirementAmount)} − 限度額 {formatYen(limit)} ={" "}
-                        <strong>超過額 {formatYen(retirementAmount - limit)}</strong>
-                    </p>
-                </div>
-            </div>
-        )}
-
-        {!isOverLimit && retirementAmount > 0 && (
-            <div className="limit-ok">
-                支給額は限度額の範囲内です
-            </div>
+        {amounts.some((a) => a > 0) && (
+            <ul className="limit-checks" aria-label="限度額との比較">
+                {amounts.map((amount, i) => amount > 0 && (
+                    <li key={PATTERN_LABELS[i]} className={amount > limit ? "is-over" : ""}>
+                        <span className={`pattern-label pattern-${i}`}>{PATTERN_LABELS[i]}</span>
+                        {amount > limit ? (
+                            <span className="limit-over">
+                                <AlertTriangleIcon size={16} />
+                                限度額を <strong>{formatYen(amount - limit)}</strong> 超過しています
+                            </span>
+                        ) : (
+                            <span>限度額の範囲内です</span>
+                        )}
+                    </li>
+                ))}
+            </ul>
         )}
     </div>
 );

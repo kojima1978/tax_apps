@@ -71,7 +71,7 @@ export type RetirementTaxResult = {
 const DAY_MS = 86_400_000;
 
 /** "YYYY-MM-DD" を UTC の日付として読む（実在しない日は null）。時刻帯で日がずれないようにする */
-const parseIsoDate = (value: string): Date | null => {
+export const parseIsoDate = (value: string): Date | null => {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
     if (!match) return null;
     const [year, month, day] = match.slice(1).map(Number);
@@ -224,18 +224,22 @@ const calcResidentTax = (
 };
 
 /**
- * 役員退職金限度額を算出
+ * 役員退職金限度額を算出（1円未満切捨て）
+ *
+ * 倍率を小数のまま掛けると 70万円 × 2.3 × 30年 が 48,299,999.99999999 になり、
+ * 「案①に反映」で小数点が落ちて 4,829,999,999,999,999円 が欄へ入っていた。
+ * 倍率（小数2桁まで）を整数に直し、整数同士で掛けてから割る。
  */
 export const calcOfficerLimit = (
     monthlyCompensation: number,
     multiplier: number,
     years: number,
 ): number => {
-    return monthlyCompensation * multiplier * years;
+    return Math.floor((monthlyCompensation * Math.round(multiplier * 100) * years) / 100);
 };
 
 /** メイン計算関数のパラメータ */
-type CalcRetirementTaxParams = {
+export type CalcRetirementTaxParams = {
     amount: number;
     serviceYears: number;
     retirementType: RetirementType;
