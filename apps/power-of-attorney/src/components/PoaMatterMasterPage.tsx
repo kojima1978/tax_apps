@@ -79,6 +79,8 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const update = (updater: (current: MatterMaster) => MatterMaster) => {
     setMaster((current) => (current ? updater(current) : current));
     setMessage('');
+    // 空の事項の注意などは直したら消す（読み直しが要る競合の知らせだけは残す）
+    if (!conflict) setError('');
   };
 
   const setMatters = (purpose: Purpose, updater: (list: MatterMaster['matters'][Purpose]) => MatterMaster['matters'][Purpose]) =>
@@ -147,7 +149,14 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const save = async () => {
     if (!master) return;
     if (emptyCount > 0) {
-      setError('文面が空の事項があります。文面を入れるか、削除してください');
+      // 上に文を出すだけだと、どの欄か一覧をスクロールして探すことになる。最初の空の欄へ移る
+      const purpose = PURPOSES.find((p) => master.matters[p].some((matter) => !matter.text.trim()));
+      if (purpose) {
+        const index = master.matters[purpose].findIndex((matter) => !matter.text.trim());
+        setFocusId(master.matters[purpose][index].id);
+        const more = emptyCount > 1 ? `ほか${emptyCount - 1}件` : '';
+        setError(`文面が空の事項があります（${PURPOSE_LABELS[purpose]}の${index + 1}番目${more ? `、${more}` : ''}）。文面を入れるか、削除してください`);
+      }
       return;
     }
     setStatus('saving');
@@ -241,7 +250,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
       {error ? (
         <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
           <span>{error}</span>
-          {conflict || master === null ? <button type="button" onClick={reload} className="cursor-pointer underline">読み直す</button> : null}
+          {conflict || master === null ? <button type="button" onClick={reload} className="min-h-11 cursor-pointer px-1 underline">読み直す</button> : null}
         </div>
       ) : null}
 
