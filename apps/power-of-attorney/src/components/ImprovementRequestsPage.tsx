@@ -6,6 +6,7 @@ import {
   IMPROVEMENT_APP, IMPROVEMENT_STATUSES, MAX_IMPROVEMENT_IMAGE_BYTES, MAX_IMPROVEMENT_IMAGES,
   type ImprovementChange, type ImprovementRequest, type ImprovementStatus,
 } from '@/constants/improvementRequests';
+import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 const API = '/power-of-attorney/api/improvements';
 const INPUT = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
@@ -26,7 +27,15 @@ async function request<T>(path = '', init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-const dateLabel = (utc: string) => new Date(utc.replace(' ', 'T') + 'Z').toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
+// 保存値は UTC の 'YYYY-MM-DD HH:MM:SS'。日本時間の日付にして和暦を添える（例：令和8年12月1日（2026/12/01））
+// 一覧の行は狭いので short で和暦だけにする
+const dateLabel = (utc: string, short = false) => {
+  const iso = new Date(utc.replace(' ', 'T') + 'Z').toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+  const wareki = warekiFromIsoDate(iso);
+  const western = iso.replaceAll('-', '/');
+  if (!wareki) return western;
+  return short ? wareki : `${wareki}（${western}）`;
+};
 const searchKey = (text: string) => text.normalize('NFKC').toLowerCase();
 const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -166,6 +175,18 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
   const editDirty = editing && changed;
   useEffect(() => { onDirtyChange(editDirty); }, [editDirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+  const startEdit = () => {
+    setTitle(item.title);
+    setDescription(item.description);
+    setLinks(item.links.join('\n'));
+    setStatus(item.status);
+    setResponse(item.response);
+    setKeptImages(item.images);
+    setFiles([]);
+    setImageError('');
+    setError('');
+    setEditing(true);
+  };
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!operator?.id || !changed || saving) return;
@@ -188,9 +209,19 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
       <div>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="min-w-0 break-words text-lg font-bold">{item.title}</h2>
-          <StatusBadge status={item.status} />
+          {/* 編集は件名・内容・状況・メモ全部が対象なので、対応メモの見出しの横ではなく件名の行に置く */}
+          <div className="flex shrink-0 items-center gap-2">
+            <StatusBadge status={item.status} />
+            {!editing && <button type="button" className={SECONDARY} onClick={startEdit}><Pencil size={15} aria-hidden="true" />編集</button>}
+          </div>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-slate-600">{item.app !== IMPROVEMENT_APP && `${item.app} · `}受付 {dateLabel(item.createdAt)} · 更新 {dateLabel(item.updatedAt)}{item.reporter && ` · ${item.reporter}`}{item.reporterId !== null && `（社員ID ${item.reporterId}）`}</p>
+        {/* 日付の途中で折れないよう、項目ごとに折り返す */}
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-relaxed text-slate-600">
+        {item.app !== IMPROVEMENT_APP && <span>{item.app}</span>}
+        <span className="whitespace-nowrap">受付 {dateLabel(item.createdAt)}</span>
+        <span className="whitespace-nowrap">更新 {dateLabel(item.updatedAt)}</span>
+        {item.reporter && <span>{item.reporter}{item.reporterId !== null && `（社員ID ${item.reporterId}）`}</span>}
+      </p>
       </div>
       {!editing && <p className="whitespace-pre-wrap break-words text-sm">{item.description}</p>}
       {!editing && item.links.length > 0 && <div className="space-y-1"><h3 className="text-sm font-bold">関連リンク</h3><LinkList links={item.links} /></div>}
@@ -245,21 +276,7 @@ function RequestDetail({ item, operator, onSave, onDirtyChange }: {
           </form>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold">対応メモ</h3>
-              <button type="button" className={SECONDARY} onClick={() => {
-                setTitle(item.title);
-                setDescription(item.description);
-                setLinks(item.links.join('\n'));
-                setStatus(item.status);
-                setResponse(item.response);
-                setKeptImages(item.images);
-                setFiles([]);
-                setImageError('');
-                setError('');
-                setEditing(true);
-              }}><Pencil size={15} aria-hidden="true" />依頼を編集</button>
-            </div>
+            <h3 className="text-sm font-bold">対応メモ</h3>
             <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-700">{item.response || '対応メモはまだありません。'}</p>
           </>
         )}
@@ -380,7 +397,8 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
             <h2 ref={listHeadingRef} id="improvement-list-heading" tabIndex={-1} className="text-base font-bold">依頼一覧</h2>
             <button type="button" className={`${SECONDARY} w-11 justify-center px-0`} aria-label="一覧を更新" title="一覧を更新" onClick={() => void load()} disabled={loading}><RefreshCw size={16} aria-hidden="true" /></button>
           </div>
-          <div className="grid gap-2">
+          {/* 1件も無いうちは検索・絞り込みを出さない（「すべての対応状況（0）」と空の一覧が並ぶだけだった） */}
+          {(loading || items.length > 0) && <div className="grid gap-2">
             <label className="relative block">
               <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
               <input type="search" aria-label="改善依頼を検索" placeholder="件名・依頼内容で検索" className={`${INPUT} mt-0 min-h-11 pl-9`} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(undefined); }} />
@@ -391,7 +409,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
               </select>
               <p role="status" className="text-xs tabular-nums text-slate-600">{loading ? '読み込み中…' : `${visible.length}件`}</p>
             </div>
-          </div>
+          </div>}
           {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
           {!loading && !loadError && visible.length === 0 && (
             <div className="rounded-lg bg-slate-50 px-3 py-4 text-sm text-slate-600">
@@ -408,7 +426,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
               }} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-100 aria-current:md:bg-emerald-50 aria-current:md:ring-1 aria-current:md:ring-inset aria-current:md:ring-emerald-700">
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-semibold">{item.title}</span>
-                  <span className="text-xs text-slate-600">更新 {dateLabel(item.updatedAt)}{item.images.length > 0 && ` · 画像${item.images.length}枚`}</span>
+                  <span className="text-xs text-slate-600">更新 {dateLabel(item.updatedAt, true)}{item.images.length > 0 && ` · 画像${item.images.length}枚`}</span>
                 </span>
                 <StatusBadge status={item.status} />
                 <ChevronRight size={15} className="shrink-0 text-slate-500 md:hidden" aria-hidden="true" />
