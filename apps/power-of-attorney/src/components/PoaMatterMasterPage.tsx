@@ -209,10 +209,11 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                 <ol className="poa-matter-list mt-3">
                   {list.map((matter, index) => (
                     <li key={matter.id} className="py-3">
-                      {/* 狭い画面では上下・削除を文面の下の行へ回す（右に縦に並べると文面の欄が 217px まで細り、1件が7行になっていた） */}
+                      {/* 狭い画面では番号と上下・削除を文面の上の1行にまとめ、文面と提出先ボタンは全幅で使う
+                          （右に並べると文面の欄が 217px まで細り、下の行へ回すと番号の列の分だけ欄が狭く1件 319px あった） */}
                       <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto]">
-                        <span className="pt-2 text-right text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
-                        <div className="min-w-0 space-y-2">
+                        <span className="col-start-1 row-start-1 self-center text-xs font-semibold sm:self-start sm:pt-2 sm:text-right tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
+                        <div className="col-span-2 row-start-2 min-w-0 space-y-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                           <label className="sr-only" htmlFor={`poa-matter-${matter.id}`}>{PURPOSE_LABELS[purpose]}の{index + 1}番目の文面</label>
                           <textarea
                             id={`poa-matter-${matter.id}`}
@@ -223,7 +224,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                             aria-invalid={!matter.text.trim()}
                             className={`${inputClass} poa-matter-text leading-6 ${matter.text.trim() ? '' : 'border-red-500 dark:border-red-500'}`}
                           />
-                          {matter.text.trim() ? null : <p className="text-xs text-red-600 dark:text-red-400">文面を入れるか、右の削除で消してください。空のままでは保存できません。</p>}
+                          {matter.text.trim() ? null : <p className="text-xs text-red-600 dark:text-red-400">文面を入れるか、削除（ごみ箱の印）で消してください。空のままでは保存できません。</p>}
                           {purpose === 'inheritance' ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-xs">
                               <span className="text-slate-500">提出先ボタン:</span>
@@ -247,7 +248,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                             </div>
                           ) : null}
                         </div>
-                        <div className="col-start-2 flex justify-end gap-1 sm:col-start-3 sm:row-start-1">
+                        <div className="col-start-2 row-start-1 flex justify-end gap-1 sm:col-start-3">
                           <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, -1))} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`} title="上へ"><ArrowUp className="h-4 w-4" /></button>
                           <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, 1))} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`} title="下へ"><ArrowDown className="h-4 w-4" /></button>
                           <button type="button" onClick={() => removeMatter(purpose, matter.id, matter.text)} disabled={disabled} className={`${iconButtonClass} text-red-600 dark:text-red-400`} aria-label={`${index + 1}番目の事項を削除`} title="削除"><Trash2 className="h-4 w-4" /></button>
