@@ -35,6 +35,20 @@ export function countMissing(rows: Staff[]): Record<MissingKey, number> {
   return counts;
 }
 
+// 一覧の列のうち、出す人が全員空なら列ごと出さないもの（空の列が並ぶと、狭い画面では氏名や所属が押し出される。
+// 空であることは「○○未入力」のチップが伝える）
+export const OPTIONAL_COLUMNS = {
+  employeeNo: (s: Staff) => !!s.employeeNo,
+  kana: (s: Staff) => s.nameKana !== '',
+  mobile: (s: Staff) => s.mobilePhone !== '',
+} as const;
+export type OptionalColumn = keyof typeof OPTIONAL_COLUMNS;
+
+/** 1人でも値のある列。絞り込みのたびに列が出入りしないよう、絞り込む前の全員を渡すこと */
+export function filledColumns(all: Staff[]): Set<OptionalColumn> {
+  return new Set((Object.keys(OPTIONAL_COLUMNS) as OptionalColumn[]).filter((k) => all.some(OPTIONAL_COLUMNS[k])));
+}
+
 // 部署の小見出しを入れる位置。主所属の会社・部署が前の行と変わったところに入れる
 export type StaffGroup = { key: string; companyName: string | null; departmentName: string | null; staff: Staff[] };
 

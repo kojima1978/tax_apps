@@ -101,9 +101,9 @@ export default function DepartmentsPage() {
         title="部署"
         description={
           <>
-            部署名・在籍の人数を押すと、その部署で絞った社員一覧を開きます。担当は各アプリの担当（進行中）を主所属の部署で足した数です。
+            部署名を押すと、その部署の社員一覧を開きます。
             {sortableAny && '⠿ をドラッグして並べ替えられます。'}
-            所属している人がいる部署は削除できないので、使わなくなったら「修正」から「使用」を外してください。
+            使わない部署は「修正」で止めます。
           </>
         }
       />
@@ -165,7 +165,7 @@ function CompanySection({
   const [saving, setSaving] = useState(false);
   // 1件しか無い会社には並べ替えるものが無いので、つまみを出さない
   const sortable = departments.length > 1;
-  const columns = sortable ? 6 : 5;
+  const columns = sortable ? 5 : 4;
 
   // 画面を離れるときの確認は親が1つだけ持つ（useBlocker はルーターに1つまで）
   useEffect(() => {
@@ -183,14 +183,18 @@ function CompanySection({
       {showHeading && <h3 className="text-base font-bold text-slate-700">{company.name}</h3>}
       <ReorderBar dirty={reorder.dirty} saving={saving} onSave={() => void saveOrder()} onReset={reorder.reset} />
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full min-w-[40rem] text-sm">
+        <table className={`w-full text-sm ${editing ? 'min-w-[50rem]' : 'min-w-[42rem]'}`}>
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>
               {sortable && <th className="w-10 px-2 py-2" aria-label="並べ替え" />}
               <th className="px-4 py-2 font-medium">部署名</th>
-              <th className="w-24 px-4 py-2 font-medium">使用</th>
               <th className="w-36 px-4 py-2 text-right font-medium">在籍</th>
-              <th className="w-48 px-4 py-2 text-right font-medium">担当（進行中）</th>
+              <th
+                className="w-48 whitespace-nowrap px-4 py-2 text-right font-medium"
+                title="各アプリで担当している進行中の案件を、主所属の部署で足した数"
+              >
+                担当（進行中）
+              </th>
               <th className="w-36 px-4 py-2" />
             </tr>
           </thead>
@@ -214,40 +218,39 @@ function CompanySection({
                   )}
                   <td className="px-4 py-2">
                     {row ? (
-                      <input
-                        className={inputClass}
-                        value={row.name}
-                        onChange={(e) => onChangeEdit({ name: e.target.value })}
-                        onKeyDown={(e) => {
-                          // 変換確定の Enter では保存しない
-                          if (e.nativeEvent.isComposing) return;
-                          if (e.key === 'Enter') onSaveEdit();
-                          if (e.key === 'Escape') onCancelEdit();
-                        }}
-                        aria-label="部署名"
-                        autoFocus
-                      />
+                      <div className="space-y-2">
+                        <input
+                          className={inputClass}
+                          value={row.name}
+                          onChange={(e) => onChangeEdit({ name: e.target.value })}
+                          onKeyDown={(e) => {
+                            // 変換確定の Enter では保存しない
+                            if (e.nativeEvent.isComposing) return;
+                            if (e.key === 'Enter') onSaveEdit();
+                            if (e.key === 'Escape') onCancelEdit();
+                          }}
+                          aria-label="部署名"
+                          autoFocus
+                        />
+                        <label className="flex flex-wrap items-center gap-x-2 text-slate-700">
+                          <input type="checkbox" checked={row.active} onChange={(e) => onChangeEdit({ active: e.target.checked })} />
+                          <span className="whitespace-nowrap">使用する</span>
+                          <span className="text-xs text-slate-500">外すと所属の候補に出ません</span>
+                        </label>
+                      </div>
                     ) : (
                       <div className="py-1.5">
                         <Link to={`/?department=${d.id}`} className="font-medium hover:text-teal-700 hover:underline" title="この部署で絞った社員一覧を開く">
                           {d.name}
                         </Link>
+                        {/* 使用中は当たり前なので出さず、止めた部署にだけ印を付ける */}
+                        {!d.active && (
+                          <span className="ml-2 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">使用停止</span>
+                        )}
                         {d.active && d.staffCount === 0 && (
-                          <p className="mt-0.5 text-xs text-slate-400">在籍者がいません。使わない部署なら「修正」で「使用」を外せます</p>
+                          <p className="mt-0.5 text-xs text-slate-500 max-sm:hidden">使わないなら「修正」で使用を止められます</p>
                         )}
                       </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-2">
-                    {row ? (
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={row.active} onChange={(e) => onChangeEdit({ active: e.target.checked })} />
-                        {row.active ? '使用中' : '停止'}
-                      </label>
-                    ) : d.active ? (
-                      '使用中'
-                    ) : (
-                      '停止'
                     )}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums">
@@ -275,19 +278,20 @@ function CompanySection({
                       </div>
                     ) : (
                       <div className="flex justify-end gap-2">
+                        {/* 在籍者がいる部署は消せないので、押せないボタンは並べない（退職者だけ残る部署はサーバが理由つきで断る） */}
+                        {d.staffCount === 0 && (
+                          <button
+                            type="button"
+                            className={btn.danger}
+                            onClick={() => {
+                              if (confirm(`部署「${d.name}」を削除しますか？`)) void run(() => api.deleteDepartment(d.id));
+                            }}
+                          >
+                            削除
+                          </button>
+                        )}
                         <button type="button" className={btn.secondary} onClick={() => onStartEdit(d)}>
                           修正
-                        </button>
-                        <button
-                          type="button"
-                          className={btn.danger}
-                          disabled={d.staffCount > 0}
-                          title={d.staffCount > 0 ? '在籍者がいる部署は削除できません（修正から使用を外してください）' : undefined}
-                          onClick={() => {
-                            if (confirm(`部署「${d.name}」を削除しますか？`)) void run(() => api.deleteDepartment(d.id));
-                          }}
-                        >
-                          削除
                         </button>
                       </div>
                     )}
@@ -307,14 +311,14 @@ function CompanySection({
       </div>
 
       <form
-        className="flex items-center gap-3"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2"
         onSubmit={async (e) => {
           e.preventDefault();
           if (await run(() => api.createDepartment({ companyId: company.id, name: newName, active: true }))) setNewName('');
         }}
       >
         <input
-          className={`${controlClass} w-64`}
+          className={`${controlClass} w-48 sm:w-64`}
           placeholder="新しい部署名"
           aria-label={`${company.name}に足す部署名`}
           value={newName}

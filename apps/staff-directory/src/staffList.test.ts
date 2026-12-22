@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_DEPARTMENT, countByDepartment, countMissing, groupByDepartment, isMissing, matchesAffiliation, nextStaffId, pageNumbers, paginate, parseMissing, parsePage } from './staffList';
+import { NO_DEPARTMENT, countByDepartment, countMissing, filledColumns, groupByDepartment, isMissing, matchesAffiliation, nextStaffId, pageNumbers, paginate, parseMissing, parsePage } from './staffList';
 import type { Staff } from './types';
 
 // 未入力の判定と区切りに関わる項目だけ持たせた架空の社員
@@ -132,5 +132,14 @@ describe('ページ送り', () => {
     expect(pageNumbers(1, 10)).toEqual([1, 2, 3, '…', 10]);
     expect(pageNumbers(5, 10)).toEqual([1, 2, 3, 4, 5, 6, 7, '…', 10]);
     expect(pageNumbers(6, 20)).toEqual([1, '…', 4, 5, 6, 7, 8, '…', 20]);
+  });
+});
+
+describe('filledColumns', () => {
+  it('全員が空の列は外し、1人でも入っていれば残す', () => {
+    const blank = { ...staff(1, { no: '' }), nameKana: '', mobilePhone: '' };
+    expect([...filledColumns([blank])]).toEqual([]);
+    expect([...filledColumns([])]).toEqual([]);
+    expect([...filledColumns([blank, { ...blank, id: 2, employeeNo: '12', nameKana: 'ヤマダ' }])]).toEqual(['employeeNo', 'kana']);
   });
 });

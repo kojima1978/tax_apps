@@ -39,17 +39,9 @@ const EMPTY: CompanyForm = {
   representative: '',
 };
 
-// 帳票（委任状・見積書・請求書のレターヘッドなど）に刷る項目。空ならカードに「未入力」と出す。
-// 略式名称は空なら法人格の略記で埋まるので数えない
-const PRINTED: { key: keyof CompanyForm; label: string }[] = [
-  { key: 'postalCode', label: '郵便番号' },
-  { key: 'address', label: '所在地' },
-  { key: 'phone', label: '代表電話' },
-  { key: 'representative', label: '代表者' },
-];
-const missingPrinted = (c: Company) => PRINTED.filter((f) => c[f.key].trim() === '');
-
-const MISSING_PILL = 'rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 ring-1 ring-amber-200';
+// 帳票（委任状・見積書・請求書のレターヘッドなど）に刷る項目が空なら、カードに「未入力」と出す。
+// 略式名称は空なら法人格の略記で埋まるので出さない
+const MISSING_PILL = 'rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100';
 
 // 関連会社の一覧。帳票に刷る会社の情報もここに持つ。会社は1〜数社なので表ではなくカードで並べ、
 // 刷る項目の未入力をカードごとに見せる。正式名称・在籍の人数からその会社で絞った社員一覧へ、部署の数から部署の画面へ飛ぶ。
@@ -88,7 +80,7 @@ export default function CompaniesPage() {
         title="会社"
         description={
           <>
-            帳票に刷る会社の情報（正式名称・略式名称・所在地・代表電話・代表者）をここに持ちます。正式名称・在籍の人数を押すと、その会社で絞った社員一覧を開きます。
+            帳票に刷る会社の情報です。会社名を押すと、その会社の社員一覧を開きます。
             {sortable && '⠿ をドラッグして並べ替えられます。先頭の会社が案件管理からの取込先です。'}
           </>
         }
@@ -150,8 +142,17 @@ function CompanyCard({
   handle: ReactNode;
   onEdit: () => void;
 }) {
-  const missing = missingPrinted(c);
-  const value = (v: string) => (v.trim() === '' ? <span className={MISSING_PILL}>未入力</span> : v);
+  const noPostal = c.postalCode.trim() === '';
+  const noAddress = c.address.trim() === '';
+  // 空の項目は、その場で編集を開ける「未入力」のボタンにする（どこが空かは項目の位置で分かるので、まとめの文は置かない）
+  const value = (v: string, label = '未入力') =>
+    v.trim() === '' ? (
+      <button type="button" className={MISSING_PILL} onClick={onEdit} title="帳票に刷る項目です。押すと編集を開きます">
+        {label}
+      </button>
+    ) : (
+      v
+    );
 
   return (
     <article
@@ -177,21 +178,18 @@ function CompanyCard({
         </button>
       </header>
 
-      <div className="flex-1 space-y-3 px-4 py-3 text-sm">
-        <p
-          className={`rounded-md px-2.5 py-1 text-xs ring-1 ${
-            missing.length > 0 ? 'bg-amber-50 text-amber-800 ring-amber-200' : 'bg-teal-50 text-teal-700 ring-teal-200'
-          }`}
-        >
-          {missing.length > 0
-            ? `帳票に刷る項目に未入力があります（${missing.map((f) => f.label).join('・')}）。「編集」から入れてください`
-            : '帳票に刷る項目はそろっています'}
-        </p>
+      <div className="flex-1 px-4 py-3 text-sm">
         <dl className="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-2">
           <dt className="text-slate-500">所在地</dt>
           <dd className="min-w-0 break-words">
-            <span className="block tabular-nums">{c.postalCode.trim() === '' ? value('') : `〒${c.postalCode}`}</span>
-            <span className="block">{value(c.address)}</span>
+            {noPostal && noAddress ? (
+              value('')
+            ) : (
+              <>
+                <span className="block tabular-nums">{noPostal ? value('', '郵便番号が未入力') : `〒${c.postalCode}`}</span>
+                <span className="block">{value(c.address)}</span>
+              </>
+            )}
           </dd>
           <dt className="text-slate-500">代表電話</dt>
           <dd className="tabular-nums">{value(c.phone)}</dd>

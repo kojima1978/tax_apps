@@ -13,6 +13,7 @@ import {
   NO_DEPARTMENT,
   countByDepartment,
   countMissing,
+  filledColumns,
   groupByDepartment,
   isMissing,
   matchesAffiliation,
@@ -21,6 +22,7 @@ import {
   paginate,
   parseMissing,
   parsePage,
+  type OptionalColumn,
   type StaffGroup,
 } from '../staffList';
 import type { Affiliation, Staff, StaffStatus } from '../types';
@@ -37,13 +39,14 @@ const STATUS_TABS: { value: StaffStatus; label: string }[] = [
 // 残りは所属（兼務で長くなる）に回す ── 均等に割ると短い列の間ばかり空いて行を追いにくい
 // 見出しを押すと並び替える列は sortKey を持つ（氏名は漢字の文字コード順にしかならないので持たせない）
 // 担当は各アプリの担当件数（進行中）の合計。押すと多い順から
-const COLUMNS: { label: string; width?: string; sortKey?: SortKey; right?: boolean }[] = [
-  { label: '社員番号', width: 'w-28', sortKey: 'employeeNo' },
+// optional の列は、全員が空なら出さない（staffList の filledColumns）
+const COLUMNS: { label: string; width?: string; sortKey?: SortKey; right?: boolean; optional?: OptionalColumn }[] = [
+  { label: '社員番号', width: 'w-28', sortKey: 'employeeNo', optional: 'employeeNo' },
   { label: '氏名', width: 'w-40' },
-  { label: 'フリガナ', width: 'w-48', sortKey: 'kana' },
+  { label: 'フリガナ', width: 'w-48', sortKey: 'kana', optional: 'kana' },
   { label: '所属', sortKey: 'affiliation' },
   { label: '担当', width: 'w-24', sortKey: 'workload', right: true },
-  { label: '携帯電話', width: 'w-36' },
+  { label: '携帯電話', width: 'w-36', optional: 'mobile' },
 ];
 
 const pagerClass = (current: boolean) =>
@@ -205,6 +208,9 @@ export default function StaffPage() {
     [paged.items, sort.key],
   );
 
+  const filled = useMemo(() => filledColumns(staff.data ?? []), [staff.data]);
+  const columns = COLUMNS.filter((c) => !c.optional || filled.has(c.optional));
+
   const total = staff.data?.length ?? 0;
   const filtered = company !== '' || department !== '' || query.trim() !== '' || missing !== null || assignedOnly || retiringOnly;
   // 在籍状況と並びは残し、絞り込みだけ外す
@@ -237,7 +243,7 @@ export default function StaffPage() {
     <div className="space-y-6">
       <PageHeader
         title="社員"
-        description="行を押すと編集します。部署・会社の画面の人数からも、ここへ絞って飛べます。"
+        description="行を押すと編集します。"
         actions={
           <button type="button" className={btn.primary} onClick={() => setEditing(null)}>
             ＋ 社員を追加
@@ -273,7 +279,7 @@ export default function StaffPage() {
             <select
               value={company}
               onChange={(e) => setParam({ company: e.target.value, department: '' })}
-              className={`${controlClass} w-44`}
+              className={`${controlClass} w-[calc(50%-0.375rem)] sm:w-44`}
               aria-label="会社で絞り込み"
             >
               <option value="">すべての会社</option>
@@ -287,7 +293,7 @@ export default function StaffPage() {
           <select
             value={department}
             onChange={(e) => setParam({ department: e.target.value })}
-            className={`${controlClass} w-56`}
+            className={`${controlClass} ${multiCompany ? 'w-[calc(50%-0.375rem)]' : 'w-full'} sm:w-56`}
             aria-label="部署で絞り込み"
           >
             <option value="">すべての部署（{beforeDepartment.length}名）</option>
@@ -302,7 +308,7 @@ export default function StaffPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && query !== '' && setQuery('')}
-            placeholder="氏名・フリガナ・社員番号・電話で検索"
+            placeholder="氏名・番号・電話で検索"
             title="氏名・略称・フリガナ・社員番号・電話で検索（Esc で消す）"
             aria-label="社員を検索"
             className={`${controlClass} min-w-56 flex-1`}
@@ -398,10 +404,10 @@ export default function StaffPage() {
         {/* 幅のある画面はページごとスクロールし、見出しをページの上端に残す。
             狭い画面は表を横にずらすので、表の枠の中で縦にもスクロールさせて見出しを残す */}
         <div className="overflow-x-auto max-lg:max-h-[75dvh] lg:overflow-visible">
-          <table className="w-full min-w-[54rem] table-fixed text-sm">
+          <table className={`w-full ${columns.length > 4 ? 'min-w-[54rem]' : 'min-w-[34rem]'} table-fixed text-sm`}>
             <thead className="text-left text-xs text-slate-500">
               <tr>
-                {COLUMNS.map((c) => {
+                {columns.map((c) => {
                   const active = c.sortKey !== undefined && sort.key === c.sortKey;
                   return (
                     <th
@@ -437,7 +443,7 @@ export default function StaffPage() {
               {groups.map((g) => [
                 'companyName' in g && (
                   <tr key={`group-${g.key}`} className="bg-slate-100/70">
-                    <th colSpan={COLUMNS.length} scope="colgroup" className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
+                    <th colSpan={columns.length} scope="colgroup" className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
                       {groupLabel(g)}
                       <span className="ml-2 font-normal text-slate-500">{g.staff.length}名</span>
                     </th>
@@ -452,15 +458,17 @@ export default function StaffPage() {
                     onClick={() => setEditing(s)}
                     className={`cursor-pointer hover:bg-teal-50/50 ${state === 'retired' ? 'text-slate-400' : ''}`}
                   >
-                    <td className="px-4 py-2.5 tabular-nums">{s.employeeNo ?? ''}</td>
+                    {filled.has('employeeNo') && <td className="px-4 py-2.5 tabular-nums">{s.employeeNo ?? ''}</td>}
                     <td className="truncate px-4 py-2.5 font-medium" title={s.fullName}>
                       <button type="button" className="text-left hover:underline" onClick={() => setEditing(s)}>
                         {s.fullName}
                       </button>
                     </td>
-                    <td className="truncate px-4 py-2" title={s.nameKana}>
-                      {s.nameKana}
-                    </td>
+                    {filled.has('kana') && (
+                      <td className="truncate px-4 py-2.5" title={s.nameKana}>
+                        {s.nameKana}
+                      </td>
+                    )}
                     <td className="px-4 py-2.5">
                       {/* 1行に収める（はみ出す分は … にして、全部は title で） */}
                       <div className="flex min-w-0 items-center gap-2">
@@ -486,14 +494,14 @@ export default function StaffPage() {
                       </div>
                     </td>
                     <WorkloadCell n={workloads.data ? primaryActive(workloadIndex, s.id) : undefined} state={state} title={workloads.data ? workloadTitle(workloadLines(workloadIndex, s.id)) : '担当件数を読んでいます'} />
-                    <td className="px-4 py-2.5 tabular-nums">{s.mobilePhone}</td>
+                    {filled.has('mobile') && <td className="px-4 py-2.5 tabular-nums">{s.mobilePhone}</td>}
                   </tr>
                 );
                 }),
               ])}
               {staff.data && rows.length === 0 && (
                 <tr>
-                  <td colSpan={COLUMNS.length} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={columns.length} className="px-4 py-8 text-center text-slate-500">
                     該当する社員がいません
                     {filtered && (
                       <button type="button" className="ml-3 text-teal-700 underline hover:text-teal-800" onClick={clearFilters}>
