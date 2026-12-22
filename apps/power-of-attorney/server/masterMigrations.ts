@@ -1,5 +1,5 @@
 import { getDb, writeAuditLog, type PoaMatterMasterRow } from './db.js';
-import { BANK_ACCOUNT_OPENING_MATTER, BANK_INCIDENTAL_MATTER, BANK_PROCEDURES_MATTER, BANK_STATEMENTS_MATTER, CARE_FACILITY_MATTER, DEFAULT_MATTER_MASTER, type Matter, type MatterMaster } from '../src/constants/powerOfAttorneyMatters.js';
+import { BANK_ACCOUNT_OPENING_MATTER, BANK_INCIDENTAL_MATTER, BANK_PROCEDURES_MATTER, BANK_STATEMENTS_MATTER, CARE_FACILITY_MATTER, DEFAULT_MATTER_MASTER, SAFE_DEPOSIT_BOX_MATTER, type Matter, type MatterMaster } from '../src/constants/powerOfAttorneyMatters.js';
 import { auditSnapshot } from './routes/poaMatters.js';
 import { normalizeForSearch } from './routes/poaShared.js';
 
@@ -47,6 +47,40 @@ export function runMasterMigrations(): void {
     'update',
     withRevisedPropertyCertificates,
   );
+  migratePoaMatterMaster(
+    'clarify-poa-bank-transfer-and-custody',
+    'システム（金融機関の委任事項に振込先の指定・移管を明記）',
+    'update',
+    (before) => replacePoaDefaultText(before, BANK_PROCEDURES_MATTER, PREVIOUS_BANK_PROCEDURES_TEXT),
+  );
+  migratePoaMatterMaster(
+    'add-poa-safe-deposit-box-matter',
+    'システム（貸金庫の委任事項を追加）',
+    'create',
+    withSafeDepositBoxMatter,
+  );
+}
+
+const PREVIOUS_BANK_PROCEDURES_TEXT = '被相続人名義の預貯金・有価証券等の一切の取引に係る相続手続（相続届、相続手続依頼書その他の関係書類の作成・記入、提出及び受領、口座の解約並びに払戻金等の請求及び受領を含む。）に関する一切の権限';
+
+/** 相続手続の事項のすぐ後ろへ足す。その事項が消されていれば、末尾の付帯事項の前に置く。 */
+function withSafeDepositBoxMatter(before: MatterMaster): MatterMaster | null {
+  // 旧DBから写したマスタは提出先の設定が欠けていることがある。そのときは中身に触らない
+  if (!before.presets?.bank) return null;
+  const { id, text } = SAFE_DEPOSIT_BOX_MATTER;
+  if (before.matters.inheritance.some((matter) => matter.id === id || matter.text === text)) return null;
+
+  const inheritance = [...before.matters.inheritance];
+  const procedures = inheritance.findIndex((matter) => matter.id === BANK_PROCEDURES_MATTER.id);
+  const incidental = inheritance.findIndex((matter) => matter.id === BANK_INCIDENTAL_MATTER.id);
+  const index = procedures >= 0 ? procedures + 1 : incidental >= 0 ? incidental : inheritance.length;
+  inheritance.splice(index, 0, SAFE_DEPOSIT_BOX_MATTER);
+
+  const bankIds = new Set([...before.presets.bank, id]);
+  return {
+    matters: { ...before.matters, inheritance },
+    presets: { ...before.presets, bank: inheritance.filter((matter) => bankIds.has(matter.id)).map((matter) => matter.id) },
+  };
 }
 
 const PREVIOUS_PROPERTY_CERTIFICATES_TEXT: Readonly<Record<string, string>> = {

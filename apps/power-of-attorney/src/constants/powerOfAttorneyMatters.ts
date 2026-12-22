@@ -43,7 +43,13 @@ export const BANK_STATEMENTS_MATTER: Matter = {
 
 export const BANK_PROCEDURES_MATTER: Matter = {
   id: 'bank-procedures',
-  text: '被相続人名義の預貯金・有価証券等の一切の取引に係る相続手続（相続届、相続手続依頼書その他の関係書類の作成・記入、提出及び受領、口座の解約並びに払戻金等の請求及び受領を含む。）に関する一切の権限',
+  text: '被相続人名義の預貯金・有価証券等の一切の取引に係る相続手続（相続届、相続手続依頼書その他の関係書類の作成・記入、提出及び受領、口座の解約、払戻金等の振込先の指定、払戻金等の請求及び受領並びに株式・投資信託等の相続人名義口座への移管（口座振替）の請求を含む。）に関する一切の権限',
+};
+
+/** 契約の無い案件で外せるよう、相続手続とは別の事項にする */
+export const SAFE_DEPOSIT_BOX_MATTER: Matter = {
+  id: 'safe-deposit-box',
+  text: '被相続人名義の貸金庫の開扉、内容物の確認及び引渡しの受領並びに貸金庫契約の解約に関する一切の権限',
 };
 
 export const BANK_ACCOUNT_OPENING_MATTER: Matter = {
@@ -67,6 +73,7 @@ export const DEFAULT_MATTER_MASTER: MatterMaster = {
     inheritance: [
       BANK_STATEMENTS_MATTER,
       BANK_PROCEDURES_MATTER,
+      SAFE_DEPOSIT_BOX_MATTER,
       BANK_ACCOUNT_OPENING_MATTER,
       {
         id: 'deceased-koseki',
@@ -103,7 +110,7 @@ export const DEFAULT_MATTER_MASTER: MatterMaster = {
   },
   presets: {
     koseki: ['deceased-koseki', 'heir-koseki', 'resident-records'],
-    bank: ['bank-statements', BANK_PROCEDURES_MATTER.id, BANK_ACCOUNT_OPENING_MATTER.id, BANK_INCIDENTAL_MATTER.id],
+    bank: ['bank-statements', BANK_PROCEDURES_MATTER.id, SAFE_DEPOSIT_BOX_MATTER.id, BANK_ACCOUNT_OPENING_MATTER.id, BANK_INCIDENTAL_MATTER.id],
     property: ['property-certificates'],
     'legal-affairs': ['statutory-heir-info'],
   },

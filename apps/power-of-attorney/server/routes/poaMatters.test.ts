@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BANK_ACCOUNT_OPENING_MATTER, BANK_INCIDENTAL_MATTER, DEFAULT_MATTER_MASTER, type MatterMaster } from '../../src/constants/powerOfAttorneyMatters.js';
+import { BANK_ACCOUNT_OPENING_MATTER, BANK_INCIDENTAL_MATTER, DEFAULT_MATTER_MASTER, SAFE_DEPOSIT_BOX_MATTER, type MatterMaster } from '../../src/constants/powerOfAttorneyMatters.js';
 
 type MasterResponse = MatterMaster & { version: number; ok?: boolean; unchanged?: boolean; error?: string };
 type RegisterResponse = MasterResponse & { ids: string[]; created: number };
@@ -171,6 +171,31 @@ describe('委任事項マスタAPI', () => {
     for (const text of [inherited.id, own.id].flatMap((id) => [...DEFAULT_MATTER_MASTER.matters.inheritance, ...DEFAULT_MATTER_MASTER.matters.personal].filter((m) => m.id === id).map((m) => m.text))) {
       expect(text).toContain('無資産証明書その他これらに類する証明書の交付申請');
     }
+  });
+
+  it.each([false, true])('金融機関の文言に振込先・移管を足し、貸金庫を一度だけ追加する (編集済み: %s)', async (edited) => {
+    const legacy = structuredClone(DEFAULT_MATTER_MASTER);
+    legacy.matters.inheritance = legacy.matters.inheritance.filter(({ id }) => id !== SAFE_DEPOSIT_BOX_MATTER.id);
+    legacy.presets.bank = legacy.presets.bank.filter((id) => id !== SAFE_DEPOSIT_BOX_MATTER.id);
+    const procedures = legacy.matters.inheritance.find(({ id }) => id === 'bank-procedures')!;
+    procedures.text = edited ? '個別に編集した金融機関の文言' : '被相続人名義の預貯金・有価証券等の一切の取引に係る相続手続（相続届、相続手続依頼書その他の関係書類の作成・記入、提出及び受領、口座の解約並びに払戻金等の請求及び受領を含む。）に関する一切の権限';
+    const saved = await save(legacy, 1);
+    expect(saved.response.status).toBe(200);
+
+    const { runMasterMigrations } = await import('../masterMigrations.js');
+    runMasterMigrations();
+    runMasterMigrations();
+
+    const expected = structuredClone(DEFAULT_MATTER_MASTER);
+    if (edited) expected.matters.inheritance.find(({ id }) => id === 'bank-procedures')!.text = procedures.text;
+    const loaded = await load();
+    expect(masterOf(loaded.body)).toEqual(expected);
+    expect(loaded.body.version).toBe(saved.body.version + (edited ? 1 : 2));
+
+    // 移行のあとに利用者が消したら、起動し直しても戻さない
+    expect((await save(legacy, loaded.body.version)).response.status).toBe(200);
+    runMasterMigrations();
+    expect(masterOf((await load()).body)).toEqual(legacy);
   });
 
   it('登録済みの付帯事項を相続手続き用の末尾へ一度だけ移す', async () => {
