@@ -47,7 +47,7 @@ export default function RealEstateSummaryPage() {
     const resultSections = useMemo(() => form.results ? [
         {
             key: 'acquisition',
-            printTitle: '不動産取得税',
+            title: '不動産取得税',
             groups: acquisitionResultGroups(form.results.acquisition, {
                 includeLand: form.includeLand,
                 includeBuilding: form.includeBuilding,
@@ -62,7 +62,7 @@ export default function RealEstateSummaryPage() {
         },
         {
             key: 'registration',
-            printTitle: '登録免許税',
+            title: '登録免許税',
             groups: registrationResultGroups(form.results.registration, form.includeLand, form.includeBuilding),
             totalLabel: '小計',
             totalValue: form.results.registration.totalReg,
@@ -177,6 +177,7 @@ export default function RealEstateSummaryPage() {
                 <>
                     <LandInput
                         disabled={!form.includeLand}
+                        onEnable={() => form.setIncludeLand(true)}
                         resValuation={form.resLandValuation}
                         resArea={form.resLandArea}
                         otherValuation={form.otherLandValuation}
@@ -190,6 +191,7 @@ export default function RealEstateSummaryPage() {
                     />
                     <BuildingInput
                         disabled={!form.includeBuilding}
+                        onEnable={() => form.setIncludeBuilding(true)}
                         valuation={form.buildingValuation}
                         area={form.buildingArea}
                         yearInput={form.yearInput}

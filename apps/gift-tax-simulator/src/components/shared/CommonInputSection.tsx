@@ -85,7 +85,7 @@ const CommonInputSection = ({
                 <div className="label-with-hint">
                     <label>計算対象</label>
                     <small className="calculation-target-hint">
-                        選択した対象の入力欄が有効になります（複数選択可）
+                        両方選べます
                     </small>
                 </div>
                 <div className="flex-row" role="group" aria-label="計算対象">

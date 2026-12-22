@@ -1,29 +1,22 @@
 import BadgeCheck from 'lucide-react/icons/badge-check';
+import type { GiftSummary } from '@/lib/gift-summary';
 import { formatCurrency, formatPercent } from '@/lib/utils';
 
 type Props = {
-    recommendation: string;
-    totalTax: number;
-    savings: number;
+    summary: GiftSummary;
     comparisonLabel: string;
-    filingCount: number;
-    effectiveRate: number;
 };
 
 const ResultSummaryCard = ({
-    recommendation,
-    totalTax,
-    savings,
+    summary: { lead, heading, totalTax, savings, filingCount, effectiveRate },
     comparisonLabel,
-    filingCount,
-    effectiveRate,
 }: Props) => (
     <section className="result-summary-card" aria-labelledby="result-summary-title">
         <div className="result-summary-heading">
             <BadgeCheck aria-hidden="true" />
             <div>
-                <span>試算結果のポイント</span>
-                <h2 id="result-summary-title">{recommendation}</h2>
+                <span>{lead}</span>
+                <h2 id="result-summary-title">{heading}</h2>
             </div>
         </div>
         <dl className="result-summary-metrics">
@@ -33,7 +26,7 @@ const ResultSummaryCard = ({
             </div>
             <div>
                 <dt>{comparisonLabel}</dt>
-                <dd>{formatCurrency(savings)}<small>円減</small></dd>
+                <dd>{savings > 0 ? <>{formatCurrency(savings)}<small>円減</small></> : '差なし'}</dd>
             </div>
             <div>
                 <dt>申告回数</dt>

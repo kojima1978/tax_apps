@@ -1,41 +1,34 @@
-import { useCallback, useEffect, useRef, type ChangeEvent, type KeyboardEvent } from 'react';
-import Sparkles from 'lucide-react/icons/sparkles';
+import { useRef, type KeyboardEvent } from 'react';
 import RotateCcw from 'lucide-react/icons/rotate-ccw';
-import { type GiftType, GIFT_TYPE_OPTIONS } from '@/lib/tax-calculation';
+import type { GiftFormInput } from '@/hooks/useGiftForm';
+import { keepCaretOnFormat } from '@/lib/caret';
+import { GIFT_TYPE_OPTIONS } from '@/lib/tax-calculation';
+import { formatCurrency, formatJapaneseAmount, formatMan, parseFormattedNumber } from '@/lib/utils';
 import ErrorMessage from './shared/ErrorMessage';
 
+// 相談でよく出る金額。空の画面から1回の操作で結果を見られるようにする
+const QUICK_AMOUNTS = [3_000_000, 5_000_000, 10_000_000, 20_000_000, 30_000_000];
+
 type Props = {
-    amount: string;
-    setAmount: (e: ChangeEvent<HTMLInputElement>) => void;
-    giftType: GiftType;
-    setGiftType: (val: GiftType) => void;
-    onCalculate: () => void;
-    onSample: () => void;
-    onReset: () => void;
+    input: GiftFormInput;
     errorMsg: string;
 };
 
-const InputSection = ({
-    amount,
-    setAmount,
-    giftType,
-    setGiftType,
-    onCalculate,
-    onSample,
-    onReset,
-    errorMsg
-}: Props) => {
+const InputSection = ({ input, errorMsg }: Props) => {
+    const { amount, setAmount, giftType, setGiftType, reset } = input;
     const amountInputRef = useRef<HTMLInputElement>(null);
+    const amountValue = parseFormattedNumber(amount);
+    const selectedType = GIFT_TYPE_OPTIONS.find(({ value }) => value === giftType);
 
-    const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            onCalculate();
-        }
-    }, [onCalculate]);
+    // 結果は入力と同時に出ているので、Enter は確定としてキーボードを閉じるだけ
+    const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+    };
 
-    useEffect(() => {
-        if (errorMsg) amountInputRef.current?.focus();
-    }, [errorMsg]);
+    const handleReset = () => {
+        reset();
+        amountInputRef.current?.focus();
+    };
 
     return (
         <div className="input-section">
@@ -45,9 +38,16 @@ const InputSection = ({
                 </div>
             </noscript>
 
-            <div className="input-group-row">
-                <div className="input-item flex-1">
-                    <label htmlFor="giftAmount">贈与金額 (円)</label>
+            <div className="input-group-row gift-input-row">
+                <div className="input-item gift-amount-field">
+                    <div className="gift-field-heading">
+                        <label htmlFor="giftAmount">贈与金額 (円)</label>
+                        {amountValue > 0 && (
+                            <span className="gift-amount-reading no-print">
+                                ＝{formatJapaneseAmount(amountValue)}
+                            </span>
+                        )}
+                    </div>
                     <input
                         ref={amountInputRef}
                         type="text"
@@ -56,34 +56,58 @@ const InputSection = ({
                         autoComplete="off"
                         inputMode="numeric"
                         value={amount}
-                        onChange={setAmount}
+                        onChange={(e) => {
+                            keepCaretOnFormat(e);
+                            setAmount(e.target.value);
+                        }}
                         onKeyDown={handleKeyDown}
                         aria-invalid={Boolean(errorMsg)}
                         aria-describedby={errorMsg ? 'giftAmountError' : undefined}
                     />
                 </div>
 
-                <div className="input-item flex-1">
-                    <label htmlFor="giftType">贈与区分</label>
-                    <select
-                        id="giftType"
-                        value={giftType}
-                        onChange={(e) => setGiftType(e.target.value as GiftType)}
-                    >
-                        {GIFT_TYPE_OPTIONS.map(({ value, label }) => (
-                            <option key={value} value={value}>{label}</option>
+                <div className="input-item gift-type-field">
+                    <div className="gift-field-heading">
+                        <span className="input-item-label" id="giftTypeLabel">贈与区分</span>
+                    </div>
+                    <div className="gift-type-options no-print" role="radiogroup" aria-labelledby="giftTypeLabel">
+                        {GIFT_TYPE_OPTIONS.map(({ value, label, description }) => (
+                            <label key={value} className="gift-type-option">
+                                <input
+                                    type="radio"
+                                    name="giftType"
+                                    value={value}
+                                    checked={giftType === value}
+                                    onChange={() => setGiftType(value)}
+                                />
+                                <span>
+                                    <strong>{label}</strong>
+                                    <small>{description}</small>
+                                </span>
+                            </label>
                         ))}
-                    </select>
+                    </div>
+                    {selectedType && (
+                        <p className="print-only gift-type-print">
+                            {selectedType.label}（{selectedType.description}）
+                        </p>
+                    )}
                 </div>
-
-                <button className="btn-calc" onClick={onCalculate}>計算する</button>
             </div>
+
             <div className="input-helper-actions no-print">
-                <button type="button" className="btn-input-helper sample" onClick={onSample}>
-                    <Sparkles aria-hidden="true" />
-                    1,000万円で試す
-                </button>
-                <button type="button" className="btn-input-helper" onClick={onReset}>
+                {QUICK_AMOUNTS.map((value) => (
+                    <button
+                        key={value}
+                        type="button"
+                        className="btn-input-helper"
+                        aria-pressed={amountValue === value}
+                        onClick={() => setAmount(formatCurrency(value))}
+                    >
+                        {formatMan(value)}
+                    </button>
+                ))}
+                <button type="button" className="btn-input-helper gift-reset" onClick={handleReset}>
                     <RotateCcw aria-hidden="true" />
                     入力を消す
                 </button>

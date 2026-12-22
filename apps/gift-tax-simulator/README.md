@@ -7,7 +7,9 @@
 ### 贈与税シミュレーター（メインページ）
 - 贈与金額に対する税額計算
 - 一般贈与・特例贈与の切り替え
-- 一括贈与 / 2年分割 / 4年分割の比較
+- 一括贈与 / 2年分割 / 4年分割の比較（金額と区分を入れると、その場で計算する。計算ボタンは無い）
+- よく使う金額のボタン（300万〜3,000万円）と、「1,000万円」のような読み替え表示
+- 一括でも税額が0円なら分割を勧めず「分割しなくても税額は0円」と出す
 - 実効税率の表示
 - 棒グラフによる視覚的な比較（Chart.js）
 - 計算過程のステップ表示（贈与金額→基礎控除→課税価格→速算表適用→税額）
@@ -17,13 +19,13 @@
 
 ### 早見表ページ
 - 100万円単位の税額早見表
-- 特例贈与・一般贈与を縦並びで表示
+- 特例贈与・一般贈与を表示（幅1200px以上は横並び、それより狭いと縦並び）
 - 表示上限の切り替え（1,000万円 / 2,000万円）
 - A4横1枚印刷対応（2表を横並び）
 
 ### 分割年数別 税額比較
 - 1〜10年分割した場合の合計税額を一覧・グラフで比較
-- 最適な分割年数をハイライト表示（「最安」バッジ）
+- 最も税額の低い分割年数を1つだけハイライト（「最安」バッジ。同額なら年数の少ない方）
 - 非課税となる年数に「非課税」バッジ表示
 - 一般贈与・特例贈与の切り替え対応
 - 未入力時のガイド表示（空状態UI）
@@ -61,10 +63,10 @@
 
 ### 共通機能
 - 不動産3ページ（取得税・登録免許税・2税まとめ）の入力はページごとに localStorage に保存し、ほかのページの入力を一括引用できる（`lib/real-estate-input-storage.ts`）
-- 贈与税・年数比較の金額と贈与区分はページ間で共有（`GiftInputContext`。メモリのみでリロードすると消える）。計算済みならページを移っても結果が出たまま
-- 全ページに「サンプルで試す」ボタン（`useSampleFill` / `lib/real-estate-sample.ts`）
+- 贈与税・年数比較の金額と贈与区分はページ間で共有（`GiftInputContext`。メモリのみでリロードすると消える）。ページを移っても結果が出たまま
+- 不動産3ページに「サンプルで試す」ボタン（`useSampleFill` / `lib/real-estate-sample.ts`）
 - 税額の根拠（`TaxBasisNotice`）と参照資料（`TaxReferenceSection`。既定で閉じていて印刷しない）
-- 計算後は結果までスクロール。入力を変えても結果は消さず、薄くして「再計算が必要」バッジを出す
+- 不動産3ページは計算後に結果までスクロール。入力を変えても結果は消さず、薄くして「再計算が必要」バッジを出す
 - 印刷: 会社情報をページ先頭に常時表示（結果入力前でも表示）
 - 印刷: 入力欄は載せず「入力条件」サマリに置き換え（未選択の対象・未入力欄・持ち分1/1は省略）
 - 印刷: 再計算前の古い税額は紙に出さず、注記だけ残す
@@ -118,9 +120,9 @@ docker/scripts/manage.sh logs gift-tax-simulator
 ```
 
 - **素の `docker compose up` は使わない**。base の compose だけを読むので、本番で動いているアプリを dev サーバに作り替える
-- dev は `./src` と `./index.html` を読み取り専用で bind mount している。**ポーリングが無いので変更を拾わない** ── ソースを直したら `docker restart gift-tax-simulator`
+- dev は `./src` と `./index.html` を読み取り専用で bind mount している。変更検知はポーリング（共有 Dockerfile の `CHOKIDAR_USEPOLLING`）なので、保存すれば反映される
 - `package.json` と `vite.config.ts` はイメージ同梱なので、変えたら `manage.sh build gift-tax-simulator`
-- テストは無い。型検査は `npm run build` の `tsc -b` の中だけ（本番ビルドで初めて走る）
+- テストは `docker/scripts/manage.sh test gift-tax-simulator`（使い捨ての `gift-tax-simulator-test` で型検査と vitest。稼働中のコンテナには触らない）
 - **ローカルでは動かさない**（`npm install` / `npm run build` をホストで実行しない）
 
 | | dev | 本番 |
@@ -150,7 +152,7 @@ docker/scripts/manage.sh logs gift-tax-simulator
 │   ├── App.tsx                   # ルーティング（6ルート）+ StaffProvider / GiftInputProvider
 │   ├── contexts/
 │   │   ├── StaffContext.tsx      # 担当者情報（localStorage `gift-tax-staff-info`）
-│   │   └── GiftInputContext.tsx  # 贈与金額・区分・計算済みかのページ間共有（メモリのみ）
+│   │   └── GiftInputContext.tsx  # 贈与金額・区分のページ間共有（メモリのみ）
 │   ├── app/
 │   │   └── globals.css           # グローバルスタイル（CSS変数・印刷用・レスポンシブ）
 │   ├── pages/
@@ -167,7 +169,8 @@ docker/scripts/manage.sh logs gift-tax-simulator
 │   │   ├── PrintRemarks.tsx      # 印刷用の備考欄（保存しない）
 │   │   ├── TaxBasisNotice.tsx    # 税額の根拠の表示
 │   │   ├── ResultSummaryCard.tsx # 結果のサマリーカード
-│   │   ├── InputSection.tsx      # 贈与税入力フォーム（金額・区分・計算ボタン）
+│   │   ├── InputSection.tsx      # 贈与税入力フォーム（金額・区分・よく使う金額）
+│   │   ├── GiftDisclaimer.tsx    # 贈与税2ページ共通の注記
 │   │   ├── ResultSection.tsx     # 贈与税結果表示（空状態UI付き）
 │   │   ├── TaxTable.tsx          # シミュレーター用テーブル（3パターン比較）
 │   │   ├── TaxChart.tsx          # 棒グラフ（lazy load）
@@ -185,6 +188,7 @@ docker/scripts/manage.sh logs gift-tax-simulator
 │   │   └── shared/
 │   │       ├── RealEstatePageLayout.tsx # 不動産ページ共通の枠（入力条件｜税額の2カラム印刷）
 │   │       ├── CommonInputSection.tsx  # 取引種別（土地・建物別にも対応）・計算対象トグル
+│   │       ├── DisabledSectionNotice.tsx # 対象外の欄の「土地も計算する」ボタン
 │   │       ├── TaxResultBox.tsx        # 結果表示ボックス（フラット/グループ2カラム対応・持ち分注記）
 │   │       ├── CalculationDetails.tsx  # 計算過程の詳細（DOM常時レンダリング・印刷時強制表示）
 │   │       ├── TaxReferenceSection.tsx # 折りたたみの参照資料（既定で閉じる・印刷しない）
@@ -195,8 +199,7 @@ docker/scripts/manage.sh logs gift-tax-simulator
 │   │       ├── NumberUnit.tsx / ErrorMessage.tsx
 │   │       └── ImportButton.tsx        # ほかのページからの引用ボタン
 │   ├── hooks/
-│   │   ├── useBaseGiftForm.ts         # 贈与税2ページ共通のフォーム状態
-│   │   ├── useGiftTaxForm.ts / useYearComparisonForm.ts
+│   │   ├── useGiftForm.ts             # 贈与税2ページ共通の入力と結果
 │   │   ├── useRealEstateFormBase.ts   # 不動産3ページ共通（取引種別・計算対象）
 │   │   ├── useRealEstateInputs.ts     # 不動産の入力値
 │   │   ├── useAcquisitionTaxForm.ts / useRegistrationTaxForm.ts / useRealEstateSummaryForm.ts
@@ -207,6 +210,10 @@ docker/scripts/manage.sh logs gift-tax-simulator
 │   │   └── useFormattedInput.ts       # 数値入力フォーマット（整数用・小数用）
 │   └── lib/
 │       ├── tax-calculation.ts         # 贈与税計算ロジック（速算表・年数比較・パターン比較）
+│       ├── *.test.ts                  # 上記のテスト
+│       ├── gift-form.ts               # 入力値 → 結果またはエラー
+│       ├── gift-summary.ts            # 結果カードの中身（最小税額の案・差額・申告回数）
+│       ├── caret.ts                   # カンマ整形後もカーソル位置を保つ
 │       ├── real-estate-tax.ts         # 不動産税計算ロジック（取得税・登録免許税・建物控除）
 │       ├── acquisition-breakdown.ts / real-estate-result.ts # 結果の内訳の組み立て
 │       ├── tokushima-new-building.ts  # 新築建物の単価表（徳島地方法務局・令和6年度基準）

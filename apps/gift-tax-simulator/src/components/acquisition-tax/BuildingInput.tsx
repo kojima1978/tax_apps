@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { type TransactionType, getWareki } from '@/lib/real-estate-tax';
+import DisabledSectionNotice from '@/components/shared/DisabledSectionNotice';
 import FormattedNumberInput from '@/components/shared/FormattedNumberInput';
 import ShareInput from '@/components/shared/ShareInput';
 
@@ -8,6 +9,8 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 type BuildingInputProps = {
     disabled: boolean;
+    /** 計算対象に加える（対象外のときの案内から押す） */
+    onEnable: () => void;
     valuation: string;
     area: string;
     yearInput: string;
@@ -39,6 +42,7 @@ type BuildingInputProps = {
 
 const BuildingInput = ({
     disabled,
+    onEnable,
     valuation,
     area,
     yearInput,
@@ -74,7 +78,7 @@ const BuildingInput = ({
     <div className={`re-column ${disabled ? 'disabled' : ''}`}>
         <h3 className="re-column-title">建物の情報</h3>
         {disabled && (
-            <p className="disabled-section-message">計算対象で「建物」を選択すると入力できます</p>
+            <DisabledSectionNotice target="建物" onEnable={onEnable} />
         )}
         <FormattedNumberInput
             label="固定資産税評価額"

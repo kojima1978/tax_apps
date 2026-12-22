@@ -3,15 +3,18 @@
 @tailwind utilities;
 
 @layer base {
+  /* hidden だと body がスクロール枠になり、中の position: sticky（サイドバー・上部バー）が効かない */
   html {
-    overflow-x: hidden;
+    overflow-x: clip;
+    /* 結果へ自動で移ったとき、固定の上部バーの下に隠れないように */
+    scroll-padding-top: 80px;
   }
 
   body {
     @apply bg-gray-50;
     font-family: 'Noto Sans JP', sans-serif;
     line-height: 1.7;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   /* number input spinnerを非表示 */

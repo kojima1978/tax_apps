@@ -1,8 +1,11 @@
+import DisabledSectionNotice from '@/components/shared/DisabledSectionNotice';
 import FormattedNumberInput from '@/components/shared/FormattedNumberInput';
 import ShareInput from '@/components/shared/ShareInput';
 
 type LandInputProps = {
     disabled: boolean;
+    /** 計算対象に加える（対象外のときの案内から押す） */
+    onEnable: () => void;
     resValuation: string;
     resArea: string;
     otherValuation: string;
@@ -17,6 +20,7 @@ type LandInputProps = {
 
 const LandInput = ({
     disabled,
+    onEnable,
     resValuation,
     resArea,
     otherValuation,
@@ -31,7 +35,7 @@ const LandInput = ({
     <div className={`re-column ${disabled ? 'disabled' : ''}`}>
         <h3 className="re-column-title">土地の情報</h3>
         {disabled && (
-            <p className="disabled-section-message">計算対象で「土地」を選択すると入力できます</p>
+            <DisabledSectionNotice target="土地" onEnable={onEnable} />
         )}
 
         <div className="land-subsection">

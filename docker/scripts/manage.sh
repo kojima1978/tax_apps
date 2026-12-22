@@ -261,6 +261,7 @@ TEST_TARGETS=(
   # 経路が変わらないよう、こちらも使い捨てサービスで回す
   "asset-valuation:run@asset-valuation-test:npm test"
   "capital-gains-calc:run@capital-gains-calc-test:npm test"
+  "gift-tax-simulator:run@gift-tax-simulator-test:npm test"
   "inheritance-tax-docs:run@inheritance-tax-docs-test:npm test"
   "power-of-attorney:run@power-of-attorney-test:npm test"
   "staff-directory:run@staff-directory-test:npm test"

@@ -22,6 +22,22 @@ export const formatMan = (amount: number): string => {
 };
 
 /**
+ * 「1億2,345万6,789円」のように億・万で読み替える（桁の打ち間違いに気付けるように）
+ */
+export const formatJapaneseAmount = (amount: number): string => {
+    const parts = [
+        { value: Math.floor(amount / 100_000_000), unit: '億' },
+        { value: Math.floor((amount % 100_000_000) / 10_000), unit: '万' },
+        { value: amount % 10_000, unit: '' },
+    ];
+    const text = parts
+        .filter(({ value }) => value > 0)
+        .map(({ value, unit }) => `${formatCurrency(value)}${unit}`)
+        .join('');
+    return `${text || '0'}円`;
+};
+
+/**
  * 「1,000万円」「17.7%」を数字と単位に分割する
  * （表で数字を右詰め・単位を左揃えにして、行をまたいで位置を揃えるため）
  */
@@ -82,12 +98,6 @@ export const parseShare = (numerator: string, denominator: string): { n: number;
  */
 export const formatDate = (date: Date): string =>
     `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
-
-/**
- * 計算結果の totalTax に異常値が含まれるか判定
- */
-export const hasInvalidTax = <T extends { totalTax: number }>(rows: T[]): boolean =>
-    rows.some(r => !isFinite(r.totalTax) || isNaN(r.totalTax));
 
 /**
  * 小数点を保持しながら正規化（面積入力用）

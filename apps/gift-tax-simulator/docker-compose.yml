@@ -85,6 +85,40 @@ services:
         reservations:
           memory: 128M
 
+  # テスト専用の使い捨てコンテナ（`manage.sh test gift-tax-simulator`）。
+  # 本体は本番イメージで動いていて vitest が無いため別に立てる。
+  # image を明示しないと、本番モードの compose と重なったとき本体の名前で
+  # dev イメージができてしまう。
+  gift-tax-simulator-test:
+    build:
+      context: .
+      dockerfile: ../../docker/Dockerfile.vite-static
+      target: dev
+      args:
+        APP_PORT: "3001"
+        APP_PATH: gift-tax-simulator
+        APP_TITLE: "Gift Tax Simulator"
+        APP_DESCRIPTION: "贈与税シミュレーション（税額計算・早見表・不動産取得税・登録免許税）"
+        NPM_CACHE_ID: npm-store-gift-tax-simulator
+    image: gift-tax-simulator-test
+    profiles: ["test"]
+    volumes:
+      - ./src:/app/src:ro
+    environment:
+      <<: *common-env
+      NODE_ENV: development
+      NODE_OPTIONS: "--max-old-space-size=384"
+    init: true
+    restart: "no"
+    logging: *default-logging
+    <<: *security-opts
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
+
 networks:
   tax-apps-network:
     external: true

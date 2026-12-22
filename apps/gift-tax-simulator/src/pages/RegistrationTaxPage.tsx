@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import RealEstatePageLayout from '@/components/shared/RealEstatePageLayout';
+import DisabledSectionNotice from '@/components/shared/DisabledSectionNotice';
 import FormattedNumberInput from '@/components/shared/FormattedNumberInput';
 import TaxReference from '@/components/registration-tax/TaxReference';
 import ShareInput from '@/components/shared/ShareInput';
@@ -70,7 +71,7 @@ export default function RegistrationTaxPage() {
                     <div className={`re-column ${!form.includeLand ? 'disabled' : ''}`}>
                         <h3 className="re-column-title">土地の情報</h3>
                         {!form.includeLand && (
-                            <p className="disabled-section-message">計算対象で「土地」を選択すると入力できます</p>
+                            <DisabledSectionNotice target="土地" onEnable={() => form.setIncludeLand(true)} />
                         )}
                         <FormattedNumberInput
                             label="固定資産税評価額"
@@ -92,7 +93,7 @@ export default function RegistrationTaxPage() {
                     <div className={`re-column ${!form.includeBuilding ? 'disabled' : ''}`}>
                         <h3 className="re-column-title">建物の情報</h3>
                         {!form.includeBuilding && (
-                            <p className="disabled-section-message">計算対象で「建物」を選択すると入力できます</p>
+                            <DisabledSectionNotice target="建物" onEnable={() => form.setIncludeBuilding(true)} />
                         )}
                         <FormattedNumberInput
                             label="固定資産税評価額"

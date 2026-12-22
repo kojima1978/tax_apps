@@ -37,6 +37,7 @@ jobs:
           - { app: asset-valuation, dir: apps/asset-valuation }
           - { app: bank-analyzer, dir: apps/bank-analyzer }
           - { app: capital-gains-calc, dir: apps/capital-gains-calc }
+          - { app: gift-tax-simulator, dir: apps/gift-tax-simulator }
           - { app: inheritance-case-management, dir: apps/inheritance-case-management/web }
           - { app: inheritance-tax-app, dir: apps/inheritance-tax-app }
           - { app: inheritance-tax-docs, dir: apps/inheritance-tax-docs }

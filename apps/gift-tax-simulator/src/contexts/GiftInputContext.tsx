@@ -4,11 +4,8 @@ import { type GiftType } from '@/lib/tax-calculation';
 interface GiftInputContextValue {
   amount: string;
   giftType: GiftType;
-  /** 直近の入力で計算が成立しているか（ページ遷移時に結果を復元するかの判定に使う） */
-  isCalculated: boolean;
   setAmount: (value: string) => void;
   setGiftType: (value: GiftType) => void;
-  markCalculated: () => void;
   resetInput: () => void;
 }
 
@@ -23,31 +20,17 @@ const GiftInputContext = createContext<GiftInputContextValue | null>(null);
  * localStorage には残さず、リロードで白紙に戻す。
  */
 export const GiftInputProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [amount, setAmountState] = useState('');
-  const [giftType, setGiftTypeState] = useState<GiftType>('special');
-  const [isCalculated, setIsCalculated] = useState(false);
-
-  const setAmount = useCallback((value: string) => {
-    setAmountState(value);
-    setIsCalculated(false);
-  }, []);
-
-  const setGiftType = useCallback((value: GiftType) => {
-    setGiftTypeState(value);
-    setIsCalculated(false);
-  }, []);
-
-  const markCalculated = useCallback(() => setIsCalculated(true), []);
+  const [amount, setAmount] = useState('');
+  const [giftType, setGiftType] = useState<GiftType>('special');
 
   const resetInput = useCallback(() => {
-    setAmountState('');
-    setGiftTypeState('special');
-    setIsCalculated(false);
+    setAmount('');
+    setGiftType('special');
   }, []);
 
   const value = useMemo(
-    () => ({ amount, giftType, isCalculated, setAmount, setGiftType, markCalculated, resetInput }),
-    [amount, giftType, isCalculated, setAmount, setGiftType, markCalculated, resetInput],
+    () => ({ amount, giftType, setAmount, setGiftType, resetInput }),
+    [amount, giftType, resetInput],
   );
 
   return <GiftInputContext.Provider value={value}>{children}</GiftInputContext.Provider>;

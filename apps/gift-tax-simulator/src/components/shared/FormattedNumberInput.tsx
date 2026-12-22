@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { keepCaretOnFormat } from '@/lib/caret';
 
 type FormattedNumberInputProps = {
     label: string;
@@ -32,7 +33,10 @@ const FormattedNumberInput = ({
             inputMode={decimal ? 'decimal' : 'numeric'}
             placeholder={placeholder}
             value={value}
-            onChange={onChange}
+            onChange={(e) => {
+                keepCaretOnFormat(e);
+                onChange(e);
+            }}
             disabled={disabled}
         />
         {hint && <small className={hintClassName}>{hint}</small>}

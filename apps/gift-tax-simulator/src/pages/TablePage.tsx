@@ -44,18 +44,20 @@ export default function TablePage() {
             <div className="input-section">
                 <div className="input-group-row">
                     <div className="input-item">
-                        <label htmlFor="maxAmount">表示上限</label>
-                        <select
-                            id="maxAmount"
-                            value={maxAmount}
-                            onChange={(e) => setMaxAmount(Number(e.target.value))}
-                        >
-                            {LIMIT_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
+                        <span className="input-item-label" id="maxAmountLabel">表示上限</span>
+                        <div className="flex-row" role="group" aria-labelledby="maxAmountLabel">
+                            {LIMIT_OPTIONS.map(({ value, label }) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    className={`toggle-btn ${maxAmount === value ? 'active' : ''}`}
+                                    aria-pressed={maxAmount === value}
+                                    onClick={() => setMaxAmount(value)}
+                                >
+                                    {label}まで
+                                </button>
                             ))}
-                        </select>
+                        </div>
                     </div>
                 </div>
             </div>

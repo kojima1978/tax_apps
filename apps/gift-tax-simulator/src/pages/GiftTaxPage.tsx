@@ -1,24 +1,16 @@
 import PageLayout from '@/components/PageLayout';
 import InputSection from '@/components/InputSection';
 import ResultSection from '@/components/ResultSection';
-import { useGiftTaxForm } from '@/hooks/useGiftTaxForm';
+import { useGiftForm } from '@/hooks/useGiftForm';
+import { calculateAllPatterns } from '@/lib/tax-calculation';
 
 export default function GiftTaxPage() {
-  const form = useGiftTaxForm();
+  const { input, results, errorMsg } = useGiftForm(calculateAllPatterns);
 
   return (
     <PageLayout className="gift-sim-page">
-      <InputSection
-        amount={form.amount}
-        setAmount={form.setAmount}
-        giftType={form.giftType}
-        setGiftType={form.setGiftType}
-        onCalculate={form.handleCalculate}
-        onSample={form.handleSample}
-        onReset={form.handleReset}
-        errorMsg={form.errorMsg}
-      />
-      <ResultSection results={form.results} giftType={form.giftType} />
+      <InputSection input={input} errorMsg={errorMsg} />
+      <ResultSection results={results} giftType={input.giftType} />
     </PageLayout>
   );
 }

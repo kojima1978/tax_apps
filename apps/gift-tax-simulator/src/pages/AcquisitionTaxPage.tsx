@@ -94,6 +94,7 @@ export default function AcquisitionTaxPage() {
                 <>
                     <LandInput
                         disabled={!form.includeLand}
+                        onEnable={() => form.setIncludeLand(true)}
                         resValuation={form.resLandValuation}
                         resArea={form.resLandArea}
                         otherValuation={form.otherLandValuation}
@@ -107,6 +108,7 @@ export default function AcquisitionTaxPage() {
                     />
                     <BuildingInput
                         disabled={!form.includeBuilding}
+                        onEnable={() => form.setIncludeBuilding(true)}
                         valuation={form.buildingValuation}
                         area={form.buildingArea}
                         yearInput={form.yearInput}

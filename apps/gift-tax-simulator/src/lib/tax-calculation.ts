@@ -6,9 +6,9 @@ export type TaxRate = {
 
 export type GiftType = 'general' | 'special';
 
-export const GIFT_TYPE_OPTIONS: { value: GiftType; label: string }[] = [
-    { value: 'special', label: '特例贈与 (直系尊属→18歳以上)' },
-    { value: 'general', label: '一般贈与 (その他)' },
+export const GIFT_TYPE_OPTIONS: { value: GiftType; label: string; description: string }[] = [
+    { value: 'special', label: '特例贈与', description: '父母・祖父母から18歳以上の子・孫へ' },
+    { value: 'general', label: '一般贈与', description: '夫婦間・兄弟間・未成年の子へなど' },
 ];
 
 export type CalculationDetail = {
@@ -113,6 +113,15 @@ export const calcTaxOneTime = (amount: number, type: GiftType): number => {
     return calcTaxDetail(amount, type).tax;
 };
 
+/**
+ * 最も税額が低い案の位置（同額なら先に出る＝分割の少ない方）。
+ * 先頭（分割しない案）がすでに0円なら、分割で得をする案は無いので -1。
+ */
+export const findOptimalIndex = (rows: { totalTax: number }[]): number => {
+    if (!rows.length || rows[0].totalTax === 0) return -1;
+    return rows.reduce((best, row, index) => (row.totalTax < rows[best].totalTax ? index : best), 0);
+};
+
 export type YearComparisonResult = {
     years: number;
     oneTimeAmount: number;
@@ -130,8 +139,6 @@ const MAX_YEARS = 10;
  */
 export const calculateYearComparison = (amount: number, type: GiftType): YearComparisonResult[] => {
     const rows: YearComparisonResult[] = [];
-    let minTax = Infinity;
-    let minIdx = 0;
 
     for (let years = 1; years <= MAX_YEARS; years++) {
         const oneTimeAmount = Math.floor(amount / years);
@@ -146,14 +153,10 @@ export const calculateYearComparison = (amount: number, type: GiftType): YearCom
             taxFree: oneTimeTax === 0,
             optimal: false,
         });
-        if (totalTax < minTax) {
-            minTax = totalTax;
-            minIdx = rows.length - 1;
-        }
     }
 
-    rows[minIdx].optimal = true;
-    return rows;
+    const optimalIndex = findOptimalIndex(rows);
+    return rows.map((row, index) => ({ ...row, optimal: index === optimalIndex }));
 };
 
 /**

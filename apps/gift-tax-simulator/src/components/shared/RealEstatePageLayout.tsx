@@ -26,8 +26,8 @@ type ImportConfig = {
 /** 税額の枠1つ分。まとめページでは取得税・免許税の2つを並べる */
 type ResultSection = {
     key: string;
-    /** 紙の枠見出し。省略時は「計算結果」 */
-    printTitle?: string;
+    /** 税目。省略時は紙にだけ「計算結果」と出る */
+    title?: string;
     items?: ResultItem[];
     groups?: ResultGroup[];
     totalLabel: string;
@@ -203,7 +203,7 @@ const RealEstatePageLayout = ({
                     {resultSections.map((section) => (
                         <TaxResultBox
                             key={section.key}
-                            printTitle={section.printTitle}
+                            title={section.title}
                             items={section.items}
                             groups={section.groups}
                             totalLabel={section.totalLabel}
