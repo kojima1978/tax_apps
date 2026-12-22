@@ -1,3 +1,4 @@
+import { CASE_SORT_KEYS } from '@/lib/case-sort';
 import { z } from 'zod';
 import { MAX_SUMMARY_LENGTH } from './constants';
 import { normalizePostalCodeDigits } from '@/lib/postal-code-format';
@@ -235,17 +236,7 @@ export const updateRelatedPartyPersonSchema = createRelatedPartyPersonSchema.par
 });
 
 // Sort Field Schema (internal - used by listQuerySchema)
-const sortFieldSchema = z.enum([
-  'deceasedName',
-  'dateOfDeath',
-  'fiscalYear',
-  'status',
-  'taxAmount',
-  'feeAmount',
-  'bestAmount',
-  'createdAt',
-  'updatedAt',
-]);
+const sortFieldSchema = z.enum(CASE_SORT_KEYS);
 
 const sortOrderSchema = z.enum(['asc', 'desc']);
 const dateQuerySchema = isoDate().optional();
@@ -278,7 +269,8 @@ export const listQuerySchema = z.object({
   billedTo: dateQuerySchema,
   paidFrom: dateQuerySchema,
   paidTo: dateQuerySchema,
-  sortBy: sortFieldSchema.optional().default('dateOfDeath'),
+  // 指定が無ければ標準の並び（年度の新しい順 → 期限の早い順）
+  sortBy: sortFieldSchema.optional(),
   sortOrder: sortOrderSchema.optional().default('asc'),
 });
 

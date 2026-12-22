@@ -22,6 +22,8 @@ import { EmptyState } from "@/components/ui/EmptyState"
 import { Search, FolderOpen } from "lucide-react"
 import type { CaseListItem } from "@/types/shared"
 import { isHandlingEnded } from "@/types/constants"
+import type { CaseSort, CaseSortKey } from "@/lib/case-sort"
+import { SortableHeader } from "@/components/ui/SortableHeader"
 import { CaseMobileList } from "./CaseMobileList"
 
 interface DataTableProps {
@@ -31,8 +33,28 @@ interface DataTableProps {
     data: CaseListItem[]
     hasFilters?: boolean
     onClearFilters?: () => void
+    /** 年度の外に該当があるとき、その件数と年度を外す操作 */
+    allYears?: { count: number; onShow: () => void }
+    sort: CaseSort
+    onToggleSort: (key: CaseSortKey) => void
     density?: "standard" | "compact"
     visibleColumnIds?: readonly string[]
+}
+
+/** 並べ替えられる列の id と、並べ替えの項目 */
+const SORT_KEY_BY_COLUMN: Record<string, CaseSortKey> = {
+    deceasedName: "deceasedName",
+    dateOfDeath: "dateOfDeath",
+    status: "status",
+    assignee: "assignee",
+    amount: "bestAmount",
+}
+
+function getAriaSort(columnId: string, sort: CaseSort): "ascending" | "descending" | "none" | undefined {
+    const key = SORT_KEY_BY_COLUMN[columnId]
+    if (!key) return undefined
+    if (sort.sortBy !== key) return "none"
+    return sort.sortOrder === "desc" ? "descending" : "ascending"
 }
 
 /** 右寄せの売上と左寄せの特記事項が続けて読めないよう、特記事項の左を空ける */
@@ -47,6 +69,9 @@ function DataTableComponent({
     onToggleSelected,
     hasFilters,
     onClearFilters,
+    allYears,
+    sort,
+    onToggleSort,
     density = "standard",
     visibleColumnIds,
 }: DataTableProps) {
@@ -63,7 +88,8 @@ function DataTableComponent({
         <EmptyState
             icon={Search}
             title="条件に一致する案件がありません"
-            description="検索条件やフィルタを変更してください"
+            description={allYears ? `ほかの年度には${allYears.count}件あります` : "検索条件やフィルタを変更してください"}
+            primaryAction={allYears ? { label: `全年度で探す（${allYears.count}件）`, onClick: allYears.onShow } : undefined}
             action={onClearFilters ? { label: "フィルタをクリア", onClick: onClearFilters } : undefined}
         />
     ) : (
@@ -79,25 +105,33 @@ function DataTableComponent({
         <div className="w-full">
             {rows.length > 0 && <CaseMobileList data={data} selectedIds={selectedIds} onToggleSelected={onToggleSelected} visibleColumnIds={visibleColumnIds} />}
             {rows.length === 0 && <div className="rounded-xl border md:hidden">{emptyState}</div>}
-            <div className="hidden w-full overflow-x-auto rounded-md border bg-white md:block">
-                <Table className={cn("w-full table-fixed", columns.length > 6 ? "min-w-[860px]" : "min-w-[680px]", density === "standard" ? "case-list-readable text-sm" : "text-xs")}>
+            <div className="hidden w-full overflow-x-auto rounded-md border bg-white md:block lg:overflow-visible">
+                {/* 見出しは画面の上端に固定する。横スクロールの枠の中では効かないので、列が収まる lg 以上だけ枠を外す */}
+                <Table containerClassName="lg:overflow-visible" className={cn("w-full table-fixed", columns.length > 6 ? "min-w-[860px]" : "min-w-[680px]", density === "standard" ? "case-list-readable text-sm" : "text-xs")}>
                     <TableHeader>
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id}>
-                                {headerGroup.headers.map((header) => (
+                                {headerGroup.headers.map((header) => {
+                                    const sortKey = SORT_KEY_BY_COLUMN[header.column.id]
+                                    const label = header.column.columnDef.header
+                                    return (
                                     <TableHead
                                         key={header.id}
-                                        className={cn("h-11 px-2 py-2 text-xs", getColumnClass(header.column.id))}
+                                        aria-sort={getAriaSort(header.column.id, sort)}
+                                        className={cn("h-11 bg-slate-100 px-2 py-2 text-xs lg:sticky lg:top-0 lg:z-[5] lg:shadow-[inset_0_-1px_0_#cbd5e1]", getColumnClass(header.column.id))}
                                         style={{ width: `${(header.getSize() / totalColumnSize) * 100}%` }}
                                     >
-                                        {header.isPlaceholder
-                                            ? null
-                                            : flexRender(
-                                                header.column.columnDef.header,
-                                                header.getContext()
-                                            )}
+                                        {sortKey && typeof label === "string"
+                                            ? <SortableHeader
+                                                label={label}
+                                                align={sortKey === "bestAmount" ? "right" : "left"}
+                                                direction={sort.sortBy === sortKey ? sort.sortOrder ?? "asc" : null}
+                                                onToggle={() => onToggleSort(sortKey)}
+                                            />
+                                            : flexRender(label, header.getContext())}
                                     </TableHead>
-                                ))}
+                                    )
+                                })}
                             </TableRow>
                         ))}
                     </TableHeader>

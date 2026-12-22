@@ -9,6 +9,7 @@ import { Search, X, SlidersHorizontal, RotateCcw } from "lucide-react"
 import type { CasesQueryParams } from "@/lib/api/cases"
 import { CASE_STATUS_FILTER_OPTIONS } from "@/types/constants"
 import { filterFiscalYearOptions } from "@/lib/fiscal-year-options"
+import { CASE_SORT_OPTIONS, type CaseSort } from "@/lib/case-sort"
 import type { Assignee, Department } from "@/types/shared"
 
 const FILTER_SELECT_WRAPPER = "h-11 w-auto p-0 text-sm sm:h-10"
@@ -16,7 +17,7 @@ const REFERRER_SELECT_WRAPPER = "h-11 w-auto border-input p-0 text-sm sm:h-10"
 
 type OptGroupDef = { label: string; options: readonly { value: string | number; label: string }[] }
 type FilterableKey = Exclude<keyof CasesQueryParams, 'page' | 'pageSize' | 'sortBy' | 'sortOrder' | 'unassigned' | 'noReferrer'>
-type FilterDef = { key: FilterableKey; placeholder: string; options: readonly { value: string | number; label: string }[]; optGroups?: OptGroupDef[]; multiSelect?: boolean; wrapperClassName?: string }
+type FilterDef = { key: FilterableKey; placeholder: string; emptyLabel?: string; options: readonly { value: string | number; label: string }[]; optGroups?: OptGroupDef[]; multiSelect?: boolean; wrapperClassName?: string }
 type ActiveFilterChip = { key: string; label: string; chipStyle: string; onClear: () => void }
 
 function formatDateLabel(value: string | undefined): string {
@@ -52,12 +53,15 @@ interface FilterBarProps {
     hasFilters: boolean
     /** 案件のある年度（KPI の応答）。読み込み中は undefined */
     fiscalYears?: number[]
+    /** 年度の外に該当があるとき、その件数と年度を外す操作 */
+    allYears?: { count: number; onShow: () => void }
+    onSortChange: (sort: CaseSort) => void
 }
 
 const STATUS_FILTER_DEF: FilterDef = { key: "status", placeholder: "ステータス", options: CASE_STATUS_FILTER_OPTIONS, multiSelect: true }
 
 export function FilterBar({
-    queryParams, searchInput, setSearchInput, onSearch, onFilterChange, onClearAll, onResetDefaults, assignees, departments, totalCount, isUpdating, fiscalYears, mobileOpen, onToggleMobile,
+    queryParams, searchInput, setSearchInput, onSearch, onFilterChange, onClearAll, onResetDefaults, assignees, departments, totalCount, isUpdating, fiscalYears, mobileOpen, onToggleMobile, allYears, onSortChange,
 }: FilterBarProps) {
     const mobileVisibility = mobileOpen ? "flex" : "hidden"
     const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(
@@ -90,7 +94,7 @@ export function FilterBar({
     )
 
     const filterDefs: FilterDef[] = useMemo(() => [
-        { key: "fiscalYear" as const, placeholder: "年度", options: fiscalYearOptions },
+        { key: "fiscalYear" as const, placeholder: "年度", emptyLabel: "全年度", options: fiscalYearOptions },
         STATUS_FILTER_DEF,
         { key: "department" as const, placeholder: "部門", options: departments.filter(d => d.active).map(d => ({ value: d.name, label: d.name })) },
         { key: "assigneeId" as const, placeholder: "担当者", options: activeAssigneeOptions, optGroups: assigneeOptGroups },
@@ -195,7 +199,7 @@ export function FilterBar({
             },
         })))
 
-    const renderFilter = ({ key, placeholder, options, optGroups, multiSelect, wrapperClassName }: FilterDef) => {
+    const renderFilter = ({ key, placeholder, emptyLabel, options, optGroups, multiSelect, wrapperClassName }: FilterDef) => {
         if (multiSelect) {
             const raw = queryParams[key] as string | undefined
             const selected = new Set(raw ? raw.split(',') : [])
@@ -219,7 +223,7 @@ export function FilterBar({
                 value={String(queryParams[key] || "")}
                 onChange={(e) => onFilterChange(key, e.target.value || undefined)}
             >
-                <option value="">{placeholder}</option>
+                <option value="">{emptyLabel ?? placeholder}</option>
                 {optGroups ? (
                     optGroups.map(group => (
                         <optgroup key={group.label} label={group.label}>
@@ -297,6 +301,20 @@ export function FilterBar({
                         </span>
                     )}
                 </button>
+                {/* 広い画面では表の見出しで並べ替える */}
+                <SelectField
+                    aria-label="並び順"
+                    wrapperClassName="h-11 w-full p-0 text-sm md:hidden"
+                    className="h-11 px-3"
+                    value={queryParams.sortBy ? `${queryParams.sortBy}:${queryParams.sortOrder ?? "asc"}` : ""}
+                    onChange={(e) => {
+                        const option = CASE_SORT_OPTIONS.find(item => `${item.sortBy}:${item.sortOrder}` === e.target.value)
+                        onSortChange({ sortBy: option?.sortBy, sortOrder: option?.sortOrder })
+                    }}
+                >
+                    <option value="">並び順：年度の新しい順（標準）</option>
+                    {CASE_SORT_OPTIONS.map(item => <option key={item.label} value={`${item.sortBy}:${item.sortOrder}`}>並び順：{item.label}</option>)}
+                </SelectField>
                 </div>
             </div>
 
@@ -313,6 +331,10 @@ export function FilterBar({
                             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{mobileOpen ? "閉じる" : "条件を変更"}
                         </button>
                     </div>
+                    {allYears && <button type="button" onClick={allYears.onShow}
+                        className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-medium text-blue-800 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                        全年度では {allYears.count}件
+                    </button>}
                     {activeFilters.length > 0 ? <ul className={`order-last ${mobileVisibility} md:flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 lg:order-none lg:flex-1 lg:basis-0`}>
                         {activeFilters.map(f => <li key={f.key} className={`inline-flex max-w-full items-center rounded-lg pl-2.5 text-xs font-medium ${f.chipStyle}`}>
                             <span className="min-w-0 break-all">{f.label}</span>

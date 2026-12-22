@@ -19,6 +19,8 @@ import { CASE_STATUS_OPTIONS, MILESTONE_DATES, isMilestoneTriggered } from '@/ty
 import { diffScalar, writeAuditLog } from './audit-service';
 import { todayDate } from './case-date-utils';
 import { resolveHeirs, resolveRelatedParties } from './case-person-resolvers';
+import { buildHeirOnlyMatchCondition } from './case-query';
+import { compareCases, type CaseSortKey, type CaseSortOrder } from '@/lib/case-sort';
 
 export { buildCaseWhereClause } from './case-query';
 
@@ -203,82 +205,90 @@ function normalizeMilestoneDateUpdates(
   }
 }
 
+/** 見出しで選んだ並びで、そのページに出す案件の id。並べる項目だけ全件読み、中身はページ分だけ読む */
+async function getSortedPageIds(
+  where: Prisma.InheritanceCaseWhereInput,
+  sortBy: CaseSortKey,
+  sortOrder: CaseSortOrder,
+  skip: number,
+  take: number,
+): Promise<number[]> {
+  const rows = await prisma.inheritanceCase.findMany({
+    where,
+    select: {
+      id: true,
+      deceasedName: true,
+      deceasedNameKana: true,
+      dateOfDeath: true,
+      status: true,
+      feeAmount: true,
+      estimateAmount: true,
+      assignee: { select: { name: true, nameKana: true } },
+    },
+  });
+  return rows.toSorted(compareCases(sortBy, sortOrder)).slice(skip, skip + take).map((row) => row.id);
+}
+
+/** 被相続人の氏名には当たらず、相続人の氏名で当たった案件の、その相続人の名前 */
+async function getMatchedHeirNames(caseIds: number[], search: string | undefined): Promise<Map<number, string[]>> {
+  const names = new Map<number, string[]>();
+  const condition = search ? buildHeirOnlyMatchCondition(search) : null;
+  if (!condition || caseIds.length === 0) return names;
+  const heirs = await prisma.caseHeir.findMany({
+    where: { AND: [{ caseId: { in: caseIds } }, condition] },
+    select: { caseId: true, person: { select: { name: true } } },
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+  });
+  for (const heir of heirs) names.set(heir.caseId, [...(names.get(heir.caseId) ?? []), heir.person.name]);
+  return names;
+}
+
 export async function listCases(params: {
   where: Prisma.InheritanceCaseWhereInput;
   page: number;
   pageSize: number;
-  sortBy: string;
-  sortOrder: 'asc' | 'desc';
+  sortBy?: CaseSortKey;
+  sortOrder: CaseSortOrder;
   view?: 'list';
+  search?: string;
 }) {
-  const { where, page, pageSize, sortBy, sortOrder, view } = params;
+  const { where, page, pageSize, sortBy, sortOrder, view, search } = params;
   const skip = (page - 1) * pageSize;
 
-  if (sortBy === 'bestAmount') {
-    const compareByBestAmount = <
-      T extends { fiscalYear: number; feeAmount: number | null; estimateAmount: number | null; id: number }
-    >(a: T, b: T) => {
-      const fiscalYearComparison = b.fiscalYear - a.fiscalYear;
-      if (fiscalYearComparison !== 0) return fiscalYearComparison;
-      const aAmount = (a.feeAmount ?? 0) > 0 ? (a.feeAmount ?? 0) : (a.estimateAmount ?? 0);
-      const bAmount = (b.feeAmount ?? 0) > 0 ? (b.feeAmount ?? 0) : (b.estimateAmount ?? 0);
-      const amountComparison = aAmount - bAmount;
-      if (amountComparison !== 0) return sortOrder === 'asc' ? amountComparison : -amountComparison;
-      return a.id - b.id;
-    };
-
-    if (view === 'list') {
-      const allCases = await prisma.inheritanceCase.findMany({ where, select: CASE_LIST_SELECT });
-      const cases = allCases.toSorted(compareByBestAmount).slice(skip, skip + pageSize);
-      return {
-        data: cases.map(serializeCaseListItem),
-        amountTotals: allCases.reduce((totals, item) => {
-          if ((item.feeAmount ?? 0) > 0) totals.confirmed += item.feeAmount ?? 0;
-          else totals.estimate += item.estimateAmount ?? 0;
-          totals.total = totals.confirmed + totals.estimate;
-          return totals;
-        }, { confirmed: 0, estimate: 0, total: 0 }),
-        pagination: { page, pageSize, total: allCases.length, totalPages: Math.ceil(allCases.length / pageSize) },
+  const sortedIds = sortBy ? await getSortedPageIds(where, sortBy, sortOrder, skip, pageSize) : null;
+  const pageQuery: Pick<Prisma.InheritanceCaseFindManyArgs, 'where' | 'orderBy' | 'skip' | 'take'> = sortedIds
+    ? { where: { id: { in: sortedIds } } }
+    : {
+        where,
+        orderBy: [{ fiscalYear: 'desc' }, { dateOfDeath: 'asc' }, { id: 'asc' }],
+        skip,
+        take: pageSize,
       };
-    }
+  const inPageOrder = <T extends { id: number }>(rows: T[]): T[] => {
+    if (!sortedIds) return rows;
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return sortedIds.flatMap((id) => byId.get(id) ?? []);
+  };
 
-    const allCases = await prisma.inheritanceCase.findMany({ where, include: CASE_INCLUDE });
-    const cases = allCases.toSorted(compareByBestAmount).slice(skip, skip + pageSize);
+  const total = await prisma.inheritanceCase.count({ where });
+  const pagination = { page, pageSize, total, totalPages: Math.ceil(total / pageSize) };
+
+  if (view === 'list') {
+    const [records, amountTotals] = await Promise.all([
+      prisma.inheritanceCase.findMany({ ...pageQuery, select: CASE_LIST_SELECT }),
+      getFilteredAmountTotals(where),
+    ]);
+    const cases = inPageOrder(records);
+    const matchedHeirNames = await getMatchedHeirNames(cases.map((item) => item.id), search);
     return {
-      data: cases.map(serializeCase),
-      pagination: { page, pageSize, total: allCases.length, totalPages: Math.ceil(allCases.length / pageSize) },
+      amountTotals,
+      data: cases.map((item) => ({ ...serializeCaseListItem(item), matchedHeirNames: matchedHeirNames.get(item.id) })),
+      pagination,
     };
   }
 
-  const casesPromise = view === 'list'
-    ? prisma.inheritanceCase.findMany({
-        where,
-        select: CASE_LIST_SELECT,
-        orderBy: [{ fiscalYear: 'desc' }, { [sortBy]: sortOrder }],
-        skip,
-        take: pageSize,
-      })
-    : prisma.inheritanceCase.findMany({
-        where,
-        include: CASE_INCLUDE,
-        orderBy: [{ fiscalYear: 'desc' }, { [sortBy]: sortOrder }],
-        skip,
-        take: pageSize,
-      });
-
-  const [total, cases, amountTotals] = await Promise.all([
-    prisma.inheritanceCase.count({ where }),
-    casesPromise,
-    view === 'list' ? getFilteredAmountTotals(where) : Promise.resolve(undefined),
-  ]);
-
-  return {
-    ...(amountTotals && { amountTotals }),
-    data: view === 'list'
-      ? (cases as CaseListRecord[]).map(serializeCaseListItem)
-      : cases.map(serializeCase),
-    pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
-  };
+  const cases = await prisma.inheritanceCase.findMany({ ...pageQuery, include: CASE_INCLUDE });
+  return { data: inPageOrder(cases).map(serializeCase), pagination };
 }
 
 export async function getCase(id: number) {

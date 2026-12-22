@@ -8,6 +8,7 @@ import {
   applyKpiCardFilter,
   calculateCaseListAmountTotals,
   getActiveKpiFilter,
+  getAllYearsParams,
   getCaseListFilterDescription,
   getCaseListFilters,
   getCaseListKpiFilters,
@@ -66,8 +67,12 @@ describe('URL から絞り込み条件を読む', () => {
 
   it('並び替えは想定した値だけ受け付ける', () => {
     expect(parse('sortBy=bestAmount&sortOrder=asc')).toMatchObject({ sortBy: 'bestAmount', sortOrder: 'asc' });
-    expect(parse('sortBy=deceasedName&sortOrder=up').sortBy).toBeUndefined();
-    expect(parse('sortBy=deceasedName&sortOrder=up').sortOrder).toBeUndefined();
+    for (const key of ['deceasedName', 'dateOfDeath', 'status', 'assignee']) {
+      expect(parse(`sortBy=${key}&sortOrder=desc`)).toMatchObject({ sortBy: key, sortOrder: 'desc' });
+    }
+    expect(parse('sortBy=deceasedName&sortOrder=up').sortOrder).toBe('asc');
+    expect(parse('sortBy=memo&sortOrder=desc').sortBy).toBeUndefined();
+    expect(parse('sortBy=memo&sortOrder=desc').sortOrder).toBeUndefined();
   });
 });
 
@@ -250,5 +255,18 @@ describe('絞り込みの説明文（印刷の見出しに出る）', () => {
 
   it('名簿に無いIDは名前を出さない（"undefined" と書かない）', () => {
     expect(getCaseListFilterDescription({ assigneeId: 99 }, assignees)).toBe('全案件');
+  });
+});
+
+describe('年度の外の該当を調べる条件', () => {
+  it('ほかの絞り込みがあるときだけ、年度を外して1件分だけ問い合わせる', () => {
+    expect(getAllYearsParams({ fiscalYear: 2026, search: '架空', page: 3, hideClosed: true, sortBy: 'status', sortOrder: 'asc' }))
+      .toEqual({ search: '架空', hideClosed: true, page: 1, pageSize: 1 });
+    expect(getAllYearsParams({ fiscalYears: '2025,2026', status: '請求済' })).toMatchObject({ status: '請求済' });
+  });
+
+  it('年度だけ、または年度なしなら調べない', () => {
+    expect(getAllYearsParams({ fiscalYear: 2026, hideClosed: true })).toBeNull();
+    expect(getAllYearsParams({ search: '架空' })).toBeNull();
   });
 });

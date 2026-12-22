@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
       sortBy: query.sortBy,
       sortOrder: query.sortOrder,
       view: query.view,
+      search: query.search,
     });
 
     return NextResponse.json(result);

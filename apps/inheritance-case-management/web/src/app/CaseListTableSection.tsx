@@ -9,6 +9,7 @@ import { TableSkeleton } from "@/components/ui/Skeleton"
 import { formatCurrency } from "@/lib/analytics-utils"
 import { parseError } from "@/hooks/use-error-handler"
 import type { CaseListItem } from "@/types/shared"
+import type { CaseSort, CaseSortKey } from "@/lib/case-sort"
 import type { CaseListAmountTotals } from "./case-list-utils"
 
 interface CaseListPagination {
@@ -33,6 +34,9 @@ interface CaseListTableSectionProps {
     visibleColumnIds?: readonly string[]
     pagination?: CaseListPagination
     onClearFilters: () => void
+    allYears?: { count: number; onShow: () => void }
+    sort: CaseSort
+    onToggleSort: (key: CaseSortKey) => void
     onRetry: () => void
     onPageChange: (page: number) => void
 }
@@ -52,6 +56,9 @@ export function CaseListTableSection({
     visibleColumnIds,
     pagination,
     onClearFilters,
+    allYears,
+    sort,
+    onToggleSort,
     onRetry,
     onPageChange,
 }: CaseListTableSectionProps) {
@@ -93,6 +100,9 @@ export function CaseListTableSection({
                 onToggleSelected={onToggleSelected}
                 hasFilters={hasFilters}
                 onClearFilters={onClearFilters}
+                allYears={allYears}
+                sort={sort}
+                onToggleSort={onToggleSort}
             />
 
             {pagination && (

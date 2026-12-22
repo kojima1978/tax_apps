@@ -217,6 +217,8 @@ export interface CaseListItem {
   paidDate?: string | null;
   assignee?: Pick<Assignee, 'id' | 'name'> | null;
   internalReferrer?: Pick<Assignee, 'id' | 'name'> | null;
+  /** 氏名検索で、被相続人ではなくこの相続人の名前が当たった（検索したときだけ） */
+  matchedHeirNames?: string[];
 }
 
 // Department Entity

@@ -1,6 +1,7 @@
 import type { CasesQueryParams } from "@/lib/api/cases"
 import { calcGrossAmount } from "@/lib/case-amount-utils"
 import { COMPLETED_STATUSES, FILTER_KEYS, ONGOING_STATUSES } from "@/types/constants"
+import { isCaseSortKey } from "@/lib/case-sort"
 import type { CaseListItem } from "@/types/shared"
 import type { KPICardFilterKey } from "@/lib/kpi-utils"
 
@@ -143,8 +144,10 @@ export function parseCaseListUrlParams(searchParams: URLSearchParams, applyDefau
     }
     const sortBy = searchParams.get("sortBy")
     const sortOrder = searchParams.get("sortOrder")
-    if (sortBy === "bestAmount") params.sortBy = sortBy
-    if (sortOrder === "asc" || sortOrder === "desc") params.sortOrder = sortOrder
+    if (isCaseSortKey(sortBy)) {
+        params.sortBy = sortBy
+        params.sortOrder = sortOrder === "desc" ? "desc" : "asc"
+    }
 
     if (fiscalYear && fiscalYear !== "all") {
         params.fiscalYear = Number(fiscalYear)
@@ -204,6 +207,16 @@ export function parseCaseListFilterValue(key: keyof CasesQueryParams, value: str
 
 export function getHasCaseFilters(params: CasesQueryParams): boolean {
     return FILTER_KEYS.some((key) => hasFilterValue(params[key]))
+}
+
+/**
+ * 年度の外にも当たる案件があるかを調べる条件。年度のほかに何も絞っていないときは
+ * 「全年度の件数」に意味が無いので null（余分な問い合わせもしない）
+ */
+export function getAllYearsParams(params: CasesQueryParams): CasesQueryParams | null {
+    if (!params.fiscalYear && !params.fiscalYears) return null
+    const allYears: CasesQueryParams = { ...params, fiscalYear: undefined, fiscalYears: undefined, page: 1, pageSize: 1, sortBy: undefined, sortOrder: undefined }
+    return getHasCaseFilters(allYears) ? allYears : null
 }
 
 export function getCaseListFilters(params: CasesQueryParams): FilterOnlyQueryParams {

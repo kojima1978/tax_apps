@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCaseWhereClause } from './case-query';
+import { buildCaseWhereClause, buildHeirOnlyMatchCondition, buildNameSearchVariants } from './case-query';
 import { buildDeadlineCondition } from './case-deadline-query';
 import { CLOSED_STATUSES } from '@/types/constants';
 
@@ -143,5 +143,31 @@ describe('案件一覧の絞り込み条件（buildCaseWhereClause）', () => {
       expect(where.billedDate).toEqual({ gte: new Date('2025-12-01T00:00:00.000Z') });
       expect(where.paidDate).toEqual({ lt: new Date('2026-02-01T00:00:00.000Z') });
     });
+  });
+});
+
+describe('氏名の検索語の広げ方', () => {
+  it('空白の有無・全角半角によらず、保存されている形に届く', () => {
+    for (const search of ['架空太郎', '架空 太郎', '架空　太郎', ' 架空  太郎 ']) {
+      const variants = buildNameSearchVariants(search);
+      expect(variants).toContain('架空　太郎');
+      expect(variants).toContain('架空 太郎');
+      expect(variants).toContain('架空太郎');
+    }
+  });
+
+  it('空白の位置は1文字目の後ろから最後の文字の前まで', () => {
+    expect(buildNameSearchVariants('甲乙丙')).toEqual(['甲乙丙', '甲　乙丙', '甲 乙丙', '甲乙　丙', '甲乙 丙']);
+    expect(buildNameSearchVariants('甲')).toEqual(['甲']);
+  });
+
+  it('長い語は位置を総当たりせず、打った区切りだけを使う', () => {
+    expect(buildNameSearchVariants('株式会社架空ホールディングス ABC')).toHaveLength(3);
+  });
+
+  it('空白だけなら絞らない', () => {
+    expect(buildNameSearchVariants(' 　')).toEqual([]);
+    expect(buildCaseWhereClause({ search: ' 　' })).toEqual({});
+    expect(buildHeirOnlyMatchCondition('　')).toBeNull();
   });
 });

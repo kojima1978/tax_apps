@@ -12,10 +12,11 @@ import dynamic from "next/dynamic"
 import { TableSkeleton } from "@/components/ui/Skeleton"
 import { useToast } from "@/components/ui/Toast"
 import { useAsyncMasters } from "@/hooks/use-async-masters"
-import { useCaseKpis, useCases } from "@/hooks/use-cases"
+import { useCaseCount, useCaseKpis, useCases } from "@/hooks/use-cases"
 import { useExportCSV } from "@/hooks/use-export-csv"
 import { bulkDeleteCases } from "@/lib/api/cases"
 import type { CasesQueryParams } from "@/lib/api/cases"
+import { nextCaseSort, type CaseSort, type CaseSortKey } from "@/lib/case-sort"
 import type { CaseListItem } from "@/types/shared"
 import { CaseListTableSection } from "./CaseListTableSection"
 import { CaseListToolbar } from "./CaseListToolbar"
@@ -27,6 +28,7 @@ import {
     applyKpiCardFilter,
     CASE_LIST_PAGE_SIZE,
     getActiveKpiFilter,
+    getAllYearsParams,
     getCaseListKpiFilters,
     getHasCaseFilters,
     parseCaseListFilterValue,
@@ -76,6 +78,8 @@ function InheritanceMockupPageContent() {
     }, [])
 
     const { data, isLoading, isError, error, refetch, isFetching } = useCases(queryParams)
+    // 年度の外にも該当があることを知らせる（検索・クイック絞り込みの初期の年度は今年だけのため）
+    const { data: allYearsCount, refetch: refetchAllYears } = useCaseCount(useMemo(() => getAllYearsParams(queryParams), [queryParams]))
     const { exportCSV, isExporting } = useExportCSV()
     // 狭い画面では絞り込みの欄を閉じておき、最初の案件を1画面目に出す
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
@@ -109,28 +113,22 @@ function InheritanceMockupPageContent() {
     const onToggleAll = useCallback(() => setSelection({ data, ids: allSelected ? new Set() : new Set(cases.map(c => c.id)) }), [data, cases, allSelected])
     const [deleteTargets, setDeleteTargets] = useState<CaseListItem[]>([])
     const pagination = data?.pagination
-    const amountSort = queryParams.sortBy === "bestAmount" ? queryParams.sortOrder ?? "asc" : null
-
-    const toggleAmountSort = useCallback(() => {
-        setQueryParams((prev) => {
-            const current = prev.sortBy === "bestAmount" ? prev.sortOrder : null
-            if (current === null || current === undefined) {
-                return { ...prev, sortBy: "bestAmount", sortOrder: "desc", page: 1 }
-            }
-            if (current === "desc") {
-                return { ...prev, sortBy: "bestAmount", sortOrder: "asc", page: 1 }
-            }
-            return { ...prev, sortBy: undefined, sortOrder: undefined, page: 1 }
-        })
-    }, [])
+    const sort = useMemo<CaseSort>(() => ({ sortBy: queryParams.sortBy, sortOrder: queryParams.sortOrder }), [queryParams.sortBy, queryParams.sortOrder])
+    const handleSortChange = useCallback((next: CaseSort) => setQueryParams(prev => ({ ...prev, ...next, page: 1 })), [])
+    const handleToggleSort = useCallback((key: CaseSortKey) => setQueryParams(prev => ({ ...prev, ...nextCaseSort(prev, key), page: 1 })), [])
+    const hiddenByYear = !isFetching && allYearsCount !== undefined && pagination !== undefined && allYearsCount > pagination.total
+    const allYears = useMemo(() => hiddenByYear ? {
+        count: allYearsCount,
+        onShow: () => setQueryParams(prev => ({ ...prev, fiscalYear: undefined, fiscalYears: undefined, page: 1 })),
+    } : undefined, [hiddenByYear, allYearsCount])
 
     const rowNumberOffset = ((queryParams.page || 1) - 1) * (queryParams.pageSize || CASE_LIST_PAGE_SIZE)
     const tableColumns = useMemo(
-        () => createColumns({ amountSort, toggleAmountSort, rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll }).filter(column => {
+        () => createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll }).filter(column => {
             const id = column.id ?? ("accessorKey" in column ? column.accessorKey : "")
             return !["dateOfDeath", "status", "assignee", "amount", "paymentDates", "summary"].includes(String(id)) || visibleColumnIds.includes(String(id))
         }),
-        [amountSort, toggleAmountSort, rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, visibleColumnIds]
+        [rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, visibleColumnIds]
     )
 
     const kpiFilters = useMemo(() => getCaseListKpiFilters(queryParams), [queryParams])
@@ -171,20 +169,25 @@ function InheritanceMockupPageContent() {
         toast.success("初期表示に戻しました（今年度・終了案件を除外）")
     }, [toast])
 
+    const refetchAll = useCallback(() => {
+        void refetch()
+        void refetchKpis()
+        if (getAllYearsParams(queryParams)) void refetchAllYears()
+    }, [refetch, refetchKpis, refetchAllYears, queryParams])
+
     const handleBulkDelete = useCallback(async () => {
         setIsDeleting(true)
         try {
             await bulkDeleteCases(deleteTargets.map(c => c.id))
             setSelection({ data: undefined, ids: new Set() })
             setShowBulkDelete(false)
-            void refetch()
-            void refetchKpis()
+            refetchAll()
         } catch {
             toast.error("一括削除に失敗しました")
         } finally {
             setIsDeleting(false)
         }
-    }, [deleteTargets, refetch, refetchKpis, toast])
+    }, [deleteTargets, refetchAll, toast])
 
     return (
         <div className="case-workspace mx-auto max-w-[1600px] px-3 py-4 lg:px-6" onClickCapture={event => {
@@ -203,10 +206,7 @@ function InheritanceMockupPageContent() {
                     isExporting={isExporting}
                     hasFilters={hasFilters}
                     selectedCount={selectedIds.size}
-                    onRefresh={() => {
-                        void refetch()
-                        void refetchKpis()
-                    }}
+                    onRefresh={refetchAll}
                     onImport={() => setShowImportModal(true)}
                     onExport={() => {
                         void exportCSV(hasFilters ? queryParams : undefined)
@@ -244,6 +244,8 @@ function InheritanceMockupPageContent() {
                 isUpdating={isFetching}
                 hasFilters={hasFilters}
                 fiscalYears={kpiData?.fiscalYears}
+                allYears={allYears}
+                onSortChange={handleSortChange}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t bg-slate-50/70 px-3 py-2 sm:px-4">
@@ -288,6 +290,9 @@ function InheritanceMockupPageContent() {
                 visibleColumnIds={visibleColumnIds}
                 pagination={pagination}
                 onClearFilters={handleClearAll}
+                allYears={allYears}
+                sort={sort}
+                onToggleSort={handleToggleSort}
                 onRetry={() => {
                     void refetch()
                 }}
@@ -298,8 +303,7 @@ function InheritanceMockupPageContent() {
                 isOpen={showImportModal}
                 onClose={() => setShowImportModal(false)}
                 onImportComplete={() => {
-                    void refetch()
-                    void refetchKpis()
+                    refetchAll()
                     void refetchMasters()
                 }}
             />}

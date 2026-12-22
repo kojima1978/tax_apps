@@ -5,16 +5,12 @@ import type { CaseListItem, CaseStatus } from "@/types/shared"
 import { formatCurrency, toWareki } from "@/lib/analytics-utils"
 import { calcGrossAmount } from "@/lib/case-amount-utils"
 import { isCompleted, isDeadlineTracked, isHandlingEnded } from "@/types/constants"
-import { SortableHeader, SortIcon } from "@/components/ui/SortableHeader"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
-import { Button } from "@/components/ui/Button"
 import Link from "next/link"
 import { ProgressSummary } from "./ProgressSummary"
 import { FileText, PencilLine } from "lucide-react"
 
 interface ColumnOptions {
-    amountSort: "asc" | "desc" | null
-    toggleAmountSort: () => void
     rowNumberOffset: number
     selectedIds: Set<number>
     onToggleSelected: (id: number) => void
@@ -77,24 +73,7 @@ function MiniBadge({ label, style }: { label: string; style: { dot: string; bg: 
     )
 }
 
-// ── Amount sort header ───────────────────────────────────────
-function AmountSortHeader({ sort, onToggle }: { sort: "asc" | "desc" | null; onToggle: () => void }) {
-    return (
-        <div className="flex justify-end">
-            <Button
-                variant="ghost"
-                onClick={onToggle}
-                className="h-10 px-2 text-xs"
-                aria-label={`売上で並べ替え${sort ? `（${sort === "asc" ? "昇順" : "降順"}）` : ""}`}
-            >
-                売上
-                <SortIcon direction={sort || false} />
-            </Button>
-        </div>
-    )
-}
-
-export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll }: ColumnOptions): ColumnDef<CaseListItem>[] {
+export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll }: ColumnOptions): ColumnDef<CaseListItem>[] {
     return [
     {
         id: "select", size: 38,
@@ -104,7 +83,7 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
     // ── 操作列：狭い画面でも常に左端に表示 ─────────────────────
     {
         id: "actions",
-        size: 32,
+        size: 56,
         header: () => <span className="sr-only">操作</span>,
         cell: ({ row }) => {
             const c = row.original
@@ -135,7 +114,7 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
     {
         accessorKey: "deceasedName",
         size: 145,
-        header: ({ column }) => <SortableHeader column={column}>被相続人</SortableHeader>,
+        header: "被相続人",
         cell: ({ row }) => {
             const c = row.original
             const border = STATUS_BORDERS[c.status as CaseStatus] || STATUS_BORDER_BEFORE
@@ -152,6 +131,9 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
                             {c.deceasedName || "(氏名未入力)"}
                         </div>
                     </div>
+                    {c.matchedHeirNames && (
+                        <div className="mt-0.5 break-words text-[11px] text-slate-600">相続人 {c.matchedHeirNames.join("、")}</div>
+                    )}
                     {c.isUndivided && (
                         <div className="mt-0.5 flex min-w-0 gap-1 overflow-hidden">
                             <MiniBadge label="未分割" style={{ dot: 'bg-gray-500', bg: 'bg-white', text: 'text-muted-foreground' }} />
@@ -164,8 +146,8 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
     // ── 第2列：時間管理（デッドライン） ───────────────────────
     {
         accessorKey: "dateOfDeath",
-        size: 213,
-        header: ({ column }) => <SortableHeader column={column}>申告期限</SortableHeader>,
+        size: 189,
+        header: "申告期限",
         cell: ({ row }) => {
             const c = row.original
             const deadline = getDeadlineDate(c.dateOfDeath)
@@ -199,7 +181,7 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
     {
         accessorKey: "status",
         size: 100,
-        header: ({ column }) => <SortableHeader column={column}>進捗</SortableHeader>,
+        header: "進捗",
         cell: ({ row }) => {
             const c = row.original
             return <ProgressSummary caseData={c} />
@@ -209,7 +191,7 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
     {
         id: "assignee",
         size: 80,
-        header: ({ column }) => <SortableHeader column={column}>担当</SortableHeader>,
+        header: "担当",
         cell: ({ row }) => {
             const c = row.original
             return (
@@ -230,7 +212,7 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
     {
         id: "amount",
         size: 128,
-        header: () => <AmountSortHeader sort={amountSort} onToggle={toggleAmountSort} />,
+        header: "売上",
         cell: ({ row }) => {
             const c = row.original
             const hasFee = (c.feeAmount || 0) > 0
@@ -251,6 +233,8 @@ export function createColumns({ amountSort, toggleAmountSort, rowNumberOffset, s
                                 </div>
                             )}
                         </>
+                    ) : estGross <= 0 ? (
+                        <div className="text-right text-xs text-muted-foreground">未入力</div>
                     ) : (
                         <div className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-1 text-xs font-medium text-foreground">
                             <span className="text-[11px]">見込</span>

@@ -48,6 +48,9 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                         <p className="truncate text-xs text-muted-foreground">{caseItem.deceasedNameKana}</p>
                                     )}
                                     <p className="truncate text-base font-bold">{caseItem.deceasedName}</p>
+                                    {caseItem.matchedHeirNames && (
+                                        <p className="break-words text-xs text-slate-600">相続人 {caseItem.matchedHeirNames.join("、")}</p>
+                                    )}
                                 </div>
                                 <div className="flex shrink-0 items-center gap-2">
                                     {shows("status") && <span className="rounded-full border bg-muted px-2 py-1 text-xs font-medium">
@@ -80,7 +83,7 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                         <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
                                         売上
                                     </dt>
-                                    <dd className="mt-1 font-medium tabular-nums">{formatCurrency(calcBestGrossAmount(caseItem))}</dd>
+                                    <dd className="mt-1 font-medium tabular-nums">{calcBestGrossAmount(caseItem) > 0 ? formatCurrency(calcBestGrossAmount(caseItem)) : <span className="text-muted-foreground">未入力</span>}</dd>
                                 </div>}
                                 {shows("summary") && <div>
                                     <dt className="text-xs text-muted-foreground">年度・特記事項</dt>

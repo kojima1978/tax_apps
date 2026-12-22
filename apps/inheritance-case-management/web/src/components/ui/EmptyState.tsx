@@ -13,9 +13,12 @@ interface EmptyStateProps {
     title: string
     description?: string
     action?: EmptyStateAction
+    /** 先に勧めたい操作。action の前に並べる */
+    primaryAction?: EmptyStateAction
 }
 
-export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
+export function EmptyState({ icon: Icon, title, description, action, primaryAction }: EmptyStateProps) {
+    const actions = [primaryAction, action].filter((item): item is EmptyStateAction => Boolean(item))
     return (
         <div className="flex flex-col items-center justify-center py-12 px-4">
             <Icon className="h-12 w-12 text-muted-foreground/40 mb-4" />
@@ -23,14 +26,16 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
             {description && (
                 <p className="text-sm text-muted-foreground/70 mb-4">{description}</p>
             )}
-            {action && (
-                action.href ? (
-                    <Link href={action.href}>
-                        <Button variant="outline" size="sm">{action.label}</Button>
-                    </Link>
-                ) : action.onClick ? (
-                    <Button variant="outline" size="sm" onClick={action.onClick}>{action.label}</Button>
-                ) : null
+            {actions.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2">
+                    {actions.map(item => item.href ? (
+                        <Link key={item.label} href={item.href}>
+                            <Button variant="outline" size="sm">{item.label}</Button>
+                        </Link>
+                    ) : item.onClick ? (
+                        <Button key={item.label} variant="outline" size="sm" onClick={item.onClick}>{item.label}</Button>
+                    ) : null)}
+                </div>
             )}
         </div>
     )

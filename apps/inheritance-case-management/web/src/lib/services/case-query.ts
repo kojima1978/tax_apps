@@ -39,22 +39,64 @@ function appendAnd(where: Prisma.InheritanceCaseWhereInput, clause: Prisma.Inher
   where.AND = [...existingAnd, clause];
 }
 
+const SPACES = /[\s\u3000]+/g;
+/** 空白の入る位置を1か所ずつ試すのはこの長さまで（法人名などの長い語では条件が増えすぎるため） */
+const MAX_SPACED_LENGTH = 12;
+
+/**
+ * 氏名の検索語を、保存されている形の候補へ広げる。
+ * 姓と名の間は全角空白で保存する決まりだが、古い行は半角や空白なしのこともあり、
+ * 検索する側は空白を省くことも多い。空白を除いた語と、1か所に全角・半角の空白を入れた形で探す。
+ */
+export function buildNameSearchVariants(search: string): string[] {
+  const trimmed = search.trim();
+  const compact = trimmed.replace(SPACES, '');
+  if (!compact) return [];
+  const chars = Array.from(compact);
+  const spaced = chars.length <= MAX_SPACED_LENGTH
+    ? chars.slice(1).flatMap((_, index) => ['\u3000', ' '].map((space) =>
+        chars.slice(0, index + 1).join('') + space + chars.slice(index + 1).join('')))
+    : [];
+  return [...new Set([
+    trimmed, compact, trimmed.replace(SPACES, '\u3000'), trimmed.replace(SPACES, ' '), ...spaced,
+  ])];
+}
+
+function deceasedNameConditions(search: string): Prisma.InheritanceCaseWhereInput[] {
+  const kana = normalizePersonSearchText(search);
+  return [
+    ...buildNameSearchVariants(search).map((text) => ({ deceasedName: { contains: text, mode: 'insensitive' as const } })),
+    { deceasedNameKana: { contains: search.trim(), mode: 'insensitive' } },
+    ...(kana ? [{ deceasedNameKanaNormalized: { contains: kana } }] : []),
+  ];
+}
+
+function heirPersonConditions(search: string): Prisma.HeirPersonWhereInput[] {
+  const kana = normalizePersonSearchText(search);
+  return [
+    ...buildNameSearchVariants(search).map((text) => ({ name: { contains: text, mode: 'insensitive' as const } })),
+    { nameKana: { contains: search.trim(), mode: 'insensitive' } },
+    ...(kana ? [{ nameKanaNormalized: { contains: kana } }] : []),
+  ];
+}
+
 function applySearch(where: Prisma.InheritanceCaseWhereInput, search: string) {
-  const normalizedSearch = normalizePersonSearchText(search);
+  if (!search.trim()) return;
   appendAnd(where, {
     OR: [
-      { deceasedName: { contains: search, mode: 'insensitive' } },
-      { deceasedNameKana: { contains: search, mode: 'insensitive' } },
-      ...(normalizedSearch
-        ? [{ deceasedNameKanaNormalized: { contains: normalizedSearch } }]
-        : []),
-      { heirs: { some: { person: { name: { contains: search, mode: 'insensitive' } } } } },
-      { heirs: { some: { person: { nameKana: { contains: search, mode: 'insensitive' } } } } },
-      ...(normalizedSearch
-        ? [{ heirs: { some: { person: { nameKanaNormalized: { contains: normalizedSearch } } } } }]
-        : []),
+      ...deceasedNameConditions(search),
+      { heirs: { some: { person: { OR: heirPersonConditions(search) } } } },
     ],
   });
+}
+
+/** 被相続人の氏名には当たらない案件で、検索語に当たる相続人。一覧で「なぜ出たか」を示すために使う */
+export function buildHeirOnlyMatchCondition(search: string): Prisma.CaseHeirWhereInput | null {
+  if (!search.trim()) return null;
+  return {
+    person: { OR: heirPersonConditions(search) },
+    case: { NOT: { OR: deceasedNameConditions(search) } },
+  };
 }
 
 function applyStaffFilters(where: Prisma.InheritanceCaseWhereInput, params: CaseWhereParams) {
