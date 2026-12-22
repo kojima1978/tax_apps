@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, RefreshCw, Search } from 'lucide-react';
-import { buildDiff, formatPath, formatValue, textChange, type DiffRow } from '@/utils/powerOfAttorney/auditDiff';
+import { ChevronDown, ChevronRight, ChevronUp, RefreshCw, Search } from 'lucide-react';
+import { buildDiff, diffSummary, formatPath, formatValue, textChange, type DiffRow } from '@/utils/powerOfAttorney/auditDiff';
 import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
@@ -118,9 +118,18 @@ export const AuditLogPage = () => {
 
   useEffect(() => { void load(); }, [load]);
 
+  // 行ごとの変更項目数と「どこが変わったか」の要約。検索は要約で省いた分も含めた全項目の場所で引く（委任事項は
+  // 名前が全部「委任事項」なので、「相続手続き用」「8件目」などで探せるように）。追加・復元の委任者などは
+  // 全項目が並ぶだけなので要約を出さない
+  const digests = useMemo(() => new Map(logs.map((log) => {
+    const rows = buildDiff(log.before, log.after);
+    const summarize = log.action === 'update' || log.action === 'reorder' || log.targetType === 'poa_matter';
+    const places = rows.map((row) => formatPath(row.path).replaceAll(' › ', ' ')).join(' ');
+    return [log.id, { count: rows.length, summary: summarize ? diffSummary(rows) : '', places }];
+  })), [logs]);
   const keyword = searchKey(query.trim());
   const visible = useMemo(() => logs.filter((log) => !keyword
-    || searchKey(`${log.targetName} ${log.actor}`).includes(keyword)), [logs, keyword]);
+    || searchKey(`${log.targetName} ${log.actor} ${digests.get(log.id)?.places ?? ''}`).includes(keyword)), [logs, keyword, digests]);
   // 同じ日の操作を1つの見出しの下へまとめる（API は新しい順）
   const days = useMemo(() => {
     const groups: { key: string; label: string; logs: AuditLog[] }[] = [];
@@ -132,7 +141,6 @@ export const AuditLogPage = () => {
     }
     return groups;
   }, [visible]);
-  const diffCounts = useMemo(() => new Map(visible.map((log) => [log.id, buildDiff(log.before, log.after).length])), [visible]);
 
   const filtering = targetFilter !== 'all' || actionFilter !== 'all' || keyword !== '';
   const clearFilters = () => { setTargetFilter('all'); setActionFilter('all'); setQuery(''); };
@@ -150,11 +158,11 @@ export const AuditLogPage = () => {
           <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
         {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される） */}
-        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(200px,1fr)_auto_auto]">
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(250px,1fr)_auto_auto]">
           <label className="relative col-span-2 block sm:col-span-1">
-            <span className="sr-only">名前・操作者で検索</span>
+            <span className="sr-only">名前・操作者・変更箇所で検索</span>
             <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名前・操作者で検索" className={`${SELECT} w-full cursor-text pl-9`} />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名前・操作者・変更箇所で検索" className={`${SELECT} w-full cursor-text pl-9`} />
           </label>
           <select aria-label="対象で絞る" value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className={`${SELECT} min-w-0`}>
             <option value="all">すべての対象</option>{Object.entries(TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -187,7 +195,7 @@ export const AuditLogPage = () => {
                 {day.logs.map((log) => {
                   const expanded = expandedIds.has(log.id);
                   const diff = expanded ? buildDiff(log.before, log.after) : [];
-                  const count = diffCounts.get(log.id) ?? 0;
+                  const { count = 0, summary = '' } = digests.get(log.id) ?? {};
                   const panelId = `audit-diff-${log.id}`;
                   return (
                     <li key={log.id}>
@@ -202,6 +210,7 @@ export const AuditLogPage = () => {
                             {log.targetName !== TARGET_LABELS[log.targetType] && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TARGET_LABELS[log.targetType]}</span>}
                             <strong className="break-words text-sm">{log.targetName}</strong>
                           </span>
+                          {summary && <span className="mt-1 block break-words text-xs text-slate-700 dark:text-slate-300">変更箇所: {summary}</span>}
                           <span className="mt-1 block break-words text-xs text-slate-500 dark:text-slate-400">操作者: {log.actor}</span>
                         </span>
                         <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs tabular-nums text-slate-500">
@@ -226,6 +235,8 @@ export const AuditLogPage = () => {
                               ))}
                             </dl>
                           )}
+                          {/* 長い差分を読み終えた位置から閉じられるように、下にも閉じるを置く（見出しの行まで戻らなくて済む） */}
+                          {diff.length >= 3 && <button type="button" onClick={() => toggle(log.id)} className="mt-3 inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline dark:text-slate-300"><ChevronUp size={14} aria-hidden="true" />この変更を閉じる</button>}
                         </div>
                       ) : null}
                     </li>

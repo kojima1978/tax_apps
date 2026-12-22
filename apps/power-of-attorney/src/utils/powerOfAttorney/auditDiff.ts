@@ -163,6 +163,31 @@ export const buildDiff = (before: unknown, after: unknown): DiffRow[] => {
 export const formatPath = (path: string): string =>
   path.replace(/\[(\d+)\]/g, '.$1件目').split('.').filter(Boolean).join(' › ');
 
+/**
+ * 一覧の行に添える「どこが変わったか」の要約。先頭の区分ごとに何件目かをまとめる。
+ * 例：`相続手続き用 1・2・3件目ほか6件、金融機関用 2件目`。区分は3つまで、残りは「ほか」。
+ * 委任事項は名前がすべて「委任事項」なので、開かずにどの文面が変わったかを見分けるのに使う。
+ */
+export const diffSummary = (rows: DiffRow[]): string => {
+  const groups = new Map<string, number[]>();
+  for (const row of rows) {
+    const [head, ...rest] = formatPath(row.path).split(' › ');
+    if (!head) continue;
+    const numbers = groups.get(head) ?? [];
+    const item = rest.find((part) => /^\d+件目$/.test(part));
+    const number = item ? Number.parseInt(item, 10) : undefined;
+    if (number !== undefined && !numbers.includes(number)) numbers.push(number);
+    groups.set(head, numbers);
+  }
+  const labels = [...groups].map(([head, numbers]) => {
+    if (numbers.length === 0) return head;
+    const sorted = [...numbers].sort((x, y) => x - y);
+    const shown = sorted.slice(0, 3).join('・');
+    return `${head} ${shown}件目${sorted.length > 3 ? `ほか${sorted.length - 3}件` : ''}`;
+  });
+  return labels.length > 3 ? `${labels.slice(0, 3).join('、')} ほか${labels.length - 3}区分` : labels.join('、');
+};
+
 export const formatValue = (value: FlatValue | undefined): string => {
   if (value === undefined) return '—';
   if (value === null || value === '' || value === '[]' || value === '{}') return 'なし';

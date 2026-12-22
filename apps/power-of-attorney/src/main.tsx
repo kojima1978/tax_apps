@@ -23,7 +23,7 @@ const APP_PAGES = [
 function ManagementPage({ title, description, icon: Icon, children }: { title: string; description: string; icon: LucideIcon; children: ReactNode }) {
   return (
     <>
-      <header className="poa-header poa-management-heading flex items-center px-4 py-3">
+      <header className="poa-header poa-management-heading flex min-h-[57px] items-center px-4 py-3">
         <h1 className="flex items-center gap-2 text-lg font-bold"><Icon className="h-5 w-5 text-emerald-700" aria-hidden="true" />{title}</h1>
       </header>
       <main className="poa-management-content mx-auto w-full max-w-[1100px] px-4 py-4 md:px-8 md:py-6">

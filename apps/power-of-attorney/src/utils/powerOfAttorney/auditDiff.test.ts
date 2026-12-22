@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDiff, formatPath, formatValue, textChange } from './auditDiff';
+import { buildDiff, diffSummary, formatPath, formatValue, textChange } from './auditDiff';
 
 describe('buildDiff', () => {
   it('変わった項目だけを返す', () => {
@@ -81,5 +81,28 @@ describe('textChange', () => {
     expect(textChange(1, 2)).toBeNull();
     expect(textChange(undefined, 'あ')).toBeNull();
     expect(textChange('あ', 'あ')).toBeNull();
+  });
+});
+
+describe('diffSummary', () => {
+  const row = (path: string) => ({ path, before: 'あ', after: 'い' });
+
+  it('区分ごとに何件目かを昇順でまとめる', () => {
+    expect(diffSummary([row('相続手続き用[3].文面'), row('相続手続き用[1].文面'), row('金融機関用[2].文面')]))
+      .toBe('相続手続き用 1・3件目、金融機関用 2件目');
+  });
+
+  it('同じ件の複数項目は1つに数え、4件目以降は「ほか」にする', () => {
+    expect(diffSummary([1, 1, 2, 3, 4, 5].map((n) => row(`相続手続き用[${n}].文面`))))
+      .toBe('相続手続き用 1・2・3件目ほか2件');
+  });
+
+  it('件の無い項目は名前だけ、区分が4つ以上なら残りを「ほか」にする', () => {
+    expect(diffSummary([row('氏名'), row('住所')])).toBe('氏名、住所');
+    expect(diffSummary([row('a'), row('b'), row('c'), row('d')])).toBe('a、b、c ほか1区分');
+  });
+
+  it('変更が無ければ空', () => {
+    expect(diffSummary([])).toBe('');
   });
 });
