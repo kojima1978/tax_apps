@@ -93,6 +93,7 @@ const Toolbar = ({
   showDeleted,
   onToggleDeleted,
   onCreate,
+  empty = false,
   children,
 }: {
   query: string;
@@ -101,10 +102,12 @@ const Toolbar = ({
   showDeleted: boolean;
   onToggleDeleted: () => void;
   onCreate: () => void;
+  /** まだ1件も無い：探す相手も絞る相手も無いので検索・絞り込みを出さず、登録は下の空欄の案内1つに任せる（同じボタンが2つ並ばないように） */
+  empty?: boolean;
   children?: ReactNode;
 }) => (
-  <div className="flex flex-wrap items-center gap-2">
-    <label className="relative min-w-0 basis-full sm:max-w-md sm:flex-1">
+  <div className={`flex flex-wrap items-center gap-2 ${empty ? 'justify-end' : ''}`}>
+    {!empty && <label className="relative min-w-0 basis-full sm:max-w-md sm:flex-1">
       <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
       <input className={`${inputClass} pl-8 pr-8`} value={query} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onQuery(e.target.value)} />
       {query && (
@@ -118,9 +121,9 @@ const Toolbar = ({
           <X className="w-3.5 h-3.5" />
         </button>
       )}
-    </label>
-    {children}
-    {!showDeleted && (
+    </label>}
+    {!empty && children}
+    {!showDeleted && !empty && (
       <button
         type="button"
         onClick={onCreate}
@@ -158,8 +161,8 @@ const MessageLine = ({ message, onUndo }: { message: Message; onUndo: (undo: Und
 
 /** 件数と、ゴミ箱を見ているときの目印（一覧と見た目が同じなので、ここで言わないと気づけない）。読み込み中は件数を出さない（「0件」に見える）。
  * 一覧へ戻る口はすぐ上のツールバーの「一覧に戻る」1つ（帯の中にも置くと同じボタンが2つ並んでいた） */
-const ListSummary = ({ count, loaded, showDeleted }: { count: number; loaded: boolean; showDeleted: boolean }) =>
-  showDeleted ? (
+const ListSummary = ({ count, loaded, showDeleted, empty = false }: { count: number; loaded: boolean; showDeleted: boolean; empty?: boolean }) =>
+  empty ? null : showDeleted ? (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
       <Trash2 className="w-4 h-4" aria-hidden="true" />
       <span>
@@ -197,8 +200,12 @@ const ListState = ({
 };
 
 /** 0件の欄の「登録する」。検索語があればその語を入れた状態で開く */
-const EmptyCreateButton = ({ query, onCreate }: { query: string; onCreate: () => void }) => (
-  <button type="button" onClick={onCreate} className="poa-secondary poa-next inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold">
+const EmptyCreateButton = ({ query, onCreate, primary = false }: { query: string; onCreate: () => void; primary?: boolean }) => (
+  <button
+    type="button"
+    onClick={onCreate}
+    className={`${primary ? 'poa-primary font-bold' : 'poa-secondary poa-next font-semibold'} inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm`}
+  >
     <Plus className="w-4 h-4" /> {query.trim() ? `「${query.trim()}」を新しく登録` : '新しく登録'}
   </button>
 );
@@ -277,6 +284,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
   const [creatingHeirFor, setCreatingHeirFor] = useState<PoaDeceased | null>(null);
   const { deceasedList, status, error, reload } = useDeceasedSearch(query, showDeleted);
   const { message, setMessage, run } = useRowAction(reload);
+  const dbEmpty = status === 'ok' && !query && !showDeleted && deceasedList.length === 0;
   const hasMemo = anyMemo(deceasedList);
 
   const toggleDeleted = () => {
@@ -305,9 +313,10 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
         showDeleted={showDeleted}
         onToggleDeleted={toggleDeleted}
         onCreate={() => setEditing('new')}
+        empty={dbEmpty}
       />
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
-      <ListSummary count={deceasedList.length} loaded={status === 'ok' || deceasedList.length > 0} showDeleted={showDeleted} />
+      <ListSummary count={deceasedList.length} loaded={status === 'ok' || deceasedList.length > 0} showDeleted={showDeleted} empty={dbEmpty} />
 
       <div className="poa-list-table overflow-x-auto rounded-lg">
         {deceasedList.length > 0 && (
@@ -383,7 +392,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
           emptyText={
             query ? '当てはまる被相続人がいません。' : showDeleted ? 'ゴミ箱は空です。' : 'まだ登録がありません。委任状の画面の「被相続人DBに登録」からも登録できます。'
           }
-          action={!showDeleted && <EmptyCreateButton query={query} onCreate={() => setEditing('new')} />}
+          action={!showDeleted && <EmptyCreateButton query={query} primary={dbEmpty} onCreate={() => setEditing('new')} />}
         />
       </div>
 
@@ -446,6 +455,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
   const [editing, setEditing] = useState<PoaPrincipal | 'new' | null>(null);
   const { principals, status, error, reload } = usePrincipalSearch(query, showDeleted);
   const { message, setMessage, run } = useRowAction(reload);
+  const dbEmpty = status === 'ok' && !query && !showDeleted && principals.length === 0;
   const shown = kindFilter === 'all' ? principals : principals.filter((principal) => principal.kind === kindFilter);
   // 検索し直している間は前の結果のまま数える（最初の読み込みだけ「0」に見えないよう出さない）
   const loaded = status === 'ok' || principals.length > 0;
@@ -472,6 +482,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
         showDeleted={showDeleted}
         onToggleDeleted={toggleDeleted}
         onCreate={() => setEditing('new')}
+        empty={dbEmpty}
       >
         <div role="radiogroup" aria-label="区分で絞る" className="flex flex-wrap gap-1 text-sm">
           {KIND_FILTERS.map(({ value, label }) => (
@@ -490,7 +501,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
         </div>
       </Toolbar>
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
-      <ListSummary count={shown.length} loaded={loaded} showDeleted={showDeleted} />
+      <ListSummary count={shown.length} loaded={loaded} showDeleted={showDeleted} empty={dbEmpty} />
 
       <div className="poa-list-table overflow-x-auto rounded-lg">
         {shown.length > 0 && (
@@ -552,7 +563,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
                 ? 'ゴミ箱は空です。'
                 : 'まだ登録がありません。委任状の画面の「委任者DBに登録」からも登録できます。'
           }
-          action={!showDeleted && principals.length === 0 && <EmptyCreateButton query={query} onCreate={() => setEditing('new')} />}
+          action={!showDeleted && principals.length === 0 && <EmptyCreateButton query={query} primary={dbEmpty} onCreate={() => setEditing('new')} />}
         />
       </div>
 
