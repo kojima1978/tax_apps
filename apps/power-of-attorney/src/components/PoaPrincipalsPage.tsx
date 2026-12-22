@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { FileSignature, Pencil, Plus, RotateCcw, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, FileSignature, Pencil, Plus, RotateCcw, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { useDeceasedSearch } from '@/hooks/useDeceasedSearch';
 import { usePrincipalSearch } from '@/hooks/usePrincipalSearch';
 import { inputClass } from '@/components/powerOfAttorney/FormFields';
@@ -29,6 +29,11 @@ const UpdatedAtCell = ({ value }: { value: string }) => {
     </td>
   );
 };
+
+// ゴミ箱の中では「いつ消したか」で見分ける（更新日は消す前の最後の編集で、探す手がかりにならない）
+const dateHeading = (showDeleted: boolean) => (showDeleted ? '削除' : '更新');
+const rowDate = (row: { updatedAt: string; deletedAt: string | null }, showDeleted: boolean) =>
+  showDeleted ? (row.deletedAt ?? row.updatedAt) : row.updatedAt;
 
 const KIND_LABELS: Record<PoaPrincipal['kind'], string> = { individual: '個人', corporate: '法人' };
 
@@ -125,7 +130,8 @@ const Toolbar = ({
       </button>
     )}
     <button type="button" aria-pressed={showDeleted} onClick={onToggleDeleted} className={toolbarButtonClass}>
-      <Trash2 className="w-4 h-4" /> {showDeleted ? '一覧に戻る' : 'ゴミ箱'}
+      {showDeleted ? <ArrowLeft className="w-4 h-4" aria-hidden="true" /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
+      {showDeleted ? '一覧に戻る' : 'ゴミ箱'}
     </button>
   </div>
 );
@@ -150,17 +156,16 @@ const MessageLine = ({ message, onUndo }: { message: Message; onUndo: (undo: Und
     </p>
   );
 
-/** 件数と、ゴミ箱を見ているときの目印（一覧と見た目が同じなので、ここで言わないと気づけない）。読み込み中は件数を出さない（「0件」に見える） */
-const ListSummary = ({ count, loaded, showDeleted, onLeaveTrash }: { count: number; loaded: boolean; showDeleted: boolean; onLeaveTrash: () => void }) =>
+/** 件数と、ゴミ箱を見ているときの目印（一覧と見た目が同じなので、ここで言わないと気づけない）。読み込み中は件数を出さない（「0件」に見える）。
+ * 一覧へ戻る口はすぐ上のツールバーの「一覧に戻る」1つ（帯の中にも置くと同じボタンが2つ並んでいた） */
+const ListSummary = ({ count, loaded, showDeleted }: { count: number; loaded: boolean; showDeleted: boolean }) =>
   showDeleted ? (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
       <Trash2 className="w-4 h-4" aria-hidden="true" />
       <span>
-        ゴミ箱の中を見ています{loaded && `（${count}件）`}。「戻す」で一覧へ戻せます。
+        {/* 空のときは「戻す」の案内を出さない（下の「ゴミ箱は空です」と食い違う） */}
+        ゴミ箱の中を見ています{loaded && `（${count}件）`}。{(!loaded || count > 0) && '「戻す」で一覧へ戻せます。'}
       </span>
-      <button type="button" onClick={onLeaveTrash} className="ml-auto font-bold underline">
-        一覧に戻る
-      </button>
     </div>
   ) : (
     <p className="min-h-4 text-xs text-slate-500 dark:text-slate-400">{loaded && `${count}件`}</p>
@@ -302,7 +307,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
         onCreate={() => setEditing('new')}
       />
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
-      <ListSummary count={deceasedList.length} loaded={status === 'ok' || deceasedList.length > 0} showDeleted={showDeleted} onLeaveTrash={toggleDeleted} />
+      <ListSummary count={deceasedList.length} loaded={status === 'ok' || deceasedList.length > 0} showDeleted={showDeleted} />
 
       <div className="poa-list-table overflow-x-auto rounded-lg">
         {deceasedList.length > 0 && (
@@ -312,7 +317,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
               <th className={thClass}>被相続人</th>
               <th className={thClass}>相続人（委任者）</th>
               {hasMemo && <th className={thClass}>メモ</th>}
-              <th className={thClass}>更新</th>
+              <th className={thClass}>{dateHeading(showDeleted)}</th>
               <th className="px-3 py-2"><span className="sr-only">操作</span></th>
             </tr>
           </thead>
@@ -357,7 +362,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
                   </div>
                 </td>
                 {hasMemo && <td className={memoCellClass}>{deceased.memo}</td>}
-                <UpdatedAtCell value={deceased.updatedAt} />
+                <UpdatedAtCell value={rowDate(deceased, showDeleted)} />
                 <RowActions
                   name={deceased.name}
                   showDeleted={showDeleted}
@@ -485,7 +490,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
         </div>
       </Toolbar>
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
-      <ListSummary count={shown.length} loaded={loaded} showDeleted={showDeleted} onLeaveTrash={toggleDeleted} />
+      <ListSummary count={shown.length} loaded={loaded} showDeleted={showDeleted} />
 
       <div className="poa-list-table overflow-x-auto rounded-lg">
         {shown.length > 0 && (
@@ -496,7 +501,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
               <th className={thClass}>区分</th>
               <th className={thClass}>被相続人</th>
               {hasMemo && <th className={thClass}>メモ</th>}
-              <th className={thClass}>更新</th>
+              <th className={thClass}>{dateHeading(showDeleted)}</th>
               <th className="px-3 py-2"><span className="sr-only">操作</span></th>
             </tr>
           </thead>
@@ -522,7 +527,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
                   </div>
                 </td>
                 {hasMemo && <td className={memoCellClass}>{principal.memo}</td>}
-                <UpdatedAtCell value={principal.updatedAt} />
+                <UpdatedAtCell value={rowDate(principal, showDeleted)} />
                 <RowActions
                   name={principal.name}
                   showDeleted={showDeleted}
