@@ -50,6 +50,9 @@ export function FinancialProceduresPage() {
   const [preview, setPreview] = useState<Pdf>();
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState('');
+  // 添付・削除の進み具合と結果を PDF の欄で知らせる（添付中も見た目が変わらず、終わっても何も出なかった）
+  const [pdfWork, setPdfWork] = useState<'uploading' | 'deleting'>();
+  const [pdfNotice, setPdfNotice] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -80,6 +83,7 @@ export function FinancialProceduresPage() {
     setPdfs([]);
     setPreview(undefined);
     setPdfError('');
+    setPdfNotice('');
     if (currentId === undefined) return;
     setPdfLoading(true);
     request<Pdf[]>(`/${currentId}/pdfs`, { signal: controller.signal })
@@ -134,28 +138,34 @@ export function FinancialProceduresPage() {
   const addPdf = async (file: File) => {
     if (currentId === undefined || busy) return;
     setBusy(true);
+    setPdfWork('uploading');
     setPdfError('');
+    setPdfNotice('');
     const data = new FormData();
     data.append('pdf', file);
     data.append('procedureType', type);
     try {
       const pdf = await request<Pdf>(`/${currentId}/pdfs`, { method: 'POST', body: data });
       setPdfs((items) => [...items, pdf]);
+      setPdfNotice(`「${pdf.filename}」を添付しました。`);
     } catch (err) { setPdfError((err as Error).message); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setPdfWork(undefined); }
   };
 
   const pdfUrl = (pdf: Pdf) => `${API}/${currentId}/pdfs/${pdf.id}`;
   const deletePdf = async (pdf: Pdf) => {
     if (!window.confirm(`「${pdf.filename}」を削除しますか？`)) return;
     setBusy(true);
+    setPdfWork('deleting');
     setPdfError('');
+    setPdfNotice('');
     try {
       await request(`/${currentId}/pdfs/${pdf.id}`, { method: 'DELETE' });
       setPdfs((items) => items.filter(({ id }) => id !== pdf.id));
       if (preview?.id === pdf.id) setPreview(undefined);
+      setPdfNotice(`「${pdf.filename}」を削除しました。`);
     } catch (err) { setPdfError((err as Error).message); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setPdfWork(undefined); }
   };
 
   const procedure = (draft ?? current)?.procedures[type];
@@ -261,7 +271,7 @@ export function FinancialProceduresPage() {
                 {PROCEDURE_TYPES.map((item) => {
                   const filled = filledTypes.includes(item.id);
                   return (
-                    <button key={item.id} type="button" aria-pressed={type === item.id} aria-label={`${item.label}（${filled ? '登録あり' : '未登録'}）`} onClick={() => { setType(item.id); setPreview(undefined); }} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
+                    <button key={item.id} type="button" aria-pressed={type === item.id} aria-label={`${item.label}（${filled ? '登録あり' : '未登録'}）`} onClick={() => { setType(item.id); setPreview(undefined); setPdfNotice(''); }} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
                       {/* 情報の入っている手続きだけ印を付ける。開かなくても未登録のタブが分かる */}
                       <span className={`h-2 w-2 shrink-0 rounded-full ${filled ? 'bg-emerald-600' : 'border border-slate-300'}`} aria-hidden="true" />
                       {item.label}
@@ -327,20 +337,21 @@ export function FinancialProceduresPage() {
                   <div className="space-y-2 border-t border-slate-200 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-bold">添付PDF</h3>
-                      <label className={`${BUTTON} focus-within:outline-2`}><Upload size={15} aria-hidden="true" />PDFを添付<input aria-label="PDFを添付" className="sr-only" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(event) => {
+                      <label className={`${BUTTON} focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}><Upload size={15} aria-hidden="true" />{pdfWork === 'uploading' ? '添付中…' : 'PDFを添付'}<input aria-label="PDFを添付" className="sr-only" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(event) => {
                         const file = event.currentTarget.files?.[0];
                         event.currentTarget.value = '';
                         if (file) void addPdf(file);
                       }} /></label>
                     </div>
                     {pdfError && <p role="alert" className="text-sm text-red-700">{pdfError}</p>}
+                    <p role="status" className="text-sm text-emerald-800 empty:hidden">{pdfWork === 'deleting' ? '削除中…' : pdfNotice}</p>
                     {pdfLoading && <p className="text-sm text-slate-600">読み込み中…</p>}
                     {!pdfLoading && !visiblePdfs.length && <p className="text-sm text-slate-600">添付されたPDFはありません。</p>}
                     <ul className="space-y-1">
                       {visiblePdfs.map((pdf) => (
                         <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
                           <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.filename}をプレビュー</button>
-                          <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
+                          <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
                         </li>
                       ))}
                     </ul>
