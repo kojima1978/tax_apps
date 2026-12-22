@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Clock3 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { buildDiff, formatPath, formatValue, textChange, type DiffRow } from '@/utils/powerOfAttorney/auditDiff';
 
 type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
 type AuditTargetType = 'poa_matter' | 'poa_principal' | 'poa_deceased' | 'financial_institution';
@@ -16,10 +17,9 @@ type AuditLog = {
   createdAt: string;
 };
 
-type FlatValue = string | number | boolean | null;
-type DiffRow = { path: string; before: FlatValue | undefined; after: FlatValue | undefined };
-
 const API_BASE = '/power-of-attorney/api/audit-logs';
+// サーバーは新しい順に500件までしか返さない（server/routes/auditLogs.ts）
+const SERVER_LIMIT = 500;
 
 const ACTION_LABELS: Record<AuditAction, string> = {
   create: '追加',
@@ -54,37 +54,33 @@ const ACTION_STYLES: Record<AuditAction, string> = {
   restore: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200',
 };
 
-const flatten = (value: unknown, prefix = '', output = new Map<string, FlatValue>()): Map<string, FlatValue> => {
-  if (value === null || typeof value !== 'object') {
-    output.set(prefix || '値', value as FlatValue);
-    return output;
-  }
-  if (Array.isArray(value)) {
-    if (value.length === 0) output.set(prefix || '値', '[]');
-    value.forEach((item, index) => flatten(item, `${prefix}[${index + 1}]`, output));
-    return output;
-  }
-  const entries = Object.entries(value as Record<string, unknown>);
-  if (entries.length === 0) output.set(prefix || '値', '{}');
-  entries.forEach(([key, item]) => flatten(item, prefix ? `${prefix}.${key}` : key, output));
-  return output;
-};
+const SELECT = 'min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
 
-const buildDiff = (before: unknown, after: unknown): DiffRow[] => {
-  const previous = flatten(before);
-  const next = flatten(after);
-  const paths = new Set([...previous.keys(), ...next.keys()]);
-  return [...paths]
-    .filter((path) => previous.get(path) !== next.get(path))
-    .map((path) => ({ path, before: previous.get(path), after: next.get(path) }));
-};
+const toDate = (utc: string) => new Date(`${utc.replace(' ', 'T')}Z`);
+const dayKey = (utc: string) => toDate(utc).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
+const dayLabel = (utc: string) => toDate(utc).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+const timeLabel = (utc: string) => toDate(utc).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
+const searchKey = (text: string) => text.normalize('NFKC').toLowerCase();
 
-const formatValue = (value: FlatValue | undefined): string => {
-  if (value === undefined) return '—';
-  if (value === null) return 'なし';
-  if (typeof value === 'boolean') return value ? 'はい' : 'いいえ';
-  return String(value);
-};
+/** 変更前と変更後。長い文は変わった部分に印を付ける */
+function DiffValues({ row }: { row: DiffRow }) {
+  const change = textChange(row.before, row.after);
+  const before = change
+    ? <>{change.prefix}{change.removed && <del className="rounded bg-red-100 px-0.5 text-red-800 dark:bg-red-950 dark:text-red-200">{change.removed}</del>}{change.suffix}</>
+    : formatValue(row.before);
+  const after = change
+    ? <>{change.prefix}{change.added && <ins className="rounded bg-emerald-100 px-0.5 font-semibold text-emerald-900 no-underline dark:bg-emerald-950 dark:text-emerald-200">{change.added}</ins>}{change.suffix}</>
+    : formatValue(row.after);
+  // 追加・削除の行は片側しか無いので、1列で見せる
+  if (row.before === undefined) return <dd className="whitespace-pre-wrap break-words text-sm">{after}</dd>;
+  if (row.after === undefined) return <dd className="whitespace-pre-wrap break-words text-sm text-slate-600 line-through dark:text-slate-400">{before}</dd>;
+  return (
+    <dd className="grid gap-2 text-sm sm:grid-cols-2">
+      <div className="whitespace-pre-wrap break-words rounded-md border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"><span className="mb-0.5 block text-xs font-semibold text-slate-500">変更前</span>{before}</div>
+      <div className="whitespace-pre-wrap break-words rounded-md border border-emerald-200 bg-white px-2.5 py-1.5 dark:border-emerald-900 dark:bg-slate-900"><span className="mb-0.5 block text-xs font-semibold text-emerald-700 dark:text-emerald-300">変更後</span>{after}</div>
+    </dd>
+  );
+}
 
 export const AuditLogPage = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -92,7 +88,8 @@ export const AuditLogPage = () => {
   const [error, setError] = useState('');
   const [targetFilter, setTargetFilter] = useState<'all' | AuditTargetType>('all');
   const [actionFilter, setActionFilter] = useState<'all' | AuditAction>('all');
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -113,73 +110,118 @@ export const AuditLogPage = () => {
 
   useEffect(() => { void load(); }, [load]);
 
+  const keyword = searchKey(query.trim());
+  const visible = useMemo(() => logs.filter((log) => !keyword
+    || searchKey(`${log.targetName} ${log.actor}`).includes(keyword)), [logs, keyword]);
+  // 同じ日の操作を1つの見出しの下へまとめる（API は新しい順）
+  const days = useMemo(() => {
+    const groups: { key: string; label: string; logs: AuditLog[] }[] = [];
+    for (const log of visible) {
+      const key = dayKey(log.createdAt);
+      const last = groups.at(-1);
+      if (last?.key === key) last.logs.push(log);
+      else groups.push({ key, label: dayLabel(log.createdAt), logs: [log] });
+    }
+    return groups;
+  }, [visible]);
+  const diffCounts = useMemo(() => new Map(visible.map((log) => [log.id, buildDiff(log.before, log.after).length])), [visible]);
+
+  const filtering = targetFilter !== 'all' || actionFilter !== 'all' || keyword !== '';
+  const clearFilters = () => { setTargetFilter('all'); setActionFilter('all'); setQuery(''); };
+  const toggle = (id: number) => setExpandedIds((previous) => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
   return (
     <section aria-label="変更履歴一覧" className="poa-card">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex items-center gap-2">
           <h2 className="text-base font-bold">変更履歴一覧</h2>
+          <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
-        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
-          <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">対象
-            <select value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className="min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-              <option value="all">すべて</option><option value="poa_matter">委任事項</option><option value="poa_principal">委任者</option><option value="poa_deceased">被相続人</option><option value="financial_institution">金融機関手続き</option>
-            </select>
+        <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-[minmax(200px,1fr)_auto_auto]">
+          <label className="relative block">
+            <span className="sr-only">名前・操作者で検索</span>
+            <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名前・操作者で検索" className={`${SELECT} w-full cursor-text pl-9`} />
           </label>
-          <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">操作
-            <select value={actionFilter} onChange={(event) => setActionFilter(event.target.value as typeof actionFilter)} className="min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100">
-              <option value="all">すべて</option>{Object.entries(ACTION_LABELS).map(([value, label]) => <option key={value} value={value}>{value === 'delete' ? `${label}・削除` : label}</option>)}
-            </select>
-          </label>
+          <select aria-label="対象で絞る" value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className={SELECT}>
+            <option value="all">すべての対象</option>{Object.entries(TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <select aria-label="操作で絞る" value={actionFilter} onChange={(event) => setActionFilter(event.target.value as typeof actionFilter)} className={SELECT}>
+            <option value="all">すべての操作</option>{Object.entries(ACTION_LABELS).map(([value, label]) => <option key={value} value={value}>{value === 'delete' ? `${label}・削除` : label}</option>)}
+          </select>
         </div>
       </div>
 
-      {error ? <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+        <p role="status" className="tabular-nums">{loading ? '読み込み中…' : keyword ? `${visible.length}件 / ${logs.length}件` : `${logs.length}件`}</p>
+        {!loading && logs.length >= SERVER_LIMIT && <p>新しい順に{SERVER_LIMIT}件まで表示しています。古い履歴は対象・操作で絞ると出ます。</p>}
+        {filtering && visible.length > 0 && <button type="button" onClick={clearFilters} className="cursor-pointer text-emerald-800 underline dark:text-emerald-300">条件をクリア</button>}
+      </div>
 
-      {loading ? <p className="py-12 text-center text-sm text-slate-500">読み込み中…</p> : logs.length === 0 ? (
-        <p className="py-12 text-center text-sm text-slate-500">該当する操作履歴はありません</p>
+      {error ? <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{error} <button type="button" className="underline" onClick={() => void load()}>読み直す</button></p> : null}
+
+      {loading && logs.length === 0 ? <p className="py-12 text-center text-sm text-slate-500">読み込み中…</p> : !error && visible.length === 0 ? (
+        <div className="mt-4 rounded-lg border border-dashed border-slate-300 px-4 py-8 text-center text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">
+          <p>{filtering ? '条件に合う操作履歴はありません。' : '操作履歴はまだありません。委任者・被相続人・委任事項・金融機関を変更すると、ここに記録されます。'}</p>
+          {filtering && <button type="button" onClick={clearFilters} className="poa-secondary poa-next mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-4 font-semibold">条件をクリア</button>}
+        </div>
       ) : (
-        <ol className="mt-5 space-y-3">
-          {logs.map((log) => {
-            const expanded = expandedId === log.id;
-            const diff = expanded ? buildDiff(log.before, log.after) : [];
-            return (
-              <li key={log.id} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
-                <div className="flex flex-wrap items-center gap-3 p-4">
-                  <button type="button" onClick={() => setExpandedId(expanded ? null : log.id)} className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:hover:bg-slate-800" aria-expanded={expanded} aria-label={`${log.targetName}の変更内容を${expanded ? '閉じる' : '開く'}`}>
-                    {expanded ? <ChevronDown className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${ACTION_STYLES[log.action]}`}>{actionLabel(log)}</span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TARGET_LABELS[log.targetType]}</span>
-                      <strong className="break-words text-sm">{log.targetName}</strong>
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" />{new Date(`${log.createdAt}Z`).toLocaleString('ja-JP')}</span>
-                      <span>操作者: {log.actor}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {expanded ? (
-                  <div className="border-t border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950/50">
-                    <h3 className="text-sm font-bold">変更差分</h3>
-                    {diff.length === 0 ? <p className="mt-2 text-sm text-slate-500">比較できる変更項目はありません。</p> : (
-                      <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                        <table className="w-full min-w-[680px] text-left text-sm">
-                          <thead className="bg-slate-100 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th className="px-3 py-2">項目</th><th className="px-3 py-2">変更前</th><th className="px-3 py-2">変更後</th></tr></thead>
-                          <tbody className="divide-y divide-slate-200 bg-white dark:divide-slate-700 dark:bg-slate-900">
-                            {diff.map((row) => <tr key={row.path}><th className="max-w-64 break-all px-3 py-2 align-top font-mono text-xs font-medium text-slate-600 dark:text-slate-300">{row.path}</th><td className="max-w-80 break-words px-3 py-2 align-top text-red-700 dark:text-red-300">{formatValue(row.before)}</td><td className="max-w-80 break-words px-3 py-2 align-top text-emerald-700 dark:text-emerald-300">{formatValue(row.after)}</td></tr>)}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
+        <div className="mt-4 space-y-5">
+          {days.map((day) => (
+            <section key={day.key} aria-label={day.label}>
+              <h3 className="mb-2 text-xs font-bold text-slate-600 dark:text-slate-300">{day.label}<span className="ml-2 font-normal tabular-nums">{day.logs.length}件</span></h3>
+              <ol className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+                {day.logs.map((log) => {
+                  const expanded = expandedIds.has(log.id);
+                  const diff = expanded ? buildDiff(log.before, log.after) : [];
+                  const count = diffCounts.get(log.id) ?? 0;
+                  const panelId = `audit-diff-${log.id}`;
+                  return (
+                    <li key={log.id}>
+                      <button type="button" onClick={() => toggle(log.id)} aria-expanded={expanded} aria-controls={panelId} className="flex w-full cursor-pointer items-start gap-3 px-3 py-2.5 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:hover:bg-slate-800/60">
+                        <span className="mt-0.5 w-11 shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{timeLabel(log.createdAt)}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${ACTION_STYLES[log.action]}`}>{actionLabel(log)}</span>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TARGET_LABELS[log.targetType]}</span>
+                            <strong className="break-words text-sm">{log.targetName}</strong>
+                          </span>
+                          <span className="mt-1 block break-words text-xs text-slate-500 dark:text-slate-400">操作者: {log.actor}</span>
+                        </span>
+                        <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs tabular-nums text-slate-500">
+                          {count > 0 && <span>{count}項目</span>}
+                          {expanded ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+                        </span>
+                      </button>
+                      {expanded ? (
+                        <div id={panelId} className="border-t border-slate-200 bg-slate-50 px-3 py-3 sm:pl-[68px] dark:border-slate-700 dark:bg-slate-950/50">
+                          {diff.length === 0 ? <p className="text-sm text-slate-500">比較できる変更項目はありません。</p> : (
+                            <dl className="space-y-3">
+                              {diff.map((row) => (
+                                <div key={row.path} className="space-y-1">
+                                  <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                    {formatPath(row.path)}
+                                    {row.before === undefined && <span className="ml-2 font-normal text-blue-700 dark:text-blue-300">（追加）</span>}
+                                    {row.after === undefined && <span className="ml-2 font-normal text-red-700 dark:text-red-300">（削除）</span>}
+                                  </dt>
+                                  <DiffValues row={row} />
+                                </div>
+                              ))}
+                            </dl>
+                          )}
+                        </div>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+        </div>
       )}
     </section>
   );
