@@ -24,7 +24,7 @@ const formatUpdatedAt = (value: string) => {
 const UpdatedAtCell = ({ value }: { value: string }) => {
   const { date, full } = formatUpdatedAt(value);
   return (
-    <td className="px-3 py-2 text-xs leading-5 text-slate-500 whitespace-nowrap" title={full}>
+    <td data-cell="date" className="px-3 py-2 text-xs leading-5 text-slate-500 whitespace-nowrap" title={full}>
       {date}
     </td>
   );
@@ -57,7 +57,7 @@ const thClass = 'text-left font-medium px-3 py-2 whitespace-nowrap';
 const chipClass =
   'inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-emerald-50 py-0.5 text-xs text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-200';
 const nameButtonClass = 'text-left font-medium hover:text-emerald-700 hover:underline dark:hover:text-emerald-400';
-// 名前は1文字ずつ折り返すと読めないので、狭い画面では表ごと横へ流す
+// 名前は1文字ずつ折り返すと読めないので折り返さない（狭い画面では行をカードに組み替える。powerOfAttorney.css）
 const nameCellClass = 'px-3 py-2 whitespace-nowrap';
 const memoCellClass = 'px-3 py-2 text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap min-w-[10rem]';
 // メモ欄は1件でも書いてあるときだけ出す（全部空の列が 160px 取って、表が横にはみ出していた）
@@ -219,7 +219,7 @@ const RowActions = ({
   onEdit: () => void;
   onDelete: () => void;
 }) => (
-  <td className="px-3 py-2">
+  <td data-cell="actions" className="px-3 py-2">
     {/* ボタンは 32px あるので、上下を詰めて氏名の1行目と同じ高さに並べる */}
     <div className="-my-1.5 flex justify-end gap-1 whitespace-nowrap">
       {showDeleted ? (
@@ -252,7 +252,7 @@ const RowActions = ({
 
 /** 氏名とフリガナ。一覧に出ている間は氏名を押せば編集が開く */
 const NameCell = ({ name, nameKana, onEdit }: { name: string; nameKana: string; onEdit?: () => void }) => (
-  <td className={nameCellClass}>
+  <td data-cell="name" className={nameCellClass}>
     {onEdit ? (
       <button type="button" onClick={onEdit} className={nameButtonClass}>
         {name}
@@ -509,7 +509,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
             {shown.map((principal) => (
               <tr key={principal.id} className="align-top">
                 <NameCell name={principal.name} nameKana={principal.nameKana} onEdit={showDeleted ? undefined : () => setEditing(principal)} />
-                <td className="px-3 py-2 whitespace-nowrap">{KIND_LABELS[principal.kind]}</td>
+                <td data-cell="kind" className="px-3 py-2 whitespace-nowrap">{KIND_LABELS[principal.kind]}</td>
                 <td className="px-3 py-2">
                   {/* 押すと被相続人のタブでその人を探す（相続人の顔ぶれを見に行く近道） */}
                   <div className="flex flex-wrap gap-1.5">

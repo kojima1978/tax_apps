@@ -622,6 +622,70 @@
   }
 }
 
+/*
+ * 人物DBの一覧は狭い画面で行をカードに組み替える（表のままだと 850px 近くあり、
+ * 右端の「委任状を作る」「編集」「削除」が横スクロールの先に隠れていた）。
+ * 1行目に名前・区分・日付、その下に相続人・メモ、最後に操作
+ */
+@media screen and (width < 640px) {
+  .poa-list-table table,
+  .poa-list-table tbody {
+    display: block;
+  }
+
+  .poa-list-table thead {
+    display: none;
+  }
+
+  .poa-list-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    padding: 8px 0;
+  }
+
+  .poa-list-table td {
+    order: 3;
+    flex: 1 0 100%;
+    min-width: 0;
+    padding: 2px 12px;
+  }
+
+  .poa-list-table td[data-cell="name"] {
+    order: 0;
+    flex: 1 1 0;
+    white-space: normal;
+  }
+
+  .poa-list-table td[data-cell="kind"] {
+    order: 1;
+    flex: 0 0 auto;
+    padding-right: 0;
+    font-size: 12px;
+  }
+
+  .poa-list-table td[data-cell="date"] {
+    order: 2;
+    flex: 0 0 auto;
+  }
+
+  .poa-list-table td[data-cell="actions"] {
+    order: 4;
+    padding-top: 4px;
+  }
+
+  .poa-list-table td[data-cell="actions"] > div {
+    justify-content: flex-start;
+    margin: 0 -8px;
+  }
+
+  /* 空のメモ・つながりの無い被相続人の欄は行を取らない */
+  .poa-list-table td:empty,
+  .poa-list-table td:has(> div:empty) {
+    display: none;
+  }
+}
+
 /* 狭い画面では会社の欄が1行を占めるので、200px で切らずに名前を全部見せる */
 @media screen and (width < 1024px) {
   .poa-header .poa-company select {
