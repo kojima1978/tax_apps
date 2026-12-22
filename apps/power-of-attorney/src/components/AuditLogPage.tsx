@@ -157,8 +157,8 @@ export const AuditLogPage = () => {
           <h2 className="text-base font-bold">変更履歴一覧</h2>
           <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
-        {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される） */}
-        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(250px,1fr)_auto_auto]">
+        {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される）。検索の最小幅 280px は案内文14文字が切れない幅（250px では末尾が欠けた） */}
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(280px,1fr)_auto_auto]">
           <label className="relative col-span-2 block sm:col-span-1">
             <span className="sr-only">名前・操作者・変更箇所で検索</span>
             <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
