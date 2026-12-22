@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, RefreshCw, Search } from 'lucide-react';
 import { buildDiff, formatPath, formatValue, textChange, type DiffRow } from '@/utils/powerOfAttorney/auditDiff';
+import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 type AuditAction = 'create' | 'update' | 'delete' | 'reorder' | 'publish' | 'restore';
 type AuditTargetType = 'poa_matter' | 'poa_principal' | 'poa_deceased' | 'financial_institution';
@@ -58,7 +59,12 @@ const SELECT = 'min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-wh
 
 const toDate = (utc: string) => new Date(`${utc.replace(' ', 'T')}Z`);
 const dayKey = (utc: string) => toDate(utc).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
-const dayLabel = (utc: string) => toDate(utc).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+// 例：令和8年11月26日（木）。西暦は見出しの中で薄く添える
+const dayLabel = (utc: string) => {
+  const iso = dayKey(utc);
+  const weekday = toDate(utc).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', weekday: 'short' });
+  return `${warekiFromIsoDate(iso) || iso}（${weekday}）`;
+};
 const timeLabel = (utc: string) => toDate(utc).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' });
 const searchKey = (text: string) => text.normalize('NFKC').toLowerCase();
 
@@ -143,16 +149,17 @@ export const AuditLogPage = () => {
           <h2 className="text-base font-bold">変更履歴一覧</h2>
           <button type="button" onClick={() => void load()} disabled={loading} aria-label="履歴を読み直す" title="履歴を読み直す" className="poa-secondary inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg disabled:opacity-50"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
-        <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-[minmax(200px,1fr)_auto_auto]">
-          <label className="relative block">
+        {/* 狭い画面では検索を1行、絞り込み2つを横並びにする（縦に3段積むと一覧が画面の外へ押し出される） */}
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-[minmax(200px,1fr)_auto_auto]">
+          <label className="relative col-span-2 block sm:col-span-1">
             <span className="sr-only">名前・操作者で検索</span>
             <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-slate-500" aria-hidden="true" />
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="名前・操作者で検索" className={`${SELECT} w-full cursor-text pl-9`} />
           </label>
-          <select aria-label="対象で絞る" value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className={SELECT}>
+          <select aria-label="対象で絞る" value={targetFilter} onChange={(event) => setTargetFilter(event.target.value as typeof targetFilter)} className={`${SELECT} min-w-0`}>
             <option value="all">すべての対象</option>{Object.entries(TARGET_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <select aria-label="操作で絞る" value={actionFilter} onChange={(event) => setActionFilter(event.target.value as typeof actionFilter)} className={SELECT}>
+          <select aria-label="操作で絞る" value={actionFilter} onChange={(event) => setActionFilter(event.target.value as typeof actionFilter)} className={`${SELECT} min-w-0`}>
             <option value="all">すべての操作</option>{Object.entries(ACTION_LABELS).map(([value, label]) => <option key={value} value={value}>{value === 'delete' ? `${label}・削除` : label}</option>)}
           </select>
         </div>
@@ -175,7 +182,7 @@ export const AuditLogPage = () => {
         <div className="mt-4 space-y-5">
           {days.map((day) => (
             <section key={day.key} aria-label={day.label}>
-              <h3 className="mb-2 text-xs font-bold text-slate-600 dark:text-slate-300">{day.label}<span className="ml-2 font-normal tabular-nums">{day.logs.length}件</span></h3>
+              <h3 className="mb-2 text-xs font-bold text-slate-600 dark:text-slate-300">{day.label}<span className="ml-1.5 font-normal tabular-nums">{day.key.replaceAll('-', '/')}</span><span className="ml-2 font-normal tabular-nums">{day.logs.length}件</span></h3>
               <ol className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-700">
                 {day.logs.map((log) => {
                   const expanded = expandedIds.has(log.id);
@@ -185,11 +192,14 @@ export const AuditLogPage = () => {
                   return (
                     <li key={log.id}>
                       <button type="button" onClick={() => toggle(log.id)} aria-expanded={expanded} aria-controls={panelId} className="flex w-full cursor-pointer items-start gap-3 px-3 py-2.5 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:hover:bg-slate-800/60">
-                        <span className="mt-0.5 w-11 shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{timeLabel(log.createdAt)}</span>
+                        {/* 狭い画面では時刻の列をやめて印の行の先頭へ（列の幅の分だけ操作者の行が3行に折れていた） */}
+                        <span className="mt-0.5 hidden w-11 shrink-0 text-xs tabular-nums text-slate-500 sm:block dark:text-slate-400">{timeLabel(log.createdAt)}</span>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs tabular-nums text-slate-500 sm:hidden dark:text-slate-400">{timeLabel(log.createdAt)}</span>
                             <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${ACTION_STYLES[log.action]}`}>{actionLabel(log)}</span>
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TARGET_LABELS[log.targetType]}</span>
+                            {/* 委任事項は名前も「委任事項」なので、対象の印を重ねて出さない */}
+                            {log.targetName !== TARGET_LABELS[log.targetType] && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TARGET_LABELS[log.targetType]}</span>}
                             <strong className="break-words text-sm">{log.targetName}</strong>
                           </span>
                           <span className="mt-1 block break-words text-xs text-slate-500 dark:text-slate-400">操作者: {log.actor}</span>
