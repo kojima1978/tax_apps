@@ -8,10 +8,12 @@ import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { Heir, HeirComposition, SpouseAcquisitionMode } from '../types';
-import { createDefaultComposition } from '../constants';
 import { CALCULATOR_CAUTIONS } from '../constants/cautionMessages';
 import { calculateDetailedInheritanceTax } from '../utils';
+import { compositionSignature, hasNoHeirs, spouseModeSignature } from '../utils/heirComposition';
 
 type PbFamilyComposition = {
   hasSpouse: boolean;
@@ -56,11 +58,21 @@ const syncTaxToPb = async (totalFinalTax: number, householdId: number) => {
   if (!response.ok) throw new Error('PB API error');
 };
 
+const inputSignature = (
+  estateValue: number,
+  composition: HeirComposition,
+  spouseMode: SpouseAcquisitionMode,
+): string => JSON.stringify([
+  estateValue,
+  compositionSignature(composition),
+  spouseModeSignature(composition, spouseMode),
+]);
+
 export const CalculatorPage: React.FC = () => {
-  const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
-  const [estateValue, setEstateValue] = useState<number>(0);
-  const [spouseMode, setSpouseMode] = useState<SpouseAcquisitionMode>({ mode: 'legal' });
-  const [result, setResult] = useState<ReturnType<typeof calculateDetailedInheritanceTax> | null>(null);
+  const { composition, setComposition, estateValue, setEstateValue, spouseMode, setSpouseMode } = useSimulationInput();
+  const { result, setResult, isResultStale } = useCalculatedResult<ReturnType<typeof calculateDetailedInheritanceTax>>(
+    inputSignature(estateValue, composition, spouseMode),
+  );
   const [pbImportMessage, setPbImportMessage] = useState('');
   const [pbSyncMessage, setPbSyncMessage] = useState('');
 
@@ -94,7 +106,7 @@ export const CalculatorPage: React.FC = () => {
             importedComposition,
             legalShareMode,
           );
-          setResult(calculated);
+          setResult(calculated, inputSignature(importedEstateValue, importedComposition, legalShareMode));
           setPbSyncMessage('想定相続税をPB管理B/Sへ連携しています。');
           void syncTaxToPb(calculated.totalFinalTax, householdId)
             .then(() => setPbSyncMessage('想定相続税をPB管理B/Sへ連携しました。'))
@@ -107,17 +119,17 @@ export const CalculatorPage: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [setComposition, setEstateValue, setSpouseMode, setResult]);
 
   const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
   const resultRef = useScrollToResult(!!result);
 
-  const noHeirs = !composition.hasSpouse && composition.selectedRank === 'none';
+  const noHeirs = hasNoHeirs(composition);
 
   const onValid = useCallback(() => {
     const calculated = calculateDetailedInheritanceTax(estateValue, composition, spouseMode);
-    setResult(calculated);
+    setResult(calculated, inputSignature(estateValue, composition, spouseMode));
     if (new URLSearchParams(window.location.search).get('source') === 'pb') {
       const householdId = Number(new URLSearchParams(window.location.search).get('householdId'));
       if (!Number.isInteger(householdId) || householdId <= 0) return;
@@ -126,11 +138,11 @@ export const CalculatorPage: React.FC = () => {
         .then(() => setPbSyncMessage('想定相続税をPB管理B/Sへ連携しました。'))
         .catch(() => setPbSyncMessage('想定相続税をPB管理B/Sへ連携できませんでした。'));
     }
-  }, [estateValue, composition, spouseMode]);
+  }, [estateValue, composition, spouseMode, setResult]);
 
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '遺産総額を入力してください' },
-    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または相続人の順位を選択）' },
+    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または配偶者以外の相続人）' },
   ], onValid);
 
   return (
@@ -181,6 +193,7 @@ export const CalculatorPage: React.FC = () => {
       hasAttempted={hasAttempted}
       onCalculate={handleCalculate}
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         <>
           {result && result.taxableAmount > 0 && (
@@ -188,7 +201,7 @@ export const CalculatorPage: React.FC = () => {
               <CalculationResult result={result} />
             </div>
           )}
-          {result && result.taxableAmount === 0 && estateValue > 0 && (
+          {result && result.taxableAmount === 0 && result.estateValue > 0 && (
             <div className="result-fade-in">
               <StatusCard
                 variant="success"

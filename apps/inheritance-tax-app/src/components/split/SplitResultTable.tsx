@@ -50,7 +50,7 @@ function renderRow(
 
   return (
     <tr key={variant === 'legal' ? 'legal' : row.rowIndex} className={rowClass}>
-      <td className={`${TD} text-center ${variant === 'legal' ? 'text-blue-700' : 'text-gray-500'}`}>
+      <td className={`${TD} text-center whitespace-nowrap ${variant === 'legal' ? 'text-blue-700' : 'text-gray-500'}`}>
         {label}
       </td>
       {row.acquisitions.map((acq, i) => (
@@ -119,7 +119,7 @@ export const SplitResultTable: React.FC<SplitResultTableProps> = ({ result }) =>
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th rowSpan={2} className={`${TH} bg-gray-100 w-12`}>#</th>
+                <th rowSpan={2} className={`${TH} bg-gray-100 w-16`}>#</th>
                 <th colSpan={heirCount} className={`${TH} bg-green-50 text-green-800`}>
                   取得額（万円）
                 </th>

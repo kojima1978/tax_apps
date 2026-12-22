@@ -1,7 +1,9 @@
 import { useCallback, useState } from 'react';
 import type { RealEstateInvestmentInput, RealEstateSimulationResult } from '../types';
 import { calculateRealEstateSimulation } from '../utils/realEstateCalculator';
-import { useSimulationBase } from './useSimulationBase';
+import { compositionSignature, spouseModeSignature } from '../utils/heirComposition';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from './useCalculatedResult';
 
 const DEFAULT_INPUT: RealEstateInvestmentInput = {
   investmentAmount: 0,
@@ -11,24 +13,30 @@ const DEFAULT_INPUT: RealEstateInvestmentInput = {
 };
 
 export function useRealEstateSimulation() {
-  const base = useSimulationBase();
+  const base = useSimulationInput();
   const { composition, estateValue, spouseMode } = base;
   const [investment, setInvestment] = useState<RealEstateInvestmentInput>(DEFAULT_INPUT);
-  const [result, setResult] = useState<RealEstateSimulationResult | null>(null);
+  const signature = JSON.stringify([
+    estateValue,
+    compositionSignature(composition),
+    spouseModeSignature(composition, spouseMode),
+    investment,
+  ]);
+  const { result, setResult, isResultStale } = useCalculatedResult<RealEstateSimulationResult>(signature);
 
   const updateInvestment = useCallback((patch: Partial<RealEstateInvestmentInput>) => {
     setInvestment(current => ({ ...current, ...patch }));
   }, []);
 
   const handleCalculate = useCallback(() => {
-    setResult(calculateRealEstateSimulation(estateValue, composition, investment, spouseMode));
-  }, [estateValue, composition, investment, spouseMode]);
+    setResult(calculateRealEstateSimulation(estateValue, composition, investment, spouseMode), signature);
+  }, [estateValue, composition, investment, spouseMode, setResult, signature]);
 
   return {
     ...base,
     investment,
     updateInvestment,
-    result,
+    result, isResultStale,
     handleCalculate,
   };
 }

@@ -1,14 +1,14 @@
-export { roundMan, formatCurrency, formatPercent, formatFraction, formatDelta, formatDeltaArrow, formatSavingArrow, formatSignedCurrency, formatPrintDate, deltaColor } from './formatters';
+export { roundMan, formatCurrency, formatPercent, formatFraction, formatDelta, formatSignedCurrency, formatPrintDate } from './formatters';
 export { generateId } from './idGenerator';
 export { calculateInheritanceTax, calculateDetailedInheritanceTax, calculateBracketAnalysis } from './taxCalculator';
 export type { BracketAnalysisRow } from './taxCalculator';
-export { getHeirInfo, getHeirLabel, getEffectiveHeirShares, getScenarioName, getDivisionMethodLabel, getBeneficiaryOptions } from './heirUtils';
+export { getHeirInfo, getHeirLabel, getEffectiveHeirShares, getDivisionMethodLabel, getBeneficiaryOptions } from './heirUtils';
 export type { EffectiveHeirShare } from './heirUtils';
 export { calculateComparisonTable } from './comparisonCalculator';
 export { calculateInsuranceSimulation, getHeirNetProceeds, getHeirBaseAcquisition } from './insuranceCalculator';
-export { calculateGiftTaxPerYear, calculateRecipientResult, getGiftRecipientOptions, getGiftTaxTypeForHeirId, getGiftBreakdownTotals, getGiftHeirNetProceeds, calculateCashGiftSimulation, optimizeGiftAmounts } from './giftCalculator';
+export { calculateGiftTaxPerYear, calculateRecipientResult, getGiftRecipientOptions, getGiftTaxTypeForHeirId, getGiftBreakdownTotals, calculateCashGiftSimulation, optimizeGiftAmounts } from './giftCalculator';
 export type { GiftBreakdownTotals } from './giftCalculator';
 export { calculateCompressedPropertyValue, calculateRealEstateSimulation } from './realEstateCalculator';
 export { buildHeirLabels, calculateLegalAcquisitions, calculateSplitTax, generateSplitSimulation } from './splitCalculator';
 export { calculateTimelineSimulation } from './timelineCalculator';
-export { heirLabelColumn, currencyColumn, currencyOrDashColumn } from './heirColumnHelpers';
+export { heirLabelColumn, currencyColumn } from './heirColumnHelpers';

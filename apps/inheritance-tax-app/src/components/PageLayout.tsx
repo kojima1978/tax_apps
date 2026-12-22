@@ -2,6 +2,7 @@ import React from 'react';
 import { Header } from './Header';
 import { ValidationErrorPanel } from './ValidationErrorPanel';
 import { CalculateButton } from './CalculateButton';
+import { StatusCard } from './StatusCard';
 
 interface PageLayoutProps {
   printClassName?: string;
@@ -11,10 +12,11 @@ interface PageLayoutProps {
   validationErrors?: string[];
   hasAttempted?: boolean;
   onCalculate: () => void;
-  calculateButtonLabel?: string;
   belowButton?: React.ReactNode;
   resultRef: React.RefObject<HTMLDivElement | null>;
   resultSection: React.ReactNode;
+  /** 表示中の結果が、今の入力で計算したものではない */
+  isResultStale?: boolean;
 }
 
 export const PageLayout: React.FC<PageLayoutProps> = ({
@@ -25,14 +27,23 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   validationErrors = [],
   hasAttempted = false,
   onCalculate,
-  calculateButtonLabel,
   belowButton,
   resultRef,
   resultSection,
+  isResultStale = false,
 }) => {
-  const handleCalculateClick = () => {
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const hasErrors = validationErrors.length > 0;
     onCalculate();
     window.setTimeout(() => {
+      // 入力に問題が無ければ、2回目以降の計算でも結果まで送る
+      if (!hasErrors) {
+        if (resultRef.current?.childElementCount) {
+          resultRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
       const target = document.querySelector<HTMLElement>(
         '[aria-invalid="true"], .ring-red-400 input:not(:disabled), .ring-red-400 select:not(:disabled)',
       );
@@ -48,13 +59,8 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
         id="main-content"
         className={`inheritance-main max-w-7xl w-full mx-auto px-3 md:px-4 py-4 md:py-8 ${printClassName}`.trim()}
       >
-      {/* 入力欄で Enter を押しても計算できるよう form でまとめる */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleCalculateClick();
-        }}
-      >
+      {/* 入力欄で Enter を押しても計算できるよう form でまとめる。検証は画面側の文言で出す */}
+      <form onSubmit={handleSubmit} noValidate>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6 md:mb-8 no-print">
           <div className="space-y-4 md:space-y-6">{leftSection}</div>
           <div className="space-y-4 md:space-y-6">{rightSection}</div>
@@ -64,13 +70,22 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
 
         <div className="mb-6 md:mb-8 no-print">
           <ValidationErrorPanel show={hasAttempted} errors={validationErrors} />
-          <CalculateButton onClick={handleCalculateClick} label={calculateButtonLabel} />
+          <CalculateButton />
         </div>
       </form>
 
       {belowButton}
 
       <div ref={resultRef} role="region" aria-label="計算結果" aria-live="polite">
+        {isResultStale && (
+          <StatusCard
+            variant="warning"
+            compact
+            title="入力が変更されています"
+            description="下の結果は変更前の入力で計算したものです。「計算する」を押して再計算してください。"
+            className="mb-4 no-print"
+          />
+        )}
         {resultSection}
       </div>
       </main>

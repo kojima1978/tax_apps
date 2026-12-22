@@ -10,13 +10,15 @@ import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
-import type { HeirComposition, HeirAcquisition, SplitSimulationResult } from '../types';
-import { createDefaultComposition } from '../constants';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from '../hooks/useCalculatedResult';
+import type { HeirAcquisition, HeirComposition, HeirType, SplitSimulationResult } from '../types';
 import { SPLIT_CAUTIONS } from '../constants/cautionMessages';
 import { buildHeirLabels, calculateLegalAcquisitions, generateSplitSimulation } from '../utils';
+import { compositionSignature, hasNoHeirs } from '../utils/heirComposition';
 
 function createAcquisitions(
-  labels: { label: string; type: import('../types').HeirType }[],
+  labels: { label: string; type: HeirType }[],
   prev: HeirAcquisition[] = [],
 ): HeirAcquisition[] {
   return labels.map((h, i) => {
@@ -32,30 +34,25 @@ function createAcquisitions(
 }
 
 export const SplitPage: React.FC = () => {
-  const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
-  const [estateValue, setEstateValue] = useState(0);
+  const { composition, setComposition, estateValue, setEstateValue } = useSimulationInput();
   const [acquisitions, setAcquisitions] = useState<HeirAcquisition[]>(
-    () => createAcquisitions(buildHeirLabels(createDefaultComposition())),
+    () => createAcquisitions(buildHeirLabels(composition)),
   );
   const [rowCount, setRowCount] = useState(5);
-  const [result, setResult] = useState<SplitSimulationResult | null>(null);
+  const signature = JSON.stringify([estateValue, compositionSignature(composition), acquisitions, rowCount]);
+  const { result, setResult, isResultStale } = useCalculatedResult<SplitSimulationResult>(signature);
 
   const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
+  const acquisitionRef = useRef<HTMLDivElement>(null);
   const resultRef = useScrollToResult(!!result);
 
-  const noHeirs = !composition.hasSpouse && composition.selectedRank === 'none';
+  const noHeirs = hasNoHeirs(composition);
 
   const handleCompositionChange = useCallback((newComp: HeirComposition) => {
     setComposition(newComp);
-    setResult(null);
     setAcquisitions(prev => createAcquisitions(buildHeirLabels(newComp), prev));
-  }, []);
-
-  const handleEstateChange = useCallback((value: number) => {
-    setEstateValue(value);
-    setResult(null);
-  }, []);
+  }, [setComposition]);
 
   const handleFillLegal = useCallback(() => {
     if (estateValue <= 0 || acquisitions.length === 0) return;
@@ -63,20 +60,20 @@ export const SplitPage: React.FC = () => {
     setAcquisitions(prev =>
       prev.map((h, i) => ({ ...h, amount: legalAmounts[i] ?? 0 }))
     );
-    setResult(null);
   }, [estateValue, composition, acquisitions.length]);
 
   const total = acquisitions.reduce((s, h) => s + h.amount, 0);
 
   const onValid = useCallback(() => {
-    setResult(generateSplitSimulation(estateValue, composition, acquisitions, rowCount));
-  }, [estateValue, composition, acquisitions, rowCount]);
+    setResult(generateSplitSimulation(estateValue, composition, acquisitions, rowCount), signature);
+  }, [estateValue, composition, acquisitions, rowCount, setResult, signature]);
 
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '遺産総額を入力してください' },
-    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください' },
+    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または配偶者以外の相続人）' },
     { condition: acquisitions.length > 0 && !acquisitions.some(h => h.isAutoAdjust), message: '自動調整対象の相続人を1人選択してください' },
-    { condition: estateValue > 0 && total > 0 && total !== estateValue, message: `取得額の合計（${total.toLocaleString()}万円）が遺産総額（${estateValue.toLocaleString()}万円）と一致しません` },
+    { condition: estateValue > 0 && acquisitions.length > 0 && total === 0, ref: acquisitionRef, message: '各相続人の取得額を入力してください（「法定相続分で入力」でまとめて入力できます）' },
+    { condition: estateValue > 0 && total > 0 && total !== estateValue, ref: acquisitionRef, message: `取得額の合計（${total.toLocaleString()}万円）が遺産総額（${estateValue.toLocaleString()}万円）と一致しません` },
   ], onValid);
 
   return (
@@ -104,18 +101,20 @@ export const SplitPage: React.FC = () => {
           <div ref={estateRef}>
             <EstateInput
               value={estateValue}
-              onChange={handleEstateChange}
+              onChange={setEstateValue}
               hasError={hasAttempted && estateValue <= 0}
             />
           </div>
           {acquisitions.length > 0 && (
-            <AcquisitionInputs
-              estateValue={estateValue}
-              acquisitions={acquisitions}
-              onChange={setAcquisitions}
-              onFillLegal={handleFillLegal}
-              hasError={hasAttempted && acquisitions.reduce((s, h) => s + h.amount, 0) !== estateValue}
-            />
+            <div ref={acquisitionRef}>
+              <AcquisitionInputs
+                estateValue={estateValue}
+                acquisitions={acquisitions}
+                onChange={setAcquisitions}
+                onFillLegal={handleFillLegal}
+                hasError={hasAttempted && estateValue > 0 && total !== estateValue}
+              />
+            </div>
           )}
           <CautionBox items={SPLIT_CAUTIONS} />
         </>
@@ -124,6 +123,7 @@ export const SplitPage: React.FC = () => {
       hasAttempted={hasAttempted}
       onCalculate={handleCalculate}
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         <>
           {result && result.rows.length > 0 && (
@@ -132,7 +132,7 @@ export const SplitPage: React.FC = () => {
               <SplitResultTable result={result} />
             </div>
           )}
-          {result && result.taxableAmount === 0 && estateValue > 0 && (
+          {result && result.taxableAmount === 0 && result.estateValue > 0 && (
             <div className="result-fade-in">
               <StatusCard
                 variant="success"

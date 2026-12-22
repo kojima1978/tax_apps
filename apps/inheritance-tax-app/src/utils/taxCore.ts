@@ -1,4 +1,3 @@
-import type { HeirType } from '../types';
 import { TAX_BRACKETS, BASIC_DEDUCTION, SHARE_RATIOS } from '../constants';
 
 /** 法定相続分の割合を取得 */
@@ -23,6 +22,3 @@ export function calculateTaxForShare(shareAmount: number): number {
   const bracket = TAX_BRACKETS.find(b => shareAmount <= b.threshold) || TAX_BRACKETS[TAX_BRACKETS.length - 1];
   return Math.floor(Math.max(0, shareAmount * (bracket.rate / 100) - bracket.deduction));
 }
-
-/** 順位→相続人種別 */
-export const RANK_TO_HEIR_TYPE: Record<number, HeirType> = { 1: 'child', 2: 'parent', 3: 'sibling' };

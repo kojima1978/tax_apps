@@ -1,11 +1,13 @@
 import { useState, useMemo, useCallback, useTransition } from 'react';
 import type { GiftRecipient, CashGiftSimulationResult } from '../types';
 import { calculateCashGiftSimulation, getGiftRecipientOptions, getGiftTaxTypeForHeirId, optimizeGiftAmounts } from '../utils';
-import { useSimulationBase } from './useSimulationBase';
+import { compositionSignature, spouseModeSignature } from '../utils/heirComposition';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from './useCalculatedResult';
 import { useCleanOptions } from './useCleanOptions';
 
 export function useCashGiftSimulation() {
-  const base = useSimulationBase();
+  const base = useSimulationInput();
   const {
     composition,
     setComposition: setBaseComposition,
@@ -57,7 +59,15 @@ export function useCashGiftSimulation() {
     [cleanedHeirRecipients, cleanedNonHeirRecipients],
   );
 
-  const [result, setResult] = useState<CashGiftSimulationResult | null>(null);
+  const signatureOf = useCallback((giftRecipients: GiftRecipient[]) => JSON.stringify([
+    estateValue,
+    compositionSignature(composition),
+    spouseModeSignature(composition, spouseMode),
+    giftRecipients,
+  ]), [estateValue, composition, spouseMode]);
+  const { result, setResult, clearResult, isResultStale } = useCalculatedResult<CashGiftSimulationResult>(
+    signatureOf(cleanedRecipients),
+  );
   const [overAllocatedHeirsError, setOverAllocatedHeirsError] = useState<string[]>([]);
   const [isOptimizing, startOptimization] = useTransition();
 
@@ -81,25 +91,25 @@ export function useCashGiftSimulation() {
     setBaseSpouseMode(nextSpouseMode);
   }, [setBaseSpouseMode]);
 
-  const commitSimulationResult = useCallback((simResult: CashGiftSimulationResult) => {
+  const commitSimulationResult = useCallback((giftRecipients: GiftRecipient[]) => {
+    const simResult = calculateCashGiftSimulation(estateValue, composition, giftRecipients, spouseMode);
     if (simResult.overAllocatedHeirs.length > 0) {
-      setResult(null);
+      clearResult();
       setOverAllocatedHeirsError(simResult.overAllocatedHeirs);
       return;
     }
     setOverAllocatedHeirsError([]);
-    setResult(simResult);
-  }, []);
+    setResult(simResult, signatureOf(giftRecipients));
+  }, [estateValue, composition, spouseMode, setResult, clearResult, signatureOf]);
 
   const handleCalculate = useCallback(() => {
     if (estateValue <= 0 || cleanedRecipients.length === 0 || cleanedRecipients.every(r => r.annualAmount <= 0 || r.years <= 0)) {
-      setResult(null);
+      clearResult();
       setOverAllocatedHeirsError([]);
       return;
     }
-    const simResult = calculateCashGiftSimulation(estateValue, composition, cleanedRecipients, spouseMode);
-    commitSimulationResult(simResult);
-  }, [estateValue, composition, cleanedRecipients, spouseMode, commitSimulationResult]);
+    commitSimulationResult(cleanedRecipients);
+  }, [estateValue, cleanedRecipients, clearResult, commitSimulationResult]);
 
   const optimizationBlockedReason = useMemo(() => {
     if (estateValue <= 0) return '先に遺産総額を入力してください';
@@ -127,12 +137,11 @@ export function useCashGiftSimulation() {
         ...recipient,
         annualAmount: annualAmountById.get(recipient.id) ?? recipient.annualAmount,
       })));
-      commitSimulationResult(calculateCashGiftSimulation(
-        estateValue,
-        composition,
-        optimized,
-        spouseMode,
-      ));
+      // 署名は画面に入る値（金額だけ差し替えたもの）で控える
+      commitSimulationResult(cleanedRecipients.map(recipient => ({
+        ...recipient,
+        annualAmount: annualAmountById.get(recipient.id) ?? recipient.annualAmount,
+      })));
     });
   }, [optimizationBlockedReason, recipients, estateValue, composition, cleanedRecipients, spouseMode, commitSimulationResult]);
 
@@ -152,18 +161,13 @@ export function useCashGiftSimulation() {
     setOptimizationUndoAmounts(null);
 
     if (restoredCleanedRecipients.length === 0 || restoredCleanedRecipients.every(r => r.annualAmount <= 0 || r.years <= 0)) {
-      setResult(null);
+      clearResult();
       setOverAllocatedHeirsError([]);
       return;
     }
 
-    commitSimulationResult(calculateCashGiftSimulation(
-      estateValue,
-      composition,
-      restoredCleanedRecipients,
-      spouseMode,
-    ));
-  }, [optimizationUndoAmounts, recipients, cleanedRecipients, estateValue, composition, spouseMode, commitSimulationResult]);
+    commitSimulationResult(restoredCleanedRecipients);
+  }, [optimizationUndoAmounts, recipients, cleanedRecipients, clearResult, commitSimulationResult]);
 
   const totalGiftsInput = useMemo(
     () => cleanedRecipients.reduce((s, r) => s + r.annualAmount * r.years, 0),
@@ -178,7 +182,7 @@ export function useCashGiftSimulation() {
     recipients, setRecipients,
     recipientOptions,
     cleanedRecipients,
-    result,
+    result, isResultStale,
     handleCalculate,
     handleOptimizeGiftAmounts,
     handleUndoOptimization,

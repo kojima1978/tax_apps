@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import Users from 'lucide-react/icons/users';
 import type { HeirComposition } from '../types';
+import { selectHeirRank } from '../utils/heirComposition';
 import { SectionHeader } from './SectionHeader';
 import { RadioGroup } from './RadioGroup';
 import { SpouseSettings } from './heirs/SpouseSettings';
@@ -10,10 +11,10 @@ import { RANK1_CONFIG, RANK3_CONFIG } from './heirs/rankConfig';
 import { CARD } from './tableStyles';
 
 const RANK_OPTIONS = [
-  { value: 'none' as const, id: 'rank-none-desc', label: '選択なし（配偶者のみ）' },
-  { value: 'rank1' as const, id: 'rank-1-desc', label: '第1順位：子供（代襲相続：孫）' },
-  { value: 'rank2' as const, id: 'rank-2-desc', label: '第2順位：直系尊属（親・祖父母）' },
-  { value: 'rank3' as const, id: 'rank-3-desc', label: '第3順位：兄弟姉妹（甥姪）※2割加算' },
+  { value: 'none', label: 'なし', description: '配偶者のみ' },
+  { value: 'rank1', label: '子', description: '第1順位' },
+  { value: 'rank2', label: '親・祖父母', description: '第2順位' },
+  { value: 'rank3', label: '兄弟姉妹', description: '第3順位・2割加算' },
 ] as const;
 
 interface HeirSettingsProps {
@@ -28,13 +29,13 @@ export const HeirSettings: React.FC<HeirSettingsProps> = memo(({ composition, on
 
     <SpouseSettings composition={composition} onChange={onChange} />
 
-    <RadioGroup
+    <RadioGroup<HeirComposition['selectedRank']>
       name="rank"
-      legend="相続人の順位を選択"
+      legend="配偶者以外の相続人"
       options={RANK_OPTIONS}
       selected={composition.selectedRank}
-      onSelect={(rank) => onChange({ ...composition, selectedRank: rank })}
-      bgClass="bg-green-50"
+      onSelect={(rank) => onChange(selectHeirRank(composition, rank))}
+      columnsClass="grid-cols-2 sm:grid-cols-4"
     />
 
     <RankHeirSettings composition={composition} onChange={onChange} config={RANK1_CONFIG} />

@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import PrinterIcon from 'lucide-react/icons/printer';
 import { PageLayout } from '../components/PageLayout';
 import { HeirSettings } from '../components/HeirSettings';
@@ -9,11 +9,15 @@ import { TaxBracketTable } from '../components/TaxBracketTable';
 import { PrintHeader } from '../components/PrintHeader';
 import { CautionBox } from '../components/CautionBox';
 import { useScrollToResult } from '../hooks/useScrollToResult';
+import { useFormValidation } from '../hooks/useFormValidation';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirComposition, TaxCalculationResult } from '../types';
 import type { BracketAnalysisRow } from '../utils';
-import { TABLE_CONFIG, createDefaultComposition, RANK_LABELS } from '../constants';
+import { TABLE_CONFIG, RANK_LABELS } from '../constants';
 import { TABLE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateBracketAnalysis, getHeirInfo } from '../utils';
+import { compositionSignature, hasNoHeirs } from '../utils/heirComposition';
 import { buildTaxTableRows, taxTableValues } from '../utils/taxTableRows';
 import { buildTableConditionLabel } from '../utils/tableConditionLabel';
 import {
@@ -33,9 +37,10 @@ interface TableResults {
 }
 
 export const TablePage: React.FC = () => {
-  const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
+  const { composition, setComposition } = useSimulationInput();
   const [maxValue, setMaxValue] = useState<number>(TABLE_CONFIG.DEFAULT_MAX_VALUE);
-  const [results, setResults] = useState<TableResults | null>(null);
+  const signature = JSON.stringify([maxValue, compositionSignature(composition)]);
+  const { result: results, setResult: setResults, isResultStale } = useCalculatedResult<TableResults>(signature);
   // 相続税早見表は必ず刷るので、ここで持つのは追加で刷る表だけ
   const [optionalPrintSelection, setOptionalPrintSelection] = useState<ReadonlySet<TablePrintSectionId>>(
     () => new Set<TablePrintSectionId>(),
@@ -50,14 +55,21 @@ export const TablePage: React.FC = () => {
     });
   }, []);
 
-  const handleCalculate = useCallback(() => {
+  const heirRef = useRef<HTMLDivElement>(null);
+  const noHeirs = hasNoHeirs(composition);
+
+  const onValid = useCallback(() => {
     const values = taxTableValues(TABLE_CONFIG.MIN_VALUE, maxValue);
     const rows = buildTaxTableRows(composition, values);
     const tableData = rows.map((row) => row.primary);
     const secondaryTableData = rows.flatMap((row) => (row.secondary ? [row.secondary] : []));
     const bracketData: BracketAnalysisRow[] = values.map((value) => calculateBracketAnalysis(value, composition));
-    setResults({ tableData, bracketData, secondaryTableData, composition });
-  }, [maxValue, composition]);
+    setResults({ tableData, bracketData, secondaryTableData, composition }, signature);
+  }, [maxValue, composition, setResults, signature]);
+
+  const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
+    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または配偶者以外の相続人）' },
+  ], onValid);
 
   const resultComposition = results?.composition ?? composition;
   const { rank } = getHeirInfo(resultComposition);
@@ -80,7 +92,9 @@ export const TablePage: React.FC = () => {
   return (
     <PageLayout
       leftSection={
-        <HeirSettings composition={composition} onChange={setComposition} />
+        <div ref={heirRef}>
+          <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
+        </div>
       }
       rightSection={
         <>
@@ -88,8 +102,11 @@ export const TablePage: React.FC = () => {
           <CautionBox items={TABLE_CAUTIONS} />
         </>
       }
+      validationErrors={validationErrors}
+      hasAttempted={hasAttempted}
       onCalculate={handleCalculate}
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         <>
           {hasData && results && (

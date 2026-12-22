@@ -52,7 +52,7 @@
   }
 }
 
-/* CautionBox / ValidationErrorPanel 表示アニメーション */
+/* ValidationErrorPanel 表示アニメーション */
 @keyframes alertSlideIn {
   from {
     opacity: 0;
@@ -77,15 +77,6 @@
     color: #9ca3af;
     margin-bottom: 4px;
   }
-}
-
-/* モバイルナビのスクロールバー非表示 */
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
 }
 
 /* ===================== アプリシェル / サイドバー ===================== */
@@ -973,34 +964,6 @@
   table-layout: fixed;
 }
 
-.collapsible-caution-open-label {
-  display: none;
-}
-
-.collapsible-caution-content {
-  display: none;
-}
-
-.collapsible-caution-chevron {
-  transition: transform 200ms ease;
-}
-
-.collapsible-caution[data-expanded="true"] .collapsible-caution-closed-label {
-  display: none;
-}
-
-.collapsible-caution[data-expanded="true"] .collapsible-caution-open-label {
-  display: inline;
-}
-
-.collapsible-caution[data-expanded="true"] .collapsible-caution-content {
-  display: block;
-}
-
-.collapsible-caution[data-expanded="true"] .collapsible-caution-chevron {
-  transform: rotate(180deg);
-}
-
 .cash-gift-year-total-table .cash-gift-group-column {
   width: 25%;
 }
@@ -1602,15 +1565,6 @@ tbody tr:last-child > .cash-gift-amount-cell {
 
 @media print {
   .no-print {
-    display: none !important;
-  }
-
-  .collapsible-caution-content {
-    display: block !important;
-  }
-
-  .collapsible-caution button small,
-  .collapsible-caution-chevron {
     display: none !important;
   }
 
@@ -3159,8 +3113,7 @@ tbody tr:last-child > .cash-gift-amount-cell {
 
   .real-estate-print .real-estate-summary,
   .real-estate-print .real-estate-evaluation,
-  .real-estate-print .real-estate-comparison,
-  .real-estate-print .real-estate-heirs {
+  .real-estate-print .real-estate-comparison {
     break-inside: avoid;
     page-break-inside: avoid;
   }

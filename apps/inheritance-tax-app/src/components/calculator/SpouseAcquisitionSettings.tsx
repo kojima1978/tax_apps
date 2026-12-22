@@ -47,10 +47,10 @@ export const SpouseAcquisitionSettings: React.FC<SpouseAcquisitionSettingsProps>
     <div className={CARD}>
       <SectionHeader icon={Heart} title="配偶者の取得割合" />
 
-      <fieldset className="space-y-3 border-0">
+      <fieldset className="space-y-1 border-0">
         <legend className="sr-only">配偶者の取得割合モード</legend>
         {MODE_OPTIONS.map((opt) => (
-          <label key={opt.mode} className="flex items-start gap-2 cursor-pointer">
+          <label key={opt.mode} className="flex items-start gap-2 cursor-pointer min-h-11 py-1 rounded-lg hover:bg-green-50/60">
             <input
               type="radio"
               name="spouseMode"
@@ -62,7 +62,7 @@ export const SpouseAcquisitionSettings: React.FC<SpouseAcquisitionSettingsProps>
                   onChange({ mode: opt.mode });
                 }
               }}
-              className="w-4 h-4 mt-0.5 accent-green-600"
+              className="w-4 h-4 mt-1.5 flex-shrink-0 accent-green-600"
             />
             <div>
               <span className="text-sm font-medium text-gray-800">{opt.label}</span>
@@ -80,6 +80,8 @@ export const SpouseAcquisitionSettings: React.FC<SpouseAcquisitionSettingsProps>
                 key={unit}
                 type="button"
                 onClick={() => onChange({ mode: 'custom', value: 0, unit })}
+                aria-pressed={value.unit === unit}
+                aria-label={unit === 'amount' ? '金額（万円）で指定' : '割合（％）で指定'}
                 className={value.unit === unit ? TOGGLE_BTN_ACTIVE : TOGGLE_BTN_INACTIVE}
               >
                 {label}
@@ -89,6 +91,7 @@ export const SpouseAcquisitionSettings: React.FC<SpouseAcquisitionSettingsProps>
           <div className="flex items-center gap-3">
             <input
               type="number"
+              aria-label={value.unit === 'percent' ? '配偶者の取得割合（％）' : '配偶者の取得額（万円）'}
               value={value.value || ''}
               onChange={(e) =>
                 onChange({ mode: 'custom', value: Number(e.target.value) || 0, unit: value.unit })

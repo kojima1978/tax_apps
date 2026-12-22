@@ -146,20 +146,6 @@ export function getGiftBreakdownTotals(
   return totals;
 }
 
-/**
- * 相続人別の税引後取得額を算出（贈与シミュレーション用）
- */
-export function getGiftHeirNetProceeds(
-  scenario: GiftScenarioResult,
-  heirIndex: number,
-  recipientResults: GiftRecipientResult[],
-): number {
-  const taxBreakdown = scenario.taxResult.heirBreakdowns[heirIndex];
-  if (!taxBreakdown) return 0;
-  const giftTotals = getGiftBreakdownTotals(recipientResults, taxBreakdown);
-  return taxBreakdown.acquisitionAmount - taxBreakdown.finalTax + giftTotals.ownNetGift;
-}
-
 function assignFinalTaxByAcquisition(
   breakdowns: HeirTaxBreakdown[],
   indices: number[],

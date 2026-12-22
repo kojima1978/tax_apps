@@ -92,7 +92,7 @@ export const InsuranceContractList: React.FC<InsuranceContractListProps> = ({
       <SectionHeader icon={config.icon} title={config.title} />
 
       {contracts.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-4">契約なし</p>
+        <p className="text-sm text-gray-500 text-center py-4">契約なし</p>
       ) : (
         <div className="space-y-4">
           {contracts.map((contract, index) => {
@@ -109,7 +109,7 @@ export const InsuranceContractList: React.FC<InsuranceContractListProps> = ({
                 <button
                   type="button"
                   onClick={() => removeContract(contract.id)}
-                  className="text-gray-400 hover:text-red-500 transition-colors"
+                  className="-my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors"
                   aria-label={`契約${index + 1}を削除`}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -119,8 +119,9 @@ export const InsuranceContractList: React.FC<InsuranceContractListProps> = ({
               <div className="space-y-3">
                 {/* 受取人 */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">受取人</label>
+                  <label htmlFor={`${contract.id}-beneficiary`} className="block text-sm font-medium text-gray-700 mb-1">受取人</label>
                   <select
+                    id={`${contract.id}-beneficiary`}
                     value={contract.beneficiaryId}
                     onChange={e => updateContract(contract.id, { beneficiaryId: e.target.value })}
                     className={`w-full px-3 py-2 border border-gray-300 rounded-lg ${INPUT_FOCUS} text-sm`}
@@ -144,8 +145,9 @@ export const InsuranceContractList: React.FC<InsuranceContractListProps> = ({
                 {/* 倍率（新規契約 & 保険料入力済みの場合） */}
                 {category === 'new' && contract.premium > 0 && (
                   <div className="flex items-center gap-2">
-                    <label className="text-sm font-medium text-gray-700 whitespace-nowrap">倍率</label>
+                    <label htmlFor={`${contract.id}-ratio`} className="text-sm font-medium text-gray-700 whitespace-nowrap">倍率</label>
                     <input
+                      id={`${contract.id}-ratio`}
                       type="number"
                       value={computeRatio(contract) || ''}
                       onChange={e => handleRatioChange(contract.id, Number(e.target.value) || 0, contract.premium)}

@@ -49,6 +49,9 @@
 
 - デスクトップ: 2カラムグリッド（左: 相続人設定、右: 金額入力+オプション）
 - モバイル: 1カラムスタック
+- 相続人の人数は「−／＋」で増減する（各区分 最大20人）。亡くなっている人は人ごとにチェックを入れ、代襲相続人の人数を入れる（チェックした時点で1人入る）
+- 「計算する」（入力欄での Enter も同じ）を押すと、エラーがあれば最初のエラー欄へ、無ければ結果へ移る
+- 計算後に入力を変えると、結果の上に「入力が変更されています」と出す（結果は消さない。印刷には出さない）
 
 ### 2.2 相続税計算ページ（`/`）
 
@@ -122,8 +125,6 @@
 
 #### 出力
 
-- ScenarioComparisonCard: 現状 vs 提案の比較テーブル + ハイライト4枚
-- InsuranceFlowSteps: 財産フロー（7ステップ）
 - InsuranceHeirTable: 相続人別の保険内訳 + 手取り比較。見出し「1. 相続人別内訳」には計算時点の分割の方法を括弧書きで添える（`getDivisionMethodLabel` → `InsuranceSimulationResult.divisionMethod`）
 
 ### 2.5 現金贈与シミュレーションページ（`/cash-gift`）
@@ -132,7 +133,7 @@
 
 | 項目 | 型 | 単位 | バリデーション |
 |------|-----|------|-------------|
-| 相続人の構成 | HeirComposition | - | 第1順位（子）必須 |
+| 相続人の構成 | HeirComposition | - | 配偶者または順位いずれか必須 |
 | 遺産総額 | number | 万円 | > 0 必須 |
 | 配偶者取得割合 | SpouseAcquisitionMode | - | - |
 | 受取人リスト | GiftRecipient[] | - | 1件以上・金額>0 |
@@ -143,14 +144,11 @@
 |------|-----|------|
 | 受取人 | select | 相続人リストから選択（重複不可） |
 | 年間贈与額 | number（万円） | - |
-| 贈与年数 | number（年） | 1〜30年 |
+| 贈与年数 | select（年） | 1〜10年 |
 
 #### 出力
 
-- CashGiftSummaryCard: 現状 vs 提案の比較テーブル + ハイライト
-- CashGiftFlowSteps: 財産フロー
 - CashGiftHeirTable: 相続人別の贈与内訳
-- CashGiftYearComparison: 1〜10年の最適年間贈与額比較テーブル
 
 #### 制約チェック
 
@@ -262,7 +260,7 @@
 
 | 項目 | 型 | 単位 | バリデーション |
 |------|-----|------|-------------|
-| 相続人の構成 | HeirComposition | - | - |
+| 相続人の構成 | HeirComposition | - | 配偶者または順位いずれか必須 |
 | 表示範囲上限 | number | 万円 | select（デフォルト 2億円） |
 
 #### 出力
@@ -468,17 +466,20 @@ interface SplitSimulationResult {
 | 担当者情報 | localStorage | `inheritance-tax-staff-info` |
 | サイドバーの折りたたみ | localStorage | `inheritance-sidebar-collapsed` |
 
-入力値はどのページも保存しない（リロードで消える）。
+入力値はどのページも保存しない（リロードで消える）。相続人の構成・遺産総額・配偶者の取得割合・配偶者の固有財産は、ページを移っても引き継ぐ（メモリのみ）。
+保険契約・贈与の受取人・不動産の条件・分割の取得額など、ページ固有の入力はページを移ると消える。
 
 ### 5.2 コンテキスト
 
 - **StaffContext**: 担当者名・電話番号（全ページで共有）
+- **SimulationInputContext**: 相続人の構成・遺産総額・配偶者の取得割合・配偶者の固有財産（全ページで共有）
 
 ### 5.3 カスタムフック
 
 | フック | 用途 |
 |--------|------|
-| `useSimulationBase` | 相続人構成・遺産総額・配偶者取得割合の共通状態 |
+| `useSimulationInput` | 全ページで共有する入力（`contexts/`） |
+| `useCalculatedResult` | 計算結果と、計算に使った入力の控え。今の入力と違えば `isResultStale` |
 | `useInsuranceSimulation` | 保険シミュレーションの全状態管理 |
 | `useCashGiftSimulation` | 贈与シミュレーションの全状態管理 |
 | `useRealEstateSimulation` | 賃貸不動産シミュレーションの全状態管理 |

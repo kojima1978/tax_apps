@@ -13,6 +13,7 @@ import { useInsuranceSimulation } from '../hooks/useInsuranceSimulation';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { INSURANCE_CAUTIONS } from '../constants/cautionMessages';
+import { hasNoHeirs } from '../utils/heirComposition';
 
 export const InsurancePage: React.FC = () => {
   const {
@@ -23,18 +24,22 @@ export const InsurancePage: React.FC = () => {
     newContracts, setNewContracts,
     beneficiaryOptions,
     cleanedExisting, cleanedNew,
-    result,
+    result, isResultStale,
     handleCalculate: executeCalculate,
   } = useInsuranceSimulation();
 
+  const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
   const contractsRef = useRef<HTMLDivElement>(null);
   const resultRef = useScrollToResult(!!result);
 
   const noContracts = cleanedExisting.length === 0 && cleanedNew.length === 0;
 
+  const noHeirs = hasNoHeirs(composition);
+
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '遺産総額を入力してください' },
+    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または配偶者以外の相続人）' },
     { condition: noContracts, ref: contractsRef, message: '保険契約を1件以上追加してください' },
   ], executeCalculate);
 
@@ -42,7 +47,9 @@ export const InsurancePage: React.FC = () => {
     <PageLayout
       printClassName="insurance-print"
       leftSection={
-        <HeirSettings composition={composition} onChange={setComposition} />
+        <div ref={heirRef}>
+          <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
+        </div>
       }
       rightSection={
         <>
@@ -86,7 +93,7 @@ export const InsurancePage: React.FC = () => {
       hasAttempted={hasAttempted}
       onCalculate={handleCalculate}
       belowButton={
-        !result && estateValue > 0 && !hasAttempted ? (
+        !result && estateValue > 0 && noContracts && !hasAttempted ? (
           <StatusCard
             variant="success"
             title="保険契約を追加してください"
@@ -96,6 +103,7 @@ export const InsurancePage: React.FC = () => {
         ) : undefined
       }
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         result ? (
           <div className="result-fade-in">

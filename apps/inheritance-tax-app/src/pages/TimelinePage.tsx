@@ -14,11 +14,13 @@ import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirComposition, TimelineSimulationResult } from '../types';
-import { createDefaultComposition } from '../constants';
 import { TIMELINE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateTimelineSimulation } from '../utils/timelineCalculator';
 import { formatCurrency, formatSignedCurrency, formatPrintDate } from '../utils';
+import { compositionSignature } from '../utils/heirComposition';
 import { CARD } from '../components/tableStyles';
 
 /**
@@ -37,12 +39,17 @@ interface TimelineResult {
 }
 
 export const TimelinePage: React.FC = () => {
-  const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
-  const [estateValue, setEstateValue] = useState<number>(0);
-  const [spouseOwnEstate, setSpouseOwnEstate] = useState<number>(0);
+  const { composition, setComposition, estateValue, setEstateValue, spouseOwnEstate, setSpouseOwnEstate } = useSimulationInput();
   const [annualChange, setAnnualChange] = useState<number>(0);
   const [selectedYears, setSelectedYears] = useState<number[]>([5, 10, 15]);
-  const [result, setResult] = useState<TimelineResult | null>(null);
+  const signature = JSON.stringify([
+    estateValue,
+    spouseOwnEstate,
+    annualChange,
+    [...selectedYears].sort((a, b) => a - b),
+    compositionSignature(composition),
+  ]);
+  const { result, setResult, isResultStale } = useCalculatedResult<TimelineResult>(signature);
 
   const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
@@ -63,8 +70,8 @@ export const TimelinePage: React.FC = () => {
       selectedYears,
       composition,
       calculatedAt: new Date(),
-    });
-  }, [estateValue, spouseOwnEstate, annualChange, selectedYears, composition]);
+    }, signature);
+  }, [estateValue, spouseOwnEstate, annualChange, selectedYears, composition, setResult, signature]);
 
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '相続財産額を入力してください' },
@@ -74,18 +81,6 @@ export const TimelinePage: React.FC = () => {
 
   const hasData = result !== null;
   const resultRef = useScrollToResult(hasData);
-
-  /** 表示中の結果が現在の入力と食い違っているか（再計算忘れの検知） */
-  const isStale = useMemo(() => {
-    if (!result) return false;
-    const sorted = (years: number[]) => JSON.stringify([...years].sort((a, b) => a - b));
-    return result.estateValue !== estateValue
-      || result.spouseOwnEstate !== spouseOwnEstate
-      || result.annualChange !== annualChange
-      || sorted(result.selectedYears) !== sorted(selectedYears)
-      // 相続人構成は毎回新しいオブジェクトが作られるため値で比較する
-      || JSON.stringify(result.composition) !== JSON.stringify(composition);
-  }, [result, estateValue, spouseOwnEstate, annualChange, selectedYears, composition]);
 
   const printSections = useMemo(() => {
     if (!result) return [];
@@ -196,18 +191,10 @@ export const TimelinePage: React.FC = () => {
         ) : undefined
       }
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         hasData && result ? (
           <div className="result-fade-in space-y-4 md:space-y-6">
-            {isStale && (
-              <StatusCard
-                variant="warning"
-                compact
-                title="入力が変更されています"
-                description="下の結果は変更前の入力で計算したものです。「計算する」を押して再計算してください。"
-                className="no-print"
-              />
-            )}
             <PrintHeader
               title="2次相続タイムライン・シミュレーション"
               date={formatPrintDate(result.calculatedAt)}

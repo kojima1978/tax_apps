@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import Landmark from 'lucide-react/icons/landmark';
 import { PageLayout } from '../components/PageLayout';
 import { HeirSettings } from '../components/HeirSettings';
@@ -12,10 +12,12 @@ import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirComposition, ComparisonRow } from '../types';
-import { createDefaultComposition } from '../constants';
 import { COMPARISON_CAUTIONS, COMPARISON_PRINT_CAUTIONS } from '../constants/cautionMessages';
 import { calculateComparisonTable, formatCurrency, formatPrintDate } from '../utils';
+import { compositionSignature } from '../utils/heirComposition';
 import { CARD } from '../components/tableStyles';
 
 /**
@@ -32,10 +34,9 @@ interface ComparisonResult {
 }
 
 export const ComparisonPage: React.FC = () => {
-  const [composition, setComposition] = useState<HeirComposition>(createDefaultComposition);
-  const [estateValue, setEstateValue] = useState<number>(0);
-  const [spouseOwnEstate, setSpouseOwnEstate] = useState<number>(0);
-  const [result, setResult] = useState<ComparisonResult | null>(null);
+  const { composition, setComposition, estateValue, setEstateValue, spouseOwnEstate, setSpouseOwnEstate } = useSimulationInput();
+  const signature = JSON.stringify([estateValue, spouseOwnEstate, compositionSignature(composition)]);
+  const { result, setResult, isResultStale } = useCalculatedResult<ComparisonResult>(signature);
 
   const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
@@ -47,8 +48,8 @@ export const ComparisonPage: React.FC = () => {
       spouseOwnEstate,
       composition,
       calculatedAt: new Date(),
-    });
-  }, [estateValue, spouseOwnEstate, composition]);
+    }, signature);
+  }, [estateValue, spouseOwnEstate, composition, setResult, signature]);
 
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '相続財産額を入力してください' },
@@ -57,15 +58,6 @@ export const ComparisonPage: React.FC = () => {
 
   const hasData = result !== null && result.rows.length > 0;
   const resultRef = useScrollToResult(hasData);
-
-  /** 表示中の結果が現在の入力と食い違っているか（再計算忘れの検知） */
-  const isStale = useMemo(() => {
-    if (!result) return false;
-    return result.estateValue !== estateValue
-      || result.spouseOwnEstate !== spouseOwnEstate
-      // 相続人構成は毎回新しいオブジェクトが作られるため値で比較する
-      || JSON.stringify(result.composition) !== JSON.stringify(composition);
-  }, [result, estateValue, spouseOwnEstate, composition]);
 
   const printSections = useMemo(() => {
     if (!result) return [];
@@ -141,18 +133,10 @@ export const ComparisonPage: React.FC = () => {
         ) : undefined
       }
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         hasData && result ? (
           <div className="result-fade-in space-y-4 md:space-y-6">
-            {isStale && (
-              <StatusCard
-                variant="warning"
-                compact
-                title="入力が変更されています"
-                description="下の結果は変更前の入力で計算したものです。「計算する」を押して再計算してください。"
-                className="no-print"
-              />
-            )}
             <PrintHeader
               title="1次相続・2次相続 配偶者取得割合別比較"
               date={formatPrintDate(result.calculatedAt)}

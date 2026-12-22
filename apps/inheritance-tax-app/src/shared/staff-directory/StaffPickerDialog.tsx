@@ -6,6 +6,7 @@ import {
   buildPickerSections,
   companyOptions,
   departmentOptions,
+  nextInGrid,
   peopleInCompany,
   peopleInDepartmentName,
   readRecentIds,
@@ -103,6 +104,9 @@ function PickerBody({
   const [recentIds] = useState(readRecentIds);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  // 絞り込みをマウスで選んだか。キーボードのときは検索欄へ移さない（閉じたプルダウンは↓1回ごとに
+  // change が起きるので、移すと2つ目より先の選択肢へ進めなくなる）
+  const byPointer = useRef(false);
 
   const people = (status === 'ok' || status === 'cached') ? operators : NO_PEOPLE;
 
@@ -125,6 +129,23 @@ function PickerBody({
   );
   const filterLabel = [company, department].filter(Boolean).join('の');
   const firstHit = sections[0]?.people[0];
+  const searching = query.trim() !== '';
+
+  // 絞り直したら一覧は先頭から見せる
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [query, company, department]);
+
+  const applyFilter = (nextCompany: string | null, nextDepartment: string | null) => {
+    setCompany(nextCompany);
+    setDepartment(nextDepartment);
+    if (byPointer.current) searchRef.current?.focus();
+  };
+  const clearFilter = () => {
+    setCompany(null);
+    setDepartment(null);
+    searchRef.current?.focus();
+  };
 
   const pick = async (person: Operator | null) => {
     setBusy(true);
@@ -142,20 +163,26 @@ function PickerBody({
     if (p.id !== null) void pick(p);
   };
 
-  // ↑↓で一覧の中を移る（検索欄から↓で先頭へ、先頭から↑で検索欄へ）
+  // 矢印キーで一覧の中を見た目どおりに移る（検索欄から↓で先頭へ、一番上の段から↑で検索欄へ）。
+  // 検索欄の←→は文字の移動なので奪わない。漢字の変換中の矢印は候補選び
   const moveFocus = (e: KeyboardEvent, from: 'search' | 'list') => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.nativeEvent.isComposing) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && (from === 'search' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight'))) return;
     const rows = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('button[data-person]') ?? [])];
     if (rows.length === 0) return;
     e.preventDefault();
-    const at = from === 'search' ? -1 : rows.indexOf(document.activeElement as HTMLButtonElement);
-    const next = e.key === 'ArrowDown' ? at + 1 : at - 1;
+    if (from === 'search') {
+      if (e.key === 'ArrowDown') rows[0]!.focus();
+      return;
+    }
+    const next = nextInGrid(rows.map((r) => r.getBoundingClientRect()), rows.indexOf(document.activeElement as HTMLButtonElement), e.key);
     if (next < 0) searchRef.current?.focus();
-    else rows[Math.min(next, rows.length - 1)]!.focus();
+    else rows[next]!.focus();
   };
 
   return (
-    <div className="flex max-h-[85vh] flex-col">
+    // 高さは固定。中身に合わせると、絞り込みや検索のたびに枠が伸び縮みして欄の位置が動く
+    <div className="flex h-[min(85vh,44rem)] flex-col">
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
         <h2 className="text-base font-semibold">{title}</h2>
         <button type="button" onClick={onClose} className="rounded px-2 py-0.5 text-lg leading-none text-slate-500 hover:bg-slate-100" aria-label="閉じる">
@@ -172,6 +199,8 @@ function PickerBody({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
+              // 漢字の変換を確定する Enter で、先頭の人に決まってしまわないように
+              if (e.nativeEvent.isComposing) return;
               if (e.key === 'Enter' && query.trim() !== '' && firstHit) {
                 e.preventDefault();
                 pickPerson(firstHit);
@@ -183,37 +212,46 @@ function PickerBody({
           />
         )}
         {(status === 'ok' || status === 'cached') && (companies.length > 0 || departments.length > 0) && (
-          <div className="flex flex-wrap gap-2">
+          <div
+            className="flex flex-wrap gap-2"
+            onPointerDown={() => {
+              byPointer.current = true;
+            }}
+            onKeyDown={() => {
+              byPointer.current = false;
+            }}
+          >
             {companies.length > 0 && (
               <FilterSelect
                 label="会社"
                 all={people.length}
                 options={companies}
                 value={company}
-                onChange={(v) => {
-                  setCompany(v);
-                  setDepartment(null);
-                }}
+                onChange={(v) => applyFilter(v, null)}
               />
             )}
-            {departments.length > 0 && <FilterSelect label="部門" all={inCompany.length} options={departments} value={department} onChange={setDepartment} />}
+            {departments.length > 0 && <FilterSelect label="部門" all={inCompany.length} options={departments} value={department} onChange={(v) => applyFilter(company, v)} />}
           </div>
         )}
       </div>
 
       <div ref={listRef} className="min-h-24 flex-1 overflow-y-auto px-3 py-2" onKeyDown={(e) => moveFocus(e, 'list')}>
-        {(status === 'ok' || status === 'cached') && query.trim() === '' && filtered.length === 0 && (
-          <p className="px-2 py-6 text-center text-sm text-slate-500">{filterLabel}に在籍している人はいません。絞り込みを「すべて」へ戻してください。</p>
+        {(status === 'ok' || status === 'cached') && !searching && filtering && filtered.length === 0 && (
+          <div className="px-2 py-6 text-center text-sm text-slate-500">
+            <p>{filterLabel}に在籍している人はいません。</p>
+            <ClearFilterButton onClick={clearFilter} />
+          </div>
         )}
         {status === 'loading' && <p className="px-2 py-6 text-center text-sm text-slate-500">社員台帳を読み込み中…</p>}
         {status === 'cached' && <p className="px-2 py-4 text-sm text-amber-800">社員台帳に接続できないため、最後に取得した名簿の控えから選べます。最新の在籍状況は台帳の復旧後に確認してください。</p>}
         {status === 'fallback' && <p className="px-2 py-4 text-sm text-amber-800">{fallbackMessage}</p>}
-        {(status === 'ok' || status === 'cached') && query.trim() !== '' && !firstHit && (
-          <p className="px-2 py-6 text-center text-sm text-slate-500">
-            {filtering ? `${filterLabel}に` : ''}「{query}」に当たる人はいません。
-            <br />
-            {filtering ? '会社・部門の絞り込みを「すべて」へ戻すと全員から探せます。' : '台帳に居ない人は、下の「社員台帳で登録」から足してください。'}
-          </p>
+        {(status === 'ok' || status === 'cached') && searching && !firstHit && (
+          <div className="px-2 py-6 text-center text-sm text-slate-500">
+            <p>
+              {filtering ? `${filterLabel}に` : ''}「{query}」に当たる人はいません。
+            </p>
+            {filtering ? <ClearFilterButton onClick={clearFilter} /> : <p>台帳に居ない人は、下の「社員台帳で登録」から足してください。</p>}
+          </div>
         )}
         {(status === 'ok' || status === 'cached') &&
           sections.map((section) =>
@@ -223,6 +261,8 @@ function PickerBody({
                 <ul className="grid grid-cols-2 gap-x-1 sm:grid-cols-3">
                   {section.people.map((p) => {
                     const chosen = currentId === p.id;
+                    // 検索欄で Enter を押すと決まる人
+                    const enterTarget = searching && p === firstHit;
                     const mark = retirementMark(p.retiredOn);
                     return (
                       <li key={p.id}>
@@ -233,11 +273,12 @@ function PickerBody({
                           aria-pressed={chosen}
                           onClick={() => pickPerson(p)}
                           title={[p.fullName, p.departmentName].filter(Boolean).join(' / ')}
-                          className={`flex min-h-9 w-full flex-col justify-center rounded px-2 py-1 text-left text-sm hover:bg-slate-100 focus:bg-blue-50 focus:outline-none disabled:opacity-50 ${chosen ? 'bg-blue-50 font-semibold text-blue-900 ring-1 ring-blue-300' : ''}`}
+                          className={`flex min-h-9 w-full flex-col justify-center rounded px-2 py-1 text-left text-sm hover:bg-slate-100 focus:bg-blue-50 focus:outline-none disabled:opacity-50 ${chosen ? 'bg-blue-50 font-semibold text-blue-900 ring-1 ring-blue-300' : enterTarget ? 'bg-slate-100 ring-1 ring-slate-300' : ''}`}
                         >
                           <span className="flex flex-wrap items-center gap-x-1.5">
                             {p.fullName}
                             {chosen && <span className="text-xs font-normal text-blue-700">選択中</span>}
+                            {enterTarget && <span className="text-xs font-normal text-slate-500">Enter で決定</span>}
                             {mark && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-normal text-amber-900">{mark}</span>}
                           </span>
                           {section.showDepartment && p.departmentName && (
@@ -282,6 +323,14 @@ function PickerBody({
         </div>
       </div>
     </div>
+  );
+}
+
+function ClearFilterButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-blue-700 hover:bg-slate-50">
+      絞り込みを外して全員から探す
+    </button>
   );
 }
 

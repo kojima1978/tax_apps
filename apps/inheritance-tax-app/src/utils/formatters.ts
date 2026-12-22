@@ -53,20 +53,6 @@ export function formatDelta(diff: number): string {
   return '±0';
 }
 
-/** 差額をフォーマット（増加=＋ / 減少=ー） */
-export function formatDeltaArrow(diff: number): string {
-  if (diff > 0) return `＋ ${formatCurrency(diff)}`;
-  if (diff < 0) return `ー ${formatCurrency(Math.abs(diff))}`;
-  return '±0';
-}
-
-/** 節税額をフォーマット（節税=ー / 増税=＋） */
-export function formatSavingArrow(diff: number): string {
-  if (diff > 0) return `ー ${formatCurrency(diff)}`;
-  if (diff < 0) return `＋ ${formatCurrency(Math.abs(diff))}`;
-  return '±0';
-}
-
 /**
  * 小数の比率を分数文字列に変換（法定相続分の表示用）
  * @param ratio 比率（例: 0.5, 0.25, 0.333...）
@@ -109,13 +95,4 @@ function gcd(a: number, b: number): number {
 export function formatSignedCurrency(value: number): string {
   const sign = value >= 0 ? '+' : '△';
   return `${sign}${formatCurrency(Math.abs(value))}`;
-}
-
-/** 差額に応じた色クラス（invert=trueで税額など「減った方が良い」項目用） */
-export function deltaColor(diff: number, invert = false): string {
-  const positive = invert ? diff < 0 : diff > 0;
-  const negative = invert ? diff > 0 : diff < 0;
-  if (positive) return 'text-green-700';
-  if (negative) return 'text-red-600';
-  return 'text-gray-500';
 }

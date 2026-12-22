@@ -58,7 +58,7 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
         <button
           type="button"
           onClick={() => onRemove(recipient.id)}
-          className="text-gray-400 hover:text-red-500 transition-colors"
+          className="-my-2 -mr-2 flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600 transition-colors"
           aria-label={`受取人${index + 1}を削除`}
         >
           <Trash2 className="w-4 h-4" />
@@ -75,9 +75,10 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
         >
           {/* 受贈者 */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">受贈者</label>
+            <label htmlFor={`${recipient.id}-recipient`} className="block text-sm font-medium text-gray-700 mb-1">受贈者</label>
             {recipient.isHeir ? (
               <select
+                id={`${recipient.id}-recipient`}
                 value={recipient.heirId}
                 onChange={e => onUpdate(recipient.id, { heirId: e.target.value })}
                 className={SELECT_CLASS}
@@ -88,6 +89,7 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
               </select>
             ) : (
               <input
+                id={`${recipient.id}-recipient`}
                 type="text"
                 value={recipient.heirLabel}
                 onChange={e => onUpdate(recipient.id, { heirLabel: e.target.value })}
@@ -100,8 +102,9 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
           {/* 財源相続人（相続人以外のみ） */}
           {!recipient.isHeir && recipientOptions.length > 0 && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">財源相続人</label>
+              <label htmlFor={`${recipient.id}-source`} className="block text-sm font-medium text-gray-700 mb-1">財源相続人</label>
               <select
+                id={`${recipient.id}-source`}
                 value={selectedSourceId}
                 onChange={e => onSelectSource(recipient.id, e.target.value)}
                 className={SELECT_CLASS}
@@ -116,12 +119,12 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
           {/* 贈与税率区分（相続人以外のみ選択可） */}
           {!recipient.isHeir && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">贈与税率</label>
-              <div className="grid h-11 grid-cols-2 gap-1 rounded-lg border border-gray-300 bg-white p-1">
+              <p id={`${recipient.id}-tax-type`} className="block text-sm font-medium text-gray-700 mb-1">贈与税率</p>
+              <div role="radiogroup" aria-labelledby={`${recipient.id}-tax-type`} className="grid h-11 grid-cols-2 gap-1 rounded-lg border border-gray-300 bg-white p-1">
                 {TAX_TYPE_OPTIONS.map(type => (
                   <label
                     key={type}
-                    className={`flex cursor-pointer items-center justify-center rounded-md px-2 text-sm font-medium transition-colors ${
+                    className={`flex cursor-pointer items-center justify-center rounded-md px-2 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-green-500 focus-within:ring-offset-1 ${
                       recipient.taxType === type
                         ? 'bg-green-600 text-white shadow-sm'
                         : 'text-gray-600 hover:bg-green-50'
@@ -146,9 +149,10 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
 
           {/* 年間贈与額 */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">年間贈与額</label>
+            <label htmlFor={`${recipient.id}-amount`} className="block text-sm font-medium text-gray-700 mb-1">年間贈与額</label>
             <div className="flex items-center gap-2">
               <input
+                id={`${recipient.id}-amount`}
                 type="number"
                 value={recipient.annualAmount || ''}
                 onChange={e => onUpdate(recipient.id, { annualAmount: Number(e.target.value) || 0 })}
@@ -165,9 +169,10 @@ export const CashGiftRecipientCard = memo(function CashGiftRecipientCard({
 
           {/* 贈与年数 */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">贈与年数</label>
+            <label htmlFor={`${recipient.id}-years`} className="block text-sm font-medium text-gray-700 mb-1">贈与年数</label>
             <div className="flex items-center gap-2">
               <select
+                id={`${recipient.id}-years`}
                 value={recipient.years || ''}
                 onChange={e => onUpdate(recipient.id, { years: Number(e.target.value) || 0 })}
                 className={SELECT_CLASS}

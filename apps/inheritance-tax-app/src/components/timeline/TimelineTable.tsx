@@ -171,7 +171,7 @@ export const TimelineTable: React.FC<TimelineTableProps> = memo(({ result, spous
               ★ {s.years}年後の最適: {s.optimalRatio}%（{formatCurrency(s.optimalTotalTax)}）
             </span>
           ))}
-          <span className="text-gray-500">行クリックで相続人別内訳を表示</span>
+          <span className="text-gray-500 no-print">行をクリックで相続人別内訳を表示</span>
         </div>
       )}
 

@@ -14,6 +14,7 @@ import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { formatCurrency } from '../utils';
 import { CASH_GIFT_CAUTIONS } from '../constants/cautionMessages';
+import { hasNoHeirs } from '../utils/heirComposition';
 
 export const CashGiftPage: React.FC = () => {
   const {
@@ -23,7 +24,7 @@ export const CashGiftPage: React.FC = () => {
     recipients, setRecipients,
     recipientOptions,
     cleanedRecipients,
-    result,
+    result, isResultStale,
     handleCalculate: executeCalculate,
     handleOptimizeGiftAmounts,
     handleUndoOptimization,
@@ -34,6 +35,7 @@ export const CashGiftPage: React.FC = () => {
     overAllocatedHeirsError,
   } = useCashGiftSimulation();
 
+  const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
   const recipientsRef = useRef<HTMLDivElement>(null);
   const resultRef = useScrollToResult(!!result);
@@ -43,8 +45,11 @@ export const CashGiftPage: React.FC = () => {
     cleanedRecipients.every(r => r.annualAmount <= 0 || r.years <= 0);
   const missingSourceHeir = cleanedRecipients.some(r => !r.isHeir && !r.sourceHeirId);
 
+  const noHeirs = hasNoHeirs(composition);
+
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '遺産総額を入力してください' },
+    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または配偶者以外の相続人）' },
     { condition: recipientsInvalid, ref: recipientsRef, message: '受取人を追加し、贈与額・年数を入力してください' },
     { condition: missingSourceHeir, ref: recipientsRef, message: '関係者贈与は財源相続人を選択してください' },
     { condition: estateValue > 0 && totalGiftsInput > estateValue, ref: recipientsRef, message: '贈与総額が遺産総額を超えています。贈与額を見直してください' },
@@ -54,7 +59,9 @@ export const CashGiftPage: React.FC = () => {
     <PageLayout
       printClassName="cash-gift-print"
       leftSection={
-        <HeirSettings composition={composition} onChange={setComposition} />
+        <div ref={heirRef}>
+          <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
+        </div>
       }
       rightSection={
         <>
@@ -72,7 +79,7 @@ export const CashGiftPage: React.FC = () => {
             onChange={setSpouseMode}
             hasSpouse={composition.hasSpouse}
           />
-          <CautionBox items={CASH_GIFT_CAUTIONS} collapsible />
+          <CautionBox items={CASH_GIFT_CAUTIONS} />
         </>
       }
       middleSection={
@@ -95,7 +102,6 @@ export const CashGiftPage: React.FC = () => {
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
       onCalculate={handleCalculate}
-      calculateButtonLabel="入力内容で計算"
       belowButton={
         <>
           {overAllocatedHeirsError.length > 0 && (
@@ -118,6 +124,7 @@ export const CashGiftPage: React.FC = () => {
         </>
       }
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={
         <>
           {result && (
@@ -130,7 +137,7 @@ export const CashGiftPage: React.FC = () => {
               </div>
             </div>
           )}
-          {!result && estateValue > 0 && !hasAttempted && (
+          {!result && estateValue > 0 && recipientsInvalid && !hasAttempted && (
             <StatusCard
               variant="success"
               title="贈与受取人を追加してください"

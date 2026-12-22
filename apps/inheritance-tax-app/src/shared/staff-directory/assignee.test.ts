@@ -6,6 +6,7 @@ import {
   buildPickerSections,
   companyOptions,
   departmentChoices,
+  nextInGrid,
   departmentOptions,
   departmentOrderByName,
   parseAssigneeFilter,
@@ -232,5 +233,34 @@ describe('companyOptions / departmentOptions（会社 → 部門の絞り込み�
     expect(peopleInDepartmentName(list, '部署なし').map((p) => p.id)).toEqual([4]);
     expect(peopleInDepartmentName(peopleInCompany(list, '架空A'), '会計部').map((p) => p.id)).toEqual([2]);
     expect(peopleInCompany(list, null)).toHaveLength(4);
+  });
+});
+
+describe('nextInGrid（数列の一覧の矢印キー）', () => {
+  // 3列。1つ目の塊が4人（3＋1）、2つ目の塊が2人
+  const cells = [
+    { left: 0, top: 0 }, { left: 100, top: 0 }, { left: 200, top: 0 },
+    { left: 0, top: 40 },
+    { left: 0, top: 110 }, { left: 100, top: 110 },
+  ];
+
+  it('↓↑は横ではなく上下の段へ動き、下の段が短ければ一番近い列へ', () => {
+    expect(nextInGrid(cells, 0, 'ArrowDown')).toBe(3);
+    expect(nextInGrid(cells, 2, 'ArrowDown')).toBe(3);
+    expect(nextInGrid(cells, 3, 'ArrowDown')).toBe(4);
+    expect(nextInGrid(cells, 5, 'ArrowUp')).toBe(3);
+    expect(nextInGrid(cells, 3, 'ArrowUp')).toBe(0);
+  });
+
+  it('一番上の段の↑は検索欄へ（-1）、一番下の↓は動かない', () => {
+    expect(nextInGrid(cells, 1, 'ArrowUp')).toBe(-1);
+    expect(nextInGrid(cells, 5, 'ArrowDown')).toBe(5);
+  });
+
+  it('←→は並び順の前後で、端では動かない', () => {
+    expect(nextInGrid(cells, 2, 'ArrowRight')).toBe(3);
+    expect(nextInGrid(cells, 3, 'ArrowLeft')).toBe(2);
+    expect(nextInGrid(cells, 0, 'ArrowLeft')).toBe(0);
+    expect(nextInGrid(cells, 5, 'ArrowRight')).toBe(5);
   });
 });

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { StaffProvider } from './contexts/StaffContext';
+import { SimulationInputProvider } from './contexts/SimulationInputContext';
 
 const TablePage = lazy(() => import('./pages/TablePage').then(module => ({ default: module.TablePage })));
 const CalculatorPage = lazy(() => import('./pages/CalculatorPage').then(module => ({ default: module.CalculatorPage })));
@@ -16,6 +17,7 @@ const routeFallback = <div className="min-h-[60vh]" aria-hidden="true" />;
 function App() {
   return (
     <StaffProvider>
+    <SimulationInputProvider>
     <div className="min-h-screen bg-gray-50">
       <Suspense fallback={routeFallback}>
         <Routes>
@@ -36,6 +38,7 @@ function App() {
         </div>
       </footer>
     </div>
+    </SimulationInputProvider>
     </StaffProvider>
   );
 }

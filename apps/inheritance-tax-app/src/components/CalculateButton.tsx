@@ -1,18 +1,13 @@
 import React from 'react';
 import Calculator from 'lucide-react/icons/calculator';
 
-interface CalculateButtonProps {
-  onClick: () => void;
-  label?: string;
-}
-
-export const CalculateButton: React.FC<CalculateButtonProps> = ({ onClick, label = '計算する' }) => (
+/** フォームの送信ボタン。入力欄で Enter を押したときも同じ処理が走る */
+export const CalculateButton: React.FC = () => (
   <button
-    type="button"
-    onClick={onClick}
+    type="submit"
     className="w-full min-h-14 flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl text-lg font-bold transition-colors duration-200 cursor-pointer bg-green-700 text-white shadow-lg shadow-green-700/20 hover:bg-green-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-300 active:bg-green-900"
   >
     <Calculator className="w-5 h-5" aria-hidden="true" />
-    {label}
+    計算する
   </button>
 );

@@ -8,17 +8,18 @@ interface SpouseSettingsProps {
 }
 
 const SPOUSE_OPTIONS = [
-    { value: true as const, label: '配偶者あり', id: 'spouse-yes-desc' },
-    { value: false as const, label: '配偶者なし', id: 'spouse-no-desc' },
+    { value: true, label: 'あり' },
+    { value: false, label: 'なし' },
 ] as const;
 
 export const SpouseSettings: React.FC<SpouseSettingsProps> = memo(({ composition, onChange }) => (
-    <RadioGroup
+    <RadioGroup<boolean>
         name="spouse"
-        legend="配偶者の有無"
+        legend="配偶者"
         options={SPOUSE_OPTIONS}
         selected={composition.hasSpouse}
         onSelect={(value) => onChange({ ...composition, hasSpouse: value })}
+        columnsClass="grid-cols-2"
     />
 ));
 

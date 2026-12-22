@@ -10,6 +10,7 @@ import { StatusCard } from '../components/StatusCard';
 import { RealEstateInvestmentForm } from '../components/realEstate/RealEstateInvestmentForm';
 import { RealEstateResult } from '../components/realEstate/RealEstateResult';
 import { REAL_ESTATE_CAUTIONS } from '../constants/cautionMessages';
+import { hasNoHeirs } from '../utils/heirComposition';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useRealEstateSimulation } from '../hooks/useRealEstateSimulation';
 import { useScrollToResult } from '../hooks/useScrollToResult';
@@ -20,10 +21,11 @@ export const RealEstatePage: React.FC = () => {
     estateValue, setEstateValue,
     spouseMode, setSpouseMode,
     investment, updateInvestment,
-    result,
+    result, isResultStale,
     handleCalculate: executeCalculate,
   } = useRealEstateSimulation();
 
+  const heirRef = useRef<HTMLDivElement>(null);
   const estateRef = useRef<HTMLDivElement>(null);
   const investmentRef = useRef<HTMLDivElement>(null);
   const resultRef = useScrollToResult(result !== null);
@@ -34,8 +36,11 @@ export const RealEstatePage: React.FC = () => {
   ].some(rate => rate < 0 || rate > 100);
   const investmentInvalid = investment.investmentAmount <= 0 || rateInvalid;
 
+  const noHeirs = hasNoHeirs(composition);
+
   const { validationErrors, hasAttempted, handleCalculate } = useFormValidation([
     { condition: estateValue <= 0, ref: estateRef, message: '遺産総額を入力してください' },
+    { condition: noHeirs, ref: heirRef, message: '相続人を設定してください（配偶者または配偶者以外の相続人）' },
     { condition: investment.investmentAmount <= 0, ref: investmentRef, message: '投下資金を入力してください' },
     { condition: investment.investmentAmount > estateValue && estateValue > 0, ref: investmentRef, message: '投下資金が遺産総額を超えています' },
     { condition: rateInvalid, ref: investmentRef, message: '圧縮率・借地権割合・借家権割合は0〜100%で入力してください' },
@@ -44,7 +49,11 @@ export const RealEstatePage: React.FC = () => {
   return (
     <PageLayout
       printClassName="real-estate-print"
-      leftSection={<HeirSettings composition={composition} onChange={setComposition} />}
+      leftSection={
+        <div ref={heirRef}>
+          <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
+        </div>
+      }
       rightSection={
         <>
           <div ref={estateRef}>
@@ -61,7 +70,7 @@ export const RealEstatePage: React.FC = () => {
             onChange={setSpouseMode}
             hasSpouse={composition.hasSpouse}
           />
-          <CautionBox items={REAL_ESTATE_CAUTIONS} collapsible />
+          <CautionBox items={REAL_ESTATE_CAUTIONS} />
         </>
       }
       middleSection={
@@ -76,9 +85,8 @@ export const RealEstatePage: React.FC = () => {
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
       onCalculate={handleCalculate}
-      calculateButtonLabel="入力内容で計算"
       belowButton={
-        result === null && estateValue > 0 && !hasAttempted ? (
+        result === null && estateValue > 0 && investmentInvalid && !hasAttempted ? (
           <StatusCard
             variant="success"
             title="賃貸不動産の条件を入力してください"
@@ -88,6 +96,7 @@ export const RealEstatePage: React.FC = () => {
         ) : undefined
       }
       resultRef={resultRef}
+      isResultStale={isResultStale}
       resultSection={result !== null ? (
         <div className="result-fade-in real-estate-report space-y-4 md:space-y-6">
           <PrintHeader title="賃貸不動産シミュレーション" showDate={false} />

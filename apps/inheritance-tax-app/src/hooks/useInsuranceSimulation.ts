@@ -1,11 +1,13 @@
 import { useState, useMemo, useCallback } from 'react';
 import type { InsuranceContract, InsuranceSimulationResult } from '../types';
 import { calculateInsuranceSimulation, getBeneficiaryOptions } from '../utils';
-import { useSimulationBase } from './useSimulationBase';
+import { compositionSignature, spouseModeSignature } from '../utils/heirComposition';
+import { useSimulationInput } from '../contexts/useSimulationInput';
+import { useCalculatedResult } from './useCalculatedResult';
 import { useCleanOptions } from './useCleanOptions';
 
 export function useInsuranceSimulation() {
-  const base = useSimulationBase();
+  const base = useSimulationInput();
   const { composition, estateValue, spouseMode } = base;
 
   const [existingContracts, setExistingContracts] = useState<InsuranceContract[]>([]);
@@ -21,15 +23,22 @@ export function useInsuranceSimulation() {
   const cleanedExisting = useCleanOptions(existingContracts, beneficiaryOptions, getContractId, setContractId);
   const cleanedNew = useCleanOptions(newContracts, beneficiaryOptions, getContractId, setContractId);
 
-  const [result, setResult] = useState<InsuranceSimulationResult | null>(null);
+  const signature = JSON.stringify([
+    estateValue,
+    compositionSignature(composition),
+    spouseModeSignature(composition, spouseMode),
+    cleanedExisting,
+    cleanedNew,
+  ]);
+  const { result, setResult, clearResult, isResultStale } = useCalculatedResult<InsuranceSimulationResult>(signature);
 
   const handleCalculate = useCallback(() => {
     if (estateValue <= 0 || [...cleanedExisting, ...cleanedNew].length === 0) {
-      setResult(null);
+      clearResult();
       return;
     }
-    setResult(calculateInsuranceSimulation(estateValue, composition, cleanedExisting, cleanedNew, spouseMode));
-  }, [estateValue, composition, cleanedExisting, cleanedNew, spouseMode]);
+    setResult(calculateInsuranceSimulation(estateValue, composition, cleanedExisting, cleanedNew, spouseMode), signature);
+  }, [estateValue, composition, cleanedExisting, cleanedNew, spouseMode, setResult, clearResult, signature]);
 
   return {
     ...base,
@@ -38,7 +47,7 @@ export function useInsuranceSimulation() {
     beneficiaryOptions,
     cleanedExisting,
     cleanedNew,
-    result,
+    result, isResultStale,
     handleCalculate,
   };
 }

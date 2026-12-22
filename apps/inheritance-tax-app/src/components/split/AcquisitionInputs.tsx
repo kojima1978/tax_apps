@@ -45,7 +45,7 @@ export const AcquisitionInputs: React.FC<AcquisitionInputsProps> = ({
 
   return (
     <div className={`${CARD} ${hasError ? 'ring-2 ring-red-400' : ''}`}>
-      <div className="flex items-end justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2.5 pl-3 border-l-4 border-green-500">
           <Coins className="w-5 h-5 text-green-600" aria-hidden="true" />
           <h2 className="text-xl font-bold text-gray-800">各相続人の取得額</h2>
@@ -69,13 +69,15 @@ export const AcquisitionInputs: React.FC<AcquisitionInputsProps> = ({
             </span>
             <input
               type="number"
+              aria-label={`${heir.label}の取得額（万円）`}
+              aria-invalid={Boolean(hasError && heir.amount <= 0)}
               value={heir.amount || ''}
               onChange={e => handleAmountChange(i, Number(e.target.value) || 0)}
               onWheel={e => e.currentTarget.blur()}
               min={0}
               step={100}
               inputMode="numeric"
-              className={`flex-1 px-3 py-2 border rounded-lg text-right text-sm ${INPUT_FOCUS} ${hasError && heir.amount <= 0 ? 'border-red-400 bg-red-50' : 'border-gray-300 hover:border-green-400'}`}
+              className={`flex-1 min-w-0 px-3 py-2 border rounded-lg text-right text-sm ${INPUT_FOCUS} ${hasError && heir.amount <= 0 ? 'border-red-400 bg-red-50' : 'border-gray-300 hover:border-green-400'}`}
               placeholder="0"
             />
             <span className="text-gray-600 text-sm whitespace-nowrap">万円</span>

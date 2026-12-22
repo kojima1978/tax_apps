@@ -8,7 +8,7 @@ interface HeirBreakdownTableProps {
   totalFinalTax: number;
 }
 
-const TH = 'px-3 py-2';
+const TH = 'px-3 py-2 whitespace-nowrap';
 
 const COLUMNS = [
   { label: '相続人', align: 'text-left', render: (b: HeirTaxBreakdown) => <span className="font-medium">{b.label}</span> },

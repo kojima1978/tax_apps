@@ -31,17 +31,3 @@ export function currencyColumn(
     getTotalValue: () => fmt(totalValue),
   };
 }
-
-/** 通貨列（0の場合 '—' 表示） */
-export function currencyOrDashColumn(
-  label: string,
-  getValue: (i: number) => number,
-  totalValue: number,
-): HeirColumn {
-  const fmt = (v: number) => v > 0 ? formatCurrency(v) : '—';
-  return {
-    label,
-    getValue: i => fmt(getValue(i)),
-    getTotalValue: () => fmt(totalValue),
-  };
-}

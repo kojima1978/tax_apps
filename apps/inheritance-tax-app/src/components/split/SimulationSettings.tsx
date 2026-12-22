@@ -37,10 +37,10 @@ export const SimulationSettings: React.FC<SimulationSettingsProps> = ({
 
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            各相続人の増減額/行（万円）
-          </label>
-          <div className="space-y-2">
+          <p id="acquisition-step-label" className="block text-sm font-medium text-gray-700 mb-2">
+            1行ごとの増減額
+          </p>
+          <div className="space-y-2" role="group" aria-labelledby="acquisition-step-label">
             {acquisitions.map((heir, i) => (
               <div key={i} className="flex items-center gap-3">
                 <span className="text-sm font-medium text-gray-700 w-20 flex-shrink-0">
@@ -53,12 +53,13 @@ export const SimulationSettings: React.FC<SimulationSettingsProps> = ({
                 ) : (
                   <input
                     type="number"
+                    aria-label={`${heir.label}の1行ごとの増減額（万円）`}
                     value={heir.step || ''}
                     onChange={e => handleStepChange(i, Number(e.target.value) || 0)}
                     onWheel={e => e.currentTarget.blur()}
                     step={100}
                     inputMode="numeric"
-                    className={`flex-1 px-3 py-2 border rounded-lg text-right text-sm ${INPUT_FOCUS} border-gray-300 hover:border-green-400`}
+                    className={`flex-1 min-w-0 px-3 py-2 border rounded-lg text-right text-sm ${INPUT_FOCUS} border-gray-300 hover:border-green-400`}
                     placeholder="0"
                   />
                 )}
@@ -69,9 +70,10 @@ export const SimulationSettings: React.FC<SimulationSettingsProps> = ({
                   <input
                     type="radio"
                     name="autoAdjust"
+                    aria-label={`${heir.label}を自動調整にする`}
                     checked={heir.isAutoAdjust}
                     onChange={() => handleAutoAdjustChange(i)}
-                    className="w-4 h-4 text-green-600 focus:ring-green-500"
+                    className="w-4 h-4 accent-green-600"
                   />
                   <span className="text-xs text-gray-500">自動</span>
                 </label>

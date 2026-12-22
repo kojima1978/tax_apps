@@ -1,5 +1,5 @@
 import type { Heir, HeirComposition, HeirType, SpouseAcquisitionMode, BeneficiaryOption } from '../types';
-import { RANK_LABELS, SPOUSE_DEDUCTION_LIMIT } from '../constants';
+import { SPOUSE_DEDUCTION_LIMIT } from '../constants';
 import { formatCurrency } from './formatters';
 
 /**
@@ -140,19 +140,6 @@ const HEIR_TYPE_LABELS: Record<string, string> = {
 export function getHeirLabel(type: string, index: number, count: number): string {
   const base = HEIR_TYPE_LABELS[type] || type;
   return count > 1 ? `${base}${index + 1}` : base;
-}
-
-/**
- * シナリオ名を生成（ファイル名用: "配偶者あり_子2人"）
- */
-export function getScenarioName(composition: HeirComposition): string {
-  const parts: string[] = [];
-  if (composition.hasSpouse) parts.push('配偶者あり');
-
-  const { rank, rankHeirsCount } = getHeirInfo(composition);
-  if (rank > 0 && rankHeirsCount > 0) parts.push(`${RANK_LABELS[rank]}${rankHeirsCount}人`);
-
-  return parts.join('_') || '相続人なし';
 }
 
 /**
