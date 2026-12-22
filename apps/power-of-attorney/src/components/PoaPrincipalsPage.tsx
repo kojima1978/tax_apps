@@ -341,7 +341,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
                 <td className="px-3 py-2 min-w-[14rem]">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {deceased.heirs.map((heir) => (
-                      <span key={heir.id} className={`${chipClass} pl-2.5 pr-1`}>
+                      <span key={heir.id} className={`${chipClass} pl-2.5 pr-0.5`}>
                         {showDeleted ? (
                           heir.name
                         ) : (
@@ -356,7 +356,8 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
                             title={`「${heir.name}」とのつながりを外す`}
                             aria-label={`「${heir.name}」とのつながりを外す`}
                             onClick={() => handleUnlink(deceased, heir)}
-                            className="rounded-full p-0.5 text-emerald-700 hover:bg-emerald-100 hover:text-red-600 dark:text-emerald-400 dark:hover:bg-emerald-900/50"
+                            // 押せる範囲は 24px（16px だと名前を押すつもりで外していた）。負の上下余白で名札の高さは変えない
+                            className="-my-1 rounded-full p-1.5 text-emerald-700 hover:bg-emerald-100 hover:text-red-600 dark:text-emerald-400 dark:hover:bg-emerald-900/50"
                           >
                             <X className="w-3 h-3" />
                           </button>
