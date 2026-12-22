@@ -9,6 +9,7 @@ import {
   type Purpose,
 } from '@/constants/powerOfAttorneyMatters';
 import { MatterMasterError, fetchMatterMaster, saveMatterMaster } from '@/utils/powerOfAttorney/matterMasterApi';
+import { duplicateMatters, mergeMatterMaster, removedMatters, restoreMatter } from '@/utils/powerOfAttorney/matterMasterEdit';
 import { inputClass } from '@/components/powerOfAttorney/FormFields';
 
 const createId = (): string => {
@@ -40,7 +41,12 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const [status, setStatus] = useState<'loading' | 'idle' | 'saving'>('loading');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [conflict, setConflict] = useState(false);
+  // ほかの画面の変更を取り込んだ後、確かめてほしいこと（取り込んでいなければ null）
+  const [mergeNotes, setMergeNotes] = useState<string[] | null>(null);
+  // 提出先ボタンで絞った表示。ids は絞ったときに印が付いていた事項（印を外した行がその場で消えないように残す）
+  const [presetView, setPresetView] = useState<{ id: MatterPresetId; ids: string[] } | null>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const [alertSeq, setAlertSeq] = useState(0);
   // 足した事項の欄へカーソルを移す（一覧の下に足されるので、見えないまま空の欄が増えていた）
   const [focusId, setFocusId] = useState<string | null>(null);
   // 上下で動かした事項のボタンへフォーカスを戻す。並べ替えで DOM が動くとフォーカスが外れ、
@@ -49,6 +55,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const [moveNote, setMoveNote] = useState('');
   const saveRef = useRef<() => void>(() => {});
 
+  const saved = useMemo(() => (savedJson ? JSON.parse(savedJson) as MatterMaster : null), [savedJson]);
   const dirty = master !== null && JSON.stringify(master) !== savedJson;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
@@ -59,12 +66,12 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
     setSavedJson(JSON.stringify(next));
     setVersion(loaded.version);
     setMoveNote('');
+    setMergeNotes(null);
   }, []);
 
   const load = useCallback(async () => {
     setStatus('loading');
     setError('');
-    setConflict(false);
     try {
       accept(await fetchMatterMaster());
     } catch (reason) {
@@ -79,8 +86,8 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const update = (updater: (current: MatterMaster) => MatterMaster) => {
     setMaster((current) => (current ? updater(current) : current));
     setMessage('');
-    // 空の事項の注意などは直したら消す（読み直しが要る競合の知らせだけは残す）
-    if (!conflict) setError('');
+    // 空の事項の注意などは直したら消す（取り込んだ変更の知らせは、確かめて保存するまで残す）
+    setError('');
   };
 
   const setMatters = (purpose: Purpose, updater: (list: MatterMaster['matters'][Purpose]) => MatterMaster['matters'][Purpose]) =>
@@ -89,6 +96,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   const addMatter = (purpose: Purpose) => {
     const id = createId();
     setMatters(purpose, (list) => [...list, { id, text: '' }]);
+    setPresetView(null);
     setFocusId(id);
   };
 
@@ -124,7 +132,9 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   }, [moved]);
 
   const removeMatter = (purpose: Purpose, matterId: string, text: string) => {
-    if (!window.confirm(`次の事項を削除しますか？（保存するまでは反映されません）\n\n${text || '（空の事項）'}`)) return;
+    // 保存済みの事項は一覧の下から戻せるので聞かない。足したばかりの文面だけは戻せないので聞く
+    const restorable = saved?.matters[purpose].some((matter) => matter.id === matterId);
+    if (!restorable && text.trim() && !window.confirm(`まだ保存していない事項です。削除すると戻せません。削除しますか？\n\n${text}`)) return;
     update((current) => ({
       matters: { ...current.matters, [purpose]: current.matters[purpose].filter((matter) => matter.id !== matterId) },
       presets: Object.fromEntries(
@@ -146,6 +156,24 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
     [master],
   );
 
+  /** ほかの画面が先に保存していたとき。入力を残して相手の変更を取り込み、保存は人が確かめてから */
+  const takeLatest = async (before: MatterMaster, mine: MatterMaster) => {
+    try {
+      const latest = await fetchMatterMaster();
+      const merged = mergeMatterMaster(before, mine, latest);
+      accept(latest);
+      setMaster(merged.master);
+      setMergeNotes(merged.notes);
+    } catch {
+      setError('ほかの画面で委任事項が変わっていたため、保存していません。最新の内容を読み込めなかったので、もう一度「保存」を押してください（入力は残っています）');
+    }
+  };
+
+  // 保存ボタンは上に留めてあり、一覧の途中でも押せる。知らせは一覧の頭に出るので、見える所まで動かす
+  useEffect(() => {
+    if (alertSeq > 0) alertRef.current?.scrollIntoView({ block: 'center' });
+  }, [alertSeq]);
+
   const save = async () => {
     if (!master) return;
     if (emptyCount > 0) {
@@ -153,6 +181,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
       const purpose = PURPOSES.find((p) => master.matters[p].some((matter) => !matter.text.trim()));
       if (purpose) {
         const index = master.matters[purpose].findIndex((matter) => !matter.text.trim());
+        setPresetView(null);
         setFocusId(master.matters[purpose][index].id);
         const more = emptyCount > 1 ? `ほか${emptyCount - 1}件` : '';
         setError(`文面が空の事項があります（${PURPOSE_LABELS[purpose]}の${index + 1}番目${more ? `、${more}` : ''}）。文面を入れるか、削除してください`);
@@ -164,10 +193,11 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
     try {
       const result = await saveMatterMaster(master, version);
       accept(result);
-      setMessage(result.unchanged ? '変更はありませんでした' : '委任事項を保存しました。委任状の画面を開き直すと反映されます');
+      setMessage(result.unchanged ? '変更はありませんでした' : '保存しました');
     } catch (reason) {
-      if (reason instanceof MatterMasterError && reason.status === 409) setConflict(true);
-      setError(reason instanceof Error ? reason.message : '委任事項を保存できませんでした');
+      if (reason instanceof MatterMasterError && reason.status === 409 && saved) await takeLatest(saved, master);
+      else setError(reason instanceof Error ? reason.message : '委任事項を保存できませんでした');
+      setAlertSeq((current) => current + 1);
     } finally {
       setStatus('idle');
     }
@@ -188,17 +218,14 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
 
   const discard = () => {
     if (!window.confirm('保存していない変更を取り消しますか？')) return;
-    setMaster(JSON.parse(savedJson) as MatterMaster);
+    setMaster(saved);
+    setMergeNotes(null);
     setError('');
     setMessage('');
   };
 
-  const reload = () => {
-    if (dirty && !window.confirm('保存していない変更を捨てて読み直しますか？')) return;
-    void load();
-  };
-
   const disabled = status !== 'idle' || master === null;
+  const filterButtonClass = 'poa-choice inline-flex min-h-10 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 font-medium';
   const iconButtonClass = 'poa-quiet inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9 sm:min-w-9';
   const secondaryButtonClass = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 
@@ -216,6 +243,11 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
               {/* 狭い画面は短く（長い文だとボタンが次の行へ落ちる）。読み上げは常に全文 */}
               <span className="sm:hidden" aria-hidden="true">未保存</span>
               <span className="max-sm:sr-only">未保存の変更があります</span>
+            </span>
+          ) : message ? (
+            // 一覧の途中で保存しても見えるよう、結果は上に留めた帯に出す
+            <span role="status" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />{message}
             </span>
           ) : null}
         </div>
@@ -246,11 +278,20 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
       </div>
 
       <p className="sr-only" role="status">{moveNote}</p>
-      {message ? <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Check className="h-4 w-4" />{message}</p> : null}
       {error ? (
-        <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
+        <div ref={alertRef} role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
           <span>{error}</span>
-          {conflict || master === null ? <button type="button" onClick={reload} className="min-h-11 cursor-pointer px-1 underline">読み直す</button> : null}
+          {master === null ? <button type="button" onClick={() => void load()} className="min-h-11 cursor-pointer px-1 underline">読み直す</button> : null}
+        </div>
+      ) : null}
+
+      {mergeNotes ? (
+        <div ref={error ? undefined : alertRef} role="alert" className="mt-4 space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+          <p className="font-bold">
+            ほかの画面で先に委任事項が変わっていたため、まだ保存していません。入力を残したまま、ほかの画面の変更を取り込みました。
+            {dirty ? '一覧を確かめて、もう一度「保存」を押してください。' : '入力した内容はすでに保存されているので、このままで大丈夫です。'}
+          </p>
+          {mergeNotes.map((note) => <p key={note} className="break-words">{note}</p>)}
         </div>
       ) : null}
 
@@ -258,12 +299,38 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
         <div className="mt-5 space-y-6">
           {PURPOSES.map((purpose) => {
             const list = master.matters[purpose];
+            const view = purpose === 'inheritance' ? presetView : null;
+            const duplicates = duplicateMatters(list);
+            const removed = saved ? removedMatters(saved, master, purpose) : [];
             return (
               <div key={purpose} id={`poa-matter-section-${purpose}`} className="poa-matter-section">
                 <h3 className="text-base font-bold">{PURPOSE_LABELS[purpose]}<span className="ml-2 text-sm font-normal text-slate-500">{list.length}件</span></h3>
                 <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">{PURPOSE_NOTES[purpose]}</p>
+                {purpose === 'inheritance' ? (
+                  <div role="group" aria-label="提出先ボタンで絞り込み" className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+                    <button type="button" aria-pressed={!view} onClick={() => setPresetView(null)} className={filterButtonClass}>すべて</button>
+                    {MATTER_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={view?.id === preset.id}
+                        onClick={() => setPresetView({ id: preset.id, ids: master.presets[preset.id] })}
+                        className={filterButtonClass}
+                      >
+                        {preset.label}
+                        <span className="text-xs opacity-80">{master.presets[preset.id].length}件</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {view ? <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">この提出先で印が付く事項だけを出しています。並べ替えと印の追加は「すべて」に戻して行います。</p> : null}
                 <ol className="poa-matter-list mt-3">
-                  {list.map((matter, index) => (
+                  {list.map((matter, index) => {
+                    if (view && !view.ids.includes(matter.id) && !master.presets[view.id].includes(matter.id)) return null;
+                    const savedText = saved?.matters[purpose].find(({ id }) => id === matter.id)?.text;
+                    const textChanged = savedText !== undefined && savedText !== matter.text;
+                    const sameAs = duplicates.get(matter.id);
+                    return (
                     <li key={matter.id} className="py-3">
                       {/* 狭い画面では番号と上下・削除を文面の上の1行にまとめ、文面と提出先ボタンは全幅で使う
                           （右に並べると文面の欄が 217px まで細り、下の行へ回すと番号の列の分だけ欄が狭く1件 319px あった） */}
@@ -281,6 +348,22 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                             className={`${inputClass} poa-matter-text leading-6 ${matter.text.trim() ? '' : 'border-red-500 dark:border-red-500'}`}
                           />
                           {matter.text.trim() ? null : <p className="text-xs text-red-600 dark:text-red-400">文面を入れるか、削除（ごみ箱の印）で消してください。空のままでは保存できません。</p>}
+                          {sameAs ? <p className="text-xs text-amber-700 dark:text-amber-300">{sameAs}番目と同じ文面です。両方に印を付けると、同じ文が2回刷られます。</p> : null}
+                          {savedText === undefined || textChanged ? (
+                            <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                              {textChanged ? '文面を変更（未保存）' : '追加（未保存）'}
+                              {textChanged ? (
+                                <button
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => setMatters(purpose, (current) => current.map((item) => item.id === matter.id ? { ...item, text: savedText } : item))}
+                                  className="poa-quiet min-h-9 cursor-pointer rounded-lg px-1.5 underline"
+                                >
+                                  元の文面に戻す
+                                </button>
+                              ) : null}
+                            </p>
+                          ) : null}
                           {purpose === 'inheritance' ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-xs">
                               <span className="text-slate-500">提出先ボタン:</span>
@@ -305,14 +388,37 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                           ) : null}
                         </div>
                         <div className="col-start-2 row-start-1 flex justify-end gap-1 sm:col-start-3">
+                          {view ? null : <>
                           <button type="button" data-move={`${matter.id}:up`} onClick={() => moveMatter(purpose, index, -1)} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`} title="上へ"><ArrowUp className="h-4 w-4" /></button>
                           <button type="button" data-move={`${matter.id}:down`} onClick={() => moveMatter(purpose, index, 1)} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`} title="下へ"><ArrowDown className="h-4 w-4" /></button>
+                          </>}
                           <button type="button" onClick={() => removeMatter(purpose, matter.id, matter.text)} disabled={disabled} className={`${iconButtonClass} text-red-600 dark:text-red-400`} aria-label={`${index + 1}番目の事項を削除`} title="削除"><Trash2 className="h-4 w-4" /></button>
                         </div>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ol>
+                {removed.length > 0 ? (
+                  <div className="mb-3 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm dark:border-slate-600">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">削除した事項（未保存。保存すると戻せません）</p>
+                    <ul>
+                      {removed.map((matter) => (
+                        <li key={matter.id} className="flex items-center gap-3">
+                          <span className="min-w-0 flex-1 truncate text-slate-500 line-through dark:text-slate-400" title={matter.text}>{matter.text}</span>
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => { update((current) => (saved ? restoreMatter(saved, current, purpose, matter.id) : current)); setPresetView(null); setFocusId(matter.id); }}
+                            className="poa-quiet min-h-11 shrink-0 cursor-pointer rounded-lg px-2 font-semibold underline"
+                          >
+                            元に戻す
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 <button type="button" onClick={() => addMatter(purpose)} disabled={disabled} className={`${secondaryButtonClass} mt-2`}><Plus className="h-4 w-4" />{PURPOSE_LABELS[purpose]}の事項を足す</button>
               </div>
             );
