@@ -5,6 +5,7 @@ import {
   INSTITUTION_TYPES, PROCEDURE_FIELDS, PROCEDURE_TYPES, REGIONS, emptyInstitution, emptyProcedure,
   type Institution, type InstitutionInput, type Procedure, type ProcedureRef, type ProcedureType,
 } from '../../src/constants/financialProcedures.js';
+import { findInstitutionError } from '../../src/utils/powerOfAttorney/institutionForm.js';
 import { getDb, writeAuditLog } from '../db.js';
 import { INSTITUTION_SEEDS } from '../financialInstitutionSeeds.js';
 
@@ -67,24 +68,6 @@ function text(value: unknown, max = 2000): string {
   return value.trim();
 }
 
-function url(value: string): string {
-  if (!value) return '';
-  const parsed = URL.canParse(value) ? new URL(value) : null;
-  if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
-    throw new Error('URLは有効な http:// または https:// の形式で入力してください。');
-  }
-  return value;
-}
-
-function date(value: string): string {
-  if (!value) return '';
-  const parsed = new Date(value);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    throw new Error('確認日を正しく入力してください。');
-  }
-  return value;
-}
-
 function parseDetails(body: Record<string, unknown>): InstitutionInput {
   const name = text(body.name, 120);
   const region = REGIONS.find((item) => item === body.region);
@@ -93,23 +76,23 @@ function parseDetails(body: Record<string, unknown>): InstitutionInput {
 
   const procedures: InstitutionInput['procedures'] = {};
   const rawProcedures = record(body.procedures);
-  for (const { id, label } of PROCEDURE_TYPES) {
+  for (const { id } of PROCEDURE_TYPES) {
     if (rawProcedures[id] === undefined) continue;
     const raw = record(rawProcedures[id]);
     const entry = emptyProcedure();
     for (const { key } of PROCEDURE_FIELDS) entry[key] = text(raw[key]);
-    entry.formUrl = url(entry.formUrl);
-    entry.sourceUrl = url(entry.sourceUrl);
-    entry.checkedOn = date(entry.checkedOn);
-    if (entry.checkedOn && !entry.sourceUrl && !entry.contact) {
-      throw new Error(`${label}の確認日を入れる場合は、公式案内のURLか確認先を入力してください。`);
-    }
     if (Object.values(entry).some(Boolean)) procedures[id] = entry;
   }
-  return {
+  const details: InstitutionInput = {
     name, region, kind, procedures, aliases: text(body.aliases, 300),
-    website: url(text(body.website)), nameCheckedOn: date(text(body.nameCheckedOn, 10)),
+    website: text(body.website), nameCheckedOn: text(body.nameCheckedOn, 10),
   };
+  const found = findInstitutionError(details);
+  if (found) {
+    const label = PROCEDURE_TYPES.find(({ id }) => id === found.procedureType)?.label;
+    throw new Error(label ? `${label}: ${found.message}` : found.message);
+  }
+  return details;
 }
 
 export function seedFinancialInstitutions(): void {
@@ -151,7 +134,7 @@ function save(req: Request, res: Response, id?: number): void {
     const previous = id === undefined ? undefined : find.get(id) as InstitutionRow | undefined;
     if (id !== undefined && !previous) return { status: 404, error: '金融機関が見つかりません。' };
     if (previous && previous.version !== body.version) {
-      return { status: 409, error: '別の利用者が更新しました。入力を控えてから、一覧を読み直してください。' };
+      return { status: 409, error: '別の利用者が更新しました。入力を控えてからキャンセルし、一覧を読み直してください。' };
     }
     const duplicate = db.prepare('SELECT id FROM financial_institutions WHERE name_key = ?').get(normalized) as { id: number } | undefined;
     if (duplicate && duplicate.id !== id) return { status: 409, error: '同じ名前の金融機関が登録されています。' };

@@ -10,6 +10,7 @@ import {
   type DeceasedDraft,
   type PoaDeceased,
 } from '@/utils/powerOfAttorney/deceasedApi';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { parseBirthDate } from '@/utils/powerOfAttorney/wareki';
 
 type Props = {
@@ -28,6 +29,7 @@ export const DeceasedEditDialog = ({ deceased, initialDraft, onClose, onSaved }:
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState<PoaDeceased | null>(null);
+  const { close, markSaved } = useDiscardGuard(draft, onClose);
 
   const set = (patch: Partial<DeceasedDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const birth = parseBirthDate(draft.birthDate);
@@ -57,12 +59,13 @@ export const DeceasedEditDialog = ({ deceased, initialDraft, onClose, onSaved }:
     if (!conflict) return;
     setBase(conflict);
     setDraft(deceasedDraftOf(conflict));
+    markSaved(deceasedDraftOf(conflict));
     setConflict(null);
     setError('');
   };
 
   return (
-    <DialogOverlay labelledBy="deceased-edit-title" onClose={onClose} maxWidth="max-w-lg">
+    <DialogOverlay labelledBy="deceased-edit-title" onClose={close} maxWidth="max-w-lg">
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -95,7 +98,7 @@ export const DeceasedEditDialog = ({ deceased, initialDraft, onClose, onSaved }:
         <div className="flex justify-end gap-3 pt-1">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className={dialogCancelButtonClass}
           >
             キャンセル

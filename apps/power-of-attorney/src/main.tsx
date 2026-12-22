@@ -116,7 +116,7 @@ function App() {
             <AuditLogPage />
           </ManagementPage>
         } />
-        <Route path="/financial-procedures" element={<FinancialProceduresPage />} />
+        <Route path="/financial-procedures" element={<FinancialProceduresPage onDirtyChange={setDirty} />} />
         <Route path="/improvements" element={<ImprovementRequestsPage onDirtyChange={setDirty} />} />
         <Route path="*" element={<main className="p-6"><h1>ページが見つかりません</h1><NavLink to="/">委任状に戻る</NavLink></main>} />
       </Routes>

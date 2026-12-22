@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowUp, ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
+import { findInstitutionError, isInstitutionChanged, type InstitutionError, type InstitutionField } from '@/utils/powerOfAttorney/institutionForm';
+import { matchesInstitution } from '@/utils/powerOfAttorney/institutionSearch';
 import { filledProcedureTypes } from '@/utils/powerOfAttorney/procedureStatus';
 import { warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 import {
@@ -11,6 +13,8 @@ import {
 
 const API = '/power-of-attorney/api/financial-procedures';
 const FIELD = 'w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+// 下に留めた保存の帯に隠れない位置まで送る
+const FORM_FIELD = `${FIELD} mt-1 scroll-mt-4 scroll-mb-24 aria-invalid:border-red-600`;
 const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
@@ -24,7 +28,9 @@ async function request<T>(path = '', init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-const normalize = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s/g, '');
+const fieldId = (field: InstitutionField) => `financial-${field}`;
+/** 描き直したあとで欄へ移る（タブの切替や折りたたみを開いてからでないと欄が無い） */
+const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 /** 日付は和暦を先に、西暦を括弧で添える（読めない値はそのまま） */
 const dateLabel = (iso: string) => {
   const wareki = warekiFromIsoDate(iso);
@@ -36,7 +42,7 @@ const WarekiHint = ({ iso }: { iso: string }) => {
   return wareki ? <span className="mt-1 block text-xs font-normal text-slate-600">{wareki}</span> : null;
 };
 
-export function FinancialProceduresPage() {
+export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const [records, setRecords] = useState<Institution[]>([]);
   const [selectedId, setSelectedId] = useState<number>();
   const [query, setQuery] = useState('');
@@ -46,6 +52,11 @@ export function FinancialProceduresPage() {
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [type, setType] = useState<ProcedureType>('balance');
   const [draft, setDraft] = useState<InstitutionInput | Institution>();
+  // 編集を始めたときの内容。変えていなければ、やめるときに確認しない
+  const [draftBase, setDraftBase] = useState<InstitutionInput>();
+  const [fieldError, setFieldError] = useState<InstitutionError>();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
   const [preview, setPreview] = useState<Pdf>();
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -71,11 +82,11 @@ export function FinancialProceduresPage() {
     return () => controller.abort();
   }, []);
 
-  const filtered = records.filter((item) =>
+  const matchesFilter = (item: Institution) =>
     (!region || item.region === region) && (!kind || item.kind === kind) &&
     (!onlyFilled || filledProcedureTypes(item.procedures).length > 0) &&
-    normalize(`${item.name} ${item.aliases}`).includes(normalize(query))
-  );
+    matchesInstitution(item, query);
+  const filtered = records.filter(matchesFilter);
   const current = records.find(({ id }) => id === selectedId) ?? filtered[0];
   const currentId = current?.id;
   useEffect(() => {
@@ -93,20 +104,55 @@ export function FinancialProceduresPage() {
     return () => controller.abort();
   }, [currentId]);
 
+  // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
-    if (!draft) return;
-    const preventLeave = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', preventLeave);
-    return () => window.removeEventListener('beforeunload', preventLeave);
-  }, [draft]);
+    const list = listRef.current;
+    const row = list?.querySelector('[aria-current="true"]');
+    if (!list || !row) return;
+    const frame = list.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    if (box.top < frame.top) list.scrollTop -= frame.top - box.top;
+    else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom;
+  }, [currentId, records]);
 
-  const edit = (value: InstitutionInput | Institution) => {
+  // 画面の切替・タブを閉じるときの確認は main.tsx が持つ
+  const dirty = !!draft && !!draftBase && isInstitutionChanged(draftBase, draft);
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+  const edit = (value: InstitutionInput | Institution, focus: InstitutionField) => {
     setError('');
     setMessage('');
+    setFieldError(undefined);
+    setDraftBase(value);
     setDraft(value);
+    setDetailsOpen(!('id' in value));
+    focusLater(fieldId(focus));
+  };
+  const change = (next: InstitutionInput | Institution) => {
+    setDraft(next);
+    setFieldError(undefined);
+  };
+  /** 編集を終えたら詳細の頭へ戻す（長いフォームの下で保存すると結果が画面の外に出ていた） */
+  const showDetailTop = () => requestAnimationFrame(() => {
+    document.getElementById('financial-heading')?.focus({ preventScroll: true });
+    const detail = document.getElementById('financial-detail');
+    if (detail && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start' });
+  });
+  const cancel = () => {
+    if (dirty && !window.confirm('編集した内容を取り消しますか？')) return;
+    setDraft(undefined);
+    setError('');
+    showDetailTop();
+  };
+  const showFieldError = (found: InstitutionError) => {
+    if (found.procedureType) setType(found.procedureType);
+    else setDetailsOpen(true);
+    setFieldError(found);
+    focusLater(fieldId(found.field));
   };
   const select = (id: number) => {
-    if (draft && !window.confirm('編集中の内容を取り消して、別の金融機関を開きますか？')) return;
+    if (dirty && !window.confirm('編集中の内容を取り消して、別の金融機関を開きますか？')) return;
     setSelectedId(id);
     setDraft(undefined);
     setError('');
@@ -115,9 +161,15 @@ export function FinancialProceduresPage() {
       document.getElementById('financial-detail')?.scrollIntoView({ block: 'start' });
     }
   };
-  const save = async (event: FormEvent) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft || busy) return;
+    // 途中まで打った日付は値が空で届くので、欄の状態から拾う
+    const halfDate = event.currentTarget.querySelector<HTMLInputElement>('input[type="date"]:invalid');
+    const found = halfDate
+      ? { field: halfDate.name as InstitutionField, procedureType: halfDate.name === 'checkedOn' ? type : undefined, message: '日付を年月日まで入力してください。' }
+      : findInstitutionError(draft);
+    if (found) { showFieldError(found); return; }
     const existing = 'id' in draft ? draft : null;
     setBusy(true);
     setError('');
@@ -130,7 +182,10 @@ export function FinancialProceduresPage() {
       setRecords((items) => existing ? items.map((item) => item.id === saved.id ? saved : item) : [...items, saved]);
       setSelectedId(saved.id);
       setDraft(undefined);
-      setMessage('保存しました。');
+      setMessage(existing ? '保存しました。' : `「${saved.name}」を登録しました。`);
+      // 登録したものが絞り込みで一覧に出ないと、登録できたか分からない
+      if (!matchesFilter(saved)) clearFilters();
+      showDetailTop();
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   };
@@ -177,9 +232,16 @@ export function FinancialProceduresPage() {
   const backToList = () => document.getElementById('financial-list')?.scrollIntoView({ block: 'start' });
   const startCreate = (name = '') => {
     setType('balance');
-    edit({ ...emptyInstitution(), name });
-    if (window.matchMedia('(max-width: 767px)').matches) document.getElementById('financial-detail')?.scrollIntoView({ block: 'start' });
+    edit({ ...emptyInstitution(), name }, 'name');
   };
+  const errorOf = (field: InstitutionField) => fieldError?.field === field && (!fieldError.procedureType || fieldError.procedureType === type) ? fieldError.message : '';
+  const fieldProps = (field: InstitutionField) => ({
+    id: fieldId(field), name: field, className: FORM_FIELD,
+    'aria-invalid': errorOf(field) ? true : undefined,
+    'aria-describedby': errorOf(field) ? `${fieldId(field)}-error` : undefined,
+  });
+  const errorText = (field: InstitutionField) => errorOf(field)
+    ? <p id={`${fieldId(field)}-error`} role="alert" className="mt-1 text-xs text-red-700">{errorOf(field)}</p> : null;
   const visiblePdfs = pdfs.filter((pdf) => pdf.procedureType === type);
 
   return (
@@ -229,7 +291,7 @@ export function FinancialProceduresPage() {
               </div>
             </div>
           ) : (
-            <ul className="max-h-64 space-y-1 overflow-y-auto md:max-h-none md:min-h-48 md:flex-1">
+            <ul ref={listRef} className="max-h-64 space-y-1 overflow-y-auto md:max-h-none md:min-h-48 md:flex-1">
               {filtered.map((item) => {
                 const filled = filledProcedureTypes(item.procedures).length;
                 return (
@@ -251,21 +313,21 @@ export function FinancialProceduresPage() {
         <section id="financial-detail" aria-label="金融機関の手続き詳細" className="poa-card min-w-0 space-y-4">
           {/* 狭い画面では一覧が上にあり、金融機関を選ぶと詳細へ飛ぶので、戻る道を詳細の頭に置く */}
           {(current || draft) && <button type="button" className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-sm text-slate-600 underline md:hidden" onClick={backToList}><ArrowUp size={14} aria-hidden="true" />一覧へ戻る</button>}
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {error && !draft && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
           {!current && !draft && <p className="text-sm text-slate-600">金融機関を検索するか、新しく登録してください。</p>}
           {(current || draft) && (
             <>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="break-words text-lg font-bold">{draft && !('id' in draft) ? '金融機関の新規登録' : current?.name}</h2>
+                  <h2 id="financial-heading" tabIndex={-1} className="break-words text-lg font-bold outline-none">{draft && !('id' in draft) ? '金融機関の新規登録' : current?.name}</h2>
                   {current && !draft && <>
                     <p className="text-sm text-slate-600">{current.region} · {current.kind} · {current.nameCheckedOn ? `名称確認日 ${dateLabel(current.nameCheckedOn)}` : '名称未確認'}</p>
                     {current.aliases && <p className="mt-1 text-sm text-slate-600">別名・旧名 {current.aliases}</p>}
                     {current.website && <a className={LINK} href={current.website} target="_blank" rel="noopener noreferrer">金融機関の公式サイト <ExternalLink size={14} aria-hidden="true" /></a>}
                   </>}
                 </div>
-                {current && !draft && <button type="button" className={BUTTON} onClick={() => edit(current)}><Pencil size={15} aria-hidden="true" />登録内容を編集</button>}
+                {current && !draft && <button type="button" className={BUTTON} onClick={() => edit(current, 'documents')}><Pencil size={15} aria-hidden="true" />登録内容を編集</button>}
               </div>
               <div role="group" aria-label="相続手続きの種類" className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
                 {PROCEDURE_TYPES.map((item) => {
@@ -280,17 +342,17 @@ export function FinancialProceduresPage() {
                 })}
               </div>
               {draft ? (
-                <form className="space-y-4" onSubmit={save}>
+                <form noValidate className="space-y-4" onSubmit={save}>
                   <fieldset disabled={busy} className="space-y-4">
-                    <details open={!('id' in draft)} className="rounded-lg bg-slate-50 p-3">
+                    <details open={detailsOpen} onToggle={(event) => setDetailsOpen(event.currentTarget.open)} className="rounded-lg bg-slate-50 p-3">
                       <summary className="cursor-pointer text-sm font-semibold">金融機関の基本情報</summary>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <label className="text-sm">金融機関名<input required maxLength={120} className={`${FIELD} mt-1`} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label>
-                        <label className="text-sm">別名・旧名<input maxLength={300} className={`${FIELD} mt-1`} value={draft.aliases} onChange={(event) => setDraft({ ...draft, aliases: event.target.value })} /></label>
-                        <label className="text-sm">地域<select className={`${FIELD} mt-1`} value={draft.region} onChange={(event) => setDraft({ ...draft, region: event.target.value as InstitutionInput['region'] })}>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
-                        <label className="text-sm">業態<select className={`${FIELD} mt-1`} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as InstitutionInput['kind'] })}>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
-                        <label className="text-sm">公式サイト<input type="url" className={`${FIELD} mt-1`} value={draft.website} onChange={(event) => setDraft({ ...draft, website: event.target.value })} /></label>
-                        <label className="text-sm">名称確認日<input type="date" className={`${FIELD} mt-1`} value={draft.nameCheckedOn} onChange={(event) => setDraft({ ...draft, nameCheckedOn: event.target.value })} /><WarekiHint iso={draft.nameCheckedOn} /></label>
+                        <div><label className="block text-sm">金融機関名<span className="ml-1 text-xs text-red-700">必須</span><input {...fieldProps('name')} aria-required="true" maxLength={120} value={draft.name} onChange={(event) => change({ ...draft, name: event.target.value })} /></label>{errorText('name')}</div>
+                        <label className="text-sm">別名・旧名<input maxLength={300} className={FORM_FIELD} value={draft.aliases} onChange={(event) => change({ ...draft, aliases: event.target.value })} /></label>
+                        <label className="text-sm">地域<select className={FORM_FIELD} value={draft.region} onChange={(event) => change({ ...draft, region: event.target.value as InstitutionInput['region'] })}>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
+                        <label className="text-sm">業態<select className={FORM_FIELD} value={draft.kind} onChange={(event) => change({ ...draft, kind: event.target.value as InstitutionInput['kind'] })}>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
+                        <div><label className="block text-sm">公式サイト<input {...fieldProps('website')} type="url" maxLength={2000} placeholder="https://" value={draft.website} onChange={(event) => change({ ...draft, website: event.target.value })} /></label>{errorText('website')}</div>
+                        <div><label className="block text-sm">名称確認日<input {...fieldProps('nameCheckedOn')} type="date" max="9999-12-31" value={draft.nameCheckedOn} onChange={(event) => change({ ...draft, nameCheckedOn: event.target.value })} /><WarekiHint iso={draft.nameCheckedOn} /></label>{errorText('nameCheckedOn')}</div>
                       </div>
                     </details>
                     {/* どの手続きの欄を入力しているかを欄の上に。タブを切り替えても入力は残り、保存は4種類まとめて */}
@@ -300,19 +362,21 @@ export function FinancialProceduresPage() {
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {PROCEDURE_FIELDS.map(({ key, label }, index) => {
-                        const update = (value: string) => setDraft({ ...draft, procedures: { ...draft.procedures, [type]: { ...(procedure ?? emptyProcedure()), [key]: value } } });
-                        return <label key={key} className="block text-sm font-medium">{label}
+                        const update = (value: string) => change({ ...draft, procedures: { ...draft.procedures, [type]: { ...(procedure ?? emptyProcedure()), [key]: value } } });
+                        return <div key={key}><label className="block text-sm font-medium">{label}
                           {index < 4
-                            ? <textarea rows={3} maxLength={2000} className={`${FIELD} mt-1`} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />
-                            : <input type={key === 'checkedOn' ? 'date' : key.endsWith('Url') ? 'url' : 'text'} maxLength={2000} className={`${FIELD} mt-1`} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />}
+                            ? <textarea {...fieldProps(key)} rows={3} maxLength={2000} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />
+                            : <input {...fieldProps(key)} type={key === 'checkedOn' ? 'date' : key.endsWith('Url') ? 'url' : 'text'} max={key === 'checkedOn' ? '9999-12-31' : undefined} placeholder={key.endsWith('Url') ? 'https://' : undefined} maxLength={2000} value={procedure?.[key] ?? ''} onChange={(event) => update(event.target.value)} />}
                           {key === 'checkedOn' ? <WarekiHint iso={procedure?.checkedOn ?? ''} /> : null}
-                        </label>;
+                        </label>{errorText(key)}</div>;
                       })}
                     </div>
                     <p className="text-xs text-slate-600">PDFは保存したあと、該当の手続きから添付できます。</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="submit" className={PRIMARY}>{busy ? '保存中…' : '保存'}</button>
-                      <button type="button" className={BUTTON} onClick={() => { setDraft(undefined); setError(''); }}>キャンセル</button>
+                    {/* 欄が多く、保存が画面の下に隠れていたので帯を下に留める */}
+                    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white py-3">
+                      {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
+                      <button type="submit" className={PRIMARY} disabled={'id' in draft && !dirty}>{busy ? '保存中…' : '保存'}</button>
+                      <button type="button" className={BUTTON} onClick={cancel}>キャンセル</button>
                     </div>
                   </fieldset>
                 </form>
@@ -323,7 +387,7 @@ export function FinancialProceduresPage() {
                   ) : (
                     <div className="rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600">
                       <p>{typeLabel}の手続き情報はまだ登録されていません。</p>
-                      {current ? <button type="button" className={`${BUTTON} poa-next mt-3`} disabled={busy} onClick={() => edit(current)}><Pencil size={15} aria-hidden="true" />{typeLabel}の手続きを登録</button> : null}
+                      {current ? <button type="button" className={`${BUTTON} poa-next mt-3`} disabled={busy} onClick={() => edit(current, 'documents')}><Pencil size={15} aria-hidden="true" />{typeLabel}の手続きを登録</button> : null}
                     </div>
                   )}
                   {procedure && <dl className="grid gap-3 sm:grid-cols-2">

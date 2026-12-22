@@ -10,6 +10,7 @@ import {
   type PoaPrincipal,
   type PrincipalDraft,
 } from '@/utils/powerOfAttorney/principalApi';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { parseBirthDate } from '@/utils/powerOfAttorney/wareki';
 
 type Props = {
@@ -28,6 +29,7 @@ export const PrincipalEditDialog = ({ principal, initialDraft, onClose, onSaved 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState<PoaPrincipal | null>(null);
+  const { close, markSaved } = useDiscardGuard(draft, onClose);
 
   const set = (patch: Partial<PrincipalDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const birth = draft.kind === 'individual' ? parseBirthDate(draft.birthDate) : '';
@@ -57,12 +59,13 @@ export const PrincipalEditDialog = ({ principal, initialDraft, onClose, onSaved 
     if (!conflict) return;
     setBase(conflict);
     setDraft(draftOf(conflict));
+    markSaved(draftOf(conflict));
     setConflict(null);
     setError('');
   };
 
   return (
-    <DialogOverlay labelledBy="principal-edit-title" onClose={onClose} maxWidth="max-w-lg">
+    <DialogOverlay labelledBy="principal-edit-title" onClose={close} maxWidth="max-w-lg">
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -111,7 +114,7 @@ export const PrincipalEditDialog = ({ principal, initialDraft, onClose, onSaved 
         <div className="flex justify-end gap-3 pt-1">
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className={dialogCancelButtonClass}
           >
             キャンセル
