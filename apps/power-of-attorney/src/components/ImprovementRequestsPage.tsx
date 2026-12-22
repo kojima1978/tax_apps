@@ -327,6 +327,9 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
   const current = visible.find(({ id }) => id === selected) ?? visible[0];
   const showPanelOnMobile = creating || (selected !== undefined && current?.id === selected);
   const hasDraft = Boolean(title || description || links || files.length);
+  // 1件も無いうちは右の詳細欄に置くものが無い。一覧のカードに案内と登録ボタンを入れて1枚にする
+  // （右に案内を置くと狭い画面では詳細欄ごと隠れて、案内が読めなかった）
+  const noRequests = !loading && !loadError && items.length === 0 && !creating;
 
   useEffect(() => {
     const isMobile = window.matchMedia('(max-width: 767px)').matches;
@@ -386,13 +389,14 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
 
   return (
     <>
-      <header className="poa-header poa-management-heading flex flex-wrap items-center justify-between gap-2 px-4 py-1.5">
+      <header className="poa-header poa-management-heading flex min-h-[57px] flex-wrap items-center justify-between gap-2 px-4 py-1.5">
         <h1 className="flex items-center gap-2 text-lg font-bold"><MessageSquarePlus size={20} aria-hidden="true" className="text-emerald-700" />アプリの改善依頼</h1>
-        {!creating && <button type="button" className={PRIMARY} onClick={startCreate}><Plus size={16} aria-hidden="true" />{hasDraft ? '入力を再開' : '改善を依頼'}</button>}
+        {/* 0件のときは一覧のカードに同じボタンがあるので、ヘッダーには出さない */}
+        {!creating && !noRequests && <button type="button" className={PRIMARY} onClick={startCreate}><Plus size={16} aria-hidden="true" />{hasDraft ? '入力を再開' : '改善を依頼'}</button>}
       </header>
     <main className="poa-management-content mx-auto w-full max-w-7xl space-y-5 px-4 py-5 md:px-7">
       <div className="grid items-start gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
-        <aside aria-labelledby="improvement-list-heading" className={`poa-card min-w-0 space-y-3 ${showPanelOnMobile ? 'hidden md:block' : ''}`}>
+        <aside aria-labelledby="improvement-list-heading" className={`poa-card min-w-0 space-y-3 ${showPanelOnMobile ? 'hidden md:block' : ''} ${noRequests ? 'md:col-span-2 md:max-w-2xl' : ''}`}>
           <div className="flex items-center justify-between gap-2">
             <h2 ref={listHeadingRef} id="improvement-list-heading" tabIndex={-1} className="text-base font-bold">依頼一覧</h2>
             <button type="button" className={`${SECONDARY} w-11 justify-center px-0`} aria-label="一覧を更新" title="一覧を更新" onClick={() => void load()} disabled={loading}><RefreshCw size={16} aria-hidden="true" /></button>
@@ -414,6 +418,10 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
           {!loading && !loadError && visible.length === 0 && (
             <div className="rounded-lg bg-slate-50 px-3 py-4 text-sm text-slate-600">
               <p>{filter || keyword ? '条件に一致する依頼はありません。' : '改善依頼はまだありません。'}</p>
+              {noRequests && <>
+                <p className="mt-1">使っていて困ったこと・こうなると助かることを、画面の名前と一緒に送ってください。画像も{MAX_IMPROVEMENT_IMAGES}枚まで付けられます。</p>
+                <button type="button" className={`${PRIMARY} mt-3`} onClick={startCreate}><Plus size={16} aria-hidden="true" />{hasDraft ? '入力を再開' : '改善を依頼'}</button>
+              </>}
               {(filter || keyword) && <button type="button" className="mt-2 cursor-pointer text-emerald-800 underline" onClick={() => { setFilter(''); setQuery(''); setSelected(undefined); }}>絞り込みを解除</button>}
             </div>
           )}
@@ -434,7 +442,7 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
             </li>)}
           </ul>
         </aside>
-        <div ref={panelRef} tabIndex={-1} className={`min-w-0 space-y-3 ${showPanelOnMobile ? '' : 'hidden md:block'}`}>
+        {!noRequests && <div ref={panelRef} tabIndex={-1} className={`min-w-0 space-y-3 ${showPanelOnMobile ? '' : 'hidden md:block'}`}>
           <button type="button" className={`${SECONDARY} md:hidden`} onClick={returnToList} disabled={saving}><ArrowLeft size={16} aria-hidden="true" />依頼一覧へ</button>
           {message && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p>}
         {creating ? (
@@ -482,11 +490,9 @@ export function ImprovementRequestsPage({ onDirtyChange }: { onDirtyChange: (dir
           setSelected(item.id);
           setMessage('変更を保存しました。');
         }} onDirtyChange={setEditDirty} /> : (
-          <p className="poa-card text-sm text-slate-600">{items.length === 0 && !loading
-            ? '使っていて困ったこと・こうなると助かることを、画面の名前と一緒に「改善を依頼」から送ってください。画像も3枚まで付けられます。'
-            : '一覧から依頼を選ぶか、新しく登録してください。'}</p>
+          <p className="poa-card text-sm text-slate-600">一覧から依頼を選ぶか、新しく登録してください。</p>
         )}
-        </div>
+        </div>}
       </div>
     </main>
     </>
