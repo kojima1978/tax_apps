@@ -168,22 +168,27 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
   return (
     <section aria-labelledby="poa-matter-list-heading" className="poa-card">
       {/* 事項が多いと保存ボタンが画面の外へ出るので、見出しの帯ごと上に留める */}
-      <div className="poa-matter-toolbar flex flex-wrap items-center justify-between gap-4">
+      {/* 留める帯は見出しとボタンだけ（説明まで入れると 375px で3段になり、画面の2割を帯が占めていた） */}
+      <div className="poa-matter-toolbar flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {/* 未保存の印は見出しの下へ（ボタンと同じ行だと 375px で折れて帯が3段・161px になっていた） */}
         <div>
           <h2 id="poa-matter-list-heading" className="text-base font-bold">定型文一覧</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">一覧の上から順に印刷します。</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
           {dirty ? (
             <span role="status" className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
               <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
-              未保存の変更があります
+              {/* 狭い画面は短く（長い文だとボタンが次の行へ落ちる）。読み上げは常に全文 */}
+              <span className="sm:hidden" aria-hidden="true">未保存</span>
+              <span className="max-sm:sr-only">未保存の変更があります</span>
             </span>
           ) : null}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={discard} disabled={disabled || !dirty} className={secondaryButtonClass}><RotateCcw className="h-4 w-4" />取り消す</button>
           <button type="button" onClick={() => void save()} disabled={disabled || !dirty} className="poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50" title="保存（Ctrl+S）"><Save className="h-4 w-4" />保存</button>
         </div>
       </div>
+
+      <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">一覧の上から順に印刷します。</p>
 
       {message ? <p role="status" className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Check className="h-4 w-4" />{message}</p> : null}
       {error ? (
@@ -204,9 +209,10 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                 <ol className="poa-matter-list mt-3">
                   {list.map((matter, index) => (
                     <li key={matter.id} className="py-3">
-                      <div className="flex items-start gap-3">
-                        <span className="w-6 shrink-0 pt-2 text-right text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
-                        <div className="min-w-0 flex-1 space-y-2">
+                      {/* 狭い画面では上下・削除を文面の下の行へ回す（右に縦に並べると文面の欄が 217px まで細り、1件が7行になっていた） */}
+                      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto]">
+                        <span className="pt-2 text-right text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{index + 1}.</span>
+                        <div className="min-w-0 space-y-2">
                           <label className="sr-only" htmlFor={`poa-matter-${matter.id}`}>{PURPOSE_LABELS[purpose]}の{index + 1}番目の文面</label>
                           <textarea
                             id={`poa-matter-${matter.id}`}
@@ -230,8 +236,10 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                                     aria-pressed={active}
                                     disabled={disabled}
                                     onClick={() => togglePreset(preset.id, matter.id)}
-                                    className="poa-choice min-h-9 cursor-pointer rounded-lg px-2.5 font-medium disabled:cursor-not-allowed"
+                                    className="poa-choice inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 font-medium disabled:cursor-not-allowed"
                                   >
+                                    {/* 色だけに頼らず、印が付いている提出先にはチェックを出す */}
+                                    {active ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : null}
                                     {preset.label}
                                   </button>
                                 );
@@ -239,7 +247,7 @@ export const PoaMatterMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty:
                             </div>
                           ) : null}
                         </div>
-                        <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                        <div className="col-start-2 flex justify-end gap-1 sm:col-start-3 sm:row-start-1">
                           <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, -1))} disabled={index === 0 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を上へ`} title="上へ"><ArrowUp className="h-4 w-4" /></button>
                           <button type="button" onClick={() => setMatters(purpose, (current) => move(current, index, 1))} disabled={index === list.length - 1 || disabled} className={iconButtonClass} aria-label={`${index + 1}番目の事項を下へ`} title="下へ"><ArrowDown className="h-4 w-4" /></button>
                           <button type="button" onClick={() => removeMatter(purpose, matter.id, matter.text)} disabled={disabled} className={`${iconButtonClass} text-red-600 dark:text-red-400`} aria-label={`${index + 1}番目の事項を削除`} title="削除"><Trash2 className="h-4 w-4" /></button>
