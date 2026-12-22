@@ -93,6 +93,8 @@ export const StaffCombobox = ({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // 漢字の変換中のキー（候補選び・確定の Enter）では選ばない
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) return openList();

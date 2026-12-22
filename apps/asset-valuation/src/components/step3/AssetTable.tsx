@@ -304,7 +304,7 @@ export function AssetTable({
    * ↑↓ を使わないのは、数値入力では値の増減、日付入力では日付の変更に既に割り当たっているため。
    */
   const handleCellKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     const col = e.currentTarget.dataset.col;
     const table = e.currentTarget.closest('table');
     if (!col || !table) return;

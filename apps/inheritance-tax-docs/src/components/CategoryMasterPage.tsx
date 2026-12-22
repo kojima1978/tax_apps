@@ -244,7 +244,7 @@ export const CategoryMasterPage = ({ onDirtyChange }: { onDirtyChange?: (dirty: 
                     {editingId === category.id ? (
                       <div className="flex gap-2">
                         <label className="sr-only" htmlFor={`category-${category.id}`}>カテゴリー名</label>
-                        <input id={`category-${category.id}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') finishEditing(); if (event.key === 'Escape') setEditingId(null); }} autoFocus className="min-h-11 w-full rounded-lg border border-emerald-500 bg-white px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-900" />
+                        <input id={`category-${category.id}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (event.key === 'Enter') finishEditing(); if (event.key === 'Escape') setEditingId(null); }} autoFocus className="min-h-11 w-full rounded-lg border border-emerald-500 bg-white px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-900" />
                         <button type="button" onClick={finishEditing} className={iconButtonClass} aria-label="カテゴリー名を確定"><Check className="h-4 w-4" /></button>
                         <button type="button" onClick={() => setEditingId(null)} className={iconButtonClass} aria-label="カテゴリー名の編集をキャンセル"><X className="h-4 w-4" /></button>
                       </div>

@@ -480,7 +480,7 @@ export function GridForm({ cells, g, u, width = '100%', title, formCode, aspectR
   const [openSelectId, setOpenSelectId] = useState<string | null>(null);
   // Enter で次の入力欄（DOM順＝右→下）へフォーカス移動
   const onEnterNext = useCallback((e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     e.preventDefault();
     const items = Array.from(gridRef.current?.querySelectorAll<HTMLElement>('input, select') ?? []);
     const currentLabel = e.currentTarget.getAttribute('aria-label');

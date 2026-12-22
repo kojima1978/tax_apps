@@ -354,7 +354,7 @@ const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, p
                       className="insight-edit-input"
                       value={editText}
                       onChange={e => setEditText(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') handleSaveEdit(insight.id); }}
+                      onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleSaveEdit(insight.id); }}
                       placeholder="診断内容を入力..."
                     />
                     <button className="insight-icon-btn" onClick={() => handleSaveEdit(insight.id)} title="保存">

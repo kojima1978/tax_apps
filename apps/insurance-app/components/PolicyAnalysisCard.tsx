@@ -322,7 +322,7 @@ const PolicyAnalysisCard: React.FC<PolicyAnalysisCardProps> = ({ policy, current
                         value={editText}
                         autoFocus
                         onChange={e => setEditText(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') saveEvaluation(); }}
+                        onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveEvaluation(); }}
                         placeholder="評価コメントを入力..."
                       />
                       <button className="insight-icon-btn" onClick={saveEvaluation} title="保存">

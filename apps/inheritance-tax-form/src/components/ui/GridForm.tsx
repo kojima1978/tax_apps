@@ -406,7 +406,7 @@ export function GridForm({ cells, g, u, title, subtitle, formCode, aspectRatio =
   const gridRef = useRef<HTMLDivElement>(null);
   // Enter で次の入力欄（DOM順＝右→下）へフォーカス移動
   const onEnterNext = useCallback((e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
     e.preventDefault();
     const items = Array.from(gridRef.current?.querySelectorAll<HTMLElement>('input, select') ?? []);
     const idx = items.indexOf(e.currentTarget as HTMLElement);

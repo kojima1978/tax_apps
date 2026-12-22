@@ -88,7 +88,7 @@ export function PresetManager({
           onChange={(e) => setNewPresetName(e.target.value)}
           placeholder="プリセット名"
           className="min-h-9 min-w-0 flex-1 px-2 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500"
-          onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+          onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSave()}
           aria-label="新規プリセット名"
         />
         <button

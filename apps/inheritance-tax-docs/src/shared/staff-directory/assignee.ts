@@ -219,6 +219,23 @@ export function buildPickerSections<T extends PersonLike>(
   ];
 }
 
+/**
+ * 数列に並んだ一覧で、矢印キーの行き先の番号。↑↓は見た目の上下の段で横位置が一番近い人、←→は並び順の前後。
+ * 一番上の段の↑は -1（検索欄へ戻る）。それ以外の端では動かない
+ */
+export function nextInGrid(cells: readonly { left: number; top: number }[], at: number, key: string): number {
+  const from = cells[at];
+  if (!from) return at;
+  if (key === 'ArrowLeft') return Math.max(at - 1, 0);
+  if (key === 'ArrowRight') return Math.min(at + 1, cells.length - 1);
+  const down = key === 'ArrowDown';
+  // 同じ段でも退職予定の印などで上端が僅かにずれることがあるので、半端な差は同じ段とみなす
+  const beyond = cells.map((c, index) => ({ index, dy: down ? c.top - from.top : from.top - c.top, dx: Math.abs(c.left - from.left) })).filter((c) => c.dy > 4);
+  if (beyond.length === 0) return down ? at : -1;
+  const nearest = Math.min(...beyond.map((c) => c.dy));
+  return beyond.filter((c) => c.dy <= nearest + 4).reduce((best, c) => (c.dx < best.dx ? c : best)).index;
+}
+
 // ---- 最近選んだ人（全アプリ共通。操作者と同じくゲートウェイのオリジンに1つ） ----
 
 const RECENT_KEY = 'tax-apps:assignee-recent';

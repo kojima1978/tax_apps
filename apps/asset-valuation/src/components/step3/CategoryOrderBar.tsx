@@ -133,6 +133,7 @@ export function CategoryOrderBar({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
                 if (e.key === 'Enter') handleSave();
                 if (e.key === 'Escape') setNewName(null);
               }}

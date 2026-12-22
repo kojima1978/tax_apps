@@ -6,6 +6,8 @@ export const handleInlineKeyDown = (
   onConfirm: () => void,
   onCancel: () => void,
 ) => {
+  // 漢字の変換を確定・取り消すキーでは決めない
+  if (e.nativeEvent.isComposing) return;
   if (e.key === 'Enter') onConfirm();
   if (e.key === 'Escape') onCancel();
 };
