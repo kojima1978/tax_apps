@@ -339,12 +339,17 @@ export const PowerOfAttorneyPage = () => {
             </div>
             <div id="poa-panel-principals" role="tabpanel" aria-labelledby="poa-tab-principals" tabIndex={0} hidden={activeTab !== 'principals'} className="poa-input-panel space-y-4">
               {form.subject === 'deceased' && (
-                <Section title="亡くなった方" action={<DirectoryLink tab="deceased" />}>
-                  <div className="flex justify-end">
-                    <button type="button" onClick={() => setDeceasedPickerOpen(true)} className={linkButtonClass}>
-                      <Database className="w-3.5 h-3.5" /> DBから選ぶ
-                    </button>
-                  </div>
+                <Section
+                  title="亡くなった方"
+                  action={
+                    <div className="flex items-center gap-3">
+                      <button type="button" onClick={() => setDeceasedPickerOpen(true)} className={linkButtonClass}>
+                        <Database className="w-3.5 h-3.5" /> DBから選ぶ
+                      </button>
+                      <DirectoryLink tab="deceased" />
+                    </div>
+                  }
+                >
                   <TextField label="氏名" value={form.deceased.name} onChange={(name) => form.updateDeceased({ name })} />
                   <WarekiDateField
                     label="生年月日"
@@ -567,7 +572,7 @@ export const PowerOfAttorneyPage = () => {
                   })}
                 </ul>
                 <label className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">その他の委任事項（1行に1つ）</span>
+                  <span className="poa-field-label text-xs font-medium text-slate-600 dark:text-slate-300">その他の委任事項（1行に1つ）</span>
                   <textarea
                     className={inputClass}
                     rows={3}
@@ -655,6 +660,8 @@ export const PowerOfAttorneyPage = () => {
                   )}
                 </Section>
               )}
+
+              <NextTabButton tabs={tabs} current="agent" onSelect={selectTab} onPrint={handlePrint} />
             </div>
           </div>
         </div>
@@ -733,13 +740,26 @@ const NextTabButton = ({
   tabs,
   current,
   onSelect,
+  onPrint,
 }: {
   tabs: { id: InputTab; label: string }[];
   current: InputTab;
   onSelect: (tab: InputTab) => void;
+  /** 最後のタブだけ: 次のタブの代わりに印刷へ進む */
+  onPrint?: () => void;
 }) => {
   const next = nextTab(tabs, current);
-  if (!next) return null;
+  if (!next) {
+    if (!onPrint) return null;
+    return (
+      <div className="flex justify-end">
+        <button type="button" onClick={onPrint} className="poa-primary flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-bold">
+          <Printer className="h-4 w-4" aria-hidden="true" />
+          印刷・PDFへ
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex justify-end">
       <button

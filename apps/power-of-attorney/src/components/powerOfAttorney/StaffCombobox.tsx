@@ -119,7 +119,7 @@ export const StaffCombobox = ({
     <div className="space-y-2">
       <div className="space-y-2">
         <label className="block space-y-1">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">会社</span>
+          <span className="poa-field-label text-xs font-medium text-slate-600 dark:text-slate-300">会社</span>
           <select
             className={selectClass}
             disabled={!usable}
@@ -138,7 +138,7 @@ export const StaffCombobox = ({
           </select>
         </label>
         <label className="block space-y-1">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">部門</span>
+          <span className="poa-field-label text-xs font-medium text-slate-600 dark:text-slate-300">部門</span>
           <select
             className={selectClass}
             disabled={!usable}
@@ -155,7 +155,7 @@ export const StaffCombobox = ({
         </label>
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${baseId}-input`} className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+        <label htmlFor={`${baseId}-input`} className="poa-field-label block text-xs font-medium text-slate-600 dark:text-slate-300">
           担当者
         </label>
         <div className="relative">

@@ -429,15 +429,22 @@
     letter-spacing: .02em;
   }
 
-  .poa-form legend {
-    margin-bottom: 6px;
+  /* 欄の見出しは1つの見た目に（グループの legend と1つの欄の label で太さが違っていた） */
+  .poa-form :is(legend, .poa-field-label) {
     color: var(--poa-ink);
     font-size: 13px;
     font-weight: 700;
   }
 
+  .poa-form legend {
+    margin-bottom: 6px;
+  }
+
   .poa-choice,
   .poa-form label:has(> input[type="radio"]) {
+    /* 「被相／続人」のように語の途中で折らない（括弧・記号の前後で折る。収まらないときだけ途中で） */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
     border: 1px solid transparent;
     background: var(--poa-form);
     color: var(--poa-ink);

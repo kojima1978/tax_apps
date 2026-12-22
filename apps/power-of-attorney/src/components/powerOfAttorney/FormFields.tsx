@@ -88,7 +88,7 @@ export const TextField = ({
   autoFocus?: boolean;
 }) => (
   <label className="block space-y-1">
-    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</span>
+    <span className="poa-field-label text-xs font-medium text-slate-600 dark:text-slate-300">{label}</span>
     <input
       className={`${inputClass} ${error ? 'border-red-500 dark:border-red-500' : ''}`}
       value={value}
