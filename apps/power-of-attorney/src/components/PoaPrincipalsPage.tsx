@@ -55,6 +55,8 @@ const nameButtonClass = 'text-left font-medium hover:text-emerald-700 hover:unde
 // 名前は1文字ずつ折り返すと読めないので、狭い画面では表ごと横へ流す
 const nameCellClass = 'px-3 py-2 whitespace-nowrap';
 const memoCellClass = 'px-3 py-2 text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap min-w-[10rem]';
+// メモ欄は1件でも書いてあるときだけ出す（全部空の列が 160px 取って、表が横にはみ出していた）
+const anyMemo = (rows: { memo: string }[]) => rows.some((row) => row.memo.trim() !== '');
 
 type Undo = { action: () => Promise<unknown>; done: string };
 type Message = { kind: 'ok' | 'error'; text: string; undo?: Undo } | null;
@@ -198,12 +200,14 @@ const EmptyCreateButton = ({ query, onCreate }: { query: string; onCreate: () =>
 
 /** 行の右端の操作（両方のタブで共用） */
 const RowActions = ({
+  name,
   showDeleted,
   createHref,
   onRestore,
   onEdit,
   onDelete,
 }: {
+  name: string;
   showDeleted: boolean;
   createHref: string;
   onRestore: () => void;
@@ -225,8 +229,15 @@ const RowActions = ({
           <button type="button" onClick={onEdit} className={rowButtonClass}>
             <Pencil className="w-3.5 h-3.5" /> 編集
           </button>
-          <button type="button" onClick={onDelete} className={`${rowButtonClass} text-slate-500 hover:text-red-600`}>
-            <Trash2 className="w-3.5 h-3.5" /> 削除
+          {/* 削除は字を出さずに印だけ（1024px で表が横にはみ出し、右端の削除が隠れていた）。読み上げには誰を消すかまで渡す */}
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`「${name}」を削除（ゴミ箱へ）`}
+            title="削除（ゴミ箱へ）"
+            className={`${rowButtonClass} min-w-8 justify-center text-slate-500 hover:text-red-600`}
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </>
       )}
@@ -261,6 +272,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
   const [creatingHeirFor, setCreatingHeirFor] = useState<PoaDeceased | null>(null);
   const { deceasedList, status, error, reload } = useDeceasedSearch(query, showDeleted);
   const { message, setMessage, run } = useRowAction(reload);
+  const hasMemo = anyMemo(deceasedList);
 
   const toggleDeleted = () => {
     setShowDeleted((v) => !v);
@@ -299,7 +311,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
             <tr>
               <th className={thClass}>被相続人</th>
               <th className={thClass}>相続人（委任者）</th>
-              <th className={thClass}>メモ</th>
+              {hasMemo && <th className={thClass}>メモ</th>}
               <th className={thClass}>更新</th>
               <th className="px-3 py-2"><span className="sr-only">操作</span></th>
             </tr>
@@ -344,9 +356,10 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
                     )}
                   </div>
                 </td>
-                <td className={memoCellClass}>{deceased.memo}</td>
+                {hasMemo && <td className={memoCellClass}>{deceased.memo}</td>}
                 <UpdatedAtCell value={deceased.updatedAt} />
                 <RowActions
+                  name={deceased.name}
                   showDeleted={showDeleted}
                   createHref={`/?deceased=${deceased.id}`}
                   onRestore={() => void run(() => restoreDeceased(deceased.id), `「${deceased.name}」を戻しました`)}
@@ -431,6 +444,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
   const shown = kindFilter === 'all' ? principals : principals.filter((principal) => principal.kind === kindFilter);
   // 検索し直している間は前の結果のまま数える（最初の読み込みだけ「0」に見えないよう出さない）
   const loaded = status === 'ok' || principals.length > 0;
+  const hasMemo = anyMemo(shown);
   const kindCount = (value: KindFilter) => (value === 'all' ? principals.length : principals.filter((principal) => principal.kind === value).length);
 
   const toggleDeleted = () => {
@@ -481,7 +495,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
               <th className={thClass}>氏名・法人名</th>
               <th className={thClass}>区分</th>
               <th className={thClass}>被相続人</th>
-              <th className={thClass}>メモ</th>
+              {hasMemo && <th className={thClass}>メモ</th>}
               <th className={thClass}>更新</th>
               <th className="px-3 py-2"><span className="sr-only">操作</span></th>
             </tr>
@@ -507,9 +521,10 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
                     ))}
                   </div>
                 </td>
-                <td className={memoCellClass}>{principal.memo}</td>
+                {hasMemo && <td className={memoCellClass}>{principal.memo}</td>}
                 <UpdatedAtCell value={principal.updatedAt} />
                 <RowActions
+                  name={principal.name}
                   showDeleted={showDeleted}
                   createHref={`/?principal=${principal.id}`}
                   onRestore={() => void run(() => restorePrincipal(principal.id), `「${principal.name}」を戻しました`)}
