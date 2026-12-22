@@ -24,6 +24,10 @@ interface PrintDialogProps {
   judgmentName: string;
   isJudgmentTarget: (tab: TableId) => boolean;
   hasData: (tab: TableId) => boolean;
+  /** 必須入力欄の未入力件数（記載対象でない表は0） */
+  missingCountOf: (tab: TableId) => number;
+  /** 「現在の表だけ」で刷るものの未入力件数 */
+  currentMissing: number;
   onPrint: () => void;
   onClose: () => void;
 }
@@ -31,10 +35,14 @@ interface PrintDialogProps {
 /** 印刷の入口。何を刷るか・ページ番号を付けるかをここで決める。 */
 export function PrintDialog({
   settings, onSettingsChange, currentLabel, selection, onToggle, extras, onSelectAll,
-  judgmentName, isJudgmentTarget, hasData, onPrint, onClose,
+  judgmentName, isJudgmentTarget, hasData, missingCountOf, currentMissing, onPrint, onClose,
 }: PrintDialogProps) {
   const selecting = settings.scope === 'selected';
   const count = TABS.filter((tab) => selection[tab.id]).length + extras.filter((extra) => extra.checked).length;
+
+  const missing = selecting
+    ? TABS.reduce((sum, tab) => sum + (selection[tab.id] ? missingCountOf(tab.id) : 0), 0)
+    : currentMissing;
 
   const scopes: ReadonlyArray<{ value: PrintScope; label: string; note: string }> = [
     { value: 'current', label: '現在の表だけ', note: currentLabel },
@@ -81,7 +89,9 @@ export function PrintDialog({
               <span className="print-dialog__note">{tab.subtitle}</span>
               <span className="print-dialog__marks">
                 {isJudgmentTarget(tab.id) && <span className="print-dialog__target">記載対象</span>}
-                {!hasData(tab.id) && <span>未入力</span>}
+                {missingCountOf(tab.id) > 0
+                  ? <span className="print-dialog__missing">必須未入力 {missingCountOf(tab.id)}件</span>
+                  : !hasData(tab.id) && <span>未入力</span>}
               </span>
             </label>
           ))}
@@ -96,6 +106,12 @@ export function PrintDialog({
             ))}
           </div>
         </div>
+      )}
+
+      {missing > 0 && (
+        <p className="print-dialog__warning" role="status">
+          印刷する表に必須の未入力が<strong>{missing}件</strong>あります。このままでも印刷できます。
+        </p>
       )}
 
       <div className="print-dialog__footer">

@@ -24,17 +24,19 @@ import { HelpPage } from '@/features/help/HelpPage';
 import { useCases } from '@/features/cases/useCases';
 import { formHeaderTitle, saveStatusLabel } from '@/features/cases/caseLabels';
 import type { TableId, TableProps } from '@/types/form';
-import { NAV_TABS, SUMMARY_TAB_ID, TABS } from '@/data/constants';
+import { DATA_BUCKET, NAV_TABS, SUMMARY_TAB_ID, TABS } from '@/data/constants';
 import { PrerequisitesChip, PrerequisitesDialog } from '@/components/PrerequisitesDialog';
 import { CalculationWorksheet } from '@/components/CalculationWorksheet';
 import { ClientSummaryPage } from '@/components/ClientSummaryPage';
 import { RequiredFieldNavigator } from '@/components/RequiredFieldNavigator';
+import { requiredFields } from '@/components/requiredFields';
+import { useIndustryDataset } from '@/data/IndustryDataProvider';
 import { ConsistencyChecker } from '@/components/ConsistencyChecker';
 import { IndustryYearNotice } from '@/components/IndustryYearNotice';
 import { PrintDialog } from '@/components/PrintDialog';
 import { ShortcutHelp } from '@/components/ShortcutHelp';
 import { ToolbarMenu } from '@/components/ToolbarMenu';
-import { focusAndFlash } from '@/lib/focusField';
+import { findField, focusAndFlash } from '@/lib/focusField';
 import { type PrintSettings, loadPrintSettings, savePrintSettings } from '@/lib/printSettings';
 
 const TABLE_COMPONENTS: Record<TableId, React.ComponentType<TableProps>> = {
@@ -56,12 +58,6 @@ const TABLE_COMPONENTS: Record<TableId, React.ComponentType<TableProps>> = {
 
 // 自前で複数ページ（.gov-page）を描画するタブ（外側で .gov-page ラップしない）
 const SELF_PAGING = new Set<TableId>(['table5', 'table1_1']);
-
-// 表示のみ分割し、データは共通バケットに保存する（第4表→table4、第7表の1/2→table7、第7表の3→table8）
-const DATA_BUCKET: Partial<Record<TableId, TableId>> = {
-  table4_1: 'table4', table4_2: 'table4',
-  table7_1: 'table7', table7_2: 'table7', table7_3: 'table8',
-};
 
 type PrintTarget = 'current' | 'all';
 
@@ -166,6 +162,17 @@ export default function App() {
   const judgmentTargets = useMemo(() => new Set<TableId>(judgment.tables), [judgment]);
   const isJudgmentTarget = useCallback((tab: TableId) => judgmentTargets.has(tab), [judgmentTargets]);
 
+  // 記載対象の表すべての必須入力欄（操作帯の件数・表の一覧の印・印刷画面の注意で共用）
+  const industryData = useIndustryDataset();
+  const required = useMemo(
+    () => requiredFields(isJudgmentTarget, getField, industryData),
+    [isJudgmentTarget, getField, industryData],
+  );
+  const missingCountOf = useCallback(
+    (tab: TableId) => required.filter((field) => field.tab === tab && field.empty).length,
+    [required],
+  );
+
   // extras は様式ではない出力（お客様サマリーと計算過程の別紙）をまとめて選ぶかどうか
   const setAllSelection = (fn: (tab: TableId) => boolean, extras: boolean) => {
     setPrintSelection(Object.fromEntries(TABS.map((t) => [t.id, fn(t.id)])) as Record<TableId, boolean>);
@@ -173,17 +180,23 @@ export default function App() {
     setPrintWorksheet(extras);
   };
 
-  // 表へ移動し、指定の欄（name属性）をフォーカス＋一瞬ハイライトする
+  // 表へ移動し、指定の欄（「バケット.項目」）をフォーカス＋一瞬ハイライトする
   const goToField = useCallback((tab: TableId, fieldName: string | null) => {
     setSummaryOpen(false);
     setActiveTab(tab);
     if (!fieldName) return;
     // 表の描画後に探す。requestAnimationFrame は非表示タブで止まるので setTimeout を使う
     window.setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(`[name="${fieldName}"]`);
+      const el = findField(fieldName);
       if (el) focusAndFlash(el);
     }, 0);
   }, []);
+
+  // 必須の未入力欄を順に回るときは、転記欄からの移動履歴（「戻る」）を残さない
+  const goToRequired = useCallback((tab: TableId, fieldName: string) => {
+    if (tab !== activeTab) setJumpOrigin(null);
+    goToField(tab, fieldName);
+  }, [activeTab, goToField]);
 
   // 表を切り替える（タブ列とキーボードショートカットで共用）。切り替えたら移動履歴は捨てる
   const goToTab = useCallback((tab: TableId) => {
@@ -528,7 +541,7 @@ export default function App() {
           <div className="app-toolbar-status">
             {/* 前提条件はヘッダから降ろした。押すと様式全体の前提（相続税・贈与税ベース等）を変える */}
             <PrerequisitesChip getField={getField} onClick={() => setPrereqOpen(true)} />
-            {!summaryOpen && <RequiredFieldNavigator watch={`${activeTab}:${printTarget ?? ''}:${JSON.stringify(formData)}`} />}
+            {!summaryOpen && <RequiredFieldNavigator fields={required} activeTab={activeTab} onGo={goToRequired} />}
             {!summaryOpen && <ConsistencyChecker getField={getField} onJump={(tab, field) => handleJump({ tab, field })} />}
             {!summaryOpen && <IntakeReviewPanel formData={formData} onGo={goToField} onConfirm={confirmIntake} />}
             {!summaryOpen && (
@@ -553,6 +566,7 @@ export default function App() {
           onSelect={goToNav}
           hasData={hasData}
           isJudgmentTarget={isJudgmentTarget}
+          missingCountOf={missingCountOf}
         />
         <main className="app-main">
           {summaryOpen && !printAll && worksheetOpen ? (
@@ -623,6 +637,8 @@ export default function App() {
           judgmentName={judgment.name}
           isJudgmentTarget={isJudgmentTarget}
           hasData={hasData}
+          missingCountOf={missingCountOf}
+          currentMissing={summaryOpen ? 0 : missingCountOf(activeTab)}
           onPrint={confirmPrint}
           onClose={() => setPrintDialogOpen(false)}
         />

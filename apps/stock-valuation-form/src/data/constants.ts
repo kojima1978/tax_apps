@@ -20,6 +20,12 @@ export const TABS: TabDef[] = [
   { id: 'table7_3', label: '第７表の３', subtitle: 'S1純資産・S2' },
 ];
 
+/** 表示のみ分割し、データは共通バケットに保存する（第4表→table4、第7表の1/2→table7、第7表の3→table8） */
+export const DATA_BUCKET: Partial<Record<TableId, TableId>> = {
+  table4_1: 'table4', table4_2: 'table4',
+  table7_1: 'table7', table7_2: 'table7', table7_3: 'table8',
+};
+
 /** タブ列でお客様サマリーを指すID（様式ではないので TableId ではない） */
 export const SUMMARY_TAB_ID = 'summary';
 

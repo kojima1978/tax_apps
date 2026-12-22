@@ -191,6 +191,17 @@ const CELLS: GridCell[] = [
 ];
 
 
+/**
+ * 本表のセル。医療法人（持分あり）は剰余金の配当ができないため、年配当金額は入力不可で必須でもない。
+ * 画面と全表の必須未入力の集計（requiredFields）が同じものを見る。
+ */
+export function table4_1Cells(getField: TableProps['getField']): GridCell[] {
+  if (getField('table1_1', 'medical') !== '1') return CELLS;
+  return CELLS.map((cell) => (cell.field && DIVIDEND_INPUT_FIELDS.has(cell.field)
+    ? { ...cell, readOnly: true, calculationRequired: false }
+    : cell));
+}
+
 /** 第4表の1（1.資本金等 ＋ 2.比準要素等の金額の計算） */
 export function Table4_1Grid({ getField, updateField, onJump }: TableProps) {
   const raw = (f: string) => getField(T, f);
@@ -246,10 +257,7 @@ export function Table4_1Grid({ getField, updateField, onJump }: TableProps) {
   });
   const AUTO_LOWER = '自動（低い方）';
   const AUTO_NON_ZERO = '自動（0を避けて低い方）';
-  const cells = CELLS.map((cell) => {
-    if (medical && cell.field && DIVIDEND_INPUT_FIELDS.has(cell.field)) {
-      return { ...cell, readOnly: true, calculationRequired: false };
-    }
+  const cells = table4_1Cells(getField).map((cell) => {
     // 年利益金額の列見出し。この列の3欄（Ⓒ₁・Ⓒ₂・Ⓒ）のどれかを手で固定している間だけ出す。
     // 固定は案件データに残るだけで様式の上には何も出ないので、戻す口を様式の上にも置く
     // （整合性チェックは「気づく」口、こちらは「戻す」口）。印刷には出ない

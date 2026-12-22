@@ -204,7 +204,7 @@ function isShosuOmitted(judge: ReturnType<typeof calcShareholderJudgment>): bool
  * グリッドセルを生成（罫線座標はPNGからの機械抽出）。
  * 「２．少数株式所有者の評価方式の判定」のハイライトは第1表の1の判定結果（judge）をクロージャで注入する。
  */
-function buildCells(judge: ReturnType<typeof calcShareholderJudgment>, forceSmall = false): GridCell[] {
+function buildCells(judge: ReturnType<typeof calcShareholderJudgment>, forceSmall: boolean): GridCell[] {
   const omitted = isShosuOmitted(judge);
   const resultHL = (r: number) => (g: G) => calc(g, forceSmall).result === r;
   return [
@@ -345,6 +345,11 @@ function buildCells(judge: ReturnType<typeof calcShareholderJudgment>, forceSmal
   ];
 }
 
+/** 本表のセル。画面と全表の必須未入力の集計（requiredFields）が同じものを見る。 */
+export function table1_2Cells(getField: TableProps['getField']): GridCell[] {
+  return buildCells(calcShareholderJudgment(getField), forcesSmallCompany(getField));
+}
+
 /** 第1表の2（CSSグリッド方式・令和8年4月1日以降用） */
 export function Table1_2Grid({ getField, updateField, onJump }: TableProps) {
   const raw = (f: string) => getField(T, f);
@@ -384,7 +389,7 @@ export function Table1_2Grid({ getField, updateField, onJump }: TableProps) {
     }
   };
   const u = (f: string, v: string) => updateField(T, f, v);
-  const { mainCells, headerExtra, aspectRatio } = extractCompanyFloatHeader(buildCells(judge, specialSmallCompany), g, u, T, onJump);
+  const { mainCells, headerExtra, aspectRatio } = extractCompanyFloatHeader(table1_2Cells(getField), g, u, T, onJump);
   // 「2.」欄が省略となる場合は画面上にその旨を重ね表示（印刷には出さない。様式どおり空欄のまま）
   // 座標はグリッド基準（セル外接範囲 top14.7〜94.53 / left9.11〜90.53 を0〜100%に正規化）:
   // 判定要素帯 top17.46〜33.59 → top(17.46-14.7)/79.83=3.46%, height16.13/79.83=20.2%

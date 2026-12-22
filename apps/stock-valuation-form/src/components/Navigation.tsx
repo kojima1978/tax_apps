@@ -21,9 +21,11 @@ interface NavigationProps {
   hasData: (tab: TableId) => boolean;
   /** 第2表の判定で記載対象になる表か */
   isJudgmentTarget: (tab: TableId) => boolean;
+  /** 必須入力欄の未入力件数（記載対象でない表は0） */
+  missingCountOf: (tab: TableId) => number;
 }
 
-export function Navigation({ activeId, onSelect, hasData, isJudgmentTarget }: NavigationProps) {
+export function Navigation({ activeId, onSelect, hasData, isJudgmentTarget, missingCountOf }: NavigationProps) {
   const [open, setOpen] = useState(initialOpen);
   const activeRef = useRef<HTMLButtonElement>(null);
   const activeIndex = NAV_TABS.findIndex((tab) => tab.id === activeId);
@@ -51,14 +53,16 @@ export function Navigation({ activeId, onSelect, hasData, isJudgmentTarget }: Na
 
   // 様式ではないサマリーには入力済み・記載対象の印を付けない
   const stateOf = (tab: typeof NAV_TABS[number]) => {
-    if (!tab.form) return { entered: false, target: false, state: '' };
+    if (!tab.form) return { entered: false, target: false, missing: 0, state: '' };
     const entered = hasData(tab.id as TableId);
     const target = isJudgmentTarget(tab.id as TableId);
+    const missing = missingCountOf(tab.id as TableId);
     return {
       entered,
       target,
+      missing,
       // 状態は色だけに頼らない（文字＋aria-labelでも伝える）
-      state: [target ? '記載対象' : null, entered ? '入力済み' : '未入力'].filter(Boolean).join('・'),
+      state: [target ? '記載対象' : null, missing > 0 ? `必須未入力 ${missing}件` : entered ? '入力済み' : '未入力'].filter(Boolean).join('・'),
     };
   };
 
@@ -102,7 +106,7 @@ export function Navigation({ activeId, onSelect, hasData, isJudgmentTarget }: Na
           <ul className="form-list">
             {NAV_TABS.map((tab) => {
               const isActive = activeId === tab.id;
-              const { entered, target, state } = stateOf(tab);
+              const { entered, target, missing, state } = stateOf(tab);
               const describe = state ? `${tab.label} ${tab.subtitle}（${state}）` : `${tab.label} ${tab.subtitle}`;
               return (
                 <li
@@ -121,7 +125,10 @@ export function Navigation({ activeId, onSelect, hasData, isJudgmentTarget }: Na
                     <span className="form-item__line">
                       <span className="form-item__label">{tab.label}</span>
                       {target && <span className="form-status form-status--target" aria-hidden="true">記載対象</span>}
-                      {entered && <span className="form-status form-status--entered" aria-hidden="true">入力済み</span>}
+                      {/* 必須が残っている表を「入力済み」とは出さない */}
+                      {missing > 0
+                        ? <span className="form-status form-status--missing" aria-hidden="true">必須残り{missing}</span>
+                        : entered && <span className="form-status form-status--entered" aria-hidden="true">入力済み</span>}
                     </span>
                     {/*
                       副題（「株主判定・会社規模」など）は縦一覧なら2行目に置ける。

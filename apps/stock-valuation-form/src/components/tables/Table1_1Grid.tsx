@@ -1,9 +1,10 @@
-import { Fragment, useCallback, useContext, useMemo } from 'react';
+import { Fragment, useCallback, useContext } from 'react';
 import { GridForm, PrintRenderContext, type GridCell } from '@/components/ui/GridForm';
 import { SheetOps } from '@/components/ui/SheetOps';
 import { companyFloatBox } from './companyFloatHeader';
 import type { TableProps } from '@/types/form';
 import { useIndustryDataset } from '@/data/IndustryDataProvider';
+import type { IndustryDataset } from '@/data/industryDataset';
 import { stripAmountFormatting } from '@/lib/numberFormat';
 import { DEFAULT_ERA, ERA_OPTS, MONTH_OPTS, dayOptionsFor, warekiDateOptions, yearOptionsFor } from '@/lib/wareki';
 
@@ -613,40 +614,43 @@ function continuationPageCells(pageIndex: number): GridCell[] {
   return out;
 }
 
+/**
+ * 本表のセル。入力内容で変わる分（業種目・日付の選択肢、業種目番号が必須か）を差し込む。
+ * 画面と全表の必須未入力の集計（requiredFields）が同じものを見る。
+ */
+export function table1_1Cells(
+  getField: TableProps['getField'],
+  industryData: IndustryDataset,
+  printRendering = false,
+): GridCell[] {
+  const value = (field: string) => getField(T, field);
+  const { options } = industryData.forTaxPeriod({ era: value('f14_g'), eraYear: value('f14_y'), month: '' });
+  // 日付欄の年・日の選択肢（平成40年・2月31日を選べないようにする）
+  const dateOptions = new Map<string, string[]>(DATE_PREFIXES.flatMap((prefix) => {
+    const narrowed = warekiDateOptions(value, prefix);
+    return [[`${prefix}_y`, narrowed.year], [`${prefix}_d`, narrowed.day]];
+  }));
+  // 取引金額の構成比が累計100％に達したら、それより下の業種目番号は入力しなくてよい
+  const pct = (field: string) => Number(stripAmountFormatting(value(field))) || 0;
+  const optional = new Set<string>();
+  if (pct('f24') >= 100) { optional.add('f26'); optional.add('f29'); }
+  else if (pct('f24') + pct('f27') >= 100) optional.add('f29');
+  return (printRendering ? PRINT_CELLS : CELLS).map((cell) => {
+    if (cell.field === undefined) return cell;
+    if (INDUSTRY_NUMBER_FIELDS.has(cell.field)) {
+      return { ...cell, options, calculationRequired: !optional.has(cell.field) };
+    }
+    const narrowed = dateOptions.get(cell.field);
+    return narrowed === undefined ? cell : { ...cell, options: narrowed };
+  });
+}
+
 /** 第1表の1（CSSグリッド方式・令和8年4月1日以降用） */
 export function Table1_1Grid({ getField, updateField, onJump }: TableProps) {
   // 業種目の選択肢は課税時期の属する年分のもの（業種目番号は年分ごとに振り直される）
   const industryData = useIndustryDataset();
-  const era = getField(T, 'f14_g');
-  const eraYear = getField(T, 'f14_y');
-  const ratio1 = getField(T, 'f24');
-  const ratio2 = getField(T, 'f27');
-  // 日付欄の年・日の選択肢（平成40年・2月31日を選べないようにする）。getField は formData が
-  // 変わるたびに作り直されるので、元号や月を変えればここも作り直される
-  const dateOptions = useMemo(
-    () => new Map<string, string[]>(DATE_PREFIXES.flatMap((prefix) => {
-      const narrowed = warekiDateOptions((field) => getField(T, field), prefix);
-      return [[`${prefix}_y`, narrowed.year], [`${prefix}_d`, narrowed.day]];
-    })),
-    [getField],
-  );
   const printRendering = useContext(PrintRenderContext);
-  const cells = useMemo(() => {
-    const options = industryData.forTaxPeriod({ era, eraYear, month: '' }).options;
-    // 取引金額の構成比が累計100％に達したら、それより下の業種目番号は入力しなくてよい
-    const pct = (value: string) => Number(stripAmountFormatting(value)) || 0;
-    const optional = new Set<string>();
-    if (pct(ratio1) >= 100) { optional.add('f26'); optional.add('f29'); }
-    else if (pct(ratio1) + pct(ratio2) >= 100) optional.add('f29');
-    return (printRendering ? PRINT_CELLS : CELLS).map((cell) => {
-      if (cell.field === undefined) return cell;
-      if (INDUSTRY_NUMBER_FIELDS.has(cell.field)) {
-        return { ...cell, options, calculationRequired: !optional.has(cell.field) };
-      }
-      const narrowed = dateOptions.get(cell.field);
-      return narrowed === undefined ? cell : { ...cell, options: narrowed };
-    });
-  }, [industryData, era, eraYear, ratio1, ratio2, dateOptions, printRendering]);
+  const cells = table1_1Cells(getField, industryData, printRendering);
 
   const reorderShareholderRows = useCallback((activeId: string, overId: string) => {
     const fromRow = Number(activeId);

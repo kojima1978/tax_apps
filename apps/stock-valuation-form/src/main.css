@@ -424,6 +424,14 @@
   border-color: #bfdbfe;
 }
 
+/* 必須の入力欄が残っている表 */
+.form-status--missing {
+  margin-left: auto;
+  color: #b45309;
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
 /* 入力済みの表 */
 .form-status--entered {
   margin-left: auto;
@@ -753,6 +761,20 @@
 
 .print-dialog__target {
   color: #2563eb;
+}
+
+.print-dialog__missing {
+  color: #b45309;
+}
+
+.print-dialog__warning {
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  font-size: 12px;
 }
 
 .print-dialog__extras {

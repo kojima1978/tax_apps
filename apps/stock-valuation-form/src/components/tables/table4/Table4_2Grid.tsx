@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { GridForm, type GridCell } from '@/components/ui/GridForm';
 import { calcTable4 } from './calcTable4';
 import { table4_2Hints } from './formulaHints';
@@ -6,6 +5,7 @@ import { withFormulaHints } from '@/lib/formulaHint';
 import { extractCompanyFloatHeader } from '../companyFloatHeader';
 import type { TableId, TableProps } from '@/types/form';
 import { useIndustryDataset } from '@/data/IndustryDataProvider';
+import type { IndustryDataset } from '@/data/industryDataset';
 import { formatAmount as fmt, formatSenPart as senPart, formatYenPart as yenPart, stripAmountFormatting } from '@/lib/numberFormat';
 
 // ══ 第4表の2（令和8年4月1日以降用）══
@@ -229,6 +229,48 @@ const CELLS: GridCell[] = [
 ];
 
 
+/**
+ * 本表のセル。入力内容で変わる分（類似業種の候補、医療法人の扱い）を差し込む。
+ * 画面と全表の必須未入力の集計（requiredFields）が同じものを見る。
+ */
+export function table4_2Cells(getField: TableProps['getField'], industryData: IndustryDataset): GridCell[] {
+  const source = (field: string) => getField('table1_1', field);
+  // 業種目は課税時期の属する年分のものを引く（業種目番号は年分ごとに振り直される）
+  const industryView = industryData.forTaxPeriod({ era: source('f14_g'), eraYear: source('f14_y'), month: '' });
+  const linkedIndustryOptions = industryView.similarIndustryOptions([source('f23'), source('f26'), source('f29')]);
+  /*
+    類似業種の候補は「第1表の1で選んだ業種目とその直上の分類」だけに絞ってある（評価通達181）。
+    そのため業種目が未選択だと候補が1件も作れず、プルダウンを開いても「類似業種を選択」しか出ない。
+    黙って空にすると原因が画面のどこにも出ないので、欄そのものに理由を出し、直す場所へ飛べるようにする。
+  */
+  const noChoice = linkedIndustryOptions.length > 1
+    ? null
+    : industryView.year === undefined
+      ? { label: 'この年分の業種目データが未登録', jumpTo: undefined }
+      : {
+        label: '第1表の1で業種目を選択',
+        jumpTo: { tab: 'table1_1', field: 'f23', hint: '第1表の1の業種目（評価会社の事業内容）を選ぶと、その業種目と直上の分類が類似業種の候補になります。クリックで第1表の1へ移動します' },
+      };
+  const options = noChoice ? [{ value: '', label: noChoice.label }] : linkedIndustryOptions;
+  const medical = source('medical') === '1';
+
+  return CELLS.map((cell) => {
+    // 医療法人（持分あり）は比準割合の式表示を（Ⓒ/C＋Ⓓ/D）÷2 に切り替え（計算は calcTable4 側で切替済み）、
+    // 下側のブロックで唯一の入力欄である業種目番号を入力不可にする
+    if (medical && cell.kind === 'label' && cell.fractionExpression) {
+      return { ...cell, text: '（Ⓒ÷C＋Ⓓ÷D）÷２＝', fractionExpression: { terms: [{ numerator: 'Ⓒ', denominator: 'C' }, { numerator: 'Ⓓ', denominator: 'D' }], denominator: '2', suffix: '＝' } };
+    }
+    if (cell.field === 'r1gyonum') return { ...cell, options };
+    if (cell.field === 'r2gyonum') {
+      return medical ? { ...cell, options, readOnly: true, calculationRequired: false } : { ...cell, options };
+    }
+    if (noChoice?.jumpTo && (cell.field === 'r1gyo' || cell.field === 'r2gyo')) {
+      return { ...cell, jumpTo: noChoice.jumpTo };
+    }
+    return cell;
+  });
+}
+
 /** 第4表の2（3.類似業種比準価額の計算＋修正） */
 export function Table4_2Grid({ getField, updateField, onJump }: TableProps) {
   const raw = (f: string) => getField(T, f);
@@ -237,49 +279,7 @@ export function Table4_2Grid({ getField, updateField, onJump }: TableProps) {
 
   const c = calcTable4(getField);
 
-  const industryData = useIndustryDataset();
-  const industry1 = getField('table1_1', 'f23');
-  const industry2 = getField('table1_1', 'f26');
-  const industry3 = getField('table1_1', 'f29');
-  // 業種目は課税時期の属する年分のものを引く（業種目番号は年分ごとに振り直される）
-  const era = getField('table1_1', 'f14_g');
-  const eraYear = getField('table1_1', 'f14_y');
-  const industryView = useMemo(
-    () => industryData.forTaxPeriod({ era, eraYear, month: '' }),
-    [industryData, era, eraYear],
-  );
-  const linkedIndustryOptions = useMemo(
-    () => industryView.similarIndustryOptions([industry1, industry2, industry3]),
-    [industryView, industry1, industry2, industry3],
-  );
-
-  /*
-    類似業種の候補は「第1表の1で選んだ業種目とその直上の分類」だけに絞ってある（評価通達181）。
-    そのため業種目が未選択だと候補が1件も作れず、プルダウンを開いても「類似業種を選択」しか出ない。
-    黙って空にすると原因が画面のどこにも出ないので、欄そのものに理由を出し、直す場所へ飛べるようにする。
-  */
-  const noChoice = useMemo(() => {
-    if (linkedIndustryOptions.length > 1) return null;
-    return industryView.year === undefined
-      ? { label: 'この年分の業種目データが未登録', jumpTo: undefined }
-      : {
-        label: '第1表の1で業種目を選択',
-        jumpTo: { tab: 'table1_1', field: 'f23', hint: '第1表の1の業種目（評価会社の事業内容）を選ぶと、その業種目と直上の分類が類似業種の候補になります。クリックで第1表の1へ移動します' },
-      };
-  }, [linkedIndustryOptions, industryView]);
-
-  const linkedCells = useMemo(
-    () => CELLS.map((cell) => {
-      if (cell.field === 'r1gyonum' || cell.field === 'r2gyonum') {
-        return { ...cell, options: noChoice ? [{ value: '', label: noChoice.label }] : linkedIndustryOptions };
-      }
-      if (noChoice?.jumpTo && (cell.field === 'r1gyo' || cell.field === 'r2gyo')) {
-        return { ...cell, jumpTo: noChoice.jumpTo };
-      }
-      return cell;
-    }),
-    [linkedIndustryOptions, noChoice],
-  );
+  const cells = table4_2Cells(getField, useIndustryDataset());
 
   // 類似業種の株価の月は第1表の1の課税時期(f14)の月から導出
   const taxMonthRaw = getField('table1_1', 'f14_m');
@@ -320,19 +320,8 @@ export function Table4_2Grid({ getField, updateField, onJump }: TableProps) {
       default: return raw(f);
     }
   };
-  // 医療法人（持分あり）は比準割合の式表示を（Ⓒ/C＋Ⓓ/D）÷2 に切り替え（計算は calcTable4 側で切替済み）、
-  // 下側のブロックで唯一の入力欄である業種目番号を入力不可にする
-  const displayCells = medical
-    ? linkedCells.map((cell) => {
-      if (cell.kind === 'label' && cell.fractionExpression) {
-        return { ...cell, text: '（Ⓒ÷C＋Ⓓ÷D）÷２＝', fractionExpression: { terms: [{ numerator: 'Ⓒ', denominator: 'C' }, { numerator: 'Ⓓ', denominator: 'D' }], denominator: '2', suffix: '＝' } };
-      }
-      if (cell.field === 'r2gyonum') return { ...cell, readOnly: true, calculationRequired: false };
-      return cell;
-    })
-    : linkedCells;
   // 自動計算欄には「実際に使った値」をホバーで出す（転記元・公表値の出どころもここで伝える）
-  const hintedCells = withFormulaHints(displayCells, table4_2Hints(c, raw, medical, taxMonthRaw));
+  const hintedCells = withFormulaHints(cells, table4_2Hints(c, raw, medical, taxMonthRaw));
   const { mainCells, headerExtra, aspectRatio } = extractCompanyFloatHeader(hintedCells, g, u, T, onJump);
   return <GridForm cells={mainCells} g={g} u={u} formId={T} width="100%" aspectRatio={aspectRatio} title="第４表の２　類似業種比準価額等の計算明細書（続）" formCode="NTA0VNA210020010" headerExtra={headerExtra} onJump={onJump && ((t) => onJump({ tab: t.tab as TableId, field: t.field }))} />;
 }
