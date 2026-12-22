@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GiftRecipientResult } from '../../types';
 import {
+  formatManNumber,
+  formatManTotal,
   getGiftTimelineTotals,
   getGiftYearLabels,
 } from './cashGiftReportUtils';
@@ -23,6 +25,15 @@ const createRecipient = (
   netGift: (annualAmount - giftTaxPerYear) * years,
   isHeir: true,
   taxType: 'general',
+});
+
+describe('贈与税の計算表の金額', () => {
+  it('100円単位の贈与税を整数へ丸めずに出す', () => {
+    expect(formatManNumber(48.5)).toBe('48.5');
+    expect(formatManNumber(500)).toBe('500');
+    expect(formatManTotal(20.15 * 3)).toBe('60.45万円');
+    expect(formatManTotal(1035.5)).toBe('1,035.5万円');
+  });
 });
 
 describe('cash gift report timeline', () => {

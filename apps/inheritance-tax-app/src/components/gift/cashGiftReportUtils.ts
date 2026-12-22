@@ -4,6 +4,7 @@ import {
   formatCurrency,
   getGiftBreakdownTotals,
   heirLabelColumn,
+  roundMan,
 } from '../../utils';
 import type { HeirColumn } from '../HeirScenarioTable';
 
@@ -37,7 +38,7 @@ export function formatSignedDeduction(value: number): string {
 }
 
 export function formatManNumber(value: number): string {
-  return Math.round(value).toLocaleString();
+  return roundMan(value).toLocaleString();
 }
 
 export function formatManTotal(value: number): string {

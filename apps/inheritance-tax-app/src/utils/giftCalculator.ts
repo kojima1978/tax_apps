@@ -11,6 +11,7 @@ import type {
 import { SPECIAL_GIFT_TAX_BRACKETS, GENERAL_GIFT_TAX_BRACKETS, GIFT_TAX_BASIC_EXEMPTION } from '../constants';
 import { calculateDetailedInheritanceTax } from './taxCalculator';
 import { getBeneficiaryOptions } from './heirUtils';
+import { roundMan } from './formatters';
 
 export type GiftBreakdownTotals = {
   ownGift: number;
@@ -38,28 +39,42 @@ function createEmptyGiftBreakdownTotals(): GiftBreakdownTotals {
   };
 }
 
+const YEN_PER_MAN = 10_000;
+
 /**
- * 贈与税を計算（1年分・1人分）
+ * 基礎控除後の課税価格（1年分・1人分）。申告と同じく1,000円未満を切り捨てる。
+ * @param annualAmount 年間贈与額（万円）
+ * @returns 課税価格（円）
+ */
+function getTaxableGiftYen(annualAmount: number): number {
+  const taxableYen = Math.round((annualAmount - GIFT_TAX_BASIC_EXEMPTION) * YEN_PER_MAN);
+  return Math.max(0, Math.floor(taxableYen / 1_000) * 1_000);
+}
+
+/**
+ * 贈与税を計算（1年分・1人分）。申告と同じく税額の100円未満を切り捨てる。
+ * 浮動小数の誤差で100円ずれないよう、円の整数で計算してから万円へ戻す。
  * @param annualAmount 年間贈与額（万円）
  * @param taxType 贈与税率区分（デフォルト: 特例）
- * @returns 贈与税額（万円）
+ * @returns 贈与税額（万円。100円単位なので小数2桁まで）
  */
 export function calculateGiftTaxPerYear(annualAmount: number, taxType: 'special' | 'general' = 'special'): number {
   const brackets = taxType === 'general' ? GENERAL_GIFT_TAX_BRACKETS : SPECIAL_GIFT_TAX_BRACKETS;
-  const taxableAmount = Math.max(0, annualAmount - GIFT_TAX_BASIC_EXEMPTION);
-  if (taxableAmount <= 0) return 0;
-  const bracket = brackets.find(b => taxableAmount <= b.threshold) ?? brackets[brackets.length - 1];
-  return Math.floor(Math.max(0, taxableAmount * (bracket.rate / 100) - bracket.deduction));
+  const taxableYen = getTaxableGiftYen(annualAmount);
+  if (taxableYen <= 0) return 0;
+  const bracket = brackets.find(b => taxableYen <= b.threshold * YEN_PER_MAN) ?? brackets[brackets.length - 1];
+  const taxYen = (taxableYen / 100) * bracket.rate - bracket.deduction * YEN_PER_MAN;
+  return Math.floor(taxYen / 100) * 100 / YEN_PER_MAN;
 }
 
 /**
  * 受取人1人分の贈与結果を計算
  */
 export function calculateRecipientResult(recipient: GiftRecipient): GiftRecipientResult {
-  const taxableAmountPerYear = Math.max(0, recipient.annualAmount - GIFT_TAX_BASIC_EXEMPTION);
+  const taxableAmountPerYear = getTaxableGiftYen(recipient.annualAmount) / YEN_PER_MAN;
   const giftTaxPerYear = calculateGiftTaxPerYear(recipient.annualAmount, recipient.taxType);
   const totalGift = recipient.annualAmount * recipient.years;
-  const totalGiftTax = giftTaxPerYear * recipient.years;
+  const totalGiftTax = roundMan(giftTaxPerYear * recipient.years);
   return {
     id: recipient.id,
     heirId: recipient.heirId,
@@ -70,7 +85,7 @@ export function calculateRecipientResult(recipient: GiftRecipient): GiftRecipien
     giftTaxPerYear,
     totalGift,
     totalGiftTax,
-    netGift: totalGift - totalGiftTax,
+    netGift: roundMan(totalGift - totalGiftTax),
     isHeir: recipient.isHeir,
     taxType: recipient.taxType,
     sourceHeirId: recipient.sourceHeirId,
@@ -222,7 +237,7 @@ export function calculateCashGiftSimulation(
 ): CashGiftSimulationResult {
   const recipientResults = recipients.map(calculateRecipientResult);
   const totalGifts = recipientResults.reduce((s, r) => s + r.totalGift, 0);
-  const totalGiftTax = recipientResults.reduce((s, r) => s + r.totalGiftTax, 0);
+  const totalGiftTax = roundMan(recipientResults.reduce((s, r) => s + r.totalGiftTax, 0));
 
   // 現状: 贈与なし
   const currentTax = calculateDetailedInheritanceTax(estateValue, composition, spouseMode);
@@ -244,11 +259,11 @@ export function calculateCashGiftSimulation(
     label: '提案',
     estateValue: reducedEstate,
     taxResult: proposedTax,
-    totalNetProceeds: estateValue - proposedTax.totalFinalTax - totalGiftTax,
+    totalNetProceeds: roundMan(estateValue - proposedTax.totalFinalTax - totalGiftTax),
   };
 
   const inheritanceTaxSaving = currentTax.totalFinalTax - proposedTax.totalFinalTax;
-  const netProceedsDiff = proposed.totalNetProceeds - current.totalNetProceeds;
+  const netProceedsDiff = roundMan(proposed.totalNetProceeds - current.totalNetProceeds);
 
   // 相続分を超えた贈与が発生している相続人を検出
   const overAllocatedHeirs = currentTax.heirBreakdowns

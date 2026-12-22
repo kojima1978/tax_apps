@@ -1,11 +1,22 @@
 /**
+ * 万円単位の金額を100円単位（小数2桁）にそろえる。
+ * 贈与税は100円単位なので万円では小数になり、足し引きで出る浮動小数の誤差をここで落とす。
+ */
+export function roundMan(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
  * 金額を「X億Y万円」形式にフォーマット
- * @param value 金額（万円単位）
+ * @param value 金額（万円単位。贈与税が入る金額は100円単位まで小数で表す）
  * @returns フォーマットされた金額文字列
  */
 export function formatCurrency(value: number): string {
-  const oku = Math.floor(value / 10000);
-  const man = value % 10000;
+  const rounded = roundMan(value);
+  // 負の値は符号を外して組む（Math.floor と % をそのまま使うと億の桁が落ちる）
+  if (rounded < 0) return `-${formatCurrency(-rounded)}`;
+  const oku = Math.floor(rounded / 10000);
+  const man = roundMan(rounded % 10000);
 
   if (oku > 0 && man > 0) {
     return `${oku}億${man.toLocaleString()}万円`;

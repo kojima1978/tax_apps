@@ -353,9 +353,14 @@
 
 ```
 贈与税基礎控除: 110万円/年/受贈者
-課税価格 = 年間贈与額 − 110万円
-贈与税額 = 課税価格 × 税率 − 控除額
+課税価格 = 年間贈与額 − 110万円（1,000円未満切捨て）
+贈与税額 = 課税価格 × 税率 − 控除額（100円未満切捨て）
 ```
+
+端数は申告と同じく1人・1年分ごとに切り捨て、その額に贈与年数を掛ける（贈与税シミュレーターと同じ）。
+計算は円の整数で行い、金額は万円単位の小数（最大2桁＝100円）で持つ。合計・差引は `roundMan` で
+浮動小数の誤差を落とす。画面・印刷も小数のまま出し、1万円単位へは丸めない（例: 500万円・特例 = 48.5万円）。
+相続税はこれまでどおり1万円単位。
 
 ### 3.8 現金贈与シミュレーションの計算モデル
 
@@ -579,6 +584,7 @@ interface SplitSimulationResult {
 | `server/inheritance-tax-api.test.ts` | 相続税計算 API |
 | `src/utils/giftCalculator.test.ts` | 贈与の計算 |
 | `src/utils/realEstateCalculator.test.ts` | 賃貸不動産の計算 |
+| `src/utils/formatters.test.ts` | 金額の表示 |
 | `src/components/gift/cashGiftReportUtils.test.ts` | 現金贈与の帳票 |
 
 

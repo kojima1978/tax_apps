@@ -1492,7 +1492,36 @@ tbody tr:last-child > .cash-gift-amount-cell {
   top: 3.875rem;
 }
 
-@media (min-width: 1024px) {
+/* 金額は途中で折り返さない。左右に並べたときは列幅（表の1/6）から文字の大きさを決める。
+   7 は「1億2,239.5万円」級（太字）の全角換算の幅。印刷は @media print 側の指定に任せる。 */
+@media screen {
+  .cash-gift-heir-scenarios .table-scroll-hint {
+    container-type: inline-size;
+  }
+
+  .cash-gift-heir-breakdown-section .cash-gift-heir-scenarios table th,
+  .cash-gift-heir-breakdown-section .cash-gift-heir-scenarios table td {
+    font-size: clamp(11px, calc((100cqi / 6 - 9px) / 7), 14px);
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
+  }
+}
+
+/* 狭い画面では縮めずに横スクロールさせる */
+@media screen and (max-width: 767px) {
+  .cash-gift-heir-scenarios table {
+    min-width: 540px;
+  }
+}
+
+/* 現状と提案を左右に並べる幅。これより狭いと金額が1行に入らないので縦に積み、
+   矢印の代わりに増減のカードを出す */
+@media (min-width: 1360px) {
+  .cash-gift-heir-scenarios {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .cash-gift-mobile-tax-changes {
     display: none;
   }

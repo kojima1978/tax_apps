@@ -321,7 +321,7 @@ const HeirBreakdownWorkbookTables: React.FC<{ result: CashGiftSimulationResult }
       <div className="cash-gift-workbook-heading">
         <h3>相続人別内訳</h3>
       </div>
-      <div className="cash-gift-heir-scenarios grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+      <div className="cash-gift-heir-scenarios grid grid-cols-1 items-stretch gap-6">
         <HeirScenarioTable
           label={current.label}
           taxTotal={current.taxResult.totalFinalTax}
