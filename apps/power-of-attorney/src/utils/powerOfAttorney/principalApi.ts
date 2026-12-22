@@ -1,4 +1,5 @@
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
+import { sameNameOf } from './personDraft';
 import type { PrincipalInput } from './record';
 
 const API_BASE = '/power-of-attorney/api/poa-principals';
@@ -66,6 +67,10 @@ export async function fetchPrincipals(options: { query?: string; deleted?: boole
   const response = await fetch(`${API_BASE}${search ? `?${search}` : ''}`);
   return readJson<PoaPrincipal[]>(response, '委任者DBを読み込めませんでした');
 }
+
+/** 同じ氏名で登録済みの委任者（ゴミ箱の中は数えない） */
+export const findSameNamePrincipals = async (name: string, excludeId?: number) =>
+  sameNameOf(await fetchPrincipals({ query: name }), name, excludeId);
 
 export async function fetchPrincipal(id: number): Promise<PoaPrincipal> {
   return readJson<PoaPrincipal>(await fetch(`${API_BASE}/${id}`), '委任者DBから読み込めませんでした');

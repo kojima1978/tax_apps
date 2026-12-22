@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileSignature, Pencil, Plus, RotateCcw, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { useDeceasedSearch } from '@/hooks/useDeceasedSearch';
+import { useFocusRow } from '@/hooks/useFocusRow';
 import { usePrincipalSearch } from '@/hooks/usePrincipalSearch';
 import { inputClass } from '@/components/powerOfAttorney/FormFields';
 import { DeceasedEditDialog } from '@/components/powerOfAttorney/DeceasedEditDialog';
@@ -271,18 +272,26 @@ const NameCell = ({ name, nameKana, onEdit }: { name: string; nameKana: string; 
   </td>
 );
 
-type TabProps = { query: string; onQuery: (query: string) => void };
+type TabProps = {
+  query: string;
+  onQuery: (query: string) => void;
+  /** 色で示す行 */
+  focusId: number | null;
+  /** 新しく登録した行を一覧に出す（検索語が残っていると、登録した人が一覧に出ないことがある） */
+  onCreated: (id: number) => void;
+};
 
-// 委任者の行から開いた被相続人。検索は相続人の名前も拾うので、同じ名前で引くと別の人も並ぶ。どれを開いたかは色で示す
+// 委任者の行から開いた被相続人と、いま登録した人。検索は相続人の名前も拾うので、同じ名前で引くと別の人も並ぶ。どれのことかは色で示す
 const focusRowClass = 'poa-focused-row';
 
-const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number | null }) => {
+const DeceasedTab = ({ query, onQuery, focusId, onCreated }: TabProps) => {
   const [showDeleted, setShowDeleted] = useState(false);
   const [editing, setEditing] = useState<PoaDeceased | 'new' | null>(null);
   const [editingHeir, setEditingHeir] = useState<PoaPrincipal | null>(null);
   const [addingHeirTo, setAddingHeirTo] = useState<PoaDeceased | null>(null);
-  const [creatingHeirFor, setCreatingHeirFor] = useState<PoaDeceased | null>(null);
+  const [creatingHeirFor, setCreatingHeirFor] = useState<{ target: PoaDeceased; query: string } | null>(null);
   const { deceasedList, status, error, reload } = useDeceasedSearch(query, showDeleted);
+  const focusRowRef = useFocusRow(focusId, deceasedList);
   const { message, setMessage, run } = useRowAction(reload);
   const dbEmpty = status === 'ok' && !query && !showDeleted && deceasedList.length === 0;
   const hasMemo = anyMemo(deceasedList);
@@ -334,7 +343,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
             {deceasedList.map((deceased) => (
               <tr
                 key={deceased.id}
-                ref={deceased.id === focusId ? (row) => row?.scrollIntoView({ block: 'nearest' }) : undefined}
+                ref={deceased.id === focusId ? focusRowRef : undefined}
                 className={`align-top ${deceased.id === focusId ? focusRowClass : ''}`}
               >
                 <NameCell name={deceased.name} nameKana={deceased.nameKana} onEdit={showDeleted ? undefined : () => setEditing(deceased)} />
@@ -404,8 +413,10 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
-            setMessage({ kind: 'ok', text: `「${saved.name}」を保存しました` });
+            setMessage({ kind: 'ok', text: `「${saved.name}」を${editing === 'new' ? '登録' : '保存'}しました` });
             void reload();
+            if (editing !== 'new') return;
+            onCreated(saved.id);
           }}
         />
       )}
@@ -425,8 +436,8 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
           title={`「${addingHeirTo.name}」の相続人を足す`}
           linkedIds={addingHeirTo.heirs.map((heir) => heir.id)}
           onClose={() => setAddingHeirTo(null)}
-          onCreate={() => {
-            setCreatingHeirFor(addingHeirTo);
+          onCreate={(searched) => {
+            setCreatingHeirFor({ target: addingHeirTo, query: searched });
             setAddingHeirTo(null);
           }}
           onPick={(principal) => {
@@ -438,9 +449,10 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
       )}
       {creatingHeirFor && (
         <PrincipalEditDialog
+          initialDraft={draftFromQuery(creatingHeirFor.query)}
           onClose={() => setCreatingHeirFor(null)}
           onSaved={(saved) => {
-            const target = creatingHeirFor;
+            const { target } = creatingHeirFor;
             setCreatingHeirFor(null);
             void run(() => linkHeirs(target.id, [saved.id]), `「${saved.name}」を登録して「${target.name}」の相続人としてつなぎました`);
           }}
@@ -450,7 +462,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
   );
 };
 
-const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceased: (deceased: { id: number; name: string }) => void }) => {
+const PeopleTab = ({ query, onQuery, focusId, onCreated, onOpenDeceased }: TabProps & { onOpenDeceased: (deceased: { id: number; name: string }) => void }) => {
   const [kindFilter, setKindFilter] = useState<KindFilter>('all');
   const [showDeleted, setShowDeleted] = useState(false);
   const [editing, setEditing] = useState<PoaPrincipal | 'new' | null>(null);
@@ -460,6 +472,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
   const shown = kindFilter === 'all' ? principals : principals.filter((principal) => principal.kind === kindFilter);
   // 検索し直している間は前の結果のまま数える（最初の読み込みだけ「0」に見えないよう出さない）
   const loaded = status === 'ok' || principals.length > 0;
+  const focusRowRef = useFocusRow(focusId, shown);
   const hasMemo = anyMemo(shown);
   const kindCount = (value: KindFilter) => (value === 'all' ? principals.length : principals.filter((principal) => principal.kind === value).length);
 
@@ -519,7 +532,11 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
             {shown.map((principal) => (
-              <tr key={principal.id} className="align-top">
+              <tr
+                key={principal.id}
+                ref={principal.id === focusId ? focusRowRef : undefined}
+                className={`align-top ${principal.id === focusId ? focusRowClass : ''}`}
+              >
                 <NameCell name={principal.name} nameKana={principal.nameKana} onEdit={showDeleted ? undefined : () => setEditing(principal)} />
                 <td data-cell="kind" className="px-3 py-2 whitespace-nowrap">{KIND_LABELS[principal.kind]}</td>
                 <td className="px-3 py-2">
@@ -571,12 +588,15 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
       {editing && (
         <PrincipalEditDialog
           principal={editing === 'new' ? undefined : editing}
-          initialDraft={editing === 'new' ? draftFromQuery(query) : undefined}
+          initialDraft={editing === 'new' ? { ...draftFromQuery(query), ...(kindFilter !== 'all' && { kind: kindFilter }) } : undefined}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
-            setMessage({ kind: 'ok', text: `「${saved.name}」を保存しました` });
+            setMessage({ kind: 'ok', text: `「${saved.name}」を${editing === 'new' ? '登録' : '保存'}しました` });
             void reload();
+            if (editing !== 'new') return;
+            if (kindFilter !== saved.kind) setKindFilter('all');
+            onCreated(saved.id);
           }}
         />
       )}
@@ -638,9 +658,15 @@ export const PoaPrincipalsPage = () => {
 
         <div id="poa-db-panel" role="tabpanel" aria-labelledby={`poa-db-tab-${tab}`} className="space-y-4">
           {tab === 'deceased' ? (
-            <DeceasedTab query={query} focusId={focusId} onQuery={(q) => show('deceased', q)} />
+            <DeceasedTab query={query} focusId={focusId} onQuery={(q) => show('deceased', q)} onCreated={(id) => show('deceased', '', true, id)} />
           ) : (
-            <PeopleTab query={query} onQuery={(q) => show('people', q)} onOpenDeceased={(deceased) => show('deceased', deceased.name, false, deceased.id)} />
+            <PeopleTab
+              query={query}
+              focusId={focusId}
+              onQuery={(q) => show('people', q)}
+              onCreated={(id) => show('people', '', true, id)}
+              onOpenDeceased={(deceased) => show('deceased', deceased.name, false, deceased.id)}
+            />
           )}
         </div>
     </div>

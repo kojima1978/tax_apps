@@ -1,4 +1,5 @@
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
+import { sameNameOf } from './personDraft';
 import type { PoaPrincipal } from './principalApi';
 
 const API_BASE = '/power-of-attorney/api/poa-deceased';
@@ -56,6 +57,10 @@ export async function fetchDeceasedList(options: { query?: string; deleted?: boo
   const response = await fetch(`${API_BASE}${search ? `?${search}` : ''}`);
   return readJson<PoaDeceased[]>(response, '被相続人DBを読み込めませんでした');
 }
+
+/** 同じ氏名で登録済みの被相続人（ゴミ箱の中は数えない） */
+export const findSameNameDeceased = async (name: string, excludeId?: number) =>
+  sameNameOf(await fetchDeceasedList({ query: name }), name, excludeId);
 
 export async function fetchDeceased(id: number): Promise<PoaDeceased> {
   return readJson<PoaDeceased>(await fetch(`${API_BASE}/${id}`), '被相続人DBから読み込めませんでした');

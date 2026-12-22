@@ -18,8 +18,8 @@ type Props = {
   linkedIds?: number[];
   /** 選べない人に添える言葉 */
   linkedLabel?: string;
-  /** 渡すと、DBの画面を開くリンクの代わりに「新しく登録してつなぐ」を出す（DBの画面の中から開くとき） */
-  onCreate?: () => void;
+  /** 渡すと、DBの画面を開くリンクの代わりに「新しく登録してつなぐ」を出す（DBの画面の中から開くとき）。探していた語を渡す */
+  onCreate?: (query: string) => void;
 };
 
 /** 委任者DBの1人を選ぶ（委任状の画面と、DBの画面の「相続人を足す」で共用） */
@@ -79,7 +79,7 @@ export const PrincipalPickerDialog = ({ title, onClose, onPick, kind, linkedIds 
         </ul>
         <div className="flex items-center justify-between">
           {onCreate ? (
-            <button type="button" onClick={onCreate} className="flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
+            <button type="button" onClick={() => onCreate(query)} className="flex items-center gap-1 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">
               <Plus className="w-4 h-4" /> 新しく登録してつなぐ
             </button>
           ) : (

@@ -9,6 +9,7 @@ import {
   createDeceased,
   deceasedDraftOf,
   fetchDeceased,
+  findSameNameDeceased,
   linkHeirs,
   updateDeceased as updateDeceasedRecord,
   type PoaDeceased,
@@ -19,9 +20,11 @@ import {
   createPrincipal,
   draftOf,
   fetchPrincipal,
+  findSameNamePrincipals,
   updatePrincipal as updatePrincipalRecord,
   type PoaPrincipal,
 } from '@/utils/powerOfAttorney/principalApi';
+import { nameKey } from '@/utils/powerOfAttorney/personDraft';
 import {
   draftFromSlot,
   isBlankSlot,
@@ -53,6 +56,9 @@ import { restoreSlot, unsavedInputKey, type SlotUndo } from '@/utils/powerOfAtto
 import { parseBirthDate, warekiFromIsoDate } from '@/utils/powerOfAttorney/wareki';
 
 export type { PrincipalForm };
+
+const sameNameText = (directory: string) =>
+  `同じ氏名の方が${directory}に登録されています。同じ方なら「DBから選ぶ」で呼び出してください。別の方なら、もう一度押すと登録します。`;
 
 export type DirectoryMessage = { slotId: number | null; kind: 'ok' | 'error'; text: string };
 
@@ -271,6 +277,17 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     setDeceasedMessage(null);
   }, []);
 
+  /** 新しく登録する前に同じ氏名の登録がないか見る。知らせるのは欄と氏名ごとに1回で、もう一度押せば登録する */
+  const askedNames = useRef(new Set<string>());
+  const asksSameName = useCallback(async (field: string, name: string, find: (name: string) => Promise<unknown[]>) => {
+    const asked = `${field}:${nameKey(name)}`;
+    if (askedNames.current.has(asked)) return false;
+    const rows = await find(name).catch(() => []);
+    if (rows.length === 0) return false;
+    askedNames.current.add(asked);
+    return true;
+  }, []);
+
   /**
    * 被相続人の欄を被相続人DBへ。つながっていなければ新しく登録し、つながっていれば更新する。
    * どちらでも、委任者DBとつながっている欄の人は全員この方の相続人としてつなぐ。
@@ -289,6 +306,10 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     setSavingDeceased(true);
     setDeceasedMessage(null);
     try {
+      if (!record && await asksSameName('deceased', draft.name, findSameNameDeceased)) {
+        setDeceasedMessage({ kind: 'error', text: sameNameText('被相続人DB') });
+        return;
+      }
       const saved = record ? await updateDeceasedRecord(record.id, draft, record.version) : await createDeceased(draft);
       setDeceased((prev) => ({ ...prev, record: saved }));
       stage = 'link';
@@ -323,7 +344,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     } finally {
       setSavingDeceased(false);
     }
-  }, [deceased, savingDeceased, principals]);
+  }, [deceased, savingDeceased, principals, asksSameName]);
 
   // DB の画面の「委任状を作る」から来たとき。委任者は区分で②③を決め、被相続人は相続人も全員入れる
   useEffect(() => {
@@ -376,6 +397,10 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     setSavingSlotId(slotId);
     setDirectoryMessage(null);
     try {
+      if (!slot.record && await asksSameName(`slot-${slotId}`, draft.name, findSameNamePrincipals)) {
+        setDirectoryMessage({ slotId, kind: 'error', text: sameNameText('委任者DB') });
+        return;
+      }
       const saved = slot.record
         ? await updatePrincipalRecord(slot.record.id, draft, slot.record.version)
         : await createPrincipal(draft);
@@ -412,7 +437,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     } finally {
       setSavingSlotId(null);
     }
-  }, [principals, savingSlotId, subject, deceased.record]);
+  }, [principals, savingSlotId, subject, deceased.record, asksSameName]);
 
   const togglePresetById = useCallback((presetId: MatterPresetId) => {
     setMatterState((prev) => togglePreset(master.presets, prev.selection, prev.activePresetIds, presetId));
