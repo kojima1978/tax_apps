@@ -462,6 +462,16 @@
     color: var(--poa-accent);
   }
 
+  /* 委任事項の行：選んだ行だけ薄く塗り、長い文面が並んでも何を選んだかを目で拾えるように */
+  .poa-matter-row {
+    border: 1px solid transparent;
+  }
+
+  .poa-matter-row.is-checked {
+    border-color: var(--poa-line);
+    background: var(--poa-selection);
+  }
+
   .poa-form label:has(> input[type="radio"]:focus-visible) {
     outline: 2px solid var(--poa-accent);
     outline-offset: 2px;

@@ -399,6 +399,13 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
       return { ...prev, selection };
     });
   }, [availableMatters]);
+  /** 印をすべて外す。直した文面は残す（付け直したときに戻るように）。提出先のチップも外す */
+  const clearAllMatters = useCallback(() => {
+    setMatterState((prev) => ({
+      activePresetIds: [],
+      selection: Object.fromEntries(Object.entries(prev.selection).map(([id, state]) => [id, { ...state, checked: false }])),
+    }));
+  }, []);
 
   /** 文面を定型文に登録し、登録した事項に印を付け直す。select は登録結果の id から次の選択を作る */
   const register = useCallback(async (
@@ -570,6 +577,7 @@ export function usePowerOfAttorneyForm(linked: { principalId?: number; deceasedI
     activePresetIds,
     togglePresetById,
     selectAllMatters,
+    clearAllMatters,
     updateMatter,
     extraMatters,
     setExtraMatters,

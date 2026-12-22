@@ -183,6 +183,8 @@ export const PowerOfAttorneyPage = () => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) revealedSlot.current = null;
   };
 
+  const checkedMatterCount = form.availableMatters.filter(({ id }) => form.selection[id]?.checked).length;
+  const extraMatterCount = splitExtraMatters(form.extraMatters).length;
   const printBlocker =
     errorCount > 0 ? `日付の誤りを直してください（${errorCount}か所）` : !isMessenger && form.matters.length === 0 ? '委任事項を選んでください' : '';
 
@@ -466,16 +468,33 @@ export const PowerOfAttorneyPage = () => {
                 title="委任事項"
                 note={form.purpose === 'inheritance' ? '提出先を選ぶと、そこで要る事項に印が付きます（後から1つずつ付け外しできます）。' : undefined}
                 action={
-                  <button
-                    type="button"
-                    onClick={form.selectAllMatters}
-                    disabled={form.availableMatters.every(({ id }) => form.selection[id]?.checked)}
-                    className={linkButtonClass}
-                  >
-                    すべて選択
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={form.selectAllMatters}
+                      disabled={form.availableMatters.every(({ id }) => form.selection[id]?.checked)}
+                      className={linkButtonClass}
+                    >
+                      すべて選択
+                    </button>
+                    <button
+                      type="button"
+                      onClick={form.clearAllMatters}
+                      disabled={!form.availableMatters.some(({ id }) => form.selection[id]?.checked)}
+                      className={linkButtonClass}
+                    >
+                      すべて外す
+                    </button>
+                  </div>
                 }
               >
+                {/* 選んだ件数は一覧の上に出す。長い文面が並ぶので、下端の注意だけでは選び忘れに気づきにくい */}
+                <p role="status" className={`text-xs font-medium ${checkedMatterCount === 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300'}`}>
+                  {checkedMatterCount === 0
+                    ? `まだ選んでいません（全${form.availableMatters.length}件）。1つ以上選ぶと印刷できます。`
+                    : `${checkedMatterCount}件を選択中（全${form.availableMatters.length}件）`}
+                  {extraMatterCount > 0 && `　その他の委任事項 ${extraMatterCount}件`}
+                </p>
                 {form.masterStatus === 'fallback' && (
                   <p className="text-xs text-amber-700 dark:text-amber-400">
                     委任事項マスタを読み込めなかったため、初期の文面を出しています（定型文への登録はできません）。
@@ -506,7 +525,7 @@ export const PowerOfAttorneyPage = () => {
                     const edited = Boolean(state?.text.trim());
                     const registrable = form.masterStatus === 'ok' && Boolean(editedText(matter, form.selection));
                     return (
-                      <li key={matter.id} className="text-sm">
+                      <li key={matter.id} className={`poa-matter-row rounded-lg px-2 text-sm ${state?.checked ? 'is-checked' : ''}`}>
                         <div className="flex items-start gap-2">
                           <label className="flex min-w-0 flex-1 items-start gap-2 py-2 cursor-pointer">
                             <input
@@ -605,9 +624,6 @@ export const PowerOfAttorneyPage = () => {
                   >
                     {form.registerMessage.text}
                   </p>
-                )}
-                {form.matters.length === 0 && (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">委任事項が1つも選ばれていません。</p>
                 )}
               </Section>
 
