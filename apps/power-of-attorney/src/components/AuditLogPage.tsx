@@ -71,6 +71,8 @@ function DiffValues({ row }: { row: DiffRow }) {
   const after = change
     ? <>{change.prefix}{change.added && <ins className="rounded bg-emerald-100 px-0.5 font-semibold text-emerald-900 no-underline dark:bg-emerald-950 dark:text-emerald-200">{change.added}</ins>}{change.suffix}</>
     : formatValue(row.after);
+  // 並びだけ変わった行は中身が同じなので、文を1つだけ見せる
+  if (row.movedFrom !== undefined) return <dd className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300">{formatValue(row.after)}</dd>;
   // 追加・削除の行は片側しか無いので、1列で見せる
   if (row.before === undefined) return <dd className="whitespace-pre-wrap break-words text-sm">{after}</dd>;
   if (row.after === undefined) return <dd className="whitespace-pre-wrap break-words text-sm text-slate-600 line-through dark:text-slate-400">{before}</dd>;
@@ -201,10 +203,11 @@ export const AuditLogPage = () => {
                         <div id={panelId} className="border-t border-slate-200 bg-slate-50 px-3 py-3 sm:pl-[68px] dark:border-slate-700 dark:bg-slate-950/50">
                           {diff.length === 0 ? <p className="text-sm text-slate-500">比較できる変更項目はありません。</p> : (
                             <dl className="space-y-3">
-                              {diff.map((row) => (
-                                <div key={row.path} className="space-y-1">
+                              {diff.map((row, index) => (
+                                <div key={`${index}:${row.path}`} className="space-y-1">
                                   <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                                     {formatPath(row.path)}
+                                    {row.movedFrom !== undefined && <span className="ml-2 font-normal text-amber-700 dark:text-amber-300">（{row.movedFrom}件目から移動）</span>}
                                     {row.before === undefined && <span className="ml-2 font-normal text-blue-700 dark:text-blue-300">（追加）</span>}
                                     {row.after === undefined && <span className="ml-2 font-normal text-red-700 dark:text-red-300">（削除）</span>}
                                   </dt>

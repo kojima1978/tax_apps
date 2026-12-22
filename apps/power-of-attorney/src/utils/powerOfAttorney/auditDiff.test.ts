@@ -12,9 +12,39 @@ describe('buildDiff', () => {
     expect(buildDiff({ name: '架空信金' }, null)).toEqual([{ path: 'name', before: '架空信金', after: undefined }]);
   });
 
-  it('配列は何件目かで比べる', () => {
+  it('末尾への追加は追加の1行', () => {
     expect(buildDiff({ list: [{ 文面: 'あ' }] }, { list: [{ 文面: 'あ' }, { 文面: 'い' }] }))
       .toEqual([{ path: 'list[2].文面', before: undefined, after: 'い' }]);
+  });
+
+  it('途中への挿入は後ろの要素を変更にしない', () => {
+    expect(buildDiff({ list: ['あ', 'う', 'え'] }, { list: ['あ', 'い', 'う', 'え'] }))
+      .toEqual([{ path: 'list[2]', before: undefined, after: 'い' }]);
+  });
+
+  it('途中の削除も削除の1行', () => {
+    expect(buildDiff({ list: ['あ', 'い', 'う'] }, { list: ['あ', 'う'] }))
+      .toEqual([{ path: 'list[2]', before: 'い', after: undefined }]);
+  });
+
+  it('並び替えは動いた要素だけを移動の1行にする', () => {
+    const item = (text: string) => ({ 文面: text, 提出先ボタン: '金融機関' });
+    expect(buildDiff({ list: [item('あ'), item('い'), item('う'), item('え')] }, { list: [item('あ'), item('う'), item('え'), item('い')] }))
+      .toEqual([{ path: 'list[4]', before: 'い', after: 'い', movedFrom: 2 }]);
+  });
+
+  it('文面を直した要素は同じ位置どうしで中身を比べる', () => {
+    const item = (text: string) => ({ 文面: text, 提出先ボタン: '金融機関' });
+    expect(buildDiff({ list: [item('あ'), item('い'), item('う')] }, { list: [item('あ'), item('いい'), item('う')] }))
+      .toEqual([{ path: 'list[2].文面', before: 'い', after: 'いい' }]);
+  });
+
+  it('入れ替えと文面の修正が同時でも混ざらない', () => {
+    expect(buildDiff(['あ', 'い', 'う', 'え'], ['あ', 'う', 'え2', 'い']))
+      .toEqual([
+        { path: '[4]', before: 'い', after: 'い', movedFrom: 2 },
+        { path: '[3]', before: 'え', after: 'え2' },
+      ]);
   });
 });
 
