@@ -122,5 +122,7 @@ label:has(input[type="file"]:focus-visible) {
   .resource-pdf-page { margin: 0 !important; box-shadow: none !important; break-after: page; break-inside: avoid; }
   .resource-pdf-page:last-child { break-after: auto; }
   .no-print { display: none !important; }
+  /* 管理画面の印刷にボタンを残さない（一覧の行は button なので、種別のクラスで絞る） */
+  :is(.poa-management-heading, .poa-management-content) :is(.poa-primary, .poa-secondary) { display: none !important; }
   body { background: #fff; color: #171717; print-color-adjust: exact; }
 }
