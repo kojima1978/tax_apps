@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_DEPARTMENT, countByDepartment, countMissing, groupByDepartment, isMissing, matchesAffiliation, nextStaffId, parseMissing } from './staffList';
+import { NO_DEPARTMENT, countByDepartment, countMissing, groupByDepartment, isMissing, matchesAffiliation, nextStaffId, pageNumbers, paginate, parseMissing, parsePage } from './staffList';
 import type { Staff } from './types';
 
 // 未入力の判定と区切りに関わる項目だけ持たせた架空の社員
@@ -104,5 +104,33 @@ describe('部署の絞り込みと人数', () => {
         expect(counts.get(dept) ?? 0).toBe(rows.filter((s) => matchesAffiliation(s, company, dept)).length);
       }
     }
+  });
+});
+
+describe('ページ送り', () => {
+  const list = Array.from({ length: 120 }, (_, i) => i + 1);
+
+  it('50人ずつ切り、最後のページは残りだけ', () => {
+    expect(paginate(list, 1)).toMatchObject({ page: 1, pageCount: 3, start: 0 });
+    expect(paginate(list, 1).items).toHaveLength(50);
+    expect(paginate(list, 3).items).toEqual(list.slice(100));
+  });
+
+  it('範囲外のページは端へ寄せる（絞り込みで人数が減ったとき）', () => {
+    expect(paginate(list, 9).page).toBe(3);
+    expect(paginate(list, 0).page).toBe(1);
+    expect(paginate([], 2)).toMatchObject({ page: 1, pageCount: 1, items: [] });
+  });
+
+  it('?page= は1以上の整数だけ読む', () => {
+    expect(parsePage('2')).toBe(2);
+    for (const v of [null, '', '0', '-1', '1.5', 'abc']) expect(parsePage(v)).toBe(1);
+  });
+
+  it('ページ番号は最初・最後・前後2つ。1つだけ飛ぶところは番号で埋める', () => {
+    expect(pageNumbers(1, 2)).toEqual([1, 2]);
+    expect(pageNumbers(1, 10)).toEqual([1, 2, 3, '…', 10]);
+    expect(pageNumbers(5, 10)).toEqual([1, 2, 3, 4, 5, 6, 7, '…', 10]);
+    expect(pageNumbers(6, 20)).toEqual([1, '…', 4, 5, 6, 7, 8, '…', 20]);
   });
 });

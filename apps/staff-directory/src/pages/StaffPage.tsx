@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useLoad } from '../hooks/useLoad';
@@ -17,7 +17,10 @@ import {
   isMissing,
   matchesAffiliation,
   nextStaffId,
+  pageNumbers,
+  paginate,
   parseMissing,
+  parsePage,
   type StaffGroup,
 } from '../staffList';
 import type { Affiliation, Staff, StaffStatus } from '../types';
@@ -43,6 +46,11 @@ const COLUMNS: { label: string; width?: string; sortKey?: SortKey; right?: boole
   { label: '携帯電話', width: 'w-36' },
 ];
 
+const pagerClass = (current: boolean) =>
+  `min-w-9 rounded-md px-2.5 py-1.5 tabular-nums ${
+    current ? 'bg-teal-600 text-white' : 'text-slate-600 hover:bg-slate-100 disabled:cursor-default disabled:text-slate-300 disabled:hover:bg-transparent'
+  }`;
+
 const isStatus = (v: string | null): v is StaffStatus => STATUS_TABS.some((t) => t.value === v);
 
 // 絞り込み・検索語・並びは URL に持つ（再読み込みや「戻る」で消さない。部署・会社の在籍数からもここへ飛ぶ）。
@@ -63,11 +71,14 @@ export default function StaffPage() {
   const assignedOnly = params.get('assigned') === '1';
   // 退職予定（退職日が今日以降でまだ在籍）の人だけに絞る（?retiring=1）
   const retiringOnly = params.get('retiring') === '1';
-  // 1文字打つたびに履歴が積まれないよう、置き換えで書く
+  const pageParam = parsePage(params.get('page'));
+  // 1文字打つたびに履歴が積まれないよう、置き換えで書く。
+  // 絞り込み・並びを変えたら1ページ目へ戻す（ページだけ変えるときは page を渡す）
   const setParam = (patch: Record<string, string>) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
+        if (!('page' in patch)) next.delete('page');
         for (const [k, v] of Object.entries(patch)) {
           if (v === '') next.delete(k);
           else next.set(k, v);
@@ -99,6 +110,19 @@ export default function StaffPage() {
 
   // 会社が1つだけなら会社名は出さない（全員同じで情報にならない）
   const multiCompany = (companies.data?.length ?? 0) > 1;
+  // 一覧の所属は略式名称（正式名称だと所属の欄で折り返し、行が2段になって縦に長くなる）。正式名称は見出しと title に出す
+  const companyShort = useMemo(() => new Map((companies.data ?? []).map((c) => [c.id, c.displayShortName])), [companies.data]);
+
+  // 絞り込みの帯は広い画面で上端に残す。表の見出しはその下に止める（帯は折り返すと高さが変わるので測って渡す）
+  const filterBarRef = useRef<HTMLDivElement>(null);
+  const [filterBarHeight, setFilterBarHeight] = useState(0);
+  useEffect(() => {
+    const el = filterBarRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setFilterBarHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const departmentOptions = useMemo(
     () => (departments.data ?? []).filter((d) => company === '' || String(d.companyId) === company),
@@ -166,10 +190,19 @@ export default function StaffPage() {
     [matched, missing, assignedOnly, retiringOnly, today, workloadIndex, sort.key, sort.desc, sortOrder],
   );
 
+  // 人数が増えても1画面が長くならないよう、50人ずつのページに分ける（「保存して次の人へ」はページをまたいで全体から選ぶ）
+  const paged = useMemo(() => paginate(rows, pageParam), [rows, pageParam]);
+  const tableTopRef = useRef<HTMLDivElement>(null);
+  const goToPage = (p: number) => {
+    setParam({ page: p === 1 ? '' : String(p) });
+    tableTopRef.current?.scrollIntoView({ block: 'start' });
+  };
+
   // 所属で並べているときだけ、部署が変わる行に小見出しを入れる（ほかの並びでは部署が飛び飛びになり、見出しだらけになる）
   const groups = useMemo(
-    (): (StaffGroup | { key: ''; staff: Staff[] })[] => (sort.key === 'affiliation' ? groupByDepartment(rows) : [{ key: '', staff: rows }]),
-    [rows, sort.key],
+    (): (StaffGroup | { key: ''; staff: Staff[] })[] =>
+      sort.key === 'affiliation' ? groupByDepartment(paged.items) : [{ key: '', staff: paged.items }],
+    [paged.items, sort.key],
   );
 
   const total = staff.data?.length ?? 0;
@@ -191,8 +224,10 @@ export default function StaffPage() {
   }
   const editingIndex = editing ? rows.findIndex((s) => s.id === editing.id) : -1;
 
-  const affiliationText = (a: Affiliation) =>
-    [multiCompany ? a.companyName : '', a.departmentName ?? ''].filter(Boolean).join(' ');
+  const affiliationText = (a: Affiliation, short = false) =>
+    [multiCompany ? (short ? (companyShort.get(a.companyId) ?? a.companyName) : a.companyName) : '', a.departmentName ?? '']
+      .filter(Boolean)
+      .join(' ');
 
   // 部署の小見出し（主所属）。会社が1つなら部署名だけ
   const groupLabel = (g: StaffGroup) =>
@@ -211,7 +246,13 @@ export default function StaffPage() {
       />
       <ErrorBanner message={staff.error ?? departments.error ?? companies.error ?? retired.error} />
 
-      <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+      <div
+        ref={tableTopRef}
+        className="scroll-mt-4 rounded-lg border border-slate-200 bg-white shadow-sm"
+        style={{ '--filter-bar-h': `${filterBarHeight}px` } as CSSProperties}
+      >
+        {/* 広い画面では下へスクロールしても絞り込み・検索を上端に残す（上まで戻らずに絞り直せるように） */}
+        <div ref={filterBarRef} className="rounded-t-lg bg-white lg:sticky lg:top-0 lg:z-20">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
           <div className="flex rounded-md border border-slate-300 bg-white p-0.5" role="group" aria-label="在籍状況">
             {STATUS_TABS.map((t) => (
@@ -271,6 +312,11 @@ export default function StaffPage() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-200 px-4 py-2 text-sm">
           <span className="font-medium tabular-nums text-slate-700" aria-live="polite">
             {statusLabel} {total}名{filtered && `中 ${rows.length}名`}
+            {paged.pageCount > 1 && (
+              <span className="ml-1 font-normal text-slate-500">
+                （{paged.start + 1}〜{paged.start + paged.items.length}名目）
+              </span>
+            )}
           </span>
           {MISSING_KEYS.map((k) => {
             const active = missing === k;
@@ -338,6 +384,7 @@ export default function StaffPage() {
             </button>
           )}
         </div>
+        </div>
         <LinkTroubleNote
           className="mx-4 my-2"
           unreachable={workloadIndex.unreachable}
@@ -359,7 +406,7 @@ export default function StaffPage() {
                   return (
                     <th
                       key={c.label}
-                      className={`${c.width ?? ''} ${c.right ? 'text-right' : ''} sticky top-0 z-10 whitespace-nowrap bg-slate-50 px-4 py-2 font-medium shadow-[inset_0_-1px_0_var(--color-slate-200)]`}
+                      className={`${c.width ?? ''} ${c.right ? 'text-right' : ''} sticky top-0 z-10 whitespace-nowrap lg:top-(--filter-bar-h) bg-slate-50 px-4 py-2 font-medium shadow-[inset_0_-1px_0_var(--color-slate-200)]`}
                       aria-sort={active ? (sort.desc ? 'descending' : 'ascending') : undefined}
                     >
                       {c.sortKey ? (
@@ -415,23 +462,28 @@ export default function StaffPage() {
                       {s.nameKana}
                     </td>
                     <td className="px-4 py-2.5">
-                      {primary && affiliationText(primary)}
+                      {/* 1行に収める（はみ出す分は … にして、全部は title で） */}
+                      <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate" title={s.affiliations.map((a) => affiliationText(a)).join('\n')}>
+                        {primary && affiliationText(primary, true)}
+                      </span>
                       {others.length > 0 && (
                         <span
-                          className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600"
-                          title={others.map(affiliationText).join('\n')}
+                          className="shrink-0 whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600"
+                          title={others.map((a) => affiliationText(a)).join('\n')}
                         >
                           ほか{others.length}社
                         </span>
                       )}
                       {state === 'scheduled' && s.retiredOn && (
                         <span
-                          className="ml-2 whitespace-nowrap rounded bg-orange-50 px-1.5 py-0.5 text-xs text-orange-800 ring-1 ring-orange-200"
+                          className="shrink-0 whitespace-nowrap rounded bg-orange-50 px-1.5 py-0.5 text-xs text-orange-800 ring-1 ring-orange-200"
                           title={`退職日 ${s.retiredOn}（${retireCountdown(s.retiredOn, today)}）。その日までは在籍です`}
                         >
                           {formatRetireDate(s.retiredOn, today)} 退職予定
                         </span>
                       )}
+                      </div>
                     </td>
                     <WorkloadCell n={workloads.data ? primaryActive(workloadIndex, s.id) : undefined} state={state} title={workloads.data ? workloadTitle(workloadLines(workloadIndex, s.id)) : '担当件数を読んでいます'} />
                     <td className="px-4 py-2.5 tabular-nums">{s.mobilePhone}</td>
@@ -454,6 +506,38 @@ export default function StaffPage() {
             </tbody>
           </table>
         </div>
+        {paged.pageCount > 1 && (
+          <nav className="flex items-center justify-center gap-1 border-t border-slate-200 px-4 py-3 text-sm" aria-label="ページ送り">
+            <button type="button" className={pagerClass(false)} disabled={paged.page === 1} onClick={() => goToPage(paged.page - 1)}>
+              ‹ 前へ
+            </button>
+            {pageNumbers(paged.page, paged.pageCount).map((p, i) =>
+              p === '…' ? (
+                <span key={`gap-${i}`} className="px-1 text-slate-400">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={p}
+                  type="button"
+                  aria-current={p === paged.page ? 'page' : undefined}
+                  className={pagerClass(p === paged.page)}
+                  onClick={() => goToPage(p)}
+                >
+                  {p}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              className={pagerClass(false)}
+              disabled={paged.page === paged.pageCount}
+              onClick={() => goToPage(paged.page + 1)}
+            >
+              次へ ›
+            </button>
+          </nav>
+        )}
       </div>
 
       {editing !== undefined && companies.data && (

@@ -83,3 +83,33 @@ export function countByDepartment(rows: Staff[], company: string): Map<string, n
   }
   return counts;
 }
+
+// 一覧のページ送り。1ページの人数は固定（画面で変えさせない）
+export const PAGE_SIZE = 50;
+
+// ?page= の読み取り。数字でなければ1ページ目
+export function parsePage(v: string | null): number {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+// 範囲外のページ（絞り込みで人数が減った・URL を手で書いた）は最後のページへ寄せる
+export function paginate<T>(rows: T[], page: number, size = PAGE_SIZE) {
+  const pageCount = Math.max(1, Math.ceil(rows.length / size));
+  const current = Math.min(Math.max(1, page), pageCount);
+  const start = (current - 1) * size;
+  return { page: current, pageCount, start, items: rows.slice(start, start + size) };
+}
+
+// ページ番号のボタンの並び。最初・最後・今のページの前後2つを出し、間は '…'
+export function pageNumbers(current: number, pageCount: number): (number | '…')[] {
+  const keep = new Set([1, pageCount]);
+  for (let p = current - 2; p <= current + 2; p++) if (p >= 1 && p <= pageCount) keep.add(p);
+  const sorted = [...keep].sort((a, b) => a - b);
+  const out: (number | '…')[] = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push(p - sorted[i - 1] === 2 ? p - 1 : '…');
+    out.push(p);
+  });
+  return out;
+}
