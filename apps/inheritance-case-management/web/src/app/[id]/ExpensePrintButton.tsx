@@ -40,7 +40,8 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
 
     return <>
         <Button type="button" variant="outline" size="sm" className="h-10 px-2.5 text-xs lg:h-9" disabled={!portalTarget || expenses.length === 0} onClick={handlePrint}>
-            <Printer className="mr-1 h-3.5 w-3.5" />明細を印刷
+            <Printer className="mr-1 h-3.5 w-3.5" />
+            {expenses.length === 0 ? "印刷する行を選んでください" : `明細を印刷（${expenses.length}件）`}
         </Button>
         {portalTarget && createPortal(
             <section className="expense-print-report">

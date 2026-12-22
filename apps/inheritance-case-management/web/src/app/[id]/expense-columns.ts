@@ -45,6 +45,25 @@ export function payerCompanyOptions(companyNames: readonly string[], current: st
     return names
 }
 
+/**
+ * 日付の古い順に並べたときの、元の行番号の並び。同じ日は今の順のまま、日付の無い行は末尾。
+ * 行番号で持つ印刷の選択も、同じ並びで移せる。
+ */
+export function expenseOrderByDate(expenses: readonly Expense[]): number[] {
+    const key = (index: number) => expenses[index]?.date || "9999-99-99"
+    return expenses.map((_, index) => index).sort((a, b) => key(a).localeCompare(key(b)) || a - b)
+}
+
+/** 立替えた法人が空の行の数 */
+export function countUnspecifiedPayer(expenses: readonly Expense[]): number {
+    return expenses.filter(e => !e.payerCompany?.trim()).length
+}
+
+/** 立替えた法人が空の行だけに、法人を入れる */
+export function fillUnspecifiedPayer(expenses: readonly Expense[], payerCompany: string): Expense[] {
+    return expenses.map(e => e.payerCompany?.trim() ? e : { ...e, payerCompany })
+}
+
 /** 立替えた法人が空の行をまとめる見出し */
 export const UNSPECIFIED_PAYER_LABEL = "未指定"
 

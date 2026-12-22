@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { CurrencyField } from "@/components/ui/CurrencyField"
 import { SelectField } from "@/components/ui/SelectField"
-import { Copy, Download, GripVertical, Trash2 } from "lucide-react"
+import { ArrowDownNarrowWide, Copy, Download, GripVertical, Trash2 } from "lucide-react"
 import type { CaseHeir, Expense } from "@/types/shared"
 import { EXPENSE_DESCRIPTION_PRESETS } from "@/types/constants"
 import { formatCurrency } from "@/lib/analytics-utils"
@@ -18,7 +18,10 @@ import { useSensors, useSensor, PointerSensor, KeyboardSensor } from "@dnd-kit/c
 import { useToast } from "@/components/ui/Toast"
 import { useCompanyInfo } from "@/shared/staff-directory/company"
 import { ExpensePrintButton } from "./ExpensePrintButton"
-import { buildExpenseColumns, expenseSubtotalsByPayer, payerCompanyOptions } from "./expense-columns"
+import {
+    buildExpenseColumns, countUnspecifiedPayer, expenseOrderByDate, expenseSubtotalsByPayer,
+    fillUnspecifiedPayer, payerCompanyOptions,
+} from "./expense-columns"
 
 async function exportExpensesExcel(expenses: Expense[], total: number, deceasedName: string, heirs: CaseHeir[]) {
     const XLSX = await import("xlsx-js-style")
@@ -357,6 +360,15 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
     const total = expenses.reduce((sum, e) => sum + (e.amount || 0), 0)
     const payerSubtotals = expenseSubtotalsByPayer(expenses)
     const printExpenses = expenses.filter((_, index) => selectedPrintRows.has(index))
+    const allSelected = expenses.length > 0 && printExpenses.length === expenses.length
+    const dateOrder = expenseOrderByDate(expenses)
+    const isDateOrdered = dateOrder.every((from, to) => from === to)
+    const unspecifiedCount = countUnspecifiedPayer(expenses)
+
+    const handleSortByDate = () => {
+        setSelectedPrintRows(new Set(dateOrder.flatMap((from, to) => selectedPrintRows.has(from) ? [to] : [])))
+        onChange(dateOrder.flatMap(index => expenses[index] ?? []))
+    }
 
     const handlePrintSelectionChange = (index: number, selected: boolean) => {
         setSelectedPrintRows(previous => {
@@ -369,11 +381,29 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
 
     return (
         <div ref={editorRef} className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">日付・内容・金額・立替えた法人・備考を入力</span>
-                <Button type="button" variant="outline" size="sm" className="h-10 shrink-0 px-2.5 text-xs lg:h-9" onClick={handleAdd}>
-                    + 追加
-                </Button>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {unspecifiedCount > 0 && companyNames.length > 0 && (
+                        <SelectField
+                            aria-label="法人が未指定の行へまとめて設定"
+                            wrapperClassName="w-60 max-w-full"
+                            value=""
+                            onChange={(e) => { if (e.target.value) onChange(fillUnspecifiedPayer(expenses, e.target.value)) }}
+                        >
+                            <option value="">未指定の{unspecifiedCount}件の法人を設定…</option>
+                            {companyNames.map(name => <option key={name} value={name}>{name}</option>)}
+                        </SelectField>
+                    )}
+                    {!isDateOrdered && (
+                        <Button type="button" variant="ghost" size="sm" className="h-10 shrink-0 px-2.5 text-xs lg:h-9" onClick={handleSortByDate}>
+                            <ArrowDownNarrowWide className="mr-1 h-3.5 w-3.5" />日付順に並べ替え
+                        </Button>
+                    )}
+                    <Button type="button" variant="outline" size="sm" className="h-10 shrink-0 px-2.5 text-xs lg:h-9" onClick={handleAdd}>
+                        + 追加
+                    </Button>
+                </div>
             </div>
 
             {expenses.length > 0 && (
@@ -423,6 +453,16 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                     )}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-1.5">
                         <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex h-11 cursor-pointer items-center gap-2 pr-1 text-xs">
+                            <input
+                                type="checkbox"
+                                checked={allSelected}
+                                ref={element => { if (element) element.indeterminate = !allSelected && printExpenses.length > 0 }}
+                                onChange={event => setSelectedPrintRows(new Set(event.target.checked ? expenses.map((_, index) => index) : []))}
+                                className="h-4 w-4 accent-blue-700"
+                            />
+                            <span>すべて選択</span>
+                        </label>
                         <ExpensePrintButton expenses={printExpenses} deceasedName={deceasedName} heirs={heirs} />
                         <Button type="button" variant="ghost" size="sm" className="h-10 px-2 text-xs lg:h-9" disabled={isExporting} onClick={async () => {
                             setIsExporting(true)

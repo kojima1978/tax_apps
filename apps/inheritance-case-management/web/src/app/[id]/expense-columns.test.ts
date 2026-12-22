@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import type { Expense } from "@/types/shared"
-import { buildExpenseColumns, expenseSubtotalsByPayer, payerCompanyOptions, printColumnWidths } from "./expense-columns"
+import {
+    buildExpenseColumns, expenseSubtotalsByPayer, payerCompanyOptions, printColumnWidths, countUnspecifiedPayer, expenseOrderByDate, fillUnspecifiedPayer,
+} from "./expense-columns"
 
 const expense = (payerCompany?: string | null) => ({ date: "2026-12-17", description: "交通費", amount: 1000, payerCompany })
 
@@ -72,5 +74,23 @@ describe("expenseSubtotalsByPayer", () => {
             { payerCompany: "税理士法人テスト", amount: 1000 },
             { payerCompany: "未指定", amount: 500 },
         ])
+    })
+})
+
+describe("立替金の日付順と法人の一括設定", () => {
+    const row = (date: string, payerCompany: string | null): Expense =>
+        ({ date, description: "郵送料", amount: 100, memo: "", payerCompany })
+
+    it("古い順・同じ日は今の順・日付なしは末尾", () => {
+        expect(expenseOrderByDate([
+            row("2026-02-01", null), row("", null), row("2026-01-01", null), row("2026-02-01", null),
+        ])).toEqual([2, 0, 3, 1])
+    })
+
+    it("未指定の行だけに法人を入れる", () => {
+        const rows = [row("2026-01-01", null), row("2026-01-02", "（行）テスト"), row("2026-01-03", "  ")]
+        expect(countUnspecifiedPayer(rows)).toBe(2)
+        expect(fillUnspecifiedPayer(rows, "（税）テスト").map(e => e.payerCompany))
+            .toEqual(["（税）テスト", "（行）テスト", "（税）テスト"])
     })
 })
