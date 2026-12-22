@@ -8,6 +8,7 @@ import { PoaMatterMasterPage } from '@/components/PoaMatterMasterPage';
 import { AuditLogPage } from '@/components/AuditLogPage';
 import { FinancialProceduresPage } from '@/components/FinancialProceduresPage';
 import { ImprovementRequestsPage } from '@/components/ImprovementRequestsPage';
+import { UnsavedInputContext } from '@/hooks/useDiscardGuard';
 import { OperatorPicker } from '@/shared/staff-directory/OperatorPicker';
 import './globals.css';
 
@@ -48,9 +49,12 @@ function App() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   // アプリの中の移動は、メニューでもブラウザの「戻る」「進む」でもここを通る（beforeunload は来ない）。
-  // 同じ画面の中で URL が変わるだけなら入力は残るので聞かない
+  // 作成画面は URL の後ろ（?principal= など）が変わっても入力が残るので聞かない。人物DBはタブ（?tab=）が変わると
+  // 開いているダイアログごと消えるので聞く
   useBlocker(useCallback<BlockerFunction>(({ currentLocation, nextLocation }) => (
-    dirty && currentLocation.pathname !== nextLocation.pathname
+    dirty
+    && (currentLocation.pathname !== nextLocation.pathname
+      || (currentLocation.pathname !== '/' && currentLocation.search !== nextLocation.search))
     && !window.confirm('入力した内容は保存されていません。このまま移ると消えます。画面を切り替えますか？')
   ), [dirty]));
   return (
@@ -96,7 +100,7 @@ function App() {
         <Route path="/" element={<PowerOfAttorneyPage onDirtyChange={setDirty} />} />
         <Route path="/principals" element={
           <ManagementPage icon={Database} title="被相続人・委任者DB" description="委任状に呼び出す被相続人や委任者を検索・登録し、相続人との関係を管理します。ここでの変更は相続税案件管理には反映されません。">
-            <PoaPrincipalsPage />
+            <UnsavedInputContext value={setDirty}><PoaPrincipalsPage /></UnsavedInputContext>
           </ManagementPage>
         } />
         <Route path="/matters" element={

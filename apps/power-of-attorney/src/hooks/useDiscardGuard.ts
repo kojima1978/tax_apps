@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+
+/** 保存していない入力があることを main.tsx へ伝える口。画面の切り替え・「戻る」・タブを閉じるときの確認はそこが持つ */
+export const UnsavedInputContext = createContext<(dirty: boolean) => void>(() => {});
 
 /**
  * 入力の途中で閉じると黙って消えるのを防ぐ。変えていなければ確認せずに閉じる。
@@ -8,12 +11,11 @@ export function useDiscardGuard<T extends object>(draft: T, onClose: () => void)
   const [initial, setInitial] = useState(draft);
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
 
+  const report = useContext(UnsavedInputContext);
   useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+    report(dirty);
+    return () => report(false);
+  }, [dirty, report]);
 
   const close = () => {
     if (!dirty || window.confirm('入力した内容を保存せずに閉じますか？')) onClose();
