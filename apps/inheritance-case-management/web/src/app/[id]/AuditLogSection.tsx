@@ -144,6 +144,8 @@ export function AuditLogSection({ caseId, assignees, referrers, isActive, refres
                                             // 子レコードは件数しか持たないので、件数が変わらない場合は
                                             // 「→」を出さずに「内容を変更」と書く（3件 → 3件 を避ける）
                                             const sameCount = kind === "relation" && oldText === newText
+                                            // 前後とも 0 件なら何も変わっていないので行を出さない
+                                            if (sameCount && Number(c.new) === 0) return null
                                             return (
                                                 <div key={i} className="flex items-baseline gap-1 text-slate-600">
                                                     <span className="font-medium text-slate-700 shrink-0">{getAuditFieldLabel(c.field)}</span>

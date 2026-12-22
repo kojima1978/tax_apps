@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback , type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -46,7 +46,7 @@ import {
     saveCaseFormDraft,
 } from "./case-form-draft"
 import { CaseDetailHeader } from "./CaseDetailHeader"
-import { CaseWorkspaceSummary } from "./CaseWorkspaceSummary"
+import { CaseFavoriteButton, CaseWorkspaceSummary } from "./CaseWorkspaceSummary"
 import { CaseBrowseNavigation } from "./CaseBrowseNavigation"
 import { getCaseListReturnHref, readCaseListNavigation, saveCaseListNavigation } from "@/lib/case-list-navigation"
 import { getChangedCaseSections, type MissingCaseInput } from "./case-workspace-utils"
@@ -62,7 +62,7 @@ import {
 } from "./case-detail-tabs"
 import { CaseTabNavigation, getCaseTabButtonId, getCaseTabPanelId } from "./CaseTabNavigation"
 
-export function EditCaseForm({ initialData, isCreateMode = false }: { initialData: InheritanceCase, isCreateMode?: boolean }) {
+export function EditCaseForm({ initialData, isCreateMode = false, headerActions }: { initialData: InheritanceCase, isCreateMode?: boolean, headerActions?: ReactNode }) {
     const router = useRouter()
     const queryClient = useQueryClient()
     const toast = useToast()
@@ -296,14 +296,14 @@ export function EditCaseForm({ initialData, isCreateMode = false }: { initialDat
         }}>
             {!isCreateMode && (
                 <>
-                    <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} />
-                    <CaseDetailHeader formData={formData} />
+                    <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} actions={headerActions} />
+                    <CaseDetailHeader formData={formData} actions={<CaseFavoriteButton id={formData.id} name={baselineData.deceasedName} />} />
                 </>
             )}
 
             <CaseTabNavigation tabs={tabs} activeTab={activeTab} onSelect={selectTab} />
 
-            <CaseWorkspaceSummary data={formData} savedName={baselineData.deceasedName} isCreateMode={isCreateMode} onNavigate={navigateToMissingInput} />
+            <CaseWorkspaceSummary data={formData} onNavigate={navigateToMissingInput} />
 
             <div {...tabPanelProps("basic")} className="space-y-3">
                 <div id={CASE_SECTION_ANCHORS.basicInfo} className="scroll-mt-28">

@@ -1,6 +1,6 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useSyncExternalStore, type ReactNode } from "react"
 import { Button } from "@/components/ui/Button"
 import { readCaseListNavigation } from "@/lib/case-list-navigation"
 import { getCaseDetailTabHref, type CaseDetailTabId } from "./case-detail-tabs"
@@ -12,7 +12,7 @@ const getSnapshot = () => {
 }
 const getServerSnapshot = () => null
 
-export function CaseBrowseNavigation({ id, tab, disabled, onNavigate }: { id: number; tab: CaseDetailTabId; disabled: boolean; onNavigate: (href: string) => void }) {
+export function CaseBrowseNavigation({ id, tab, disabled, onNavigate, actions }: { id: number; tab: CaseDetailTabId; disabled: boolean; onNavigate: (href: string) => void; actions?: ReactNode }) {
     const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
     const context = raw ? JSON.parse(raw) as NonNullable<ReturnType<typeof readCaseListNavigation>> : null
     const index = context?.cases.findIndex(item => item.id === id) ?? -1
@@ -25,5 +25,6 @@ export function CaseBrowseNavigation({ id, tab, disabled, onNavigate }: { id: nu
             <span className="text-xs text-muted-foreground">このページの {index + 1} / {context?.cases.length} 件</span>
             <Button variant="ghost" disabled={disabled || !next} title={next?.name} onClick={() => next && onNavigate(getCaseDetailTabHref(next.id, tab))}>次の案件 →</Button>
         </>}
+        {actions && <div className="ml-auto">{actions}</div>}
     </nav>
 }

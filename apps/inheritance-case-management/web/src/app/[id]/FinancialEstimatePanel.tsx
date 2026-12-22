@@ -87,7 +87,6 @@ export function FinancialEstimatePanel({ formData, currencyChange, setFormData, 
 
     return (
         <div className="space-y-3 rounded-lg border bg-white p-3">
-            <Label className="text-sm font-semibold">報酬計算</Label>
             {/* 幅のある画面では「件数の入力」と「内訳」を左右に並べる（縦に積むと内訳が画面の外へ出る） */}
             <div className="grid gap-x-6 gap-y-3 lg:grid-cols-2">
                 <div className="grid grid-cols-2 gap-x-5 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-6 lg:content-start">
