@@ -20,14 +20,19 @@ describe('parseBirthDate', () => {
     expect(parseBirthDate('  ')).toEqual({ ok: true, text: '' });
   });
 
-  it('存在しない日付は弾く（繰り上げて別の日にしない）', () => {
-    expect(parseBirthDate('1970/2/30')).toEqual({ ok: false, error: '存在しない日付です' });
-    expect(parseBirthDate('昭和45年2月30日')).toEqual({ ok: false, error: '存在しない日付です' });
+  it('存在しない日付は弾き、直し方を添える（繰り上げて別の日にしない）', () => {
+    expect(parseBirthDate('1970/2/30')).toEqual({ ok: false, error: '存在しない日付です（2月は28日まで）' });
+    expect(parseBirthDate('昭和45年2月30日')).toEqual({ ok: false, error: '存在しない日付です（2月は28日まで）' });
+    expect(parseBirthDate('昭和47年2月30日')).toEqual({ ok: false, error: '存在しない日付です（2月は29日まで）' });
+    expect(parseBirthDate('昭和45年4月31日')).toEqual({ ok: false, error: '存在しない日付です（4月は30日まで）' });
+    expect(parseBirthDate('1970/13/1')).toEqual({ ok: false, error: '存在しない日付です（月は1〜12）' });
+    expect(parseBirthDate('昭和0年3月2日')).toEqual({ ok: false, error: '存在しない日付です（年は1＝元年から）' });
   });
 
-  it('元号が合わない日付は弾く', () => {
-    expect(parseBirthDate('平成31年5月1日')).toEqual({ ok: false, error: '元号と年月日の組み合わせを確認してください' });
-    expect(parseBirthDate('昭和64年1月8日')).toEqual({ ok: false, error: '元号と年月日の組み合わせを確認してください' });
+  it('元号が合わない日付は弾き、その日の元号を添える', () => {
+    expect(parseBirthDate('平成31年5月1日')).toEqual({ ok: false, error: '元号を確認してください（その日は令和元年5月1日）' });
+    expect(parseBirthDate('昭和64年1月8日')).toEqual({ ok: false, error: '元号を確認してください（その日は平成元年1月8日）' });
+    expect(parseBirthDate('昭和70年3月1日')).toEqual({ ok: false, error: '元号を確認してください（その日は平成7年3月1日）' });
   });
 
   it('読めない形は弾く', () => {
@@ -75,10 +80,10 @@ describe('4つの欄（元号・年・月・日）', () => {
   });
 
   it('そろっていても存在しない日・元号違いは今までどおり弾く', () => {
-    expect(parseBirthDate(joinWareki({ era: '昭和', year: '45', month: '2', day: '30' }))).toEqual({ ok: false, error: '存在しない日付です' });
+    expect(parseBirthDate(joinWareki({ era: '昭和', year: '45', month: '2', day: '30' }))).toEqual({ ok: false, error: '存在しない日付です（2月は28日まで）' });
     expect(parseBirthDate(joinWareki({ era: '平成', year: '31', month: '5', day: '1' }))).toEqual({
       ok: false,
-      error: '元号と年月日の組み合わせを確認してください',
+      error: '元号を確認してください（その日は令和元年5月1日）',
     });
   });
 

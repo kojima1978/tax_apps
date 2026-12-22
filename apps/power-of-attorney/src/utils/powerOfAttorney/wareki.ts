@@ -52,6 +52,14 @@ function utcDate(year: number, month: number, day: number): Date | null {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
 }
 
+/** 実在しない日付の理由（直し方が分かるように「存在しない日付です」に添える）。西暦の年・月・日で見る */
+function missingDateError(year: number, month: number, day: number): string {
+  if (month < 1 || month > 12) return '存在しない日付です（月は1〜12）';
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day < 1 || day > lastDay) return `存在しない日付です（${month}月は${lastDay}日まで）`;
+  return '存在しない日付です';
+}
+
 /** 生年月日の欄。空なら空文字のまま通す（手書きで埋める欄として刷る） */
 export function parseBirthDate(input: string): WarekiResult {
   const text = input.normalize('NFKC').replace(/\s/g, '');
@@ -66,18 +74,22 @@ export function parseBirthDate(input: string): WarekiResult {
   if (eraMatch) {
     const era = findEra(eraMatch[1]);
     const eraYear = eraMatch[2] === '元' ? 1 : Number(eraMatch[2]);
-    const date = era && eraYear >= 1 ? utcDate(era.offset + eraYear, Number(eraMatch[3]), Number(eraMatch[4])) : null;
-    if (!date) return { ok: false, error: '存在しない日付です' };
+    if (!era) return { ok: false, error: '元号を選んでください' };
+    if (eraYear < 1) return { ok: false, error: '存在しない日付です（年は1＝元年から）' };
+    const [month, day] = [Number(eraMatch[3]), Number(eraMatch[4])];
+    const date = utcDate(era.offset + eraYear, month, day);
+    if (!date) return { ok: false, error: missingDateError(era.offset + eraYear, month, day) };
     const formatted = formatWareki(date);
-    // 平成31年5月1日 → 令和元年5月1日、のように元号が変わったら打ち間違いとして返す
-    if (!era || !formatted.startsWith(era.name)) return { ok: false, error: '元号と年月日の組み合わせを確認してください' };
+    // 平成31年5月1日 → 令和元年5月1日、のように元号が変わったら打ち間違いとして返す。どの元号なら合うかも添える
+    if (!formatted.startsWith(era.name)) return { ok: false, error: `元号を確認してください（その日は${formatted}）` };
     return { ok: true, text: formatted };
   }
 
   const match = SEIREKI_PATTERNS.map((pattern) => text.match(pattern)).find(Boolean);
   if (!match) return { ok: false, error: '1970/3/2 か 昭和45年3月2日 の形で入力してください' };
-  const date = utcDate(Number(match[1]), Number(match[2]), Number(match[3]));
-  if (!date) return { ok: false, error: '存在しない日付です' };
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = utcDate(year, month, day);
+  if (!date) return { ok: false, error: missingDateError(year, month, day) };
   return { ok: true, text: formatWareki(date) };
 }
 
