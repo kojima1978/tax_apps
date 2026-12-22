@@ -2,6 +2,7 @@
 
 import { NavLink, Outlet, Link, useMatch } from 'react-router-dom';
 import { BookOpen, FolderOpen, Home, Mail, Plus, Settings } from 'lucide-react';
+import { UnsavedGuardProvider } from './UnsavedGuard';
 import { OperatorPicker } from '@/shared/staff-directory/OperatorPicker';
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -10,12 +11,14 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   const caseList = useMatch('/');
   const caseAnalysis = useMatch({ path: '/cases/:caseId', end: true });
+  // 取込・直接入力などは、広い画面では左のメニュー（CaseShell）が受け持つ
+  const caseWork = useMatch('/cases/:caseId/*');
   return (
-    <>
+    <UnsavedGuardProvider>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">
         メインコンテンツへ移動
       </a>
-      {!caseAnalysis && <header className="sticky top-0 z-40 bg-slate-800 print:hidden">
+      {!caseAnalysis && <header className={`sticky top-0 z-40 bg-slate-800 print:hidden ${caseWork ? 'lg:hidden' : ''}`}>
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-1 sm:px-4">
           <nav className="flex items-center gap-1" aria-label="主なメニュー">
             <a href="/" className={navClass({ isActive: false })} title="ポータルに戻る">
@@ -53,7 +56,7 @@ export function Layout() {
       <main id="main-content" tabIndex={-1} className="outline-none">
         <Outlet />
       </main>
-    </>
+    </UnsavedGuardProvider>
   );
 }
 

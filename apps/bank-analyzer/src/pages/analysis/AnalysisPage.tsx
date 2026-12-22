@@ -6,37 +6,24 @@
 // - 候補の件数は候補のタブ以外でも数える（server/services/dashboard.ts）
 // - 書き出せないとき（取引が無い・分類済みが無いなど）は JSON が画面いっぱいに出ていた。通知に出す
 
-import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeftRight,
   ArrowRight,
   Check,
-  BookOpen,
-  CircleHelp,
-  ClipboardList,
   DatabaseBackup,
-  FileSpreadsheet,
   FileUp,
   FolderOpen,
-  Gauge,
   History,
-  Home,
   Keyboard,
-  Lightbulb,
-  Mail,
   Pencil,
-  Plus,
-  Settings,
   Sparkles,
   Table2,
   Undo2,
   X,
-  type LucideProps,
 } from 'lucide-react';
 import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
-import { OperatorPicker } from '@/shared/staff-directory/OperatorPicker';
 import { useAction } from '../../hooks/useAction';
 import { useApiData } from '../../hooks/useApiData';
 import { api } from '../../lib/api';
@@ -50,29 +37,8 @@ import { FlaggedTab } from './FlaggedTab';
 import { TransfersTab } from './TransfersTab';
 import { CleanupTab } from './CleanupTab';
 import { OverviewTab } from './OverviewTab';
+import { GlobalCaseMenu, Sidebar } from './CaseSidebar';
 import { TABS, type Dashboard, type DashboardSummary, type OverviewData, type Tab, type TabData } from './types';
-
-type NavItem = { tab: Tab; label: string; icon: ComponentType<LucideProps>; badge?: (d: DashboardSummary) => { count: number; tone: string } };
-
-const NAV: { title: string; items: NavItem[] }[] = [
-  { title: '案件の確認', items: [{ tab: 'overview', label: '概要', icon: Gauge }] },
-  {
-    title: '取引を整理',
-    items: [
-      { tab: 'all', label: '取引一覧・検索', icon: Table2 },
-      { tab: 'unclassified', label: '未分類', icon: CircleHelp, badge: (d) => ({ count: d.unclassifiedCount, tone: 'bg-amber-400 text-slate-900' }) },
-      { tab: 'ai', label: '分類候補', icon: Lightbulb, badge: (d) => ({ count: d.suggestionsCount, tone: 'bg-blue-700 text-white' }) },
-      { tab: 'cleanup', label: 'データクレンジング', icon: Sparkles },
-    ],
-  },
-  {
-    title: '分析・質問',
-    items: [
-      { tab: 'transfers', label: '資金移動フロー', icon: ArrowLeftRight },
-      { tab: 'flagged', label: '質問候補', icon: ClipboardList, badge: (d) => ({ count: d.flaggedCount, tone: 'bg-cyan-600 text-white' }) },
-    ],
-  },
-];
 
 const parseTab = (v: string | null): Tab => ((TABS as readonly string[]).includes(v ?? '') ? (v as Tab) : 'overview');
 
@@ -120,7 +86,7 @@ export function AnalysisPage() {
         <>
           {data.latestClassificationChange && <HistoryStrip caseId={data.case.id} change={data.latestClassificationChange} onUndone={reload} />}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-            <Sidebar dash={data} active={tab} />
+            <Sidebar caseId={data.case.id} dash={data} active={tab} />
             <div aria-busy={loading} className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
               <TabContent dash={data} reload={reload} />
             </div>
@@ -360,97 +326,5 @@ function HistoryStrip({ caseId, change, onUndone }: { caseId: number; change: No
         元に戻す
       </button>
     </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 左のメニュー（狭い画面では上に横並び）
-// ---------------------------------------------------------------------------
-
-const MENU_ITEM = 'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
-
-// 取込・出力・バックアップ。毎回使うので折りたたまない
-function CaseDataMenu({ caseId }: { caseId: number }) {
-  const heading = 'px-2 pt-2 pb-1 text-xs font-semibold text-slate-500';
-  const grid = 'grid grid-cols-2 gap-1 lg:grid-cols-1';
-  const download = `${MENU_ITEM} w-full text-left disabled:opacity-50`;
-  return (
-    <nav className="card p-2 print:hidden" aria-label="取込・出力・バックアップ">
-      <h2 className={heading}>データを追加</h2>
-      <div className={grid}>
-        <Link to={`/cases/${caseId}/import`} className={MENU_ITEM}><FileUp size={16} aria-hidden="true" />CSV追加取込</Link>
-        <Link to={`/cases/${caseId}/direct`} className={MENU_ITEM}><Keyboard size={16} aria-hidden="true" />直接入力</Link>
-      </div>
-      <h2 className={heading}>出力・バックアップ</h2>
-      <div className={grid}>
-        <DownloadButton path={`/cases/${caseId}/export/xlsx/categories`} className={download}><FileSpreadsheet size={16} className="text-emerald-700" aria-hidden="true" />分類別Excel出力</DownloadButton>
-        <Link to={`/cases/${caseId}/passbooks`} className={MENU_ITEM}><Table2 size={16} aria-hidden="true" />通帳有無一覧表</Link>
-        <DownloadButton path={`/cases/${caseId}/export/json`} className={download}><DatabaseBackup size={16} aria-hidden="true" />JSONバックアップ</DownloadButton>
-      </div>
-    </nav>
-  );
-}
-
-function GlobalCaseMenu() {
-  const { pathname, search } = useLocation();
-  return (
-    <nav className="card p-2 print:hidden" aria-label="共通メニュー">
-      <div className="px-2 py-1">
-        <OperatorPicker usage="取引の分類を変えたとき、変更履歴に名前が残ります" className="max-w-full" />
-      </div>
-      <details>
-      <summary className="cursor-pointer px-2 py-2 text-sm font-medium text-slate-700">使い方・設定など</summary>
-      <Link to="/help" state={{ fromCase: pathname + search }} className={`${MENU_ITEM} font-medium text-blue-800`}><BookOpen size={16} aria-hidden="true" />使い方</Link>
-      <div className="mt-1 grid grid-cols-2 gap-1 border-t border-slate-100 pt-1 lg:grid-cols-1">
-        <a href="/" className={MENU_ITEM}><Home size={16} aria-hidden="true" />ポータル</a>
-        <Link to="/settings" className={MENU_ITEM}><Settings size={16} aria-hidden="true" />設定</Link>
-        <a href={`${import.meta.env.BASE_URL}letter`} target="_blank" rel="noopener" className={MENU_ITEM}><Mail size={16} aria-hidden="true" />お客様配布用文書</a>
-        <Link to="/?new=1" className={MENU_ITEM}><Plus size={16} aria-hidden="true" />新規案件</Link>
-      </div>
-      </details>
-    </nav>
-  );
-}
-
-function Sidebar({ dash, active }: { dash: DashboardSummary; active: Tab }) {
-  const navigate = useNavigate();
-  return (
-    <aside aria-label="分析メニュー" className="space-y-3 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:self-start lg:overflow-y-auto">
-      <label className="card flex items-center gap-3 px-3 py-2 text-sm font-medium lg:hidden">
-        <span className="shrink-0">分析・分類</span>
-        <select className="input min-w-0 flex-1" value={active} onChange={(event) => navigate(`?tab=${event.target.value}`)}>
-          {NAV.map((group) => (
-            <optgroup key={group.title} label={group.title}>
-              {group.items.map((item) => <option key={item.tab} value={item.tab}>{item.label}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <nav className="card hidden p-2 lg:flex lg:flex-col" aria-label="分析機能">
-        {NAV.map((group) => (
-          <div key={group.title} className="flex flex-col gap-1">
-            <span className="px-2 pt-2 text-xs font-semibold text-slate-500">{group.title}</span>
-            {group.items.map(({ tab, label, icon: Icon, badge }) => {
-              const b = badge?.(dash);
-              const current = tab === active;
-              return (
-                <Link
-                  key={tab}
-                  to={`?tab=${tab}`}
-                  aria-current={current ? 'page' : undefined}
-                  className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${current ? 'bg-blue-50 font-semibold text-blue-800' : 'text-slate-700 hover:bg-slate-100'}`}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  <span>{label}</span>
-                  {b && <span className={`ml-auto rounded-full px-1.5 text-xs ${b.count ? b.tone : 'bg-slate-100 text-slate-500'}`}>{num(b.count)}</span>}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-      <CaseDataMenu caseId={dash.case.id} />
-      <GlobalCaseMenu />
-    </aside>
   );
 }

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { chainBalance } from '../../../server/lib/balance';
 import { Dialog } from '../../components/Dialog';
 import { num } from '../../lib/format';
-import { RefDateBadge, TransactionDate } from '../analysis/txParts';
+import { RefDateBadge, TransactionDate, WarekiHint } from '../analysis/txParts';
 import { amountCell } from './amountCell';
 import { ColumnShiftHelp } from './ColumnShiftHelp';
 import { dakutenFix } from './rowErrors';
@@ -22,7 +22,7 @@ type Props = {
 
 const amounts = [
   ['amountOut', '出金', 'text-red-800'],
-  ['amountIn', '入金', 'text-emerald-800'],
+  ['amountIn', '入金', 'text-blue-800'],
   ['balance', '残高', 'text-slate-800'],
 ] as const;
 
@@ -119,6 +119,7 @@ export function EditRowDialog({ file, index, categories, referenceDate, canMove,
             {referenceDate && <span><RefDateBadge date={row.date} referenceDate={referenceDate} /></span>}
             <input id="edit-date" type="date" {...field('date')} />
           </div>
+          <WarekiHint date={row.date} />
           {errorText('date')}
         </div>
         <div className="min-w-0">

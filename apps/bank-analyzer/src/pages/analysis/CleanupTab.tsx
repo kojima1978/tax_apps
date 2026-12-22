@@ -513,7 +513,7 @@ function Duplicates({ caseInfo, rows, reload }: { caseInfo: DashboardSummary['ca
                       <TransactionDate date={first.date} referenceDate={referenceDate} empty="日付なし" />
                       <h3 className="min-w-0 [overflow-wrap:anywhere]">{first.description || '摘要なし'}</h3>
                       {!!first.amountOut && <span className="text-red-700">出金 {num(first.amountOut)}円</span>}
-                      {!!first.amountIn && <span className="text-emerald-700">入金 {num(first.amountIn)}円</span>}
+                      {!!first.amountIn && <span className="text-blue-700">入金 {num(first.amountIn)}円</span>}
                       {!first.amountOut && !first.amountIn && <span>0円</span>}
                       <span className={`ml-auto ${remaining ? 'text-slate-600' : 'text-red-700'}`}>
                         {remaining ? `${num(group.length)}件中 ${num(remaining)}件を残す` : '全件が削除対象です'}

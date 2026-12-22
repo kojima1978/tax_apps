@@ -338,7 +338,8 @@ export function AiTab({ dash, reload }: Props) {
               </div>
             ) : (
               <div className="relative overflow-x-auto">
-                <table className="table-base max-xl:block max-xl:[&_tbody]:block max-xl:[&_tr]:grid max-xl:[&_tr]:grid-cols-2 max-xl:[&_tr]:border-b max-xl:[&_tr]:border-slate-200 max-xl:[&_tr]:p-2 max-xl:[&_td]:border-0">
+                {/* 狭い画面では1件を2段（摘要と金額／候補と操作）に折る。段の境目は ROW の after、2段目は order-2 */}
+                <table className="table-base max-xl:block max-xl:[&_tbody]:block max-xl:[&_td]:border-0 max-xl:[&_td]:py-0.5">
                   <thead className="max-xl:sr-only">
                     <tr>
                       {flat && <th className="w-32">日付</th>}
@@ -356,17 +357,17 @@ export function AiTab({ dash, reload }: Props) {
                       ? rows.map((s) => {
                           const row = txRow(s);
                           return (
-                            <tr key={row.key}>
-                              <td className="col-span-2">
+                            <tr key={row.key} className={ROW}>
+                              <td className="max-sm:-order-2">
                                 <TransactionDate date={s.date} referenceDate={dash.case.referenceDate} />
                               </td>
-                              <td className="col-span-2 max-w-80 max-xl:max-w-none">
+                              <td className="max-w-80 max-xl:max-w-none max-xl:min-w-0 max-xl:flex-1 max-sm:basis-full">
                                 <span className="block [overflow-wrap:anywhere]" title={s.description}>
                                   {s.description}
                                 </span>
                               </td>
-                              <td className="text-right whitespace-nowrap text-red-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">出金</span>{s.amountOut > 0 ? num(s.amountOut) : '－'}</td>
-                              <td className="text-right whitespace-nowrap text-blue-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">入金</span>{s.amountIn > 0 ? num(s.amountIn) : '－'}</td>
+                              <td className={`${amountTone(s.amountOut)} text-red-700`}><span className="mr-1 text-xs xl:hidden">出金</span>{s.amountOut > 0 ? num(s.amountOut) : '－'}</td>
+                              <td className={`${amountTone(s.amountIn)} text-blue-700`}><span className="mr-1 text-xs xl:hidden">入金</span>{s.amountIn > 0 ? num(s.amountIn) : '－'}</td>
                               <SuggestionCells row={row} {...actions(row)} />
                             </tr>
                           );
@@ -374,12 +375,12 @@ export function AiTab({ dash, reload }: Props) {
                       : groups.map((g) => {
                           const row = groupRow(g);
                           return (
-                            <tr key={row.key}>
-                              <td className="col-span-2 max-w-96 max-xl:max-w-none">
+                            <tr key={row.key} className={ROW}>
+                              <td className="max-w-96 max-xl:flex max-xl:max-w-none max-xl:min-w-0 max-xl:flex-1 max-xl:flex-wrap max-xl:items-baseline max-xl:gap-x-3 max-sm:basis-full">
                                 <span className="block [overflow-wrap:anywhere] font-medium" title={g.description}>
                                   {g.description}
                                 </span>
-                                <details className="text-xs">
+                                <details className="text-xs open:basis-full">
                                   <summary className="cursor-pointer py-1 text-blue-800">対象の取引を見る</summary>
                                   <ul className="mt-1 space-y-0.5 text-slate-600">
                                     {g.txs.map((s) => (
@@ -391,9 +392,9 @@ export function AiTab({ dash, reload }: Props) {
                                   </ul>
                                 </details>
                               </td>
-                              <td className="col-span-2 text-right tabular-nums max-xl:text-left">{num(g.count)}件</td>
-                              <td className="text-right text-red-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">出金</span>{g.totalOut > 0 ? num(g.totalOut) : '－'}</td>
-                              <td className="text-right text-blue-700 tabular-nums"><span className="mr-1 text-xs xl:hidden">入金</span>{g.totalIn > 0 ? num(g.totalIn) : '－'}</td>
+                              <td className="text-right whitespace-nowrap tabular-nums max-sm:-order-2">{num(g.count)}件</td>
+                              <td className={`${amountTone(g.totalOut)} text-red-700`}><span className="mr-1 text-xs xl:hidden">出金</span>{g.totalOut > 0 ? num(g.totalOut) : '－'}</td>
+                              <td className={`${amountTone(g.totalIn)} text-blue-700`}><span className="mr-1 text-xs xl:hidden">入金</span>{g.totalIn > 0 ? num(g.totalIn) : '－'}</td>
                               <SuggestionCells row={row} {...actions(row)} />
                             </tr>
                           );
@@ -464,6 +465,13 @@ export function AiTab({ dash, reload }: Props) {
   );
 }
 
+const ROW =
+  "max-xl:flex max-xl:flex-wrap max-xl:items-center max-xl:border-b max-xl:border-slate-200 max-xl:py-1.5 max-xl:after:order-1 max-xl:after:basis-full max-xl:after:content-['']";
+
+// 金額のセル。見出しの出ない狭い画面では、0 の欄（「－」）は場所を取るだけなので出さない
+const amountTone = (amount: number) =>
+  `text-right whitespace-nowrap tabular-nums max-sm:-order-1 max-sm:ml-auto ${amount > 0 ? '' : 'max-xl:hidden'}`;
+
 // 候補・信頼度・操作の3列（まとめと1件ずつで共通）
 function SuggestionCells({
   row,
@@ -482,7 +490,8 @@ function SuggestionCells({
 }) {
   return (
     <>
-      <td>
+      <td className="max-xl:order-2 max-xl:flex max-xl:min-w-0 max-xl:flex-1 max-xl:flex-wrap max-xl:items-center max-xl:gap-x-2">
+        <span className="text-xs text-slate-500 xl:hidden">候補</span>
         <strong className="text-sm">{row.category}</strong>
         {row.alternatives.length > 0 && (
           <div className="mt-0.5 flex flex-wrap gap-1" aria-label="ほかの候補">
@@ -501,8 +510,8 @@ function SuggestionCells({
           </div>
         )}
       </td>
-      <td>
-        <div className="flex items-center gap-2">
+      <td className="max-xl:order-2">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           <div
             className="h-1.5 w-16 max-sm:hidden overflow-hidden rounded-full bg-slate-200"
             role="meter"
@@ -516,7 +525,7 @@ function SuggestionCells({
           <span className="text-xs tabular-nums"><span className="xl:hidden">信頼度 </span>{pct(row.score)}%</span>
         </div>
       </td>
-      <td className="col-span-2">
+      <td className="max-xl:order-2 max-sm:basis-full">
         <div className="flex flex-wrap items-center gap-1">
           <button type="button" className="btn btn-primary btn-sm" disabled={disabled} aria-busy={busy} onClick={() => onApply(row.category)}>
             {num(row.txIds.length)}件を分類

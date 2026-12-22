@@ -164,7 +164,7 @@ export function PreviewTable({ file, rows, actions, onExclude, categories, era, 
                   {!row.excluded && row.dup && <p className="text-xs text-slate-700">{duplicateReason(row.dup, skipDuplicates)}</p>}
                 </td>
                 <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-red-700 lg:hidden">出金</span>{amountCell(row.amountOut)}</td>
-                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-emerald-700 lg:hidden">入金</span>{amountCell(row.amountIn)}</td>
+                <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap"><span className="mr-2 text-xs text-blue-700 lg:hidden">入金</span>{amountCell(row.amountIn)}</td>
                 {file.hasBalance && <td className="text-right tabular-nums max-lg:[overflow-wrap:anywhere] lg:whitespace-nowrap" title={row.calcBalance === null ? undefined : `計算上: ${num(row.calcBalance)}`}><span className="mr-2 text-xs text-slate-600 lg:hidden">残高</span>{amountCell(row.balance)}</td>}
                 {categories && <td>
                   <div className="text-xs font-medium [overflow-wrap:anywhere]">

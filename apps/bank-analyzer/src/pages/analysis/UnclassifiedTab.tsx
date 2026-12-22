@@ -10,7 +10,7 @@
 // - グループの分類のあと、取引を1件だけ読み直して「DB検証済み」と出していた。
 //   一括の更新は1つの処理で済むので、結果の件数をそのまま出す
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
@@ -33,12 +33,13 @@ import {
 import { ConfirmDialog, Dialog } from '../../components/Dialog';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
+import { useElementHeight } from '../../hooks/useElementHeight';
 import { api, errorMessage } from '../../lib/api';
 import { num } from '../../lib/format';
 import { descFilterLabel, useShowSame } from './FilterPanel';
 import { CategoryCell, Pagination, SaveState, SortHeader, UNCATEGORIZED } from './tableParts';
 import { PatternAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
-import { AccountCell, TransactionDate, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
+import { AccountCell, AccountUnderDescription, TransactionDate, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
 import type { UnclassifiedGroup } from '../../../server/lib/aggregate';
 
@@ -96,6 +97,8 @@ export function UnclassifiedTab({ dash, reload }: Props) {
   const page = dash.unclassifiedTxs;
   const groupPage = dash.unclassifiedGroups;
   const listStart = useRef<HTMLElement>(null);
+  // 「よく使う分類」の帯は画面の上に止まる。表の見出しはその下に止める
+  const [quickBarRef, quickBarHeight] = useElementHeight<HTMLElement>();
 
   // 一覧はサーバーの1ページ分の写し。分類したものは先に画面から消す
   const [rows, setRows] = useState<TxRow[]>(page.items);
@@ -404,7 +407,7 @@ export function UnclassifiedTab({ dash, reload }: Props) {
   if (dash.unclassifiedCount === 0 && !filtering) return <AllDone flagged={dash.flaggedCount} />;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" style={{ '--sticky-top': `${quickBarHeight}px` } as CSSProperties}>
       <section className="space-y-2" aria-label="未分類の整理状況">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-slate-600">
           <h2 className="text-lg font-semibold text-slate-900">未分類 {num(remaining)}件</h2>
@@ -514,7 +517,7 @@ export function UnclassifiedTab({ dash, reload }: Props) {
       </div>
 
       {/* よく使う分類 */}
-      {selected.size === 0 && <section className="card flex flex-wrap items-center gap-2 px-3 py-2 sm:sticky sm:top-2 sm:z-10" aria-label="よく使う分類">
+      {selected.size === 0 && <section ref={quickBarRef} className="card flex flex-wrap items-center gap-2 px-3 py-2 sm:sticky sm:top-0 sm:z-10" aria-label="よく使う分類">
         <span role="status" className="text-sm font-medium text-slate-700 [overflow-wrap:anywhere]">
           {target
             ? `「${target.description || '摘要なし'}」${num(selectedGroup?.count ?? 1)}件を分類`
@@ -556,15 +559,15 @@ export function UnclassifiedTab({ dash, reload }: Props) {
           {groups.length === 0 ? (
             <NoMatch filtering={filtering} onClear={clearFilters} />
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="table-base">
+            <div className="tx-table-frame">
+              <table className="table-base tx-table">
                 <thead>
                   <tr>
-                    <th className="min-w-72">摘要・対象取引</th>
-                    <th className="w-32">件数</th>
-                    <th className="w-28 text-right">出金合計</th>
-                    <th className="w-28 text-right">入金合計</th>
-                    <th className="min-w-48">分類</th>
+                    <th>摘要・対象取引</th>
+                    <th>件数</th>
+                    <th className="min-w-24 text-right xl:min-w-28">出金合計</th>
+                    <th className="min-w-24 text-right xl:min-w-28">入金合計</th>
+                    <th>分類</th>
                   </tr>
                 </thead>
                 <tbody ref={bodyRef}>
@@ -626,8 +629,8 @@ export function UnclassifiedTab({ dash, reload }: Props) {
           {rows.length === 0 ? (
             <NoMatch filtering={filtering} onClear={clearFilters} />
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="table-base">
+            <div className="tx-table-frame">
+              <table className="table-base tx-table">
                 <thead>
                   <tr>
                     <th className="w-8">
@@ -639,7 +642,7 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                       />
                     </th>
                     <SortHeader label="日付" field="date" params={params} setParams={setParams} pageParam="unclassified_page" />
-                    <th>口座</th>
+                    <th className="max-xl:hidden">口座</th>
                     <th>摘要</th>
                     <SortHeader label="出金" field="amount_out" params={params} setParams={setParams} right pageParam="unclassified_page" />
                     <SortHeader label="入金" field="amount_in" params={params} setParams={setParams} right pageParam="unclassified_page" />
@@ -672,13 +675,14 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                       <td>
                         <TransactionDate date={t.date} referenceDate={dash.case.referenceDate} />
                       </td>
-                      <td>
+                      <td className="max-xl:hidden">
                         <AccountCell t={t} />
                       </td>
-                      <td className="max-w-80">
+                      <td className="tx-desc">
                         <span className="block truncate" title={t.memo ? `${t.description}\nメモ: ${t.memo}` : t.description}>
                           {t.description}
                         </span>
+                        <AccountUnderDescription t={t} />
                         {t.memo && <span className="block truncate text-xs text-slate-500">{t.memo}</span>}
                       </td>
                       <td className="text-right whitespace-nowrap text-red-700 tabular-nums">{amountCell(t, 'out')}</td>
@@ -792,7 +796,7 @@ function GroupRow({
   const rest = g.count - g.samples.length;
   return (
     <tr className={focused ? 'outline-2 -outline-offset-2 outline-blue-500' : ''} onClick={onFocus}>
-      <td className="max-w-96">
+      <td className="tx-desc">
         <span className="block truncate font-medium" title={g.description}>
           {g.description || '（摘要なし）'}
         </span>
@@ -829,7 +833,7 @@ function GroupRow({
       </td>
       <td>
         <div className="flex items-center gap-2">
-          <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+          <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200 max-xl:hidden" aria-hidden="true">
             <div className="h-full bg-amber-500" style={{ width: `${max > 0 ? Math.round((g.count / max) * 100) : 0}%` }} />
           </div>
           <span className="tabular-nums">{num(g.count)}</span>

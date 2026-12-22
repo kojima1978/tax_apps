@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, FileUp, Sparkles, Upload } from 'lucide-react';
 import { FileDrop } from '../components/FileDrop';
-import { Breadcrumb } from '../components/Layout';
+import { useGuardedNavigate, useUnsavedGuard } from '../components/UnsavedGuard';
 import { useNotice } from '../components/Notice';
 import { useApiData } from '../hooks/useApiData';
 import { ApiError, api, errorMessage } from '../lib/api';
@@ -127,6 +127,9 @@ export function ImportWizardPage() {
   // いまの手順2・3の中身を作ったファイル。選び直していなければ読み直さない（直した値を残すため）
   const [parsedFrom, setParsedFrom] = useState<File[] | null>(null);
   const [parseError, setParseError] = useState<ParseFailure | null>(null);
+  // 読み込んで直した内容と、貼り付けた AI の回答は、画面を移ると消える
+  useUnsavedGuard(parsedFrom !== null || aiCsv !== '');
+  const go = useGuardedNavigate();
   const changeUploads = (files: File[]) => {
     setUploads(files);
     setParseError(null);
@@ -339,10 +342,7 @@ export function ImportWizardPage() {
   };
 
   return (
-    <div className={`mx-auto px-4 py-5 [overflow-wrap:anywhere] ${step !== 3 ? 'max-w-4xl' : 'max-w-7xl'}`}>
-      <Breadcrumb
-        items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '追加取込' }]}
-      />
+    <div className={`[overflow-wrap:anywhere] ${step !== 3 ? 'max-w-4xl' : ''}`}>
       <h1 ref={heading} tabIndex={-1} className="mb-3 text-xl font-bold outline-none">通帳データの追加取込<span className="sr-only">・{STEPS[step - 1]}</span></h1>
       <Stepper step={step} />
       {loadError && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{loadError}</p>}
@@ -406,7 +406,7 @@ export function ImportWizardPage() {
           )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
-            <button type="button" className="btn btn-secondary" onClick={() => navigate(`/cases/${caseId}`)}>
+            <button type="button" className="btn btn-secondary" onClick={() => go(`/cases/${caseId}`)}>
               キャンセル
             </button>
             {method === 'ai' && aiStage === 'ocr' ? (

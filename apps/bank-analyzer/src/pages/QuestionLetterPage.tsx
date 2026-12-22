@@ -76,8 +76,9 @@ const PAGE_CSS = `
 
 // 画面では印の幅を固定し、お客様向けの印刷には和暦だけを残す。
 function QuestionDate({ row, referenceDate }: { row: Sheet['rows'][number]; referenceDate: string | null }) {
+  if (!referenceDate) return <span className="whitespace-nowrap tabular-nums">{row.date || <span className="print:hidden">日付なし</span>}</span>;
   return (
-    <span className="inline-grid grid-cols-[1.5rem_auto] items-center gap-1 whitespace-nowrap tabular-nums print:inline">
+    <span className="inline-grid grid-cols-[1.5rem_auto] items-center align-top gap-1 whitespace-nowrap tabular-nums print:inline">
       <span className="print:hidden"><RefDateBadge date={row.dateIso} referenceDate={referenceDate} /></span>
       <span>{row.date || <span className="print:hidden">日付なし</span>}</span>
     </span>
@@ -204,7 +205,7 @@ export function QuestionLetterPage() {
                     <span className="w-16 rounded bg-slate-100 py-1 text-center text-xs">No. {r.no}</span>
                     <QuestionDate row={r} referenceDate={sheet.case.referenceDate} />
                     {!!r.amountOut && <span className="text-red-700">出金 {num(r.amountOut)}円</span>}
-                    {!!r.amountIn && <span className="text-emerald-700">入金 {num(r.amountIn)}円</span>}
+                    {!!r.amountIn && <span className="text-blue-700">入金 {num(r.amountIn)}円</span>}
                   </div>
                   <p className="text-xs text-slate-600">{r.accountLines.join(' ')}</p>
                   {r.description && <p>{r.description}</p>}

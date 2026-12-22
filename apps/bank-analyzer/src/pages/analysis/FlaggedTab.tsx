@@ -167,7 +167,7 @@ export function FlaggedTab({ dash, reload }: Props) {
                   <h3 className="font-semibold">{t.description || '摘要なし'}</h3>
                   <div className="flex flex-wrap gap-x-3 font-semibold tabular-nums">
                     {!!t.amountOut && <span className="text-red-700">出金 {num(t.amountOut)}円</span>}
-                    {!!t.amountIn && <span className="text-emerald-700">入金 {num(t.amountIn)}円</span>}
+                    {!!t.amountIn && <span className="text-blue-700">入金 {num(t.amountIn)}円</span>}
                     {!t.amountIn && !t.amountOut && <span>0円</span>}
                   </div>
                   <p className="text-xs text-slate-600">{[t.bankName, t.branchName, t.accountType, t.accountNumber].filter(Boolean).join(' ') || '口座情報なし'}</p>

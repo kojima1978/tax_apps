@@ -3,17 +3,18 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bookmark, BookmarkX, CalendarDays, ChevronRight, Coins, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
-import { num, warekiShort } from '../../lib/format';
+import { num, signedNum, warekiShort } from '../../lib/format';
 import type { SameKey } from './FilterPanel';
 import type { TxRow } from './types';
 
 // 基準日（相続開始日）より前・当日・後
 type DateProps = { date: string | null; referenceDate: string | null };
 
-// 印がない行も同じ幅を確保し、日付の先頭を揃える。
+// 基準日があれば、印がない行も同じ幅を確保して日付の先頭を揃える。基準日が未設定なら日付だけを出す
 export function TransactionDate({ date, referenceDate, empty = '－' }: DateProps & { empty?: string }) {
+  if (!referenceDate) return <span className="whitespace-nowrap tabular-nums">{date ? warekiShort(date) : empty}</span>;
   return (
-    <span className="inline-grid grid-cols-[1.5rem_auto] items-center gap-1 whitespace-nowrap tabular-nums">
+    <span className="inline-grid grid-cols-[1.5rem_auto] items-center align-top gap-1 whitespace-nowrap tabular-nums">
       <span><RefDateBadge date={date} referenceDate={referenceDate} /></span>
       <span>{date ? warekiShort(date) : empty}</span>
     </span>
@@ -40,13 +41,26 @@ export function amountCell(t: Pick<TxRow, 'amountOut' | 'amountIn'>, which: 'out
   const v = which === 'out' ? t.amountOut : t.amountIn;
   if (v > 0) return num(v);
   if (which === 'out' && t.amountOut === 0 && t.amountIn === 0) return '0';
-  return v < 0 ? num(v) : '';
+  return v < 0 ? signedNum(v) : '';
+}
+
+function accountText(t: TxRow): string {
+  return [t.bankName, t.branchName, t.accountType, t.accountNumber].filter(Boolean).join(' ') || '－';
+}
+
+// 口座の列を出す幅が無い画面で、摘要の下に添える口座
+export function AccountUnderDescription({ t }: { t: TxRow }) {
+  const text = accountText(t);
+  return <span className="block truncate text-xs text-slate-500 xl:hidden" title={text}>{text}</span>;
 }
 
 export function AccountCell({ t, compact }: { t: TxRow; compact?: boolean }) {
   const top = [t.bankName, t.branchName].filter(Boolean).join(' ');
   const bottom = [t.accountType, t.accountNumber].filter(Boolean).join('・');
-  if (compact) return <span className="text-xs whitespace-nowrap">{[top, bottom].filter(Boolean).join(' ') || '－'}</span>;
+  if (compact) {
+    const text = accountText(t);
+    return <span className="block max-w-52 truncate text-xs" title={text}>{text}</span>;
+  }
   return (
     <span className="block text-xs leading-tight whitespace-nowrap">
       <span className="block">{top || '－'}</span>
@@ -174,4 +188,9 @@ export function RowContextMenu({
       {item('削除', Trash2, () => actions.remove(tx), true)}
     </div>
   );
+}
+
+// 日付の入力欄に添える和暦。入れた日付を通帳の元号のまま確かめられるように
+export function WarekiHint({ date }: { date: string }) {
+  return <span className="text-xs whitespace-nowrap text-slate-600 tabular-nums">{date && warekiShort(date)}</span>;
 }

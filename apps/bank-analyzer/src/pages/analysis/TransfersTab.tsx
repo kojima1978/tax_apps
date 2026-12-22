@@ -299,9 +299,9 @@ function Endpoint({
   return (
     <div role="group" aria-label={label} className="min-w-0 space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${outgoing ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'}`}>{label}</span>
+        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${outgoing ? 'bg-red-50 text-red-800' : 'bg-blue-50 text-blue-800'}`}>{label}</span>
         <span className="text-sm text-slate-600"><TransactionDate date={e.date} referenceDate={referenceDate} /></span>
-        <strong className={`ml-auto text-base tabular-nums ${outgoing ? 'text-red-700' : 'text-emerald-700'}`}>{num(e.amount)}円</strong>
+        <strong className={`ml-auto text-base tabular-nums ${outgoing ? 'text-red-700' : 'text-blue-700'}`}>{num(e.amount)}円</strong>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-2 font-medium [overflow-wrap:anywhere]">
         {e.holderRole === 'heir' && <span className="text-amber-800">相続人 {e.holder}</span>}

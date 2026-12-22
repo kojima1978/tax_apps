@@ -22,7 +22,6 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, Download, Plus, Printer, Search, Upload, Wallet } from 'lucide-react';
 import { DownloadButton } from '../components/DownloadButton';
 import { FileDrop } from '../components/FileDrop';
-import { Breadcrumb } from '../components/Layout';
 import { useNotice } from '../components/Notice';
 import { useApiData } from '../hooks/useApiData';
 import { usePrintFit } from '../hooks/usePrintFit';
@@ -162,11 +161,8 @@ export function PassbookInventoryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[100rem] space-y-3 px-3 py-5 sm:px-4 print:space-y-2 print:p-0">
+    <div className="space-y-3 print:space-y-2">
       <style>{PAGE_CSS}</style>
-      <Breadcrumb
-        items={[{ label: '案件一覧', to: '/' }, { label: data?.caseName ?? '案件', to: `/cases/${caseId}` }, { label: '通帳有無一覧' }]}
-      />
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <h1 className="flex items-center gap-2 text-xl font-bold">
           <Wallet size={20} className="text-slate-500" aria-hidden="true" />

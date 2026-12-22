@@ -9,12 +9,14 @@
 //   /cases/:id/direct      直接入力
 //   /cases/:id/classify    自動分類のプレビュー
 //   /cases/:id/passbooks   通帳有無一覧
+//     import・direct・classify・passbooks は CaseShell（分析画面と同じ左のメニュー）の中に出す
 //   /cases/:id/questions   お客様への確認事項（印刷用・ヘッダーなし。?keyword= ?sort= は質問候補タブと同じ）
 
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { NoticeProvider } from './components/Notice';
 import { AnalysisPage } from './pages/analysis/AnalysisPage';
+import { CaseShell } from './pages/analysis/CaseShell';
 import { CaseListPage } from './pages/CaseListPage';
 import { ClassifyPreviewPage } from './pages/ClassifyPreviewPage';
 import { CustomerLetterPage } from './pages/CustomerLetterPage';
@@ -42,11 +44,13 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
             <Route path="help" element={<HelpPage />} />
             <Route path="cases/:caseId" element={<AnalysisPage />} />
-            <Route path="cases/:caseId/import" element={<ImportWizardPage />} />
-            <Route path="cases/:caseId/import/result" element={<ImportResultPage />} />
-            <Route path="cases/:caseId/direct" element={<DirectInputPage />} />
-            <Route path="cases/:caseId/classify" element={<ClassifyPreviewPage />} />
-            <Route path="cases/:caseId/passbooks" element={<PassbookInventoryPage />} />
+            <Route element={<CaseShell />}>
+              <Route path="cases/:caseId/import" element={<ImportWizardPage />} />
+              <Route path="cases/:caseId/import/result" element={<ImportResultPage />} />
+              <Route path="cases/:caseId/direct" element={<DirectInputPage />} />
+              <Route path="cases/:caseId/classify" element={<ClassifyPreviewPage />} />
+              <Route path="cases/:caseId/passbooks" element={<PassbookInventoryPage />} />
+            </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>
           <Route path="letter" element={<CustomerLetterPage />} />

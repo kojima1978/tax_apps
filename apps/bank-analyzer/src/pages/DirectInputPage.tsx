@@ -16,13 +16,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Search, Upload } from 'lucide-react';
-import { Breadcrumb } from '../components/Layout';
+import { useGuardedNavigate, useUnsavedGuard } from '../components/UnsavedGuard';
 import { useNotice } from '../components/Notice';
 import { useApiData } from '../hooks/useApiData';
 import { api, errorMessage } from '../lib/api';
 import { num } from '../lib/format';
 import type { CaseDetail } from '../types';
-import { RefDateBadge } from './analysis/txParts';
+import { RefDateBadge, WarekiHint } from './analysis/txParts';
 import { AccountForm, AccountTypeOptions } from './import/AccountForm';
 import { saveLastImport, type LastImport } from './import/lastImport';
 import { ConfirmDialog } from '../components/Dialog';
@@ -38,7 +38,12 @@ const FIELDS = [
   ['amountIn', '入金'],
   ['balance', '残高'],
 ] as const;
-const columns = 'grid grid-cols-2 items-center gap-2 lg:grid-cols-[2rem_12rem_minmax(10rem,2fr)_repeat(3,minmax(7rem,1fr))_2.5rem]';
+// 1行に並べるか折り返すかは、画面ではなく表の枠の幅で決める（左のメニューの分だけ狭い）。
+// 日付の列は「前・当・後」の印（基準日があるとき）・入力欄・和暦が入る幅
+const columnsOf = (referenceDate: boolean) =>
+  `grid grid-cols-2 items-center gap-1.5 ${referenceDate
+    ? '@min-[43rem]:grid-cols-[1.5rem_14rem_minmax(7rem,2fr)_repeat(3,minmax(5.25rem,1fr))_2.5rem]'
+    : '@min-[43rem]:grid-cols-[1.5rem_12.5rem_minmax(7rem,2fr)_repeat(3,minmax(5.25rem,1fr))_2.5rem]'}`;
 const cellId = (row: number, column: number) => `direct-cell-${row}-${column}`;
 const ADD_ROWS = 5;
 
@@ -61,6 +66,8 @@ export function DirectInputPage() {
   const notice = useNotice();
   const { data, error: loadError } = useApiData(`case-${caseId}`, () => api.get<{ case: CaseDetail }>(`/cases/${caseId}`));
   const caseData = data?.case;
+  const referenceDate = caseData?.referenceDate ?? null;
+  const columns = columnsOf(referenceDate !== null);
 
   const sheet = useWizardFiles();
   useEffect(() => sheet.setFiles([emptySheet()]), [sheet.setFiles]);
@@ -70,7 +77,6 @@ export function DirectInputPage() {
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [busy, setBusy] = useState<'check' | 'commit' | null>(null);
   const [checkedOnce, setCheckedOnce] = useState(false);
-  const [discard, setDiscard] = useState(false);
   const [deleteKey, setDeleteKey] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -99,13 +105,9 @@ export function DirectInputPage() {
   const missingAccount = !file || file.account.accountNumber.trim() === '';
   const toImport = filled.length - (skipDuplicates ? duplicates : 0);
 
-  // 打ちかけのまま閉じない
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  // 打ちかけのまま移らない・閉じない
+  useUnsavedGuard(dirty);
+  const go = useGuardedNavigate();
 
   const blockers = [
     showRequired && missingAccount && '口座番号を入力してください。',
@@ -156,11 +158,8 @@ export function DirectInputPage() {
     }
   };
 
-  const leave = () => navigate(`/cases/${caseId}`);
-
   return (
-    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-4">
-      <Breadcrumb items={[{ label: '案件一覧', to: '/' }, { label: caseData?.name ?? '案件', to: `/cases/${caseId}` }, { label: '直接入力' }]} />
+    <div className="max-w-7xl">
       <h1 className="mb-3 text-xl font-bold">取引の直接入力</h1>
       {loadError && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{loadError}</p>}
       <AccountTypeOptions />
@@ -178,31 +177,31 @@ export function DirectInputPage() {
             />
           </section>
 
-          <section className="card" aria-labelledby="direct-title">
+          <section className="card @container" aria-labelledby="direct-title">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 p-3">
               <h2 id="direct-title" className="font-semibold">取引明細</h2>
               <span className="text-sm text-slate-600">空行と日付だけの行は登録されません。</span>
-              <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Enterで次の欄へ ・ Shift＋Enterで戻る</span>
+              <span className="ml-auto hidden text-xs text-slate-500 @min-[43rem]:inline">Enterで次の欄へ ・ Shift＋Enterで戻る</span>
             </div>
-            <div aria-hidden="true" className={`${columns} max-lg:hidden bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600 lg:grid`}>
+            <div aria-hidden="true" className={`${columns} @max-[43rem]:hidden bg-slate-50 px-3 py-2 text-sm font-medium text-slate-600 @min-[43rem]:grid`}>
               <span>行</span>
-              {FIELDS.map(([key, label]) => <span key={key} className={key === 'date' ? 'pl-7' : undefined}>{label}</span>)}
+              {FIELDS.map(([key, label]) => <span key={key} className={key === 'date' && referenceDate ? 'pl-7' : undefined}>{label}</span>)}
             </div>
             <ol className="divide-y divide-slate-200">
               {rows.map((row, index) => {
                 const line = index + 1;
                 const duplicate = checkedOnce && row.dup;
                 return (
-                  <li key={row.key} className={`px-3 py-3 lg:py-1.5 ${row.error ? 'bg-red-50' : row.isBalanceError ? 'bg-amber-50' : 'focus-within:bg-blue-50/50'}`}>
+                  <li key={row.key} className={`px-3 py-3 @min-[43rem]:py-1.5 ${row.error ? 'bg-red-50' : row.isBalanceError ? 'bg-amber-50' : 'focus-within:bg-blue-50/50'}`}>
                     <div className={columns}>
-                      <span className="text-sm font-medium text-slate-600">{line}<span className="lg:hidden">行目</span></span>
+                      <span className="text-sm font-medium text-slate-600">{line}<span className="@min-[43rem]:hidden">行目</span></span>
                       {FIELDS.map(([key, label], column) => {
                         const money = column >= 2;
                         return (
-                          <label key={key} className={`min-w-0 ${key === 'date' ? 'grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-1 max-lg:col-span-2' : key === 'description' || key === 'balance' ? 'max-lg:col-span-2' : ''}`}>
-                            <span className="col-span-full mb-1 block text-xs text-slate-600 lg:sr-only">{label}</span>
-                            {key === 'date' && (
-                              <span><RefDateBadge date={row.date} referenceDate={caseData?.referenceDate ?? null} /></span>
+                          <label key={key} className={`min-w-0 ${key === 'date' ? `grid items-center gap-x-1 @max-[43rem]:col-span-2 ${referenceDate ? 'grid-cols-[1.5rem_minmax(0,1fr)_4rem]' : 'grid-cols-[minmax(0,1fr)_4rem]'}` : key === 'description' || key === 'balance' ? '@max-[43rem]:col-span-2' : ''}`}>
+                            <span className="col-span-full mb-1 block text-xs text-slate-600 @min-[43rem]:sr-only">{label}</span>
+                            {key === 'date' && referenceDate && (
+                              <span><RefDateBadge date={row.date} referenceDate={referenceDate} /></span>
                             )}
                             <input
                               id={cellId(index, column)}
@@ -225,10 +224,11 @@ export function DirectInputPage() {
                                 else if (next >= 0) focusCell(Math.floor(next / FIELDS.length), next % FIELDS.length);
                               }}
                             />
+                            {key === 'date' && <WarekiHint date={row.date} />}
                           </label>
                         );
                       })}
-                      <div className="justify-self-end max-lg:col-start-2 max-lg:row-start-1">
+                      <div className="justify-self-end @max-[43rem]:col-start-2 @max-[43rem]:row-start-1">
                         <Menu label={`${line}行目の操作`}>
                           {(close) => (
                             <>
@@ -253,7 +253,7 @@ export function DirectInputPage() {
                       </div>
                     </div>
                     {(row.error || row.isBalanceError || duplicate) && (
-                      <div id={`row-note-${row.key}`} className="mt-1 flex flex-wrap gap-2 text-sm lg:ml-10">
+                      <div id={`row-note-${row.key}`} className="mt-1 flex flex-wrap gap-2 text-sm @min-[43rem]:ml-10">
                         {row.error && <span className="text-red-800">{row.error}</span>}
                         {row.isBalanceError && <span className="text-amber-800">残高が一致しません（計算上 {num(row.calcBalance)}円）</span>}
                         {duplicate && <span className="text-blue-800">{skipDuplicates ? '重複のため除外予定' : '重複あり・登録予定'}</span>}
@@ -293,7 +293,7 @@ export function DirectInputPage() {
           </section>
 
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn btn-secondary" onClick={() => dirty ? setDiscard(true) : leave()}>
+            <button type="button" className="btn btn-secondary" onClick={() => go(`/cases/${caseId}`)}>
               キャンセル
             </button>
             <button type="button" className="btn btn-success" onClick={commit} disabled={inputErrors > 0 || toImport === 0}>
@@ -310,10 +310,6 @@ export function DirectInputPage() {
               setDeleteKey(null);
             }}>
             {deleteIndex + 1}行目の入力内容を削除しますか？
-          </ConfirmDialog>
-          <ConfirmDialog open={discard} title="入力を中止しますか？" danger confirmLabel="破棄して戻る"
-            onClose={() => setDiscard(false)} onConfirm={leave}>
-            入力中の取引は保存されません。
           </ConfirmDialog>
         </fieldset>
       )}

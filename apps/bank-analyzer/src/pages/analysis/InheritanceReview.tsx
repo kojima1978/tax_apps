@@ -7,7 +7,7 @@
 
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, Scale } from 'lucide-react';
+import { Bookmark, CalendarDays, Scale } from 'lucide-react';
 import {
   ANNUAL_GIFT_EXEMPTION,
   EXTENDED_PART_DEDUCTION,
@@ -24,7 +24,7 @@ import { useAction } from '../../hooks/useAction';
 import { api } from '../../lib/api';
 import { num, signedNum, warekiShort } from '../../lib/format';
 
-type Props = { caseId: number; review: Review | null; onFlagged: () => void };
+type Props = { caseId: number; review: Review | null; onFlagged: () => void; onSetReferenceDate: () => void };
 
 const manYen = (n: number) => `${(n / 10000).toLocaleString('ja-JP')}万円`;
 
@@ -46,7 +46,7 @@ const oneTxSearch = (r: { date: string; accountNumber: string; amountOut: number
     amount_min: String(r.amountOut), amount_max: String(r.amountOut), desc: r.description,
   });
 
-export function InheritanceReview({ caseId, review, onFlagged }: Props) {
+export function InheritanceReview({ caseId, review, onFlagged, onSetReferenceDate }: Props) {
   return (
     <section className="card p-4" aria-labelledby="inheritanceReviewHeading">
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
@@ -71,9 +71,13 @@ export function InheritanceReview({ caseId, review, onFlagged }: Props) {
           {review.heirs && <HeirSection caseId={caseId} heirs={review.heirs} onFlagged={onFlagged} />}
         </div>
       ) : (
-        <p className="rounded border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-sm text-slate-600">
-          基準日（相続開始日）を入れると出ます。生前贈与の検討・相続開始直前の出金・口座外への多額の移動と、相続人の口座があれば相続人の口座への移動です。
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-center text-sm text-slate-600">
+          <p>基準日（相続開始日）を入れると出ます。生前贈与の検討・相続開始直前の出金・口座外への多額の移動と、相続人の口座があれば相続人の口座への移動です。</p>
+          <button type="button" className="btn btn-primary btn-sm print:hidden" onClick={onSetReferenceDate}>
+            <CalendarDays size={14} />
+            基準日を設定
+          </button>
+        </div>
       )}
     </section>
   );

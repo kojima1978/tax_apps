@@ -35,7 +35,7 @@ import { num, warekiShort } from '../../lib/format';
 import { FilterPanel, filterOnly, hasFilter, useClearFilters, useShowSame } from './FilterPanel';
 import { CategoryCell, Pagination, SaveState, SortHeader, UNCATEGORIZED } from './tableParts';
 import { PatternAddDialog, TxAddDialog, TxEditDialog, type PatternTarget } from './TxDialogs';
-import { AccountCell, TransactionDate, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
+import { AccountCell, AccountUnderDescription, TransactionDate, RowContextMenu, amountCell, type RowMenuActions } from './txParts';
 import type { DashboardSummary, TabData, TxRow } from './types';
 
 type Props = { dash: DashboardSummary & TabData['all']; reload: () => void };
@@ -276,7 +276,7 @@ export function AllTab({ dash, reload }: Props) {
           </span>
           {total > 0 && (
             <span className="text-xs text-slate-600 tabular-nums" title="条件に合う全件の合計（表示中のページに限りません）">
-              出金計 <strong className="text-red-700">{num(page.sums.out)}</strong>円 ／ 入金計 <strong className="text-emerald-700">{num(page.sums.in)}</strong>円
+              出金計 <strong className="text-red-700">{num(page.sums.out)}</strong>円 ／ 入金計 <strong className="text-blue-700">{num(page.sums.in)}</strong>円
             </span>
           )}
           <SaveState saving={saving.size} failed={failed.size} />
@@ -349,9 +349,9 @@ export function AllTab({ dash, reload }: Props) {
         {rows.length === 0 ? (
           <Empty filtered={hasFilter(params)} onClear={clearFilters} onDetail={() => setDetailOpen(true)} />
         ) : (
-          <div className="relative overflow-x-auto">
+          <div className="tx-table-frame">
             {/* relative: 見出しの sr-only（position:absolute）が枠の外へ出てページ幅を広げないように（他の表の枠も同じ） */}
-            <table className={`table-base ${compact ? '[&_td]:py-0.5' : ''}`}>
+            <table className={`table-base tx-table ${compact ? '[&_td]:py-0.5' : ''}`}>
               <thead>
                 <tr>
                   <th className="w-8">
@@ -363,7 +363,7 @@ export function AllTab({ dash, reload }: Props) {
                     />
                   </th>
                   <SortHeader label="日付" field="date" params={params} setParams={setParams} />
-                  <th>口座</th>
+                  <th className="max-xl:hidden">口座</th>
                   <th>摘要</th>
                   <SortHeader label="出金" field="amount_out" params={params} setParams={setParams} right />
                   <SortHeader label="入金" field="amount_in" params={params} setParams={setParams} right />
@@ -397,13 +397,14 @@ export function AllTab({ dash, reload }: Props) {
                     <td>
                       <TransactionDate date={t.date} referenceDate={dash.case.referenceDate} />
                     </td>
-                    <td>
+                    <td className="max-xl:hidden">
                       <AccountCell t={t} compact={compact} />
                     </td>
-                    <td className="max-w-80">
+                    <td className="tx-desc">
                       <span className="block truncate" title={t.memo ? `${t.description}\nメモ: ${t.memo}` : t.description}>
                         {t.description}
                       </span>
+                      <AccountUnderDescription t={t} />
                       {t.memo && !compact && <span className="block truncate text-xs text-slate-500">{t.memo}</span>}
                     </td>
                     <td className="text-right whitespace-nowrap text-red-700 tabular-nums">{amountCell(t, 'out')}</td>

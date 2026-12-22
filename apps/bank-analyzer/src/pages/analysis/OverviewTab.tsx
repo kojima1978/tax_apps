@@ -5,7 +5,8 @@
 // - 基準日の保存に失敗しても黙っていた。理由を出す
 // - 基準日を変えてもグラフは古いまま（相続開始月以降の除外は読み込み時に決まる）だった。読み直す
 
-import { useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, Bookmark, Calculator, CalendarDays, CheckCircle2, ChevronDown, Pencil, Trash2, X } from 'lucide-react';
 import { accountLabel } from '../../../server/lib/accountIdentity';
@@ -14,21 +15,30 @@ import { DownloadButton } from '../../components/DownloadButton';
 import { useNotice } from '../../components/Notice';
 import { useAction } from '../../hooks/useAction';
 import { api } from '../../lib/api';
-import { dateOrDash, num, warekiMonthShort, warekiShort } from '../../lib/format';
+import { dateOrDash, num, signedNum, warekiMonthShort, warekiShort } from '../../lib/format';
 import { HOLDER_ROLE_LABEL } from '../../../server/lib/holder';
 import { AccountHolderDialog } from './AccountHolderDialog';
 import { InheritanceReview } from './InheritanceReview';
 import { MonthlyChart } from './MonthlyChart';
 import type { DashboardSummary, OverviewData } from './types';
+import { WarekiHint } from './txParts';
 
 type Props = { dash: DashboardSummary & OverviewData; reload: () => void };
 
 export function OverviewTab({ dash, reload }: Props) {
   const caseId = dash.case.id;
+  const [editingDate, setEditingDate] = useState(false);
+  const dateInput = useRef<HTMLInputElement>(null);
+  // ページの下の「基準日を設定」から、上の入力欄を開いてそこへ移る
+  const openDateEditor = () => {
+    flushSync(() => setEditingDate(true));
+    dateInput.current?.scrollIntoView({ block: 'center' });
+    dateInput.current?.focus({ preventScroll: true });
+  };
   return (
     <div className="space-y-4">
       <div className="card grid md:grid-cols-2">
-        <ReferenceDate caseId={caseId} value={dash.case.referenceDate} onSaved={reload} />
+        <ReferenceDate caseId={caseId} value={dash.case.referenceDate} onSaved={reload} editing={editingDate} setEditing={setEditingDate} inputRef={dateInput} />
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-3 text-sm md:border-t-0 md:border-l" aria-label="分析対象期間">
           <span className="flex items-center gap-1 font-medium text-slate-500">
             <CalendarDays size={14} aria-hidden="true" />
@@ -64,15 +74,28 @@ export function OverviewTab({ dash, reload }: Props) {
         <MonthlyChart data={dash.chartMonthly} />
       </section>
 
-      <InheritanceReview caseId={caseId} review={dash.inheritanceReview} onFlagged={reload} />
+      <InheritanceReview caseId={caseId} review={dash.inheritanceReview} onFlagged={reload} onSetReferenceDate={openDateEditor} />
     </div>
   );
 }
 
-function ReferenceDate({ caseId, value, onSaved }: { caseId: number; value: string | null; onSaved: () => void }) {
+function ReferenceDate({
+  caseId,
+  value,
+  onSaved,
+  editing,
+  setEditing,
+  inputRef,
+}: {
+  caseId: number;
+  value: string | null;
+  onSaved: () => void;
+  editing: boolean;
+  setEditing: (editing: boolean) => void;
+  inputRef: RefObject<HTMLInputElement | null>;
+}) {
   const notice = useNotice();
   const { busy, run } = useAction();
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value ?? '');
 
   const save = async (referenceDate: string) => {
@@ -80,6 +103,7 @@ function ReferenceDate({ caseId, value, onSaved }: { caseId: number; value: stri
     if (!res) return;
     notice.success(res.message);
     setEditing(false);
+    setDraft(referenceDate);
     onSaved();
   };
 
@@ -88,13 +112,14 @@ function ReferenceDate({ caseId, value, onSaved }: { caseId: number; value: stri
       <span className="text-sm font-medium text-slate-500">基準日（相続開始日）</span>
       {editing ? (
         <form
-          className="flex items-center gap-2"
+          className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (draft) void save(draft);
           }}
         >
-          <input type="date" className="input w-auto" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="基準日" required />
+          <input ref={inputRef} type="date" className="input w-auto" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="基準日" required />
+          <WarekiHint date={draft} />
           <button type="submit" className="btn btn-primary btn-sm" disabled={busy !== null || !draft}>
             保存
           </button>
@@ -128,19 +153,19 @@ function ReferenceDate({ caseId, value, onSaved }: { caseId: number; value: stri
           )}
         </div>
       )}
-      <span className="text-xs text-slate-500">設定すると、取引の日付に「前・当・後」の印が付きます。</span>
+      <span className="text-xs text-slate-500">設定すると、取引の日付に「前・当・後」の印が付き、ページの下に「相続税の検討」が出ます。</span>
     </div>
   );
 }
 
 function Kpis({ dash }: { dash: DashboardSummary & OverviewData }) {
   const items = [
-    { label: '総入金', icon: ArrowDownLeft, value: `¥${num(dash.totalIn)}`, tone: 'text-blue-700', note: `入金のある取引 ${num(dash.incomingTxCount)}件` },
-    { label: '総出金', icon: ArrowUpRight, value: `¥${num(dash.totalOut)}`, tone: 'text-red-600', note: `出金のある取引 ${num(dash.outgoingTxCount)}件` },
+    { label: '総入金', icon: ArrowDownLeft, value: `${num(dash.totalIn)}円`, tone: 'text-blue-700', note: `入金のある取引 ${num(dash.incomingTxCount)}件` },
+    { label: '総出金', icon: ArrowUpRight, value: `${num(dash.totalOut)}円`, tone: 'text-red-600', note: `出金のある取引 ${num(dash.outgoingTxCount)}件` },
     {
       label: '収支差額',
       icon: Calculator,
-      value: `¥${num(dash.netFlow)}`,
+      value: `${signedNum(dash.netFlow)}円`,
       tone: dash.netFlow < 0 ? 'text-red-600' : 'text-emerald-700',
       note: '入金 − 出金',
     },

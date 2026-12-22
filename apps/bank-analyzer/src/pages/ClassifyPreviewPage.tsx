@@ -12,13 +12,11 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, Check, Eye } from 'lucide-react';
 import { ConfirmDialog } from '../components/Dialog';
-import { Breadcrumb } from '../components/Layout';
 import { useNotice } from '../components/Notice';
 import { useAction } from '../hooks/useAction';
 import { useApiData } from '../hooks/useApiData';
 import { api } from '../lib/api';
 import { num, warekiShort } from '../lib/format';
-import type { CaseDetail } from '../types';
 
 type MatchType = 'exact' | 'partial' | 'case';
 type PreviewItem = {
@@ -53,7 +51,6 @@ export function ClassifyPreviewPage() {
   const navigate = useNavigate();
   const notice = useNotice();
   const { busy, run } = useAction();
-  const { data: caseData } = useApiData(`case-${caseId}`, () => api.get<{ case: CaseDetail }>(`/cases/${caseId}`));
   const { data, error, loading } = useApiData(`preview-${caseId}`, () => api.get<{ items: PreviewItem[] }>(`/cases/${caseId}/classify/preview`));
   const items = useMemo(() => data?.items ?? [], [data]);
 
@@ -90,10 +87,8 @@ export function ClassifyPreviewPage() {
     navigate(`/cases/${caseId}?tab=unclassified`);
   };
 
-  const caseName = caseData?.case.name ?? '案件';
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
-      <Breadcrumb items={[{ label: '案件一覧', to: '/' }, { label: caseName, to: `/cases/${caseId}` }, { label: '自動分類のプレビュー' }]} />
+    <div>
       <h1 className="mb-1 flex items-center gap-2 text-xl font-bold">
         <Eye size={20} aria-hidden="true" />
         自動分類のプレビュー
@@ -193,7 +188,7 @@ export function ClassifyPreviewPage() {
                         </span>
                       </td>
                       <td className="text-right whitespace-nowrap tabular-nums text-red-700">{i.amountOut > 0 ? num(i.amountOut) : ''}</td>
-                      <td className="text-right whitespace-nowrap tabular-nums text-emerald-700">{i.amountIn > 0 ? num(i.amountIn) : ''}</td>
+                      <td className="text-right whitespace-nowrap tabular-nums text-blue-700">{i.amountIn > 0 ? num(i.amountIn) : ''}</td>
                       <td>
                         <span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs whitespace-nowrap">{i.currentCategory}</span>
                       </td>

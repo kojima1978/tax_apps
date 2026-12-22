@@ -76,7 +76,7 @@ export function PatternLearningCandidates({ caseId, candidates, dismissed, onSav
         <div className="mt-2 space-y-3 text-sm">
           <p className="text-slate-600">次回から使う分類ルールだけを登録してください。今回の取引は変わりません。</p>
           {chosen.length > 0 && (
-            <div className="sticky top-24 z-10 lg:top-16 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2">
+            <div className="sticky top-24 z-10 lg:top-2 flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2">
               <span className="mr-auto font-medium">{num(chosen.length)}件選択中
                 {globalCount > 0 && <span className="ml-2 text-amber-900">全案件に適用 {num(globalCount)}件</span>}
               </span>

@@ -6,6 +6,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { num, warekiShort } from '../../lib/format';
+import { WarekiHint } from './txParts';
 import type { FilterOptions } from './types';
 
 // 条件のキー（解除のとき残す sort / per_page / tab は含めない）
@@ -399,12 +400,22 @@ function DetailForm({
             </label>
           </legend>
           {d.singleDay ? (
-            <input type="date" className="input" aria-label="日付" value={d.dateFrom} onChange={(e) => set('dateFrom', e.target.value)} />
+            <>
+              <input type="date" className="input" aria-label="日付" value={d.dateFrom} onChange={(e) => set('dateFrom', e.target.value)} />
+              <WarekiHint date={d.dateFrom} />
+            </>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-1">
               <input type="date" className="input min-w-0" aria-label="期間（から）" value={d.dateFrom} onChange={(e) => set('dateFrom', e.target.value)} />
               <span className="text-slate-500">〜</span>
               <input type="date" className="input min-w-0" aria-label="期間（まで）" value={d.dateTo} onChange={(e) => set('dateTo', e.target.value)} />
+              {(d.dateFrom || d.dateTo) && (
+                <>
+                  <WarekiHint date={d.dateFrom} />
+                  <span />
+                  <WarekiHint date={d.dateTo} />
+                </>
+              )}
             </div>
           )}
         </fieldset>
