@@ -19,6 +19,7 @@ import * as api from './api';
 import { ADOPT_RETRY_MS, shouldAdoptIntoCase } from './autoAdopt';
 import { type CaseSaveStatus, caseLabelsOf } from './caseLabels';
 import { type CaseProfile, applyCaseProfile } from './newCase';
+import { isCaseSynced, markCaseSynced, markCaseUnsynced } from './syncedCase';
 
 /** 開いている案件。リロードしても同じ案件の続きから始められるように控える。 */
 const CURRENT_CASE_KEY = 'stock-valuation-form-case-id';
@@ -44,8 +45,8 @@ const labelsOfData = (data: FormData) =>
 interface UseCasesOptions {
   formData: FormData;
   getField: TableProps['getField'];
-  /** 案件を開く・作り直すときに帳票の中身を入れ替える。 */
-  replaceAll: (data: FormData) => void;
+  /** 案件を開く・作り直すときに帳票の中身を入れ替える。画面に入った（正規化後の）内容を返す。 */
+  replaceAll: (data: FormData) => FormData;
   /**
    * 案件に入れていない入力を捨てる直前の確認（JSONへの退避も呼び出し側で行う）。
    * false なら操作を中止する。案件に紐づいている間は呼ばない（サーバに残るため）。
@@ -66,11 +67,18 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
   const [includeArchived, setIncludeArchivedState] = useState(false);
   const listRequestRef = useRef(0);
   const cases = useMemo(() => allCases.filter(item => includeArchived ? item.archivedAt !== null : item.archivedAt === null), [allCases, includeArchived]);
-  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  // 前回、保存し終えた状態で閉じた案件の続きか。そうなら人が入力するまで送らない。
+  const [resumedSynced] = useState(() => isCaseSynced(currentId));
+  const [savedAt, setSavedAt] = useState<Date | null>(() => {
+    const version = localStorage.getItem(CURRENT_VERSION_KEY);
+    return resumedSynced && version !== null ? new Date(version) : null;
+  });
   const [error, setError] = useState<string | null>(null);
 
+  const [resumedSnapshot] = useState(() => (resumedSynced ? JSON.stringify(formData) : null));
   // サーバへ最後に送った内容。同じ間は送らない（案件を開いた直後に送り返さないため）。
-  const syncedRef = useRef<string | null>(null);
+  // 送信中は null ── サーバの内容が送る前と後のどちらとも言えないため。
+  const syncedRef = useRef<string | null>(resumedSnapshot);
   // 上書きの前提（最後に見た updatedAt）と、ぶつかって保存を止めている印。
   const versionRef = useRef<string | null>(localStorage.getItem(CURRENT_VERSION_KEY));
   const conflictRef = useRef(false);
@@ -122,6 +130,36 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
     setIncludeArchivedState(next);
   }, []);
 
+  /**
+   * 案件と帳票を結び付ける。`snapshot` はサーバ側と同じと分かっている内容で、
+   * null なら改めて書き戻させる。
+   */
+  const link = useCallback((item: api.CaseSummary, snapshot: string | null) => {
+    syncedRef.current = snapshot;
+    setVersion(item.updatedAt);
+    conflictRef.current = false;
+    pendingRef.current = null;
+    unlinkedSnapshotRef.current = null;
+    adoptFailedAtRef.current = null;
+    window.clearTimeout(adoptRetryTimerRef.current);
+    window.clearTimeout(timerRef.current);
+    setCurrentId(item.id);
+    setSavedAt(new Date(item.updatedAt));
+    if (snapshot === null) markCaseUnsynced();
+    else markCaseSynced(item.id);
+    setStatus(snapshot === null ? 'pending' : 'saved');
+  }, [setVersion]);
+
+  /**
+   * サーバから読んだ案件を帳票に入れる。
+   *
+   * 読み込んだ内容は正規化で整うことがあるが、書き戻さない。見ただけの案件の更新日時が動き、
+   * 同じ案件を別の端末で入力している人の保存まで止めてしまう。整った内容は次の入力と一緒に送られる。
+   */
+  const adopt = useCallback((detail: api.CaseDetail) => {
+    link(detail, JSON.stringify(replaceAll(detail.data)));
+  }, [link, replaceAll]);
+
   // 起動時。控えていた案件が消えていたら（別の画面で削除した等）選択を外す。
   useEffect(() => {
     void (async () => {
@@ -135,9 +173,20 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
         setCurrentId(keptId);
         setVersion(null);
         if (list.some(item => item.id === storedId && item.archivedAt !== null)) replaceAll(initialFormData);
+        return;
       }
+
+      // 閉じている間に別の端末が更新していたら、新しい内容で開き直す。送っていない入力が
+      // あるときは触らない（書き戻しがぶつかって「読み直す」に進む）。
+      const latest = list.find((item) => item.id === keptId);
+      if (latest === undefined || latest.updatedAt === versionRef.current || !isCaseSynced(latest.id)) return;
+      await run(async () => {
+        const detail = await api.fetchCase(latest.id);
+        // 読みに行っている間に入力が始まった・別の案件へ移ったなら、そちらを優先する。
+        if (isCaseSynced(detail.id) && readStoredCaseId() === detail.id) adopt(detail);
+      });
     })();
-  }, [reload, setVersion, replaceAll]);
+  }, [adopt, reload, run, setVersion, replaceAll]);
 
   /** 待機中の書き戻しを送り切る。案件の切替・複製の前に呼ぶ。 */
   const flush = useCallback(async () => {
@@ -145,6 +194,7 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
     if (pending === null) return true;
     pendingRef.current = null;
     window.clearTimeout(timerRef.current);
+    syncedRef.current = null;
 
     setStatus('saving');
     try {
@@ -152,7 +202,11 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
       syncedRef.current = pending.snapshot;
       setVersion(saved.updatedAt);
       setSavedAt(new Date(saved.updatedAt));
-      setStatus('saved');
+      // 送っている間に続きが入力されていれば、まだ全部は届いていない。
+      if (pendingRef.current === null) {
+        markCaseSynced(saved.id);
+        setStatus('saved');
+      }
       setError(null);
       setCases((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
       return true;
@@ -177,8 +231,17 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
     if (currentId === null || conflictRef.current) return;
 
     const snapshot = JSON.stringify(formData);
-    if (snapshot === syncedRef.current) return;
+    if (snapshot === syncedRef.current) {
+      // 打って元に戻した。待機中の書き戻しは古い内容なので捨てる（残すと次の切替で送られる）。
+      if (pendingRef.current !== null) {
+        pendingRef.current = null;
+        markCaseSynced(currentId);
+        setStatus('saved');
+      }
+      return;
+    }
 
+    markCaseUnsynced();
     pendingRef.current = {
       id: currentId,
       input: { ...caseLabelsOf(getField), data: formData },
@@ -191,35 +254,34 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
   }, [currentId, flush, formData, getField]);
 
   /**
-   * 案件と帳票を結び付ける。`snapshot` はサーバ側と同じと分かっている内容で、
-   * null なら（読み込んだデータを正規化した直後などで）改めて書き戻させる。
+   * いまの案件を離れてよいか。送り切れなかった入力は、別の案件を開くとこの端末からも消えるので確かめる。
+   * 止めたきりにしないのは、保存できない案件（別の画面で消された等）から出られなくなるため。
    */
-  const link = useCallback((item: api.CaseSummary, snapshot: string | null) => {
-    syncedRef.current = snapshot;
-    setVersion(item.updatedAt);
-    conflictRef.current = false;
-    pendingRef.current = null;
-    unlinkedSnapshotRef.current = null;
-    adoptFailedAtRef.current = null;
-    window.clearTimeout(adoptRetryTimerRef.current);
-    window.clearTimeout(timerRef.current);
-    setCurrentId(item.id);
-    setSavedAt(new Date(item.updatedAt));
-    setStatus(snapshot === null ? 'pending' : 'saved');
-  }, [setVersion]);
+  const leaveCurrent = useCallback(async () => {
+    if (await flush() && !conflictRef.current) return true;
+    const message = [
+      'いまの案件に、保存できていない入力があります。',
+      '',
+      'このまま進むと、その入力は失われます。',
+      '残したい場合は「キャンセル」を選び、帳票の「その他」→「保存 (JSON)」で控えを取ってください。',
+      '',
+      '入力を破棄して進みますか？',
+    ].join('\n');
+    if (!window.confirm(message)) return false;
+    setError(null);
+    return true;
+  }, [flush]);
 
   const openCase = useCallback(
     (id: number) => run(async () => {
       if (currentId === null && !confirmDiscard()) return null;
-      await flush();
+      if (!(await leaveCurrent())) return null;
       const detail = await api.fetchCase(id);
       if (detail.archivedAt !== null) throw new Error('この案件はゴミ箱にあります。復元してから開いてください');
-      replaceAll(detail.data);
-      // 読み込んだ内容は正規化で整うことがあるので、整った側を書き戻させる。
-      link(detail, null);
+      adopt(detail);
       return detail;
     }),
-    [confirmDiscard, currentId, flush, link, replaceAll, run],
+    [adopt, confirmDiscard, currentId, leaveCurrent, run],
   );
 
   /**
@@ -237,17 +299,15 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
         'この案件をサーバの内容で開き直します。',
         '',
         'この画面でまだ保存できていない入力は失われます。',
-        '残したい場合は「キャンセル」を選び、先に「JSONで保存」で控えを取ってください。',
+        '残したい場合は「キャンセル」を選び、先に「その他」→「保存 (JSON)」で控えを取ってください。',
       ].join('\n');
       if (!window.confirm(message)) return null;
 
       const detail = await api.fetchCase(id);
-      replaceAll(detail.data);
-      // 読み込んだ内容は正規化で整うことがあるので、整った側を書き戻させる。
-      link(detail, null);
+      adopt(detail);
       return detail;
     }),
-    [currentId, link, replaceAll, run],
+    [adopt, currentId, run],
   );
 
   /** いま入力されている内容を新しい案件にする（案件へ移す最初の一歩）。 */
@@ -312,14 +372,14 @@ export function useCases({ formData, getField, replaceAll, confirmDiscard }: Use
    * `relatedTo` を渡すと、その案件と同じ会社として作られる（翌年度更新）。
    */
   const createAndSwitch = useCallback(async (data: FormData, relatedTo?: number) => {
-    await flush();
+    if (!(await leaveCurrent())) return null;
     const created = await api.createCase({ ...labelsOfData(data), data }, relatedTo);
     replaceAll(data);
-    // 読み込んだ内容は正規化で整うことがあるので、整った側を書き戻させる。
+    // 作ったのは人の操作なので、正規化で整った側を書き戻してサーバの内容も揃えておく。
     link(created, null);
     await reload();
     return created;
-  }, [flush, link, reload, replaceAll]);
+  }, [leaveCurrent, link, reload, replaceAll]);
 
   /**
    * 会社名と課税時期を先に決めて案件を作る（一覧の「新しい案件を作る」「この会社に年分を追加」）。

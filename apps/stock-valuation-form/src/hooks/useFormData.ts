@@ -6,6 +6,7 @@ import { rolloverFormData } from './rollover';
 import { INDUSTRY_NUMBER_TARGETS, syncIndustryStamps } from '@/lib/industryYearAudit';
 import { caseLabelsOf } from '@/features/cases/caseLabels';
 import { exportFileName } from '@/lib/exportFileName';
+import { replaceConfirmMessage } from '@/lib/replaceConfirm';
 import { INTAKE_TABLE, confirmIntakeMarks, dropChangedIntakeMarks } from '@/lib/intake';
 
 const STORAGE_KEY = 'stock-valuation-form-data';
@@ -484,36 +485,25 @@ export function useFormData() {
     URL.revokeObjectURL(url);
   }, [formData]);
 
-  const resetAll = useCallback(() => {
+  /** @param caseTitle 開いている案件の名前（案件に入っていなければ null）。確認文に出す */
+  const resetAll = useCallback((caseTitle: string | null) => {
     // 翌事業年度更新と同じく、取り消せない操作の前に現在のデータをJSONで自動保存する
     const empty = !hasAnyInput(formData);
-    const message = empty
-      ? '全データをリセットしますか？'
-      : [
-          '全データをリセットします。この操作は取り消せません。',
-          '',
-          '実行前に現在のデータをJSONファイルとして自動保存します。よろしいですか？',
-        ].join('\n');
-    if (!window.confirm(message)) return;
+    if (!window.confirm(replaceConfirmMessage('reset', caseTitle, !empty))) return;
     if (!empty) exportJson();
     setFormData(initialFormData);
     localStorage.removeItem(STORAGE_KEY);
     setSavedAt(null);
   }, [exportJson, formData]);
 
-  const importJson = useCallback((file: File) => {
+  const importJson = useCallback((file: File, caseTitle: string | null) => {
     void readFormDataFile(file).then(
       (data) => {
-        // 入力済みのデータを黙って消さない。破棄する前に現在のデータをJSONで自動保存する
-        if (hasAnyInput(formData)) {
-          const message = [
-            '現在入力されているデータを破棄して読み込みます。',
-            '',
-            '破棄する前に現在のデータをJSONファイルとして自動保存します。よろしいですか？',
-          ].join('\n');
-          if (!window.confirm(message)) return;
-          exportJson();
-        }
+        // 入力済みのデータを黙って消さない。破棄する前に現在のデータをJSONで自動保存する。
+        // 案件を開いていれば、入力が空でも保存済みの案件が置き換わるので確かめる
+        const hasInput = hasAnyInput(formData);
+        if ((hasInput || caseTitle !== null) && !window.confirm(replaceConfirmMessage('import', caseTitle, hasInput))) return;
+        if (hasInput) exportJson();
         setFormData(normalizeFormData(data, industry));
       },
       (cause: unknown) => alert(cause instanceof Error ? cause.message : String(cause)),
@@ -528,9 +518,11 @@ export function useFormData() {
     setFormData((prev) => confirmIntakeMarks(prev, keys));
   }, []);
 
-  /** 帳票の中身をまるごと入れ替える（案件を開く・白紙の案件を作る）。 */
-  const replaceAll = useCallback((data: FormData) => {
-    setFormData(normalizeFormData(data, industry));
+  /** 帳票の中身をまるごと入れ替え、画面に入った内容を返す（案件を開く・白紙の案件を作る）。 */
+  const replaceAll = useCallback((data: FormData): FormData => {
+    const next = normalizeFormData(data, industry);
+    setFormData(next);
+    return next;
   }, [industry]);
 
   /**

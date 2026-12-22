@@ -16,6 +16,7 @@ import {
   isCaseProfileReady,
   nextTaxPeriod,
 } from './newCase';
+import { Modal } from '@/components/ui/Modal';
 
 interface NewCaseDialogProps {
   /** 選べる会社（年分のある会社だけ）。空なら会社の選択そのものを出さない。 */
@@ -61,17 +62,9 @@ export function NewCaseDialog({ companies, fixedCompanyKey, busy, onCancel, onSu
   };
 
   return (
-    <div className="no-print app-modal-backdrop" onClick={onCancel}>
-      <form
-        className="app-modal new-case-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => { if (event.key === 'Escape') onCancel(); }}
-        onSubmit={submit}
-      >
-        <h2 className="prereq-section-title new-case-title">{title}</h2>
+    <Modal labelledBy="new-case-title" className="new-case-dialog" onClose={onCancel}>
+      <form onSubmit={submit}>
+        <h2 id="new-case-title" className="prereq-section-title new-case-title">{title}</h2>
         <p className="check-note">
           入れた会社名と課税時期はそのまま第1表の1の欄に入ります（あとから帳票で直せます）。
         </p>
@@ -152,6 +145,6 @@ export function NewCaseDialog({ companies, fixedCompanyKey, busy, onCancel, onSu
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

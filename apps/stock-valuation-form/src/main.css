@@ -66,25 +66,6 @@
 }
 
 
-.print-page-number-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 6px;
-  color: #334155;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.print-page-number-option input {
-  accent-color: #047857;
-}
-
-.print-page-number-option--dialog {
-  margin-right: auto;
-}
-
 /* 印刷専用要素（画面では非表示） */
 .print-only {
   display: none !important;
@@ -483,7 +464,7 @@
 
 .app-required-done {
   align-self: center;
-  font-size: 10px;
+  font-size: 12px;
   color: #15803d;
   white-space: nowrap;
 }
@@ -491,7 +472,7 @@
 /* 自動保存の状況表示（ツールバー下段に回り込ませる） */
 .app-autosave {
   flex: none;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.2;
   color: #6b7280;
   white-space: nowrap;
@@ -499,14 +480,13 @@
 
 .app-tool-btn {
   height: 28px;
-  /* 11個前後が1行に並ぶ帯なので、左右2pxずつでも40px以上効く（10pxの文字に8pxの余白は広い）。 */
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1px solid #ccc;
   border-radius: 4px;
   background: #fff;
   color: #333;
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   transition: background 0.15s;
 }
@@ -590,7 +570,7 @@
   border-radius: 3px;
   background: #1d4ed8;
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -618,6 +598,189 @@
   background: #fff;
   color: #0f172a;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+/* 開いた直後は枠そのものにフォーカスを置く。操作できる部品ではないので枠線は出さない */
+.app-modal:focus {
+  outline: none;
+}
+
+/* 操作帯の「その他」 */
+.toolbar-menu {
+  position: relative;
+}
+
+.toolbar-menu__list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 60;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.toolbar-menu__item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toolbar-menu__item:hover,
+.toolbar-menu__item:focus-visible {
+  background: #eff6ff;
+}
+
+.toolbar-menu__label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.toolbar-menu__note {
+  display: block;
+  margin-top: 1px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.toolbar-menu__item--danger {
+  margin-top: 9px;
+  color: #c62828;
+}
+
+.toolbar-menu__item--danger::before {
+  content: "";
+  display: block;
+  margin: -12px -10px 11px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.toolbar-menu__item--danger:hover,
+.toolbar-menu__item--danger:focus-visible {
+  background: #ffebee;
+}
+
+/* 印刷画面 */
+.print-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+}
+
+.print-dialog__scopes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.print-dialog__scope {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.print-dialog__scope:has(:checked) {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.print-dialog__scope .print-dialog__note {
+  grid-column: 2;
+}
+
+.print-dialog__tables {
+  margin-top: 12px;
+}
+
+.print-dialog__judgment {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.print-dialog__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.print-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  cursor: pointer;
+}
+
+.print-dialog__name {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.print-dialog__note {
+  min-width: 0;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.print-dialog__marks {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.print-dialog__target {
+  color: #2563eb;
+}
+
+.print-dialog__extras {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* 表の一覧が長くても「印刷」が見えるように下端へ貼り付ける */
+.print-dialog__footer {
+  position: sticky;
+  bottom: -16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px -18px -16px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+}
+
+.print-dialog__page-number {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .prereq-dialog {

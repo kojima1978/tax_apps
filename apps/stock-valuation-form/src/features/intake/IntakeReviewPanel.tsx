@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormData, TableId } from '@/types/form';
 import { type ReviewKind, type ReviewRow, hasIntakeMarks, reviewRows } from '@/lib/intake';
 import { useFieldCatalog } from '@/hooks/useFieldCatalog';
+import { Modal } from '@/components/ui/Modal';
 
 interface IntakeReviewPanelProps {
   formData: FormData;
@@ -52,13 +53,6 @@ export function IntakeReviewPanel({ formData, onGo, onConfirm }: IntakeReviewPan
 
   useEffect(() => { if (!marked) setOpen(false); }, [marked]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-
   if (!marked) return null;
   if (rows.length === 0) {
     return <span className="app-required-done">取込の確認 済み</span>;
@@ -85,76 +79,68 @@ export function IntakeReviewPanel({ formData, onGo, onConfirm }: IntakeReviewPan
       </button>
 
       {open && (
-        <div className="no-print app-modal-backdrop" onClick={() => setOpen(false)}>
-          <div
-            className="app-modal intake-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="intake-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="intake-title" className="check-title">取込の確認 {rows.length}件</h2>
-            <p className="check-note">
-              自動で入った欄には画面だけに紫（自信なしは赤）の印が付きます。印刷には出ません。
-              値を直すか「確認済み」にすると印は消えます。
-            </p>
-            {catalog === null && (
-              <p className="check-note">欄の辞書を読み込めませんでした。欄名は保存キーのまま出しています。</p>
-            )}
+        <Modal labelledBy="intake-title" className="intake-dialog" onClose={() => setOpen(false)}>
+          <h2 id="intake-title" className="check-title">取込の確認 {rows.length}件</h2>
+          <p className="check-note">
+            自動で入った欄には画面だけに紫（自信なしは赤）の印が付きます。印刷には出ません。
+            値を直すか「確認済み」にすると印は消えます。
+          </p>
+          {catalog === null && (
+            <p className="check-note">欄の辞書を読み込めませんでした。欄名は保存キーのまま出しています。</p>
+          )}
 
-            {GROUPS.map((group) => {
-              const items = rows.filter((row) => row.kind === group.kind);
-              if (items.length === 0) return null;
-              return (
-                <section key={group.kind} className="intake-group">
-                  <h3 className="intake-group-title">{group.heading} {items.length}件</h3>
-                  <p className="intake-group-note">{group.note}</p>
-                  <ul className="check-list">
-                    {items.map((row) => {
-                      const key = row.intakeKey;
-                      return (
-                        <li key={row.id} className="intake-row">
+          {GROUPS.map((group) => {
+            const items = rows.filter((row) => row.kind === group.kind);
+            if (items.length === 0) return null;
+            return (
+              <section key={group.kind} className="intake-group">
+                <h3 className="intake-group-title">{group.heading} {items.length}件</h3>
+                <p className="intake-group-note">{group.note}</p>
+                <ul className="check-list">
+                  {items.map((row) => {
+                    const key = row.intakeKey;
+                    return (
+                      <li key={row.id} className="intake-row">
+                        <button
+                          type="button"
+                          className={`check-item intake-item intake-item-${row.kind}`}
+                          onClick={() => go(row)}
+                        >
+                          <span className="check-item-where">{row.title}</span>
+                          <span className="check-item-message">{row.detail}</span>
+                        </button>
+                        {key !== undefined && (
                           <button
                             type="button"
-                            className={`check-item intake-item intake-item-${row.kind}`}
-                            onClick={() => go(row)}
+                            className="app-tool-btn intake-confirm"
+                            onClick={() => onConfirm([key])}
+                            title="出典は残したまま、画面の印だけ消します"
                           >
-                            <span className="check-item-where">{row.title}</span>
-                            <span className="check-item-message">{row.detail}</span>
+                            確認済み
                           </button>
-                          {key !== undefined && (
-                            <button
-                              type="button"
-                              className="app-tool-btn intake-confirm"
-                              onClick={() => onConfirm([key])}
-                              title="出典は残したまま、画面の印だけ消します"
-                            >
-                              確認済み
-                            </button>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
 
-            <div className="prereq-actions intake-actions">
-              {confirmable.length > 0 && (
-                <button
-                  type="button"
-                  className="app-tool-btn"
-                  onClick={() => onConfirm(confirmable)}
-                  title="一覧に出ている自動入力の欄すべての印を消します（出典は残ります）"
-                >
-                  自動入力をすべて確認済みにする（{confirmable.length}件）
-                </button>
-              )}
-              <button type="button" className="app-tool-btn" onClick={() => setOpen(false)}>閉じる</button>
-            </div>
+          <div className="prereq-actions intake-actions">
+            {confirmable.length > 0 && (
+              <button
+                type="button"
+                className="app-tool-btn"
+                onClick={() => onConfirm(confirmable)}
+                title="一覧に出ている自動入力の欄すべての印を消します（出典は残ります）"
+              >
+                自動入力をすべて確認済みにする（{confirmable.length}件）
+              </button>
+            )}
+            <button type="button" className="app-tool-btn" onClick={() => setOpen(false)}>閉じる</button>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

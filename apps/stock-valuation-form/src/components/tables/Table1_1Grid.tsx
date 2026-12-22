@@ -1,5 +1,5 @@
-import { Fragment, useCallback, useMemo } from 'react';
-import { GridForm, type GridCell } from '@/components/ui/GridForm';
+import { Fragment, useCallback, useContext, useMemo } from 'react';
+import { GridForm, PrintRenderContext, type GridCell } from '@/components/ui/GridForm';
 import { SheetOps } from '@/components/ui/SheetOps';
 import { companyFloatBox } from './companyFloatHeader';
 import type { TableProps } from '@/types/form';
@@ -521,6 +521,16 @@ const CELLS: GridCell[] = [
   { kind: 'label', text: '「同族株主等」に該当する納税義務者のうち、議決権割合（㋥の割合）が５％未満の者の評価方式は、第１表の２「２．少数株式所有者の評価方式の判定」欄により判定します。', top: 96.38, left: X.name, width: 50.84, height: 2.96, align: 'left', fontSize: 7 },
 ];
 
+/**
+ * 印刷用のセル。並べ替えのつまみは様式に無い操作部品なので刷らず、
+ * つまみのぶん狭めていた氏名欄を様式どおりの幅（番号の右端から）へ戻す。
+ */
+const PRINT_CELLS: GridCell[] = CELLS
+  .filter((cell) => cell.dragId === undefined)
+  .map((cell) => (/^sh_\d+_1$/.test(cell.field ?? '')
+    ? { ...cell, left: X.eCodeEnd, width: +(X.nameEnd - X.eCodeEnd).toFixed(2) }
+    : cell));
+
 // ══ 第1表の1続（株主の追加用紙 r08-02）＝13名分（1人2行）。列は本表とほぼ同じだが左マージンが少し違う。 ══
 const CX = {
   eCode: 10.15, eCodeEnd: 12.09, relBox: 12.09, relBoxEnd: 15.95, relECode: 15.95, relECodeEnd: 17.89,
@@ -620,6 +630,7 @@ export function Table1_1Grid({ getField, updateField, onJump }: TableProps) {
     })),
     [getField],
   );
+  const printRendering = useContext(PrintRenderContext);
   const cells = useMemo(() => {
     const options = industryData.forTaxPeriod({ era, eraYear, month: '' }).options;
     // 取引金額の構成比が累計100％に達したら、それより下の業種目番号は入力しなくてよい
@@ -627,7 +638,7 @@ export function Table1_1Grid({ getField, updateField, onJump }: TableProps) {
     const optional = new Set<string>();
     if (pct(ratio1) >= 100) { optional.add('f26'); optional.add('f29'); }
     else if (pct(ratio1) + pct(ratio2) >= 100) optional.add('f29');
-    return CELLS.map((cell) => {
+    return (printRendering ? PRINT_CELLS : CELLS).map((cell) => {
       if (cell.field === undefined) return cell;
       if (INDUSTRY_NUMBER_FIELDS.has(cell.field)) {
         return { ...cell, options, calculationRequired: !optional.has(cell.field) };
@@ -635,7 +646,7 @@ export function Table1_1Grid({ getField, updateField, onJump }: TableProps) {
       const narrowed = dateOptions.get(cell.field);
       return narrowed === undefined ? cell : { ...cell, options: narrowed };
     });
-  }, [industryData, era, eraYear, ratio1, ratio2, dateOptions]);
+  }, [industryData, era, eraYear, ratio1, ratio2, dateOptions, printRendering]);
 
   const reorderShareholderRows = useCallback((activeId: string, overId: string) => {
     const fromRow = Number(activeId);

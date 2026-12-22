@@ -31,8 +31,11 @@ import { ClientSummaryPage } from '@/components/ClientSummaryPage';
 import { RequiredFieldNavigator } from '@/components/RequiredFieldNavigator';
 import { ConsistencyChecker } from '@/components/ConsistencyChecker';
 import { IndustryYearNotice } from '@/components/IndustryYearNotice';
+import { PrintDialog } from '@/components/PrintDialog';
 import { ShortcutHelp } from '@/components/ShortcutHelp';
+import { ToolbarMenu } from '@/components/ToolbarMenu';
 import { focusAndFlash } from '@/lib/focusField';
+import { type PrintSettings, loadPrintSettings, savePrintSettings } from '@/lib/printSettings';
 
 const TABLE_COMPONENTS: Record<TableId, React.ComponentType<TableProps>> = {
   table1_1: Table1_1,
@@ -113,7 +116,11 @@ export default function App() {
   // お客様サマリーは様式ではないので、全表印刷では既定で外し、選びたいときだけ足す
   const [printSummary, setPrintSummary] = useState(false);
   const [printWorksheet, setPrintWorksheet] = useState(false);
-  const [printPageNumbers, setPrintPageNumbers] = useState(false);
+  const [printSettings, setPrintSettings] = useState(loadPrintSettings);
+  const changePrintSettings = useCallback((next: PrintSettings) => {
+    setPrintSettings(next);
+    savePrintSettings(next);
+  }, []);
   // 自動転記欄から入力元へ飛ぶ前にいた場所（「戻る」用）
   const [jumpOrigin, setJumpOrigin] = useState<{ tab: TableId; fieldName: string | null } | null>(null);
 
@@ -165,7 +172,6 @@ export default function App() {
     setPrintSummary(extras);
     setPrintWorksheet(extras);
   };
-  const hasPrintSelection = TABS.some((t) => printSelection[t.id]) || printSummary || printWorksheet;
 
   // 表へ移動し、指定の欄（name属性）をフォーカス＋一瞬ハイライトする
   const goToField = useCallback((tab: TableId, fieldName: string | null) => {
@@ -243,26 +249,31 @@ export default function App() {
     setPrintTarget(target);
   }, []);
 
-  // 全表印刷：選択ダイアログを開く（第2表の判定結果に応じた記載対象の表を初期チェック）
+  // 印刷画面を開く（第2表の判定結果に応じた記載対象の表を初期チェック）
   const openPrintDialog = useCallback(() => {
     setAllSelection((tab) => judgmentTargets.has(tab), false);
     setPrintDialogOpen(true);
   }, [judgmentTargets]);
-  const confirmPrintSelected = useCallback(() => {
-    if (!hasPrintSelection) return;
+  const confirmPrint = () => {
     setPrintDialogOpen(false);
-    requestPrint('all');
-  }, [hasPrintSelection, requestPrint]);
+    requestPrint(printSettings.scope === 'current' ? 'current' : 'all');
+  };
+  // 「現在の表だけ」で刷られるもの。サマリーや別紙を開いていればその画面を刷る
+  const activeTabInfo = TABS.find((tab) => tab.id === activeTab);
+  const currentPrintLabel = summaryOpen
+    ? (worksheetOpen ? '計算過程（別紙）' : 'お客様サマリー')
+    : [activeTabInfo?.label, activeTabInfo?.subtitle].filter(Boolean).join('　');
 
+  const preparesTables = printDialogOpen && printSettings.scope === 'selected';
   useEffect(() => {
-    if (!printDialogOpen) {
+    if (!preparesTables) {
       setPrintPrepared(false);
       return;
     }
     // 選択画面の表示を優先し、重い全表の準備は操作を妨げない更新として行う。
     const timer = window.setTimeout(() => startTransition(() => setPrintPrepared(true)), 0);
     return () => window.clearTimeout(timer);
-  }, [printDialogOpen]);
+  }, [preparesTables]);
 
   // 画面操作のショートカット。様式そのものには触れないので印刷結果は変わらない
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
@@ -270,10 +281,15 @@ export default function App() {
     if (event.isComposing) return;
     // 帳票以外の画面（案件一覧・業種目データ管理）では帳票の操作を効かせない
     if (screen !== 'form') return;
-    // ダイアログを開いている間と印刷準備中は、背後の表が勝手に動かないよう止める
-    if (printDialogOpen || prereqOpen || printTarget !== null) return;
-
     const ctrl = event.ctrlKey || event.metaKey;
+    // ダイアログを開いている間と印刷準備中は、背後の表が勝手に動かないよう止める。
+    // Ctrl+S・Ctrl+P はブラウザ側の保存・印刷に化けるので、効かせないときも打ち消す
+    if (printTarget !== null || document.querySelector('[aria-modal="true"]')) {
+      if (ctrl && (event.key === 's' || event.key === 'p')) event.preventDefault();
+      if (event.key === '?' && !ctrl) setShortcutsOpen(false);
+      return;
+    }
+
     if (ctrl && event.key === 's') {
       event.preventDefault();
       exportJson();
@@ -297,9 +313,9 @@ export default function App() {
     // 「?」は入力できる文字なので、入力欄の外で押されたときだけ一覧の開閉に使う
     if (event.key === '?' && !ctrl && !isTypingTarget(event.target)) {
       event.preventDefault();
-      setShortcutsOpen((open) => !open);
+      setShortcutsOpen(true);
     }
-  }, [activeTab, exportJson, goToNav, prereqOpen, printDialogOpen, printTarget, requestPrint, screen, summaryOpen]);
+  }, [activeTab, exportJson, goToNav, printTarget, requestPrint, screen, summaryOpen]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -341,9 +357,13 @@ export default function App() {
   // 外部ツールが入れた欄の控え。表の中で欄ごとに引くので、入力のたびに作り直さない
   const intakeMarks = useMemo(() => readIntakeMarks(formData), [formData]);
 
+  // 見出しに出す案件名。様式の欄から作るので、会社名・課税時期を打った先から変わる。
+  const headerTitle = formHeaderTitle(caseStore.currentId, getField);
+  const openCaseTitle = caseStore.currentId === null ? null : headerTitle;
+
   const handleImport = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) importJson(file);
+    if (file) importJson(file, openCaseTitle);
     event.target.value = '';
   };
 
@@ -394,13 +414,10 @@ export default function App() {
     );
   }
 
-  // 見出しに出す案件名。様式の欄から作るので、会社名・課税時期を打った先から変わる。
-  const headerTitle = formHeaderTitle(caseStore.currentId, getField);
-
   return (
     <IntakeMarksContext.Provider value={intakeMarks}>
     <PrintRenderContext.Provider value={printTarget !== null}>
-    {printPageNumbers && <style media="print">{`
+    {printSettings.pageNumbers && <style media="print">{`
       .app-main .gov-page {
         height: ${NUMBERED_PRINT_PAGE_HEIGHT_MM}mm;
       }
@@ -474,28 +491,27 @@ export default function App() {
         */}
         <div className="app-toolbar" aria-label="帳票操作">
           <div className="app-toolbar-actions">
-          {([
-            { label: '保存 (JSON)', onClick: exportJson, title: 'Ctrl+S' },
-            { label: '読込 (JSON)', onClick: () => importRef.current?.click() },
-            { label: '翌年度更新', onClick: startNextYear, title: '直前期の数値を直前々期へ順送りした翌事業年度の案件を作って移ります（前年分は案件として残ります）' },
-            { label: '全表印刷', onClick: openPrintDialog },
-            { label: '現在の表を印刷', onClick: () => requestPrint('current'), title: 'Ctrl+P' },
-            { label: '全データリセット', onClick: resetAll, danger: true },
-          ] as const).map((tool) => (
-            <button
-              key={tool.label}
-              type="button"
-              onClick={tool.onClick}
-              className={`app-tool-btn${'danger' in tool && tool.danger ? ' app-tool-btn-danger' : ''}`}
-              title={'title' in tool ? tool.title : undefined}
-            >
-              {tool.label}
-            </button>
-          ))}
-          <label className="print-page-number-option">
-            <input type="checkbox" checked={printPageNumbers} onChange={(event) => setPrintPageNumbers(event.target.checked)} />
-            ページ番号を付ける
-          </label>
+          <button type="button" className="app-tool-btn" onClick={openPrintDialog} title="刷る表とページ番号の有無を選んで印刷します（現在の表をすぐ刷るなら Ctrl+P）">
+            印刷
+          </button>
+          <button type="button" className="app-tool-btn" onClick={startNextYear} title="直前期の数値を直前々期へ順送りした翌事業年度の案件を作って移ります（前年分は案件として残ります）">
+            翌年度更新
+          </button>
+          <ToolbarMenu items={[
+            { label: '保存 (JSON)', note: '入力の控えをファイルに書き出します（Ctrl+S）', onSelect: exportJson },
+            { label: '読込 (JSON)', note: 'いま開いている帳票の内容をファイルの内容に置き換えます', onSelect: () => importRef.current?.click() },
+            { label: 'ショートカット', note: 'キーボード操作の一覧を表示します（? キー）', onSelect: () => setShortcutsOpen(true) },
+            { label: '全データリセット', note: '入力をすべて消します。保存済みの案件も空になります', onSelect: () => resetAll(openCaseTitle), danger: true },
+          ]} />
+          {/* 同じタブで開く（別タブだと帳票が2つ立ち、同じ案件を自動保存し合ってぶつかる）。戻ると帳票へ */}
+          <button
+            type="button"
+            className="app-tool-btn"
+            onClick={openHelp}
+            title="このアプリの使い方を表示します（入力は自動で保存されます）"
+          >
+            使い方
+          </button>
           {!summaryOpen && jumpOrigin && (
             <button
               type="button"
@@ -506,24 +522,6 @@ export default function App() {
               ◂ {TABS.find((t) => t.id === jumpOrigin.tab)?.label ?? '前の表'}へ戻る
             </button>
           )}
-          {/* ヘッダから降ろした。毎日押すものではないうえ ? キーでも開くので、上段は案件と保存の表示に空ける */}
-          <button
-            type="button"
-            className="app-tool-btn"
-            onClick={() => setShortcutsOpen(true)}
-            title="キーボードショートカットの一覧を表示します（? キー）"
-          >
-            ショートカット
-          </button>
-          {/* 同じタブで開く（別タブだと帳票が2つ立ち、同じ案件を自動保存し合ってぶつかる）。戻ると帳票へ */}
-          <button
-            type="button"
-            className="app-tool-btn"
-            onClick={openHelp}
-            title="このアプリの使い方を表示します（入力は自動で保存されます）"
-          >
-            使い方
-          </button>
           <input id="app-import-json" name="app.importJson" ref={importRef} type="file" accept=".json" onChange={handleImport} style={{ display: 'none' }} />
           </div>
 
@@ -610,58 +608,25 @@ export default function App() {
 
       {shortcutsOpen && <ShortcutHelp onClose={() => setShortcutsOpen(false)} />}
 
-      {printDialogOpen && (() => {
-        const judgmentSet = judgmentTargets;
-        return (
-        <div className="no-print" onClick={() => setPrintDialogOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 8, padding: 20, minWidth: 340, maxHeight: '80vh', overflowY: 'auto', boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}>
-            <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 4px' }}>印刷する表を選択</h2>
-            <p style={{ fontSize: 12, color: '#666', margin: '0 0 12px' }}>第2表の判定結果に応じた記載対象の表を初期選択しています。チェックの追加・解除で自由に変更できます。</p>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setAllSelection(() => true, true)} className="app-tool-btn">全選択</button>
-              <button type="button" onClick={() => setAllSelection(() => false, false)} className="app-tool-btn">全解除</button>
-              <button type="button" onClick={() => setAllSelection((tab) => hasData(tab), TABS.some((t) => hasData(t.id)))} className="app-tool-btn">入力済みのみ</button>
-              <button type="button" onClick={() => setAllSelection((tab) => judgmentSet.has(tab), false)} className="app-tool-btn" title="第2表の判定結果に応じて記載対象となる表だけを選択します">第2表の判定で選択</button>
-            </div>
-            <p style={{ fontSize: 12, color: '#444', margin: '0 0 10px' }}>第2表の判定結果：<strong>{judgment.name}</strong></p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 4, borderBottom: '1px solid #eee' }}>
-                {([
-                  { label: 'お客様サマリー', note: '入力済みデータから現状と打ち手を自動整理', checked: printSummary, set: setPrintSummary },
-                  { label: '計算過程（別紙）', note: '利益0・想定利益・退職金の試算を欄ごとに再計算', checked: printWorksheet, set: setPrintWorksheet },
-                ]).map(({ label, note, checked, set }) => (
-                  <label key={label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '3px 4px', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={checked} onChange={(e) => set(e.target.checked)} />
-                    <span style={{ fontWeight: 600 }}>{label}</span>
-                    <span style={{ color: '#888', fontSize: 11 }}>{note}</span>
-                    <span style={{ marginLeft: 'auto', color: '#888', fontSize: 11 }}>様式ではありません</span>
-                  </label>
-                ))}
-              </div>
-              {TABS.map((tab) => (
-                <label key={tab.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '3px 4px', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={!!printSelection[tab.id]} onChange={(e) => setPrintSelection((p) => ({ ...p, [tab.id]: e.target.checked }))} />
-                  <span style={{ fontWeight: 600 }}>{tab.label}</span>
-                  <span style={{ color: '#888', fontSize: 11 }}>{tab.subtitle}</span>
-                  <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                    {judgmentSet.has(tab.id) && <span style={{ color: '#2563eb', fontSize: 11 }}>判定対象</span>}
-                    {!hasData(tab.id) && <span style={{ color: '#bbb', fontSize: 11 }}>未入力</span>}
-                  </span>
-                </label>
-              ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-              <label className="print-page-number-option print-page-number-option--dialog">
-                <input type="checkbox" checked={printPageNumbers} onChange={(event) => setPrintPageNumbers(event.target.checked)} />
-                ページ番号を付ける
-              </label>
-              <button type="button" onClick={() => setPrintDialogOpen(false)} className="app-tool-btn">キャンセル</button>
-              <button type="button" onClick={confirmPrintSelected} disabled={!hasPrintSelection} className="app-tool-btn" style={{ fontWeight: 700 }}>印刷</button>
-            </div>
-          </div>
-        </div>
-        );
-      })()}
+      {printDialogOpen && (
+        <PrintDialog
+          settings={printSettings}
+          onSettingsChange={changePrintSettings}
+          currentLabel={currentPrintLabel}
+          selection={printSelection}
+          onToggle={(tab, checked) => setPrintSelection((prev) => ({ ...prev, [tab]: checked }))}
+          extras={[
+            { label: 'お客様サマリー', note: '入力済みデータから現状と打ち手を自動整理', checked: printSummary, onChange: setPrintSummary },
+            { label: '計算過程（別紙）', note: '利益0・想定利益・退職金の試算を欄ごとに再計算', checked: printWorksheet, onChange: setPrintWorksheet },
+          ]}
+          onSelectAll={setAllSelection}
+          judgmentName={judgment.name}
+          isJudgmentTarget={isJudgmentTarget}
+          hasData={hasData}
+          onPrint={confirmPrint}
+          onClose={() => setPrintDialogOpen(false)}
+        />
+      )}
 
       {printTarget !== null && (
         <div className="no-print" style={{ position: 'fixed', inset: 0, zIndex: 2500, background: 'rgba(255,255,255,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>

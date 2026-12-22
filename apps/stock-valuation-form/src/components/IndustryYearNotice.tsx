@@ -3,6 +3,7 @@ import type { YearMonth } from '@/data/industryDataset';
 import { useIndustryDataset } from '@/data/IndustryDataProvider';
 import { categoryLabel, industryYearDiffs, type IndustryYearDiff } from '@/lib/industryYearAudit';
 import type { TableId, TableProps } from '@/types/form';
+import { Modal } from '@/components/ui/Modal';
 
 interface Props {
   getField: TableProps['getField'];
@@ -41,13 +42,6 @@ export function IndustryYearNotice({ getField, updateField, onJump }: Props) {
 
   // 直せば一覧は空になる。開いたままにしておく意味がない
   useEffect(() => { if (diffs.length === 0) setOpen(false); }, [diffs.length]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
 
   // 業種目データが1件も無ければ、年分の話をしても仕方がない
   if (dataset.years.length === 0) return null;
@@ -115,82 +109,74 @@ export function IndustryYearNotice({ getField, updateField, onJump }: Props) {
       </button>
 
       {open && (
-        <div className="no-print app-modal-backdrop" onClick={() => setOpen(false)}>
-          <div
-            className="app-modal industry-year-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="industry-year-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="industry-year-title" className="check-title">業種目の確認 {diffs.length}件</h2>
-            <p className="check-note">
-              業種目番号は年分ごとに振り直されます。番号はそのままでも、指している業種目が
-              変わっているものがあります。B・C・Dと株価はすでに{view.year?.label}のもので
-              計算されているので、業種目が正しいかここで確かめてください。
-            </p>
-            <ul className="check-list">
-              {diffs.map((diff) => {
-                const { replacement } = diff;
-                return (
-                <li key={`${diff.target.table}.${diff.target.field}`} className="industry-diff">
-                  <span className="check-item-where">{diff.target.where}</span>
+        <Modal labelledBy="industry-year-title" className="industry-year-dialog" onClose={() => setOpen(false)}>
+          <h2 id="industry-year-title" className="check-title">業種目の確認 {diffs.length}件</h2>
+          <p className="check-note">
+            業種目番号は年分ごとに振り直されます。番号はそのままでも、指している業種目が
+            変わっているものがあります。B・C・Dと株価はすでに{view.year?.label}のもので
+            計算されているので、業種目が正しいかここで確かめてください。
+          </p>
+          <ul className="check-list">
+            {diffs.map((diff) => {
+              const { replacement } = diff;
+              return (
+              <li key={`${diff.target.table}.${diff.target.field}`} className="industry-diff">
+                <span className="check-item-where">{diff.target.where}</span>
 
-                  <div className="industry-diff-rows">
-                    <div className="industry-diff-row">
-                      <span className="industry-diff-year">{diff.from.year.label}</span>
-                      <span className="industry-diff-name">{categoryLabel(diff.from.category)}</span>
-                    </div>
-                    <div className="industry-diff-row is-now">
-                      <span className="industry-diff-year">{diff.toYear.label}</span>
-                      <span className="industry-diff-name">
-                        {diff.to ? categoryLabel(diff.to) : goneText(diff)}
-                      </span>
-                    </div>
+                <div className="industry-diff-rows">
+                  <div className="industry-diff-row">
+                    <span className="industry-diff-year">{diff.from.year.label}</span>
+                    <span className="industry-diff-name">{categoryLabel(diff.from.category)}</span>
                   </div>
+                  <div className="industry-diff-row is-now">
+                    <span className="industry-diff-year">{diff.toYear.label}</span>
+                    <span className="industry-diff-name">
+                      {diff.to ? categoryLabel(diff.to) : goneText(diff)}
+                    </span>
+                  </div>
+                </div>
 
-                  <div className="industry-diff-actions">
-                    {replacement && (
-                      <button
-                        type="button"
-                        className="app-tool-btn industry-diff-primary"
-                        onClick={() => changeTo(diff, String(replacement.number))}
-                      >
-                        番号 {replacement.number}（{diff.from.category.name}）に変更
-                      </button>
-                    )}
-                    {diff.to
-                      ? (
-                        <button type="button" className="app-tool-btn" onClick={() => keep(diff)}>
-                          このままでよい
-                        </button>
-                      )
-                      : (
-                        <button
-                          type="button"
-                          className="app-tool-btn"
-                          onClick={() => changeTo(diff, '')}
-                        >
-                          番号を消す
-                        </button>
-                      )}
+                <div className="industry-diff-actions">
+                  {replacement && (
                     <button
                       type="button"
-                      className="app-tool-btn"
-                      onClick={() => { setOpen(false); onJump(diff.target.tab, diff.target.field); }}
+                      className="app-tool-btn industry-diff-primary"
+                      onClick={() => changeTo(diff, String(replacement.number))}
                     >
-                      選び直す
+                      番号 {replacement.number}（{diff.from.category.name}）に変更
                     </button>
-                  </div>
-                </li>
-                );
-              })}
-            </ul>
-            <div className="prereq-actions">
-              <button type="button" className="app-tool-btn" onClick={() => setOpen(false)}>閉じる</button>
-            </div>
+                  )}
+                  {diff.to
+                    ? (
+                      <button type="button" className="app-tool-btn" onClick={() => keep(diff)}>
+                        このままでよい
+                      </button>
+                    )
+                    : (
+                      <button
+                        type="button"
+                        className="app-tool-btn"
+                        onClick={() => changeTo(diff, '')}
+                      >
+                        番号を消す
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    className="app-tool-btn"
+                    onClick={() => { setOpen(false); onJump(diff.target.tab, diff.target.field); }}
+                  >
+                    選び直す
+                  </button>
+                </div>
+              </li>
+              );
+            })}
+          </ul>
+          <div className="prereq-actions">
+            <button type="button" className="app-tool-btn" onClick={() => setOpen(false)}>閉じる</button>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );
