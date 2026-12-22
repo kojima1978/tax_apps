@@ -11,7 +11,7 @@ import type { Dashboard } from './types';
 
 const TITLES: [suffix: string, title: string][] = [
   ['/import/result', '取込の結果'],
-  ['/import', 'CSV追加取込'],
+  ['/import', '通帳データの取込'],
   ['/direct', '直接入力'],
   ['/classify', '自動分類のプレビュー'],
   ['/passbooks', '通帳有無一覧表'],

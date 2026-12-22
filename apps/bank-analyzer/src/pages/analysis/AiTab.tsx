@@ -349,7 +349,7 @@ export function AiTab({ dash, reload }: Props) {
                       <th className="w-28 text-right">{flat ? '入金' : '入金合計'}</th>
                       <th className="min-w-36">分類候補</th>
                       <th className="w-32">信頼度</th>
-                      <th className="min-w-64">操作</th>
+                      <th>操作</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -526,7 +526,7 @@ function SuggestionCells({
         </div>
       </td>
       <td className="max-xl:order-2 max-sm:basis-full">
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 xl:flex-nowrap [&_.btn]:whitespace-nowrap">
           <button type="button" className="btn btn-primary btn-sm" disabled={disabled} aria-busy={busy} onClick={() => onApply(row.category)}>
             {num(row.txIds.length)}件を分類
           </button>

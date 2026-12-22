@@ -25,9 +25,6 @@ body {
   .btn-outline-danger {
     @apply border-red-300 bg-white text-red-700 hover:bg-red-50;
   }
-  .btn-success {
-    @apply border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700;
-  }
   .input {
     @apply w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none disabled:bg-slate-100;
   }
@@ -52,7 +49,7 @@ body {
     @apply relative overflow-x-auto lg:overflow-visible;
   }
   .tx-table {
-    @apply min-w-[44rem];
+    @apply md:min-w-[44rem];
   }
   .tx-table thead th {
     @apply lg:sticky lg:top-(--sticky-top,0px) lg:z-[5] lg:shadow-[inset_0_-1px_0_var(--color-slate-200)];
@@ -63,6 +60,60 @@ body {
   /* 摘要の列。残りの幅をすべて使い、長い摘要は省略する */
   .tx-table .tx-desc {
     @apply w-full max-w-0;
+  }
+  /* 狭い画面では1件を3段（日付と金額／摘要／分類と操作）に折り、横に送らずに読めるようにする。
+     見出しは全選択と並べ替えだけを1行に残す */
+  @media (width < 48rem) {
+    .tx-table,
+    .tx-table :is(thead, tbody) {
+      display: block;
+    }
+    .tx-table tr {
+      @apply flex flex-wrap items-center;
+    }
+    .tx-table thead tr {
+      @apply bg-slate-50;
+    }
+    .tx-table tbody tr {
+      @apply border-b border-slate-200 py-1;
+    }
+    .tx-table tbody td {
+      @apply border-0 py-0.5;
+    }
+    .tx-table thead th:not(:has(input, button)),
+    .tx-table td:empty {
+      display: none;
+    }
+    .tx-table .tx-desc {
+      @apply order-1 max-w-none basis-full;
+    }
+    .tx-table .tx-category {
+      @apply order-2 min-w-0 flex-1;
+    }
+    .tx-table .tx-actions {
+      @apply order-2;
+    }
+    .tx-table :is(.tx-out, .tx-in) {
+      @apply ml-auto;
+    }
+    .tx-table .tx-out::before {
+      @apply mr-1 text-xs;
+      content: '出金';
+    }
+    .tx-table .tx-in::before {
+      @apply mr-1 text-xs;
+      content: '入金';
+    }
+    /* 摘要ごとの行は、摘要を先頭にして件数と金額をその下に並べる */
+    .tx-table .tx-group .tx-desc {
+      order: 0;
+    }
+    .tx-table .tx-group .tx-category {
+      @apply basis-full;
+    }
+    .tx-table .tx-category select {
+      @apply w-full!;
+    }
   }
   .menu-item {
     @apply flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-slate-100;

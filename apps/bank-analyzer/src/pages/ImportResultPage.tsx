@@ -113,7 +113,7 @@ export function ImportResultPage() {
 
   if (!last) {
     return (
-      <div className="max-w-5xl">
+      <div className="max-w-7xl">
         <h1 className="mb-3 text-xl font-bold">取込の結果</h1>
         <div className="card space-y-3 p-4 text-sm text-slate-600">
           {removed > 0 ? <>
@@ -195,7 +195,7 @@ export function ImportResultPage() {
   ].filter((item) => item.count > 0) : [];
 
   return (
-    <div className="max-w-4xl space-y-4 [overflow-wrap:anywhere]">
+    <div className="max-w-7xl space-y-4 [overflow-wrap:anywhere]">
       <section className="card space-y-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 text-xl font-bold">

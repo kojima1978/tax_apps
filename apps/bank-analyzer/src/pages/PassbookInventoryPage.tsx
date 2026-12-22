@@ -27,6 +27,7 @@ import { useApiData } from '../hooks/useApiData';
 import { usePrintFit } from '../hooks/usePrintFit';
 import { api, errorMessage } from '../lib/api';
 import { num, warekiShort } from '../lib/format';
+import { foldedYears } from '../lib/passbookYears';
 
 type BalanceMatch = '○' | '×' | '証明のみ' | '残高証明なし';
 
@@ -86,12 +87,20 @@ export function PassbookInventoryPage() {
   const showBalances = years.length === 0 || view !== 'years';
   const [pending, setPending] = useState(0);
   const [reordering, setReordering] = useState(false);
+  // 残高不一致だけの表示。押したときの口座で固定する（直して一致した途端に、入力中の口座が消えないように）
+  const [mismatchIds, setMismatchIds] = useState<ReadonlySet<number> | null>(null);
+  const mismatched = rows.filter((row) => row.balanceMatch === '×');
+  const filtering = query.trim() !== '' || mismatchIds !== null;
+  const clearFilters = () => {
+    setQuery('');
+    setMismatchIds(null);
+  };
   const terms = query.trim().toLowerCase().split(/\s+/);
   const visible = rows.filter((row) => {
+    if (mismatchIds && !mismatchIds.has(row.id)) return false;
     const text = [row.bankName, row.branchName, row.accountType, row.accountNumber].join(' ').toLowerCase();
     return terms.every((term) => text.includes(term));
   });
-  const mismatches = rows.filter((row) => row.balanceMatch === '×').length;
 
   // 合計はサーバと同じ数え方（自動の通帳残高も含める）。欄の文字から数え直さない
   const totals = useMemo(
@@ -170,7 +179,7 @@ export function PassbookInventoryPage() {
           {data && <small className="font-normal text-slate-600">{num(rows.length)}口座</small>}
         </h1>
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <Link to={`/cases/${caseId}`} className="btn btn-secondary btn-sm">
+          <Link to={`/cases/${caseId}`} className="btn btn-secondary btn-sm lg:hidden">
             <ArrowLeft size={14} aria-hidden="true" />
             分析に戻る
           </Link>
@@ -209,7 +218,7 @@ export function PassbookInventoryPage() {
           )}
 
           <div className="space-y-3 print:hidden">
-            <AddAccountCard caseId={caseId} onDone={() => { setQuery(''); reload(); }} />
+            <AddAccountCard caseId={caseId} onDone={() => { clearFilters(); reload(); }} />
             {rows.length === 0 ? (
               <div className="card px-4 py-10 text-center">
                 <h2 className="font-semibold">口座がありません</h2>
@@ -223,7 +232,14 @@ export function PassbookInventoryPage() {
                     <span className="font-semibold">全口座の合計</span>
                     <span>通帳残高 <strong>{num(totals.passbook)}円</strong></span>
                     <span>残高証明書 <strong>{num(totals.certificate)}円</strong></span>
-                    {mismatches > 0 && <strong className="text-red-700">残高不一致 {num(mismatches)}口座</strong>}
+                    {(mismatched.length > 0 || mismatchIds) && (
+                      <button type="button" aria-pressed={mismatchIds !== null}
+                        title={mismatchIds ? 'すべての口座の表示に戻します' : '残高が一致しない口座だけを表示します'}
+                        className={`rounded border px-2 py-0.5 font-bold text-red-700 ${mismatchIds ? 'border-red-400 bg-red-50' : 'border-red-200 hover:bg-red-50'}`}
+                        onClick={() => setMismatchIds(mismatchIds ? null : new Set(mismatched.map((r) => r.id)))}>
+                        残高不一致 {num(mismatched.length)}口座
+                      </button>
+                    )}
                     <span className="text-xs text-slate-600 sm:ml-auto" role="status">{pending || reordering ? '保存中…' : '変更は自動保存されます'}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -242,15 +258,15 @@ export function PassbookInventoryPage() {
                         ))}
                       </div>
                     )}
-                    {query.trim() && (
+                    {filtering && (
                       <>
                         <span role="status">{num(visible.length)}口座を表示</span>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setQuery('')}>検索を解除</button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={clearFilters}>絞り込みを解除</button>
                       </>
                     )}
                   </div>
                 </div>
-                {(query.trim() || view !== 'all') && <p className="text-xs text-slate-600">印刷・Excel出力には全口座の全項目が含まれます。</p>}
+                {(filtering || view !== 'all') && <p className="text-xs text-slate-600">印刷・Excel出力には全口座・全年の全項目が含まれます。</p>}
                 {showYears && (
                   <p className="text-sm text-slate-600">
                     年を押すと通帳の有無を切り替えられます。<span className="font-semibold text-emerald-800">○ あり</span> ／ − なし
@@ -267,7 +283,7 @@ export function PassbookInventoryPage() {
                         <span className="text-xs text-slate-500">{i + 1}</span>
                         <h2 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</h2>
                         {row.years.length > 0 && <span className="text-xs text-slate-600">通帳あり {available} / {row.years.length}年</span>}
-                        {!query.trim() && rows.length > 1 && (
+                        {!filtering && rows.length > 1 && (
                           <div className="ml-auto flex gap-1">
                             {(['up', 'down'] as const).map((dir) => (
                               <button
@@ -291,18 +307,9 @@ export function PassbookInventoryPage() {
                       </div>
                       <div className={`grid gap-4 p-3 ${showYears && showBalances ? 'xl:grid-cols-[minmax(0,1fr)_28rem]' : ''}`}>
                         {showYears && (
-                          <div className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] content-start gap-1.5">
-                            {row.years.map((y, index) => (
-                              <button type="button" key={y.year} aria-pressed={y.has} aria-label={`${name} の ${y.year}年の通帳`}
-                                className={`rounded-md border px-1 py-1.5 text-sm tabular-nums hover:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 ${y.has ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-900' : 'border-slate-200 bg-white text-slate-600'}`}
-                                onClick={() => save(row, { field: 'passbookYear', year: y.year, value: !y.has }, (r) => ({
-                                  ...r, years: r.years.map((o) => o.year === y.year ? { ...o, has: !y.has } : o),
-                                }))}>
-                                {y.year}
-                                <span className="block text-xs font-normal">{years[index]?.wareki} {y.has ? '○' : '−'}</span>
-                              </button>
-                            ))}
-                          </div>
+                          <YearCells name={name} cells={row.years} wareki={years.map((y) => y.wareki)}
+                            onToggle={(year, has) => save(row, { field: 'passbookYear', year, value: has }, (r) => setYears(r, year, year, has))}
+                            onRange={(from, to, has) => save(row, { field: 'passbookYears', from, to, value: has }, (r) => setYears(r, from, to, has))} />
                         )}
                         <div className={`min-w-0 text-sm ${!showBalances ? 'hidden' : showYears ? 'space-y-2' : 'grid items-center gap-2 xl:grid-cols-[2fr_1.25fr_1fr]'}`}>
                           <div className="grid grid-cols-2 gap-2">
@@ -379,6 +386,81 @@ export function PassbookInventoryPage() {
 // ---------------------------------------------------------------------------
 // 欄ごとの小物
 // ---------------------------------------------------------------------------
+
+const setYears = (row: Row, from: number, to: number, has: boolean): Row => ({
+  ...row,
+  years: row.years.map((y) => (y.year >= from && y.year <= to ? { ...y, has } : y)),
+});
+
+// 年ごとの通帳の有無。通帳の無い古い年は折りたたみ、続く年は範囲でまとめて切り替える
+function YearCells({
+  name,
+  cells,
+  wareki,
+  onToggle,
+  onRange,
+}: {
+  name: string;
+  cells: Row['years'];
+  wareki: string[];
+  onToggle: (year: number, has: boolean) => void;
+  onRange: (from: number, to: number, has: boolean) => void;
+}) {
+  // 折りたたむ年数は開いたときに決める（最初の「あり」を外した途端に、その年まで隠れないように）
+  const [initial] = useState(() => foldedYears(cells.map((y) => y.has)));
+  const [open, setOpen] = useState(false);
+  // 隠れた年が範囲の設定で「あり」になったら、そこまで出す
+  const firstHas = cells.findIndex((y) => y.has);
+  const folded = firstHas < 0 ? initial : Math.min(initial, firstHas);
+  const [first, last] = [cells[0]!.year, cells[cells.length - 1]!.year];
+  const [from, setFrom] = useState(cells[firstHas]?.year ?? first);
+  const [to, setTo] = useState(last);
+  const select = (label: string, value: number, onChange: (year: number) => void) => (
+    <select className="input w-auto py-1" aria-label={`${name} の${label}`} value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {cells.map((y, i) => <option key={y.year} value={y.year}>{y.year}年（{wareki[i]}）</option>)}
+    </select>
+  );
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))] content-start gap-1">
+        {cells.map((y, i) => (i >= folded || open) && (
+          <button type="button" key={y.year} aria-pressed={y.has} aria-label={`${name} の ${y.year}年の通帳`}
+            className={`flex items-baseline justify-center gap-1 rounded border px-1 py-1 text-sm whitespace-nowrap tabular-nums hover:border-blue-600 focus-visible:ring-2 focus-visible:ring-blue-600 ${y.has ? 'border-emerald-200 bg-emerald-50 font-semibold text-emerald-900' : 'border-slate-200 bg-white text-slate-600'}`}
+            onClick={() => onToggle(y.year, !y.has)}>
+            {y.year}
+            <span className="text-xs font-normal">{wareki[i]}</span>
+            <span aria-hidden="true">{y.has ? '○' : '−'}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-1 text-sm">
+        {folded > 0 && (
+          <button type="button" className="py-0.5 text-blue-800 underline underline-offset-2" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? '通帳のない古い年を隠す' : `通帳のない${cells[0]!.year}〜${cells[folded - 1]!.year}年を表示（${folded}年）`}
+          </button>
+        )}
+        {cells.length > 2 && (
+          <details className="open:basis-full">
+            <summary className="cursor-pointer py-0.5 text-blue-800">範囲でまとめて設定</summary>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {select('範囲の最初の年', from, setFrom)}
+              <span>から</span>
+              {select('範囲の最後の年', to, setTo)}
+              <span>までを</span>
+              {([[true, 'あり'], [false, 'なし']] as const).map(([has, label]) => (
+                <button type="button" key={label} className="btn btn-secondary btn-sm" disabled={from > to} onClick={() => onRange(from, to, has)}>
+                  {label}
+                </button>
+              ))}
+              {from > to && <span role="alert" className="text-red-700">最初の年を最後の年以前にしてください</span>}
+            </div>
+          </details>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // 金額の欄。欄から離れたときに保存する。
 // value は「手で入れた値」だけ。auto があれば薄く出す（欄が空でも 0 円ではない）

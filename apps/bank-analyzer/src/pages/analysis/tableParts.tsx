@@ -3,7 +3,8 @@
 
 import { useMemo, type RefObject } from 'react';
 import type { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Check, Loader2 } from 'lucide-react';
+import { AlertTriangle, Check, Loader2 } from 'lucide-react';
+import { SortTh } from '../../components/SortTh';
 import { useScrollToListStart } from '../../hooks/useScrollToListStart';
 import type { TxRow } from './types';
 
@@ -90,23 +91,18 @@ export function SortHeader({
   const dir = current === `${field}_asc` ? 'asc' : current === `${field}_desc` ? 'desc' : null;
   const first = field === 'date' ? 'asc' : 'desc';
   const next = dir === null ? first : dir === 'asc' ? 'desc' : 'asc';
-  const Icon = dir === 'asc' ? ArrowUp : dir === 'desc' ? ArrowDown : ArrowUpDown;
   return (
-    <th aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'} className={right ? 'text-right' : ''}>
-      <button
-        type="button"
-        className={`inline-flex items-center gap-1 ${dir ? 'text-blue-800' : ''}`}
-        onClick={() => {
-          const q = new URLSearchParams(params);
-          q.set('sort', `${field}_${next}`);
-          q.delete(pageParam);
-          setParams(q);
-        }}
-      >
-        {label}
-        <Icon size={12} aria-hidden="true" />
-      </button>
-    </th>
+    <SortTh
+      label={label}
+      dir={dir}
+      className={right ? 'text-right' : ''}
+      onSort={() => {
+        const q = new URLSearchParams(params);
+        q.set('sort', `${field}_${next}`);
+        q.delete(pageParam);
+        setParams(q);
+      }}
+    />
   );
 }
 

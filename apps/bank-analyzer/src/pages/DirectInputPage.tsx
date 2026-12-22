@@ -13,7 +13,7 @@
 // - 既存の口座を選んでも4項目は直せる（Django 版は読み取り専用になり、「新規入力」に
 //   戻すと4項目とも消えた）
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Search, Upload } from 'lucide-react';
 import { useGuardedNavigate, useUnsavedGuard } from '../components/UnsavedGuard';
@@ -28,7 +28,7 @@ import { saveLastImport, type LastImport } from './import/lastImport';
 import { ConfirmDialog } from '../components/Dialog';
 import { Menu } from '../components/Menu';
 import { useWizardFiles, type DuplicateCheck } from './import/useWizardFiles';
-import { blankRow, checkRows, duplicateWarning, EMPTY_ACCOUNT, newKey, NO_FILE_REVIEW, toCommitFile, toDuplicateCheckFile, type EditFile } from './import/wizardRows';
+import { blankRow, checkRows, duplicateWarning, EMPTY_ACCOUNT, newKey, NO_FILE_REVIEW, sumAmounts, toCommitFile, toDuplicateCheckFile, type EditFile } from './import/wizardRows';
 
 const INITIAL_ROWS = 3;
 const FIELDS = [
@@ -73,6 +73,15 @@ export function DirectInputPage() {
   useEffect(() => sheet.setFiles([emptySheet()]), [sheet.setFiles]);
   const file = sheet.files[0];
 
+  // 口座が1つだけの案件では、その口座を最初から選んでおく（何か入れたあとは触らない）
+  const only = caseData?.accounts.length === 1 ? caseData.accounts[0] : undefined;
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (!file || !only || preselected.current) return;
+    preselected.current = true;
+    if (Object.values(file.account).every((v) => v === '')) sheet.setAccount(file.key, only);
+  }, [file, only, sheet.setAccount]);
+
   const [showRequired, setShowRequired] = useState(false);
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [busy, setBusy] = useState<'check' | 'commit' | null>(null);
@@ -82,6 +91,7 @@ export function DirectInputPage() {
 
   const rows = useMemo(() => (file ? checkRows(file.rows, true) : []), [file]);
   const filled = rows.filter((r) => !r.blank);
+  const total = (key: 'amountOut' | 'amountIn') => sumAmounts(filled.map((r) => r[key]));
   const inputErrors = filled.filter((r) => r.error).length;
   const duplicates = checkedOnce ? filled.filter((r) => r.dup).length : 0;
   const warning = checkedOnce ? duplicateWarning(rows) : null;
@@ -269,7 +279,11 @@ export function DirectInputPage() {
                   <Plus size={14} />{count}行追加
                 </button>
               ))}
-              <span className="ml-auto text-sm text-slate-600">入力済み {num(filled.length)}件</span>
+              <p className="ml-auto flex flex-wrap justify-end gap-x-4 text-sm text-slate-600 tabular-nums">
+                <span>入力済み {num(filled.length)}件</span>
+                <span>出金合計 <strong className="text-red-700">{num(total('amountOut'))}円</strong></span>
+                <span>入金合計 <strong className="text-blue-700">{num(total('amountIn'))}円</strong></span>
+              </p>
             </div>
           </section>
 
@@ -296,7 +310,7 @@ export function DirectInputPage() {
             <button type="button" className="btn btn-secondary" onClick={() => go(`/cases/${caseId}`)}>
               キャンセル
             </button>
-            <button type="button" className="btn btn-success" onClick={commit} disabled={inputErrors > 0 || toImport === 0}>
+            <button type="button" className="btn btn-primary" onClick={commit} disabled={inputErrors > 0 || toImport === 0}>
               <Upload size={16} />
               {busy === 'commit' ? '登録中…' : toImport === 0 ? '登録する' : `${num(toImport)}件を登録する`}
             </button>

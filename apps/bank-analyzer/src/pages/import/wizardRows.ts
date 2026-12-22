@@ -217,6 +217,13 @@ export function shiftFixPatch(fix: ShiftFix, categories: readonly string[] | und
 export const readoutText = (readout: readonly RowReadout[]) =>
   readout.map((c) => `${c.column ?? '見出しの外'}「${c.value}」`).join('／');
 
+// 入力中の金額の合計。まだ読めない欄は 0 として数える（その行には別にエラーが出る）
+export const sumAmounts = (values: readonly string[]): number =>
+  values.reduce((sum, v) => {
+    const amount = parseAmountValue(v.trim(), '金額', 0);
+    return sum + (amount.ok ? (amount.value ?? 0) : 0);
+  }, 0);
+
 export function validateEdit(r: EditRow) {
   const date = parseDateValue(r.date);
   const amountOut = parseAmountValue(r.amountOut.trim(), '出金額', 0);

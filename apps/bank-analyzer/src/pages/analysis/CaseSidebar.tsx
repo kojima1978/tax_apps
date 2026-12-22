@@ -65,7 +65,7 @@ function CaseDataMenu({ caseId }: { caseId: number }) {
     <nav className="card p-2 print:hidden" aria-label="取込・出力・バックアップ">
       <h2 className={heading}>データを追加</h2>
       <div className={grid}>
-        <NavLink end to={`/cases/${caseId}/import`} className={menuItem}><FileUp size={16} aria-hidden="true" />CSV追加取込</NavLink>
+        <NavLink end to={`/cases/${caseId}/import`} className={menuItem}><FileUp size={16} aria-hidden="true" />通帳データの取込</NavLink>
         <NavLink end to={`/cases/${caseId}/direct`} className={menuItem}><Keyboard size={16} aria-hidden="true" />直接入力</NavLink>
       </div>
       <h2 className={heading}>出力・バックアップ</h2>

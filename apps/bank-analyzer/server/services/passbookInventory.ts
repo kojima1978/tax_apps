@@ -337,7 +337,8 @@ export type FieldUpdate =
   | { field: 'passbookBalance' | 'certificateBalance'; value: number | null }
   | { field: 'hasAccruedInterest'; value: boolean }
   | { field: 'inventoryRemarks'; value: string }
-  | { field: 'passbookYear'; year: number; value: boolean };
+  | { field: 'passbookYear'; year: number; value: boolean }
+  | { field: 'passbookYears'; from: number; to: number; value: boolean };
 
 // 書いた後の通帳残高（手入力が無ければ自動）と残高一致。口座が案件に無ければ null
 export async function updateField(db: PrismaClient, caseId: bigint, accountId: bigint, update: FieldUpdate) {
@@ -348,6 +349,13 @@ export async function updateField(db: PrismaClient, caseId: bigint, accountId: b
     await db.$executeRaw`
       UPDATE analyzer_account
       SET passbook_years = passbook_years || jsonb_build_object(${String(update.year)}::text, ${update.value}::boolean)
+      WHERE id = ${accountId}`;
+  } else if (update.field === 'passbookYears') {
+    // 範囲の年だけを1回で書く（範囲の外の年と、同時に切り替えた別の年はそのまま）
+    const years = Object.fromEntries(range(update.from, update.to).map((year) => [year, update.value]));
+    await db.$executeRaw`
+      UPDATE analyzer_account
+      SET passbook_years = passbook_years || ${JSON.stringify(years)}::jsonb
       WHERE id = ${accountId}`;
   } else {
     await db.account.update({ where: { id: accountId }, data: { [update.field]: update.value } });

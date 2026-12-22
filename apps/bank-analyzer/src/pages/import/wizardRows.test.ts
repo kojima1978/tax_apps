@@ -23,6 +23,7 @@ import {
   type EditFile,
   type EditRow,
   type ParsedPreviewFile,
+  sumAmounts,
 } from './wizardRows';
 
 const row = (day: number, dup: EditRow['dup']): EditRow => ({
@@ -399,5 +400,12 @@ describe('withNeighbors（前後の取引）', () => {
     const list = rows(5);
     list[2] = blankRow('');
     expect(view(withNeighbors(list, [2], 1))).toBe('1 2* 3');
+  });
+});
+
+describe('sumAmounts', () => {
+  it('カンマ入りも足し、空欄と読めない欄は 0 として数える', () => {
+    expect(sumAmounts(['1,000', '', ' 250 ', 'abc'])).toBe(1250);
+    expect(sumAmounts([])).toBe(0);
   });
 });

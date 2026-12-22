@@ -233,7 +233,7 @@ function NextStep({ dash }: { dash: DashboardSummary }) {
           {step && <p className="text-sm text-slate-600">{step.text}</p>}
         </div>
         {step && (
-          <Link to={`?tab=${step.tab}`} className="btn btn-success">
+          <Link to={`?tab=${step.tab}`} className="btn btn-primary">
             {step.action}
             <ArrowRight size={16} />
           </Link>

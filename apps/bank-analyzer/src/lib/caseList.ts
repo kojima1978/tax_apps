@@ -33,13 +33,34 @@ export const SORTS = [
   { value: 'newest', label: '作成が新しい順', compare: (a: CaseSummary, b: CaseSummary) => b.createdAt.localeCompare(a.createdAt) },
   { value: 'updated', label: '更新が新しい順', compare: (a: CaseSummary, b: CaseSummary) => b.updatedAt.localeCompare(a.updatedAt) },
   { value: 'oldest', label: '作成が古い順', compare: (a: CaseSummary, b: CaseSummary) => a.createdAt.localeCompare(b.createdAt) },
+  { value: 'updatedOldest', label: '更新が古い順', compare: (a: CaseSummary, b: CaseSummary) => a.updatedAt.localeCompare(b.updatedAt) },
   { value: 'name', label: '名前順', compare: (a: CaseSummary, b: CaseSummary) => a.name.localeCompare(b.name, 'ja') },
+  { value: 'nameDesc', label: '名前の逆順', compare: (a: CaseSummary, b: CaseSummary) => b.name.localeCompare(a.name, 'ja') },
+  { value: 'countDesc', label: '取引が多い順', compare: (a: CaseSummary, b: CaseSummary) => b.transactionCount - a.transactionCount },
+  { value: 'countAsc', label: '取引が少ない順', compare: (a: CaseSummary, b: CaseSummary) => a.transactionCount - b.transactionCount },
   { value: 'unclassified', label: '未分類が多い順', compare: (a: CaseSummary, b: CaseSummary) => b.unclassifiedCount - a.unclassifiedCount },
 ] as const;
 export type SortValue = (typeof SORTS)[number]['value'];
 
 export function parseSort(value: string | null): SortValue {
   return SORTS.some((s) => s.value === value) ? (value as SortValue) : 'newest';
+}
+
+/** 見出しで並べ替える列。first は最初に押したときの並び（名前は昇順、件数と日付は大きい・新しい方から） */
+const SORT_COLUMNS = {
+  name: { asc: 'name', desc: 'nameDesc', first: 'asc' },
+  count: { asc: 'countAsc', desc: 'countDesc', first: 'desc' },
+  created: { asc: 'oldest', desc: 'newest', first: 'desc' },
+  updated: { asc: 'updatedOldest', desc: 'updated', first: 'desc' },
+} as const satisfies Record<string, { asc: SortValue; desc: SortValue; first: 'asc' | 'desc' }>;
+export type SortColumn = keyof typeof SORT_COLUMNS;
+
+/** その列の今の向き（ほかの列で並んでいれば null）と、見出しを押したときの並び */
+export function columnSort(column: SortColumn, current: SortValue): { dir: 'asc' | 'desc' | null; next: SortValue } {
+  const { asc, desc, first } = SORT_COLUMNS[column];
+  const dir = current === asc ? 'asc' : current === desc ? 'desc' : null;
+  const nextDir = dir === null ? first : dir === 'asc' ? 'desc' : 'asc';
+  return { dir, next: nextDir === 'asc' ? asc : desc };
 }
 
 /** 案件名か担当者名に、空白で区切った語が全部含まれていれば当たり（大文字小文字・全角半角は寄せる） */

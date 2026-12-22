@@ -25,6 +25,14 @@ type ParsedUpdate = { ok: true; value: FieldUpdate } | { ok: false; error: strin
 
 const AMOUNT_LABELS = { passbookBalance: '通帳残高', certificateBalance: '残証残高' } as const;
 
+// 範囲でまとめて書ける年数の上限（打ち間違いで何千年分も書かないように）
+const MAX_YEAR_SPAN = 100;
+
+function parseYear(value: unknown): number | null {
+  const year = typeof value === 'string' ? Number(value) : value;
+  return typeof year === 'number' && Number.isInteger(year) && year >= 1000 && year <= 9999 ? year : null;
+}
+
 function parseFieldUpdate(body: Record<string, unknown>): ParsedUpdate {
   const { field, value } = body;
   switch (field) {
@@ -40,11 +48,15 @@ function parseFieldUpdate(body: Record<string, unknown>): ParsedUpdate {
         ? { ok: true, value: { field, value: value ?? '' } }
         : { ok: false, error: '備考の値が正しくありません' };
     case 'passbookYear': {
-      const year = typeof body.year === 'string' ? Number(body.year) : body.year;
-      if (typeof year !== 'number' || !Number.isInteger(year) || year < 1000 || year > 9999) {
-        return { ok: false, error: '年が正しくありません' };
-      }
+      const year = parseYear(body.year);
+      if (year === null) return { ok: false, error: '年が正しくありません' };
       return typeof value === 'boolean' ? { ok: true, value: { field, year, value } } : { ok: false, error: '通帳有無の値が正しくありません' };
+    }
+    case 'passbookYears': {
+      const from = parseYear(body.from);
+      const to = parseYear(body.to);
+      if (from === null || to === null || from > to || to - from >= MAX_YEAR_SPAN) return { ok: false, error: '年の範囲が正しくありません' };
+      return typeof value === 'boolean' ? { ok: true, value: { field, from, to, value } } : { ok: false, error: '通帳有無の値が正しくありません' };
     }
     default:
       return { ok: false, error: '項目が正しくありません' };

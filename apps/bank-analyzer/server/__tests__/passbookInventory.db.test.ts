@@ -103,6 +103,21 @@ describe('欄の書き込み', () => {
     expect(row.years.map((y: Json) => y.has)).toEqual([false, true, true]);
   });
 
+  it('年の範囲をまとめて書き、範囲の外の年は変えない。逆順・長すぎる範囲は弾く', async () => {
+    const { caseId, accounts } = await seed();
+    const path = `/${caseId}/passbook-inventory/accounts/${accounts.get('1234567')}`;
+    const has = async () => Object.fromEntries((await inventory(caseId)).rows[0].years.map((y: Json) => [y.year, y.has]));
+    const before = await has();
+    expect((await call(path, { method: 'PATCH', body: { field: 'passbookYears', from: 2023, to: 2024, value: false } })).status).toBe(200);
+    expect(await has()).toEqual({ ...before, 2023: false, 2024: false });
+    await call(path, { method: 'PATCH', body: { field: 'passbookYears', from: 2024, to: 2024, value: true } });
+    expect(await has()).toEqual({ ...before, 2023: false, 2024: true });
+    for (const bad of [{ from: 2024, to: 2023 }, { from: 1000, to: 2024 }, { from: 2024 }]) {
+      const res = await call(path, { method: 'PATCH', body: { field: 'passbookYears', ...bad, value: true } });
+      expect(res.json.error).toBe('年の範囲が正しくありません');
+    }
+  });
+
   it('読めない値・知らない項目・他の案件の口座は弾く（Django 版は 500 だった）', async () => {
     const { caseId, accounts } = await seed();
     const other = await seedCase(db(), 'ZZQ別案件', [{ description: 'ZZQ', accountNumber: '1111111' }]);

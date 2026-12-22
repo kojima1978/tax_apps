@@ -439,9 +439,9 @@ export function AllTab({ dash, reload }: Props) {
                       <AccountUnderDescription t={t} />
                       {t.memo && !compact && <span className="block truncate text-xs text-slate-500">{t.memo}</span>}
                     </td>
-                    <td className="text-right whitespace-nowrap text-red-700 tabular-nums">{amountCell(t, 'out')}</td>
-                    <td className="text-right whitespace-nowrap text-blue-700 tabular-nums">{amountCell(t, 'in')}</td>
-                    <td>
+                    <td className="tx-out text-right whitespace-nowrap text-red-700 tabular-nums">{amountCell(t, 'out')}</td>
+                    <td className="tx-in text-right whitespace-nowrap text-blue-700 tabular-nums">{amountCell(t, 'in')}</td>
+                    <td className="tx-category">
                       <CategoryCell
                         t={t}
                         categories={categories}
@@ -450,7 +450,7 @@ export function AllTab({ dash, reload }: Props) {
                         onChange={(c) => void saveCategory(t, c)}
                       />
                     </td>
-                    <td className="whitespace-nowrap">
+                    <td className="tx-actions whitespace-nowrap">
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditTx(t)} aria-label={`${t.description || '取引'} を編集`} title="詳細・編集">
                         <Pencil size={14} />
                       </button>

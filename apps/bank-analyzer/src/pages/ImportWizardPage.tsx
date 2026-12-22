@@ -342,8 +342,8 @@ export function ImportWizardPage() {
   };
 
   return (
-    <div className={`[overflow-wrap:anywhere] ${step !== 3 ? 'max-w-4xl' : ''}`}>
-      <h1 ref={heading} tabIndex={-1} className="mb-3 text-xl font-bold outline-none">通帳データの追加取込<span className="sr-only">・{STEPS[step - 1]}</span></h1>
+    <div className="[overflow-wrap:anywhere]">
+      <h1 ref={heading} tabIndex={-1} className="mb-3 text-xl font-bold outline-none">通帳データの取込<span className="sr-only">・{STEPS[step - 1]}</span></h1>
       <Stepper step={step} />
       {loadError && <p className="mb-3 rounded bg-red-50 px-3 py-2 text-sm text-red-800">{loadError}</p>}
       <AccountTypeOptions />
@@ -708,7 +708,7 @@ export function ImportWizardPage() {
                 <ArrowLeft size={16} />
                 口座の確認に戻る
               </button>
-              <button type="button" className="btn btn-success min-h-11" onClick={requestCommit} disabled={busy || needsBalanceConsent || commitBlockers.length > 0}>
+              <button type="button" className="btn btn-primary min-h-11" onClick={requestCommit} disabled={busy || needsBalanceConsent || commitBlockers.length > 0}>
                 <Upload size={16} />
                 {busy ? '取り込み中…' : issues.length ? '確認して取り込む' : `${num(summary.toImport)}件を取り込む`}
               </button>
@@ -721,7 +721,7 @@ export function ImportWizardPage() {
                 setConfirming(false);
                 confirmArea.current?.scrollIntoView({ block: 'start' });
               }}>戻って直す</button>
-              <button type="button" className="btn btn-success min-h-11" onClick={() => commit(commitFiles, issues)}>
+              <button type="button" className="btn btn-primary min-h-11" onClick={() => commit(commitFiles, issues)}>
                 <Upload size={16} />
                 {skipIssues ? `${num(skipIssues)}行を除いて${num(toImportAfter)}件を取り込む` : `${num(toImportAfter)}件を取り込む`}
               </button>

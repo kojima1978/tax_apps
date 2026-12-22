@@ -685,12 +685,12 @@ export function UnclassifiedTab({ dash, reload }: Props) {
                         <AccountUnderDescription t={t} />
                         {t.memo && <span className="block truncate text-xs text-slate-500">{t.memo}</span>}
                       </td>
-                      <td className="text-right whitespace-nowrap text-red-700 tabular-nums">{amountCell(t, 'out')}</td>
-                      <td className="text-right whitespace-nowrap text-blue-700 tabular-nums">{amountCell(t, 'in')}</td>
-                      <td>
+                      <td className="tx-out text-right whitespace-nowrap text-red-700 tabular-nums">{amountCell(t, 'out')}</td>
+                      <td className="tx-in text-right whitespace-nowrap text-blue-700 tabular-nums">{amountCell(t, 'in')}</td>
+                      <td className="tx-category">
                         <CategoryCell t={t} categories={categories} saving={saving.has(t.id)} failed={failed.has(t.id)} onChange={(c) => void classifyTx(t, c)} />
                       </td>
-                      <td className="whitespace-nowrap">
+                      <td className="tx-actions whitespace-nowrap">
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditTx(t)} aria-label={`${t.description || '取引'} を編集`} title="詳細・編集">
                           <Pencil size={14} />
                         </button>
@@ -795,7 +795,7 @@ function GroupRow({
 }) {
   const rest = g.count - g.samples.length;
   return (
-    <tr className={focused ? 'outline-2 -outline-offset-2 outline-blue-500' : ''} onClick={onFocus}>
+    <tr className={`tx-group ${focused ? 'outline-2 -outline-offset-2 outline-blue-500' : ''}`} onClick={onFocus}>
       <td className="tx-desc">
         <span className="block truncate font-medium" title={g.description}>
           {g.description || '（摘要なし）'}
@@ -836,12 +836,12 @@ function GroupRow({
           <div className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-slate-200 max-xl:hidden" aria-hidden="true">
             <div className="h-full bg-amber-500" style={{ width: `${max > 0 ? Math.round((g.count / max) * 100) : 0}%` }} />
           </div>
-          <span className="tabular-nums">{num(g.count)}</span>
+          <span className="whitespace-nowrap tabular-nums">{num(g.count)}<span className="md:hidden">件</span></span>
         </div>
       </td>
-      <td className="text-right text-red-700 tabular-nums">{g.totalOut > 0 ? num(g.totalOut) : ''}</td>
-      <td className="text-right text-blue-700 tabular-nums">{g.totalIn > 0 ? num(g.totalIn) : ''}</td>
-      <td>
+      <td className="tx-out text-right text-red-700 tabular-nums">{g.totalOut > 0 ? num(g.totalOut) : ''}</td>
+      <td className="tx-in text-right text-blue-700 tabular-nums">{g.totalIn > 0 ? num(g.totalIn) : ''}</td>
+      <td className="tx-category">
         <select
           className="input w-40 py-1 text-xs"
           aria-label={`${g.description || '摘要なし'} の分類`}

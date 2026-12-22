@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caseMatches, caseProgress, pageNumbers, paginate, parseProgressFilter, parseSort, progressCounts } from './caseList';
+import { SORTS, caseMatches, caseProgress, columnSort, pageNumbers, paginate, parseProgressFilter, parseSort, progressCounts } from './caseList';
 import type { CaseSummary } from '../types';
 
 // 名前はすべて架空
@@ -27,6 +27,24 @@ describe('caseProgress / progressCounts', () => {
     expect(parseProgressFilter('xxx')).toBe('all');
     expect(parseSort('updated')).toBe('updated');
     expect(parseSort(null)).toBe('newest');
+  });
+});
+
+describe('columnSort', () => {
+  it('最初は名前なら昇順、件数・日付なら降順。同じ見出しをもう一度押すと逆になる', () => {
+    expect(columnSort('name', 'newest')).toEqual({ dir: null, next: 'name' });
+    expect(columnSort('name', 'name')).toEqual({ dir: 'asc', next: 'nameDesc' });
+    expect(columnSort('count', 'newest')).toEqual({ dir: null, next: 'countDesc' });
+    expect(columnSort('created', 'newest')).toEqual({ dir: 'desc', next: 'oldest' });
+    expect(columnSort('updated', 'updatedOldest')).toEqual({ dir: 'asc', next: 'updated' });
+  });
+
+  it('向きどおりに並ぶ', () => {
+    const list = [c({ id: 1, transactionCount: 5, updatedAt: '2026-02-01T00:00:00Z' }), c({ id: 2, transactionCount: 9, updatedAt: '2026-03-01T00:00:00Z' })];
+    const ids = (value: string) => [...list].sort(SORTS.find((s) => s.value === value)!.compare).map((x) => x.id);
+    expect(ids('countDesc')).toEqual([2, 1]);
+    expect(ids('countAsc')).toEqual([1, 2]);
+    expect(ids('updatedOldest')).toEqual([1, 2]);
   });
 });
 

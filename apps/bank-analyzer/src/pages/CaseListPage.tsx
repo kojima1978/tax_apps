@@ -9,6 +9,7 @@ import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { DownloadButton } from '../components/DownloadButton';
 import { Menu } from '../components/Menu';
 import { useNotice } from '../components/Notice';
+import { SortTh } from '../components/SortTh';
 import { useApiData } from '../hooks/useApiData';
 import { api, errorMessage } from '../lib/api';
 import { num, warekiFromDateTime } from '../lib/format';
@@ -19,12 +20,14 @@ import {
   SORTS,
   caseMatches,
   caseProgress,
+  columnSort,
   pageNumbers,
   paginate,
   parseProgressFilter,
   parseSort,
   progressCounts,
   type ProgressFilter,
+  type SortColumn,
   type SortValue,
 } from '../lib/caseList';
 import { CaseAssigneeDialog } from './CaseAssigneeDialog';
@@ -200,6 +203,10 @@ export function CaseListPage() {
     );
   const setQuery = (value: string) => updateParams({ q: value });
   const setSort = (value: SortValue) => updateParams({ sort: value === 'newest' ? null : value });
+  const sortTh = (column: SortColumn, label: string, className?: string) => {
+    const { dir, next } = columnSort(column, sort);
+    return <SortTh label={label} dir={dir} className={className} onSort={() => setSort(next)} />;
+  };
   const setProgress = (value: ProgressFilter) => updateParams({ status: value === 'all' ? null : value });
   const [editing, setEditing] = useState<CaseSummary | null>(null);
   const [deleting, setDeleting] = useState<CaseSummary | null>(null);
@@ -369,13 +376,13 @@ export function CaseListPage() {
                 <table className="table-base" aria-label="案件一覧">
                   <thead>
                     <tr>
-                      <th>案件名</th>
+                      {sortTh('name', '案件名')}
                       <th>分類状況</th>
                       <th className="hidden sm:table-cell">担当者</th>
-                      <th className="text-right">取引</th>
+                      {sortTh('count', '取引', 'text-right')}
                       <th className="hidden text-right md:table-cell">口座</th>
-                      <th className="hidden md:table-cell">作成日</th>
-                      <th className="hidden lg:table-cell">更新日</th>
+                      {sortTh('created', '作成日', 'hidden md:table-cell')}
+                      {sortTh('updated', '更新日', 'hidden lg:table-cell')}
                       <th className="text-right">操作</th>
                     </tr>
                   </thead>
@@ -419,7 +426,7 @@ export function CaseListPage() {
                                 <>
                                   <Link to={`/cases/${c.id}/import`} className="menu-item" role="menuitem">
                                     <FileUp size={16} />
-                                    CSVを取り込む
+                                    通帳データを取り込む
                                   </Link>
                                   <button
                                     type="button"
