@@ -9,6 +9,7 @@ import { PrincipalEditDialog } from '@/components/powerOfAttorney/PrincipalEditD
 import { PrincipalPickerDialog } from '@/components/powerOfAttorney/PrincipalPickerDialog';
 import { deleteDeceased, linkHeirs, restoreDeceased, unlinkHeir, type PoaDeceased } from '@/utils/powerOfAttorney/deceasedApi';
 import { deletePrincipal, restorePrincipal, type PoaPrincipal } from '@/utils/powerOfAttorney/principalApi';
+import { draftFromQuery } from '@/utils/powerOfAttorney/draftFromQuery';
 
 // SQLite の datetime('now') は UTC の 'YYYY-MM-DD HH:MM:SS'。一覧には日付だけ出し、時刻はカーソルを当てたとき
 const formatUpdatedAt = (value: string) => {
@@ -160,12 +161,37 @@ const ListSummary = ({ count, loaded, showDeleted, onLeaveTrash }: { count: numb
     <p className="min-h-4 text-xs text-slate-500 dark:text-slate-400">{loaded && `${count}件`}</p>
   );
 
-/** 読み込み中・失敗・0件の1行 */
-const ListState = ({ status, error, empty, emptyText }: { status: 'loading' | 'ok' | 'error'; error: string; empty: boolean; emptyText: string }) => {
+/** 読み込み中・失敗・0件の1行。0件のときは次にできること（登録）を添える */
+const ListState = ({
+  status,
+  error,
+  empty,
+  emptyText,
+  action,
+}: {
+  status: 'loading' | 'ok' | 'error';
+  error: string;
+  empty: boolean;
+  emptyText: string;
+  action?: ReactNode;
+}) => {
   if (status === 'error') return <p className="px-3 py-6 text-center text-sm text-red-600 dark:text-red-400">{error}</p>;
   if (!empty) return null;
-  return <p className="px-3 py-6 text-center text-sm text-slate-500">{status === 'loading' ? '読み込み中…' : emptyText}</p>;
+  if (status === 'loading') return <p className="px-3 py-6 text-center text-sm text-slate-500">読み込み中…</p>;
+  return (
+    <div className="flex flex-col items-center gap-3 px-3 py-8 text-center text-sm text-slate-500">
+      <p>{emptyText}</p>
+      {action}
+    </div>
+  );
 };
+
+/** 0件の欄の「登録する」。検索語があればその語を入れた状態で開く */
+const EmptyCreateButton = ({ query, onCreate }: { query: string; onCreate: () => void }) => (
+  <button type="button" onClick={onCreate} className="poa-secondary poa-next inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold">
+    <Plus className="w-4 h-4" /> {query.trim() ? `「${query.trim()}」を新しく登録` : '新しく登録'}
+  </button>
+);
 
 /** 行の右端の操作（両方のタブで共用） */
 const RowActions = ({
@@ -262,7 +288,8 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
       <ListSummary count={deceasedList.length} loaded={status === 'ok' || deceasedList.length > 0} showDeleted={showDeleted} onLeaveTrash={toggleDeleted} />
 
-      <div className="poa-table overflow-x-auto rounded-lg">
+      <div className="poa-list-table overflow-x-auto rounded-lg">
+        {deceasedList.length > 0 && (
         <table className="w-full text-sm">
           <thead className="text-xs">
             <tr>
@@ -329,6 +356,7 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
             ))}
           </tbody>
         </table>
+        )}
         <ListState
           status={status}
           error={error}
@@ -336,12 +364,14 @@ const DeceasedTab = ({ query, onQuery, focusId }: TabProps & { focusId: number |
           emptyText={
             query ? '当てはまる被相続人がいません。' : showDeleted ? 'ゴミ箱は空です。' : 'まだ登録がありません。委任状の画面の「被相続人DBに登録」からも登録できます。'
           }
+          action={!showDeleted && <EmptyCreateButton query={query} onCreate={() => setEditing('new')} />}
         />
       </div>
 
       {editing && (
         <DeceasedEditDialog
           deceased={editing === 'new' ? undefined : editing}
+          initialDraft={editing === 'new' ? draftFromQuery(query) : undefined}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);
@@ -442,7 +472,8 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
       <MessageLine message={message} onUndo={(undo) => void run(undo.action, undo.done)} />
       <ListSummary count={shown.length} loaded={loaded} showDeleted={showDeleted} onLeaveTrash={toggleDeleted} />
 
-      <div className="poa-table overflow-x-auto rounded-lg">
+      <div className="poa-list-table overflow-x-auto rounded-lg">
+        {shown.length > 0 && (
         <table className="w-full text-sm">
           <thead className="text-xs">
             <tr>
@@ -488,6 +519,7 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
             ))}
           </tbody>
         </table>
+        )}
         <ListState
           status={status}
           error={error}
@@ -499,12 +531,14 @@ const PeopleTab = ({ query, onQuery, onOpenDeceased }: TabProps & { onOpenDeceas
                 ? 'ゴミ箱は空です。'
                 : 'まだ登録がありません。委任状の画面の「委任者DBに登録」からも登録できます。'
           }
+          action={!showDeleted && principals.length === 0 && <EmptyCreateButton query={query} onCreate={() => setEditing('new')} />}
         />
       </div>
 
       {editing && (
         <PrincipalEditDialog
           principal={editing === 'new' ? undefined : editing}
+          initialDraft={editing === 'new' ? draftFromQuery(query) : undefined}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);

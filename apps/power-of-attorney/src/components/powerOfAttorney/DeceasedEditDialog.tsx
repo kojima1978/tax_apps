@@ -15,14 +15,16 @@ import { parseBirthDate } from '@/utils/powerOfAttorney/wareki';
 type Props = {
   /** 直す相手。無ければ新しく登録する */
   deceased?: PoaDeceased;
+  /** 新しく登録するときの初期値（検索して見つからなかった語を写す） */
+  initialDraft?: Partial<DeceasedDraft>;
   onClose: () => void;
   onSaved: (saved: PoaDeceased) => void;
 };
 
 /** 被相続人DBの1人ぶんを登録・編集する。必須は氏名だけ。相続人のつなぎ替えは一覧の側で行う */
-export const DeceasedEditDialog = ({ deceased, onClose, onSaved }: Props) => {
+export const DeceasedEditDialog = ({ deceased, initialDraft, onClose, onSaved }: Props) => {
   const [base, setBase] = useState<PoaDeceased | undefined>(deceased);
-  const [draft, setDraft] = useState<DeceasedDraft>(deceased ? deceasedDraftOf(deceased) : EMPTY_DECEASED_DRAFT);
+  const [draft, setDraft] = useState<DeceasedDraft>(deceased ? deceasedDraftOf(deceased) : { ...EMPTY_DECEASED_DRAFT, ...initialDraft });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState<PoaDeceased | null>(null);

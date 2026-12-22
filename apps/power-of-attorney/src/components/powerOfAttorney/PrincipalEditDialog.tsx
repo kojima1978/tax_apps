@@ -15,14 +15,16 @@ import { parseBirthDate } from '@/utils/powerOfAttorney/wareki';
 type Props = {
   /** 直す相手。無ければ新しく登録する */
   principal?: PoaPrincipal;
+  /** 新しく登録するときの初期値（検索して見つからなかった語を写す） */
+  initialDraft?: Partial<PrincipalDraft>;
   onClose: () => void;
   onSaved: (saved: PoaPrincipal) => void;
 };
 
 /** 委任者DBの1人ぶんを登録・編集する。必須は氏名だけ */
-export const PrincipalEditDialog = ({ principal, onClose, onSaved }: Props) => {
+export const PrincipalEditDialog = ({ principal, initialDraft, onClose, onSaved }: Props) => {
   const [base, setBase] = useState<PoaPrincipal | undefined>(principal);
-  const [draft, setDraft] = useState<PrincipalDraft>(principal ? draftOf(principal) : EMPTY_PRINCIPAL_DRAFT);
+  const [draft, setDraft] = useState<PrincipalDraft>(principal ? draftOf(principal) : { ...EMPTY_PRINCIPAL_DRAFT, ...initialDraft });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState<PoaPrincipal | null>(null);

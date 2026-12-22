@@ -368,17 +368,26 @@
     box-shadow: 0 1px 2px #14181812;
   }
 
-  .poa-table {
+  /* DB の一覧の表。委任状の本紙の .poa-table（黒の 0.3mm 罫・見出し中央）とは別物なので名前を分ける */
+  .poa-list-table {
     position: relative;
     border: 1px solid var(--poa-line);
   }
 
-  .poa-table thead {
+  .poa-list-table thead {
     background: var(--poa-form);
     color: var(--poa-muted);
   }
 
-  .poa-table tbody tr + tr,
+  .poa-list-table td {
+    vertical-align: top;
+  }
+
+  .poa-list-table tbody tr:hover:not(.poa-focused-row) {
+    background: color-mix(in srgb, var(--poa-form) 55%, transparent);
+  }
+
+  .poa-list-table tbody tr + tr,
   .poa-matter-list > li + li {
     border-top: 1px solid var(--poa-line);
   }
