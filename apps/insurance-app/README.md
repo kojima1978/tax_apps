@@ -26,8 +26,7 @@
 
 ## 起動
 
-起動・再ビルドはリポジトリのルートから `docker/scripts/manage.sh` で行います。
-素の `docker compose up` は base の compose だけを読むので、本番で動いているこのアプリを dev サーバに作り替えます。
+起動・再ビルドはリポジトリのルートから `manage.sh` で行います。[ルートREADMEの共通ルール](../../README.md#ai-が守ること)も参照してください。
 
 ```bash
 docker/scripts/manage.sh start insurance-app          # dev
@@ -84,12 +83,10 @@ dev も本番も同じボリュームなので、モードを切り替えても�
 
 ## バックアップと復元
 
-全アプリ共通の仕組み（取るのは全体で1つ、戻すのはアプリごと）は [docker/RESTORE.md](../../docker/RESTORE.md)。
+共通のバックアップ手順と復元前の確認は [docker/RESTORE.md](../../docker/RESTORE.md) を参照してください。
 
 - **全体バックアップに入るもの**: 上の SQLite のボリューム（`backup.sh` の `SQLITE_TARGETS`）
-- **取る**: `docker/scripts/manage.sh backup`（全体。ふだんはウォッチドッグが自動で回すので叩かなくてよい）
-- **戻す**: `docker/scripts/manage.sh restore insurance-app <バックアップ>`。`--yes` が無ければ一覧だけ出して
-  何も変えない。実行は `--yes` を付けて、人の確認の後
+- **戻す**: `docker/scripts/manage.sh restore insurance-app <バックアップ>`。
 - **画面からの別の経路**: お客様の画面の「データ管理」→「バックアップ」で SQLite ファイルをそのまま落とす（画面から戻す口は無い。戻すのは上の `restore`）。お客様単位なら JSON 出力と、お客様一覧の「JSON から復元」
 
 ## 関連ドキュメント

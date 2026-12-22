@@ -42,7 +42,7 @@ docker/scripts/manage.sh build inheritance-tax-form          # 再ビルド（�
 
 → http://localhost/inheritance-tax-form/ （直接は http://localhost:3021/inheritance-tax-form/ ）
 
-- 素の `docker compose up` は本番で動いているアプリを dev に作り替えるので使わない
+- Docker の起動・反映は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)に従います。
 - dev は `./src` と `./index.html` を読み取り専用で bind mount し、Vite がポーリング（300ms）で拾うので
   ソースの変更に再起動は要らない。`package.json` / `vite.config.ts` はイメージ同梱なので変えたら `build`
 - メモリ上限は dev 512M（`NODE_OPTIONS=--max-old-space-size=384`）、本番 64M

@@ -25,8 +25,7 @@ Django 版（旧 `apps/bank-analyzer-django`。段階8で削除）の**置き換
 # 起動（dev。Vite 3007 + API 3107 を1コンテナで並走）
 docker/scripts/manage.sh start bank-analyzer
 
-# 本番モードへ切り替えて起動（シークレットの生成と ALTER ROLE はここで走る。
-# 個別に -f docker-compose.prod.yml を並べて叩くと、それが飛んで restart ループになる）
+# 本番モードへ切り替えて起動
 docker/scripts/manage.sh start --prod bank-analyzer
 
 # 再ビルド（いま動いているモードを踏襲する）
@@ -36,10 +35,8 @@ docker/scripts/manage.sh build bank-analyzer
 docker/scripts/manage.sh test bank-analyzer
 ```
 
-- **起動は `manage.sh` から行う**。DB のボリュームは `external` なので compose は作りも消しもせず
-  （`down -v` でも消えない）、無い PC では `manage.sh` が `EXTERNAL_VOLUMES` から作る。
-  素の `docker compose up` はボリュームが無いと失敗するうえ、base の compose だけを読むので
-  本番で動いているアプリを dev サーバに作り替える
+- Docker の起動・反映は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)に従います。DB の外部ボリュームが無い環境では、
+  `manage.sh` が `EXTERNAL_VOLUMES` を参照して作成します。
 - dev は `src` / `server` / `prisma` / `index.html` を読み取り専用で bind mount している
   （ポーリング監視。Vite は `vite.config.ts` の `server.watch`、API の `tsx watch` は
   compose の `CHOKIDAR_USEPOLLING` で、2箇所ある）。`package.json` を変えたら `build` が要る
@@ -262,13 +259,11 @@ docker/scripts/manage.sh test bank-analyzer
 
 ## バックアップと復元
 
-全アプリ共通の仕組み（取るのは全体で1つ、戻すのはアプリごと）は [docker/RESTORE.md](../../docker/RESTORE.md)。
+共通のバックアップ手順と復元前の確認は [docker/RESTORE.md](../../docker/RESTORE.md) を参照してください。
 
 - **全体バックアップに入るもの**: DB の `pg_dump`（`bank-analyzer-postgres`）・`.env`・案件ごとの JSON（下）
   （`backup.sh` の `PG_TARGETS` / `SETTINGS_TARGETS`）
-- **取る**: `docker/scripts/manage.sh backup`（全体。ふだんはウォッチドッグが自動で回すので叩かなくてよい）
-- **戻す**: `docker/scripts/manage.sh restore bank-analyzer <バックアップ>`。`--yes` が無ければ一覧だけ出して
-  何も変えない。実行は `--yes` を付けて、人の確認の後。戻るのは DB（`.sql`）で、JSON は流さない
+- **戻す**: `docker/scripts/manage.sh restore bank-analyzer <バックアップ>`。復元には DB の SQL ダンプを使います。案件別 JSON は下記の画面から取り込めます。
 - **画面で全案件を控える**: 案件一覧の「全案件をJSON書き出し」で、全案件を1つのJSONへ保存する
 - **JSONから戻す**: 画面の「JSONから復元」へ、全案件JSONまたは案件ごとのJSONをドラッグ＆ドロップする。
   既存案件は上書きせず、同名なら「_復元1」などを付けて新しい案件として作る

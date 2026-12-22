@@ -37,8 +37,7 @@
 
 ## バックアップと復元
 
-**保存するデータが無いので、全体バックアップ（`manage.sh backup`）の対象外**。入力は画面の中だけ
-（全アプリの一覧は [docker/RESTORE.md](../../docker/RESTORE.md#何が戻るか)）。残したい結果は印刷（PDF）で控える。
+全体バックアップの対象と結果の控え方は [アプリ別の一覧](../../docker/RESTORE.md#何が戻るか) を参照してください。
 
 ## 技術スタック
 
@@ -70,7 +69,7 @@
 
 ## 起動方法
 
-リポジトリのルートから `manage.sh` で起動する（素の `docker compose up` は base だけを読むので、本番で動いているアプリを dev に作り替える）。
+起動・再ビルドはリポジトリのルートから `manage.sh` で行います。[ルートREADMEの共通ルール](../../README.md#ai-が守ること)も参照してください。
 
 ```bash
 docker/scripts/manage.sh start depreciation-calc          # 開発

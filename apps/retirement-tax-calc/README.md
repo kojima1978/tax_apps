@@ -90,7 +90,7 @@ docker/scripts/manage.sh logs retirement-tax-calc
 
 アクセス: http://localhost/retirement-tax-calc/ （直接は http://localhost:3013/retirement-tax-calc/ ）
 
-- 素の `docker compose up` は本番で動いているアプリを dev に作り替えるので使わない（この PC では本番モードで稼働）
+- Docker の起動・反映は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)に従います。
 - 本番はイメージ同梱なので、ソースを直したら `build` が要る
 - dev は `./src` と `./index.html` を読み取り専用で bind mount する。変更はポーリングで拾うので再起動は要らない
 - メモリ上限は dev 512M（`NODE_OPTIONS=--max-old-space-size=384`）、本番 64M
@@ -116,5 +116,4 @@ CI（`.github/workflows/ci.yml`）でも同じものが走る。
 
 ## バックアップと復元
 
-**保存するデータが無いので、全体バックアップ（`manage.sh backup`）の対象外**。入力は画面の中だけ
-（全アプリの一覧は [docker/RESTORE.md](../../docker/RESTORE.md#何が戻るか)）。残したい結果は印刷（PDF）で控える。
+全体バックアップの対象と結果の控え方は [アプリ別の一覧](../../docker/RESTORE.md#何が戻るか) を参照してください。

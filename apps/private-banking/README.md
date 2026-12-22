@@ -61,10 +61,7 @@ docker/scripts/manage.sh watch private-banking
 docker/scripts/manage.sh test private-banking
 ```
 
-- **起動は `manage.sh` から行う**。素の `docker compose up` は base の compose だけを読むので
-  本番で動いているアプリを dev サーバに作り替え、個別に `-f docker-compose.prod.yml` を並べて叩くと
-  本番パスワードの生成（`ensure_production_env`）が飛んで、entrypoint が開発用の既定パスワードを
-  弾いて restart ループになる
+起動・再ビルドはリポジトリのルートから `manage.sh` で行います。[ルートREADMEの共通ルール](../../README.md#ai-が守ること)も参照してください。
 
 ## dev はソースを bind mount しない
 
@@ -117,13 +114,11 @@ Next の dev サーバはスキャンに失敗したディレクトリ配下の�
 
 ## バックアップと復元
 
-全アプリ共通の仕組み（取るのは全体で1つ、戻すのはアプリごと）は [docker/RESTORE.md](../../docker/RESTORE.md)。
+共通のバックアップ手順と復元前の確認は [docker/RESTORE.md](../../docker/RESTORE.md) を参照してください。
 
 - **全体バックアップに入るもの**: DB の `pg_dump`（`private-banking-postgres`）と `.env`
   （`backup.sh` の `PG_TARGETS` / `SETTINGS_TARGETS`）
-- **取る**: `docker/scripts/manage.sh backup`（全体。ふだんはウォッチドッグが自動で回すので叩かなくてよい）
-- **戻す**: `docker/scripts/manage.sh restore private-banking <バックアップ>`。`--yes` が無ければ一覧だけ出して
-  何も変えない。実行は `--yes` を付けて、人の確認の後。`.env` は無いときだけ置く
+- **戻す**: `docker/scripts/manage.sh restore private-banking <バックアップ>`。`.env` の扱いは [共通手順](../../docker/RESTORE.md#env-の扱い)を参照してください。
 - 画面の `/backup` / `/restore` は別の経路で、全体または1世帯を JSON で書き出し・読み込みする
   （新規出力は `schemaVersion` 2、旧1も取り込み可）。担当者は台帳ID → コードで識別し、担当変更履歴も保存する。
   担当者は社員台帳の写しなので、取込・復元で担当者を作ったり書き換えたりはしない（今の一覧に無ければエラー）。

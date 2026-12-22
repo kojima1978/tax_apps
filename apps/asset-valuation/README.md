@@ -17,7 +17,7 @@
 
 ## 起動方法
 
-リポジトリのルートから `manage.sh` で起動する（素の `docker compose up` は本番で動いているアプリを dev に作り替える）。
+起動・再ビルドはリポジトリのルートから `manage.sh` で行います。[ルートREADMEの共通ルール](../../README.md#ai-が守ること)も参照してください。
 
 ```bash
 docker/scripts/manage.sh start asset-valuation          # 開発

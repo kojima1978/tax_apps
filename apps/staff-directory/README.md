@@ -285,7 +285,7 @@ AI エージェントにそのまま渡して実行させる前提で書いて�
 
 ### 守ること
 
-- 起動・反映は `manage.sh` から。`docker compose up` を直接叩かない
+- Docker の起動・反映は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)に従います。
 - **台帳の社員は消せない**（消す API が無い）。取込（`--yes`）の前に必ず一覧を人に見せる
 - PB の顧客の担当者を AI が付け替えない。**誰がどの人かを決めるのは人**（名前が同じでも同じ人とは限らない）
 - `.env`・ボリューム・DB を手で書き換えない。下の SQL は全部読むだけ
@@ -419,12 +419,10 @@ bash shared/sync.sh --check  # 写しがずれていれば 1 で終わる（CI�
 
 ## バックアップと復元
 
-全アプリ共通の仕組み（取るのは全体で1つ、戻すのはアプリごと）は [docker/RESTORE.md](../../docker/RESTORE.md)。
+共通のバックアップ手順と復元前の確認は [docker/RESTORE.md](../../docker/RESTORE.md) を参照してください。
 
 - **全体バックアップに入るもの**: SQLite のボリューム `staff-directory-data`（`backup.sh` の `SQLITE_TARGETS`）
-- **取る**: `docker/scripts/manage.sh backup`（全体。ふだんはウォッチドッグが自動で回すので叩かなくてよい）
-- **戻す**: `docker/scripts/manage.sh restore staff-directory <バックアップ>`。`--yes` が無ければ一覧だけ出して
-  何も変えない。実行は `--yes` を付けて、人の確認の後
+- **戻す**: `docker/scripts/manage.sh restore staff-directory <バックアップ>`。
 - **画面からの JSON 書き出し・復元**: サイドバー（狭い画面は上の帯）の「控え」。ダイアログの上が書き出し、下が復元。復元するファイルは欄へドロップするか、
   欄をクリックして選ぶ。復元は件数を見せてから
   確定し、直前に今の中身を「復元前の控え」として書き出す。**JSON には住所・生年月日が入る**ので置き場所に注意。

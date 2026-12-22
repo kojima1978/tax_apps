@@ -223,13 +223,11 @@
 
 ## バックアップと復元
 
-全アプリ共通の仕組み（取るのは全体で1つ、戻すのはアプリごと）は [docker/RESTORE.md](../../docker/RESTORE.md)。
+共通のバックアップ手順と復元前の確認は [docker/RESTORE.md](../../docker/RESTORE.md) を参照してください。
 
 - **全体バックアップに入るもの**: DB の `pg_dump`（`itcm-postgres`）・Excel テンプレート（`templates/`。
   Git にもあるが、本番 PC で差し替えた版を拾うため控えを取る）・`.env`（`backup.sh` の `PG_TARGETS` / `BIND_TARGETS` / `SETTINGS_TARGETS`）
-- **取る**: `docker/scripts/manage.sh backup`（全体。ふだんはウォッチドッグが自動で回すので叩かなくてよい）
-- **戻す**: `docker/scripts/manage.sh restore inheritance-case-management <バックアップ>`（`itcm` でも通る）。
-  `--yes` が無ければ一覧だけ出して何も変えない。実行は `--yes` を付けて、人の確認の後
+- **戻す**: `docker/scripts/manage.sh restore inheritance-case-management <バックアップ>`（`itcm` でも指定できます）。
   - テンプレートは上書きで重ねる（バックアップに無いファイルは消さない）。`.env` は無いときだけ置く
 - **画面からの別の経路**: 設定 → バックアップ（上の JSON。手元への控え・別の環境への持ち出し用）
 
@@ -338,10 +336,7 @@ docker/scripts/manage.sh logs inheritance-case-management
 docker/scripts/manage.sh test inheritance-case-management
 ```
 
-- **この開発 PC では本番モードで動いている**（`docker/logs/app-modes/inheritance-case-management`）。
-  `apps/inheritance-case-management` で素の `docker compose up -d` や `up -d --build` を叩くと
-  base の compose だけを読むので、**本番のアプリが dev サーバに作り替わる**。モードを変えるのは
-  `manage.sh start [--prod] <app>` だけ
+- 稼働モードは `docker/logs/app-modes/inheritance-case-management` で確認できます。起動・切替は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)を参照してください。
 - `.env` が要る（`POSTGRES_PASSWORD` が無いと compose が止まる）。無ければ `.env.example` から作る。
   `.env` は夜間バックアップに入っている。本番の entrypoint はパスワードの強さを見ないので、
   既定のままにしないこと

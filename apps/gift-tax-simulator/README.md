@@ -119,7 +119,7 @@ docker/scripts/manage.sh build gift-tax-simulator
 docker/scripts/manage.sh logs gift-tax-simulator
 ```
 
-- **素の `docker compose up` は使わない**。base の compose だけを読むので、本番で動いているアプリを dev サーバに作り替える
+- Docker の起動・反映は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)に従います。
 - dev は `./src` と `./index.html` を読み取り専用で bind mount している。変更検知はポーリング（共有 Dockerfile の `CHOKIDAR_USEPOLLING`）なので、保存すれば反映される
 - `package.json` と `vite.config.ts` はイメージ同梱なので、変えたら `manage.sh build gift-tax-simulator`
 - テストは `docker/scripts/manage.sh test gift-tax-simulator`（使い捨ての `gift-tax-simulator-test` で型検査と vitest。稼働中のコンテナには触らない）

@@ -97,7 +97,7 @@ src/
 | ソース | `./src` `./server` `./index.html` `./vite.config.ts` を読み取り専用で bind mount | イメージ同梱（`volumes: !reset []`） |
 | メモリ | 512M（予約 128M）、`--max-old-space-size=384` | 128M（予約 32M）、`--max-old-space-size=96` |
 
-起動・切り替え・再ビルドは統合管理スクリプトから行います（素の `docker compose up` は本番を dev に作り替えるので使わない）。
+起動・再ビルドはリポジトリのルートから `manage.sh` で行います。[ルートREADMEの共通ルール](../../README.md#ai-が守ること)も参照してください。
 
 ```bash
 # 起動（dev）/ 本番モードで起動

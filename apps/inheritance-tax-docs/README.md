@@ -155,7 +155,7 @@ docker/scripts/manage.sh start --prod inheritance-tax-docs
 docker/scripts/manage.sh build inheritance-tax-docs
 ```
 
-http://localhost/inheritance-tax-docs/ でアクセスする（Nginx ゲートウェイ経由）。素の `docker compose up` は本番を dev に作り替えるので使わない。
+http://localhost/inheritance-tax-docs/ でアクセスする（Nginx ゲートウェイ経由）。Docker の起動・反映は [ルートREADMEの共通ルール](../../README.md#ai-が守ること)を参照してください。
 
 | モード | 中身 | メモリ |
 |:--|:--|:--|

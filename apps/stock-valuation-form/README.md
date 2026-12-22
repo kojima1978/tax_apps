@@ -141,9 +141,7 @@ scripts/                         # 業種目データの CLI（pdf / save / expo
 
 ## Docker
 
-**起動・切替・再ビルドは `manage.sh` から行う**（この PC では本番モードで稼働中）。素の
-`docker compose up` は base の compose しか読まないので、本番で動いているアプリを dev サーバに作り替えます。
-また本番の DB パスワードの生成と `ALTER ROLE` は `manage.sh start --prod` の中でしか走りません。
+起動・再ビルドはリポジトリのルートから `manage.sh` で行います。[ルートREADMEの共通ルール](../../README.md#ai-が守ること)も参照してください。
 
 ```bash
 docker/scripts/manage.sh start stock-valuation-form          # dev
@@ -190,14 +188,23 @@ docker/scripts/manage.sh logs stock-valuation-form
 
 ## バックアップと復元
 
-全アプリ共通の仕組み（取るのは全体で1つ、戻すのはアプリごと）は [docker/RESTORE.md](../../docker/RESTORE.md)。
+共通のバックアップ手順と復元前の確認は [docker/RESTORE.md](../../docker/RESTORE.md) を参照してください。
 
 - **全体バックアップに入るもの**: DB の `pg_dump`（`svf-postgres`。評価案件と業種目データ）と `.env`
   （`backup.sh` の `PG_TARGETS` / `SETTINGS_TARGETS`）
-- **取る**: `docker/scripts/manage.sh backup`（全体。ふだんはウォッチドッグが自動で回すので叩かなくてよい）
-- **戻す**: `docker/scripts/manage.sh restore stock-valuation-form <バックアップ>`。`--yes` が無ければ一覧だけ出して
-  何も変えない。実行は `--yes` を付けて、人の確認の後。`.env` は無いときだけ置く
+- **戻す**: `docker/scripts/manage.sh restore stock-valuation-form <バックアップ>`。`.env` の扱いは [共通手順](../../docker/RESTORE.md#env-の扱い)を参照してください。
 - **評価案件は DB にしか無い**。業種目データは下のとおり Git にも原本があるので、DB を失っても起動時のシードで戻る
+
+## サンプルJSONの読込
+
+サンプルは [動作確認用ダミーデータ](sample-data/README.md) と [取込テスト用サンプル](test-data/import/README.md) にあります。
+
+読み込み方は2つあります。
+
+- **会社の一覧の「JSONから案件を作る」**（おすすめ）: 新しい案件として取り込むので、ほかの案件に影響しません
+- **帳票の操作帯の「読込 (JSON)」**: いま開いている帳票の中身をまるごと置き換えます。案件を開いているときは
+  その案件が上書きされる（自動保存で DB にも入る）ので、実際の案件を開いたまま使わないこと。
+  入力が残っていれば、置き換える前に確認が出て現在のデータを JSON で書き出します
 
 ## 業種目データ
 

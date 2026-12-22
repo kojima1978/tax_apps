@@ -35,7 +35,7 @@ AI エージェントにそのまま渡して実行させる前提で書いて�
 | inheritance-tax-form | **入らない**（入力はブラウザの localStorage `inheritance-tax-form:v1` だけ） | 「バックアップを書き出す／バックアップから復元」（JSON） | [README](../apps/inheritance-tax-form/README.md#バックアップと復元) |
 | asset-valuation | **入らない**（作業の下書き・プリセットはブラウザの localStorage） | 結果画面の「JSONバックアップ」→ 最初の画面の「JSONファイルから復元」 | [README](../apps/asset-valuation/README.md#バックアップと復元) |
 | gift-tax-simulator | **入らない**（贈与税の入力はメモリでリロードで消える。不動産3ページの入力だけブラウザの localStorage） | なし | [README](../apps/gift-tax-simulator/README.md#バックアップと復元) |
-| inheritance-tax-app / retirement-tax-calc / capital-gains-calc / depreciation-calc | **入らない**（保存するデータが無い） | なし | 各アプリの README の「バックアップと復元」 |
+| inheritance-tax-app / retirement-tax-calc / capital-gains-calc / depreciation-calc | **入らない**（保存するデータが無い） | 結果を印刷画面から PDF に保存 | 各アプリの README の「バックアップと復元」 |
 | mcp-server | **入らない**（書き込み先は株式評価明細書の DB） | — | [README](../apps/mcp-server/README.md#バックアップと復元) |
 | ゲートウェイ・ポータル | **入らない**（設定はすべて Git） | — | — |
 
