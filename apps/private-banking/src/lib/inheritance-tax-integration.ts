@@ -1,7 +1,7 @@
 import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { estimateSmallLotReduction } from "@/lib/small-lot-valuation";
 import { benefitMember, migrateLegacyBenefitDetails } from "@/lib/benefit-recipients";
-import { legalHeirMemberRoster } from "@/lib/family";
+import { legalHeirMemberRoster, legalShareFor, type FamilyMember } from "@/lib/family";
 import { businessCategories, deemedAllocations, deemedBenefit, financialCategories, realEstateCategories, splitBenefit, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 
@@ -12,12 +12,42 @@ type DeemedRecipient =
   | { kind: "other" }
   | { kind: "namedOther"; id: string; label: string; specialTaxAddition: boolean };
 
-export function createInheritanceTaxRequest(portfolio: Portfolio) {
+export class InvalidRepresentativeSharesError extends Error {
+  constructor() {
+    super("代襲相続人を含むため、親族関係で相続人全員の税法上の法定相続分を登録し、合計が1になることを確認してください。");
+  }
+}
+
+function registeredLegalHeirShares(roster: { spouse: FamilyMember | null; heirs: FamilyMember[] }, planning: Portfolio["planning"]) {
+  const { spouse, heirs } = roster;
+  // 親族登録には被代襲者ごとの枝がないため、続柄と人数から持分を推測しない。
+  if (!heirs.some((member) => member.relationship === "GRANDCHILD" || member.relationship === "NIECE_NEPHEW")) return undefined;
+  if (heirs.length !== planning.heirCount || Boolean(spouse) !== planning.hasSpouse) throw new InvalidRepresentativeSharesError();
+
+  const readShare = ({ taxShareNumerator, taxShareDenominator }: FamilyMember) => {
+    if (!taxShareNumerator || !taxShareDenominator || taxShareNumerator < 0 || taxShareDenominator < taxShareNumerator) {
+      throw new InvalidRepresentativeSharesError();
+    }
+    return taxShareNumerator / taxShareDenominator;
+  };
+  const heirsShares = heirs.map(readShare);
+  const spouseShare = spouse ? readShare(spouse) : 0;
+  const statutorySpouseShare = spouse ? legalShareFor(spouse, [spouse, ...heirs]) : null;
+  const expectedSpouseShare = statutorySpouseShare ? statutorySpouseShare.numerator / statutorySpouseShare.denominator : 0;
+  if (Math.abs(spouseShare - expectedSpouseShare) > 1e-9
+    || Math.abs(heirsShares.reduce((total, ratio) => total + ratio, spouseShare) - 1) > 1e-9) {
+    throw new InvalidRepresentativeSharesError();
+  }
+  return heirsShares;
+}
+
+export function createInheritanceTaxRequest(portfolio: Portfolio, { useRepresentativeShares = false } = {}) {
   const current = portfolio.snapshots.find((snapshot) => snapshot.isCurrent);
   if (!current) throw new Error("CURRENT_SNAPSHOT_NOT_FOUND");
   // 非課税枠は法定相続人が受け取る分にだけ適用され、みなし相続財産は遺産分割の対象外で
   // 受取人へ直接帰属する。どちらも受取人の親族IDで判定する（旧氏名は一意に一致する場合だけ解決）。
   const memberRoster = legalHeirMemberRoster(portfolio.familyMembers ?? []);
+  const registeredShares = useRepresentativeShares ? registeredLegalHeirShares(memberRoster, portfolio.planning) : undefined;
   const legalMemberOrder = [...(memberRoster.spouse ? [memberRoster.spouse] : []), ...memberRoster.heirs];
   const legalIds = new Set(legalMemberOrder.flatMap((member) => member.id ? [member.id] : []));
   const otherRecipients = (portfolio.familyMembers ?? []).filter((member) => member.id && !legalIds.has(member.id));
@@ -115,6 +145,7 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
   const actualShares = nonNegativeAcquisitions.map((amount) => amount / acquisitionTotal);
   const request = {
     ...(giftByMember.size ? { giftAdjustments: [...giftByMember.values()] } : {}),
+    ...(registeredShares ? { registeredLegalHeirShares: registeredShares } : {}),
     estateValueJpy: Math.floor(estateAfterSmallLot / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN,
     familyComposition: {
       hasSpouse: portfolio.planning.hasSpouse,
@@ -150,6 +181,7 @@ export function createInheritanceTaxRequest(portfolio: Portfolio) {
   };
   return {
     snapshotId: current.id,
+    registeredHeirNames: registeredShares ? legalMemberOrder.map((member) => member.name.trim()) : undefined,
     estimatedNetEstate,
     unregisteredRecipientCount,
     unassignedPositionCount,
@@ -199,11 +231,12 @@ export function inheritanceTaxStaleness(
 ): InheritanceTaxStaleness {
   let integration;
   try {
-    integration = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...snapshot, isCurrent: true }] } as Portfolio);
+    integration = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...snapshot, isCurrent: true }] } as Portfolio, { useRepresentativeShares: true });
   } catch {
     // 贈与の受取人が親族から外れたなど、今の内容では計算の入力を組めない。計算時から変わっている。
     return "changed";
   }
+  if (integration.request.registeredLegalHeirShares && !calculation.registeredLegalHeirSharesApplied) return "changed";
   if (calculation.source.requestSignature !== undefined) {
     return calculation.source.requestSignature === integration.source.requestSignature ? "fresh" : "changed";
   }
