@@ -6,6 +6,28 @@ const other = { kind: 'other' } as const;
 const heir = (index: number) => ({ kind: 'heir', index }) as const;
 
 describe('calculateInheritanceTaxApi', () => {
+  it('代襲相続の登録割合で法定取得額と相続税の総額を計算する', () => {
+    const result = calculateInheritanceTaxApi({
+      estateValueJpy: 174_000_000,
+      familyComposition: { hasSpouse: false, selectedRank: 'rank1', heirCount: 4 },
+      registeredLegalHeirShares: [1 / 3, 1 / 3, 1 / 6, 1 / 6],
+    });
+
+    expect(result.registeredLegalHeirSharesApplied).toBe(true);
+    expect(result.heirs.map((heir) => heir.legalShareRatio)).toEqual([1 / 3, 1 / 3, 1 / 6, 1 / 6]);
+    expect(result.heirs.map((heir) => heir.legalShareAmountJpy)).toEqual([40_000_000, 40_000_000, 20_000_000, 20_000_000]);
+    expect(result.totalTaxBeforeDeductionsJpy).toBe(17_000_000);
+  });
+
+  it('配偶者を除いた登録割合の合計が法定相続分と合わない場合は拒否する', () => {
+    const parsed = parseInheritanceTaxApiRequest({
+      estateValueJpy: 174_000_000,
+      familyComposition: { hasSpouse: true, selectedRank: 'rank1', heirCount: 2 },
+      registeredLegalHeirShares: [1 / 2, 1 / 2],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
   it('円単位の入力から相続税額を円単位で返す', () => {
     const result = calculateInheritanceTaxApi({
       estateValueJpy: 200_000_000,
