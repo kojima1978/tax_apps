@@ -10,9 +10,6 @@ import { combinedTaxSpread, secondaryInheritanceState, SPOUSE_SHARE_PERCENTS, ty
 import { ScrollRegion } from "@/components/scroll-region";
 
 const JPY_PER_MAN_YEN = 10_000;
-const calculatedAtFormat = new Intl.DateTimeFormat("ja-JP", { dateStyle: "medium", timeStyle: "short" });
-
-const secondaryCalculatedAtLabel = (result: SecondaryInheritanceResult) => calculatedAtFormat.format(new Date(result.calculatedAt));
 
 /** 配偶者の取得割合ごとの一次・二次の相続税。画面と印刷で同じ表を使う。 */
 export function SecondaryScenarioTable({ result }: { result: SecondaryInheritanceResult }) {
@@ -101,7 +98,6 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
 
   const heading = <section className="page-heading"><div>
     <h1 id="secondary-sim-title">{sectionLabels["secondary-inheritance"]}</h1>
-    <p>一次相続で配偶者が取得する割合ごとに、一次と二次の相続税の合計を比べます。</p>
   </div></section>;
 
   if (state === "unavailable") return <>{heading}<div className="tax-empty-state">
@@ -139,7 +135,7 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
 
     {result ? <div className="secondary-sim-result">
       <p className="secondary-sim-meta">
-        {secondaryCalculatedAtLabel(result)}に試算／配偶者の固有財産 {compactYen(saved!.spouseOwnAssetsJpy)}・一次の遺産額 {compactYen(result.primaryEstateValueJpy)}・二次の相続人 {result.heirCount}人
+        配偶者の固有財産 {compactYen(saved!.spouseOwnAssetsJpy)}・一次の遺産額 {compactYen(result.primaryEstateValueJpy)}・二次の相続人 {result.heirCount}人
       </p>
       {state === "changed" || inputChanged ? <p className="secondary-sim-stale" role="alert">
         <AlertTriangle />
