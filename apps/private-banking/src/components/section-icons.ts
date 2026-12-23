@@ -1,5 +1,5 @@
 import {
-  Activity, Building2, Calculator, CircleUserRound, DatabaseBackup, FilePenLine, History, Scale, UsersRound, WalletCards,
+  Activity, Building2, Calculator, CircleUserRound, DatabaseBackup, FilePenLine, History, Repeat2, Scale, UsersRound, WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import type { Section } from "@/lib/portfolio-view";
@@ -12,6 +12,7 @@ export const SECTION_ICONS = {
   "position-list": WalletCards,
   balance: Scale,
   tax: Calculator,
+  "secondary-inheritance": Repeat2,
   "property-plan": Building2,
   history: History,
   activity: Activity,

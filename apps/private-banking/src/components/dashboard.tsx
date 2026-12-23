@@ -527,7 +527,6 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
                 <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxCalculating} />
-                {section === "tax" && secondaryState !== "unavailable" ? <SecondaryInheritanceSimulator key={reportSnapshot.id} householdId={portfolio.household.id} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} onSaved={load} /> : null}
               </>
               : section === "tax" ? <div className="tax-empty-state">
                 {/* 計算ボタンは未計算のときだけ。計算後は、内容が変わったときだけ概算の注意に「再計算」が出る
@@ -539,6 +538,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
               </div>
               : null}
           </div> : null}
+          {section === "secondary-inheritance" ? <div className="report-document print-excluded-document"><SecondaryInheritanceSimulator key={reportSnapshot.id} householdId={portfolio.household.id} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} familyHref={sectionHref("family")} onSaved={load} /></div> : null}
           {printIncludes("secondary-inheritance") && reportSnapshot.secondaryInheritanceSimulation?.result ? <div id="print-section-secondary-inheritance" className="report-document print-only-document"><SecondaryInheritancePrintView household={portfolio.household} snapshot={reportSnapshot} simulation={{ ...reportSnapshot.secondaryInheritanceSimulation, result: reportSnapshot.secondaryInheritanceSimulation.result }} /></div> : null}
           {printIncludes("tax-quick-table") && quickTable.table ? <div id="print-section-tax-quick-table" className="report-document print-only-document"><TaxQuickTablePrintView household={portfolio.household} snapshot={reportSnapshot} table={quickTable.table} /></div> : null}
           {(section === "balance" || printIncludes("balance")) ? (

@@ -70,7 +70,7 @@ export type Portfolio = {
   snapshots: Snapshot[];
 };
 /** サイドバーのメニュー key。そのまま URL の `/customers/<id>/<key>` になる。 */
-export type Section = "balance" | "position-list" | "positions" | "property-plan" | "tax" | "profile" | "family" | "history" | "activity" | "backup";
+export type Section = "balance" | "position-list" | "positions" | "property-plan" | "tax" | "secondary-inheritance" | "profile" | "family" | "history" | "activity" | "backup";
 /** 顧客の画面の名前。サイドバーの項目名とブラウザのタブ名の両方に使う。並びはサイドバーの順＝仕事の順（人 → 登録 → 帳票 → 税額 → 控え）。 */
 export const sectionLabels = {
   profile: "本人情報",
@@ -79,6 +79,7 @@ export const sectionLabels = {
   "position-list": "財産目録・分割案",
   balance: "貸借対照表",
   tax: "相続税の概算",
+  "secondary-inheritance": "二次相続の試算",
   "property-plan": "不動産の今後の方針",
   history: "年度比較",
   activity: "操作履歴",
@@ -99,6 +100,7 @@ export const printSectionForSection = (section: Section): PrintSection | null =>
       : section === "position-list" ? "position-list"
       : section === "positions" ? "details"
         : section === "tax" ? "tax-calculation"
+          : section === "secondary-inheritance" ? "secondary-inheritance"
           : section === "property-plan" ? "property-plan"
           : section === "history" ? "history"
             : null;

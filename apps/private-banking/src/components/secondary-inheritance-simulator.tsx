@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, LoaderCircle, Repeat2, TrendingDown } from "lucide-react";
+import { AlertTriangle, LoaderCircle, TrendingDown, UsersRound } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { API_BASE } from "@/lib/api";
 import { compactYen, formatCommaNumberInput } from "@/lib/format";
-import type { Portfolio, Snapshot } from "@/lib/portfolio-view";
+import { sectionLabels, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 import { combinedTaxSpread, secondaryInheritanceState, SPOUSE_SHARE_PERCENTS, type SecondaryInheritanceResult } from "@/lib/secondary-inheritance";
 import { ScrollRegion } from "@/components/scroll-region";
 
@@ -50,16 +51,18 @@ export function SecondaryScenarioNote({ result }: { result: SecondaryInheritance
 }
 
 /**
- * 二次相続シミュレーション。一次相続で配偶者が取得する割合を振って、
+ * 「二次相続の試算」の画面。一次相続で配偶者が取得する割合を振って、
  * 一次＋二次の相続税合計が最小になる配分の目安を概算で示す。
  * 配偶者の固有財産と結果は表示中の年度へ保存され、印刷の「二次相続の試算」にも載る。
  * 年度が替わったら作り直す（呼び出し側で key に年度の ID を渡す）。
  */
-export function SecondaryInheritanceSimulator({ householdId, snapshot, planning, familyMembers, onSaved }: {
+export function SecondaryInheritanceSimulator({ householdId, snapshot, planning, familyMembers, familyHref, onSaved }: {
   householdId: number;
   snapshot: Snapshot;
   planning: Portfolio["planning"];
   familyMembers: Portfolio["familyMembers"];
+  /** 試算できない家族構成のときに案内する「親族関係」の画面。 */
+  familyHref: string;
   onSaved: () => Promise<void>;
 }) {
   const saved = snapshot.secondaryInheritanceSimulation ?? null;
@@ -96,12 +99,19 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
     }
   }
 
-  return <section className="secondary-sim" aria-labelledby="secondary-sim-title">
-    <header className="secondary-sim-heading">
-      <Repeat2 />
-      <h2 id="secondary-sim-title">二次相続シミュレーション</h2>
-    </header>
+  const heading = <section className="page-heading"><div>
+    <h1 id="secondary-sim-title">{sectionLabels["secondary-inheritance"]}</h1>
+    <p>一次相続で配偶者が取得する割合ごとに、一次と二次の相続税の合計を比べます。</p>
+  </div></section>;
 
+  if (state === "unavailable") return <>{heading}<div className="tax-empty-state">
+    <UsersRound className="tax-empty-icon" />
+    <p>配偶者と子がいる場合に試算できます。</p>
+    <p>親族関係に配偶者と子を登録すると、この画面で試算できるようになります。</p>
+    <Link className="button primary" href={familyHref}>親族関係を開く</Link>
+  </div></>;
+
+  return <>{heading}<section className="secondary-sim" aria-labelledby="secondary-sim-title">
     {/* 「配偶者の固有財産［欄］万円［試算する］」を1行に高さをそろえて並べ、説明はその下に置く。 */}
     <form className="secondary-sim-form" onSubmit={(event) => { event.preventDefault(); void simulate(); }}>
       <div className="secondary-sim-controls">
@@ -146,5 +156,5 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
       </ScrollRegion>
       <SecondaryScenarioNote result={result} />
     </div> : null}
-  </section>;
+  </section></>;
 }
