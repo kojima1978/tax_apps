@@ -35,6 +35,30 @@ const portfolio = {
 } as unknown as Portfolio;
 
 describe("createInheritanceTaxRequest", () => {
+  it("代襲相続では登録済みの税法上の持分を相続人順に渡し、均等割りの旧結果を再計算対象にする", () => {
+    const familyMembers = [3, 3, 6, 6].map((denominator, index) => ({
+      ...portfolio.familyMembers[1],
+      id: index + 1,
+      name: `相続人${index + 1}`,
+      relationship: index < 2 ? "CHILD" as const : "GRANDCHILD" as const,
+      taxShareNumerator: 1,
+      taxShareDenominator: denominator,
+    }));
+    const represented: Portfolio = {
+      ...portfolio,
+      planning: { hasSpouse: false, heirRank: "rank1", heirCount: 4 },
+      familyMembers,
+    };
+    const result = createInheritanceTaxRequest(represented, { useRepresentativeShares: true });
+    expect(result.request.registeredLegalHeirShares).toEqual([1 / 3, 1 / 3, 1 / 6, 1 / 6]);
+    const oldCalculation = { source: result.source } as InheritanceTaxCalculation;
+    expect(inheritanceTaxStaleness(represented, represented.snapshots[0], oldCalculation)).toBe("changed");
+    expect(() => createInheritanceTaxRequest({ ...represented, familyMembers: [
+      { ...familyMembers[0], taxShareDenominator: null },
+      ...familyMembers.slice(1),
+    ] }, { useRepresentativeShares: true })).toThrow("税法上の法定相続分を登録");
+  });
+
   it.each([0, 1034, 4999, 5000, 8966, 9999])("調整用の1万円未満は四捨五入せず切り捨てる（端数=%s円）", (fraction) => {
     const result = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...portfolio.snapshots[0], positions: [{ side: "ASSET", category: "DEPOSIT", valueJpy: 80_000_000 + fraction }] }] } as Portfolio);
     expect(result.source.estimatedNetEstateJpy).toBe(80_000_000 + fraction);

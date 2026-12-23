@@ -39,6 +39,7 @@ export const inheritanceTaxApiCalculationSchema = z.object({
   settlementGiftCreditJpy: nonNegativeJpy.optional(),
   giftTaxRefundJpy: nonNegativeJpy.optional(),
   giftAdjustmentsApplied: z.boolean().optional(),
+  registeredLegalHeirSharesApplied: z.boolean().optional(),
   schemaVersion: z.string(),
   calculationVersion: z.string(),
   taxRuleAsOf: z.string(),

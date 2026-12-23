@@ -170,7 +170,8 @@ export function calculateBracketAnalysis(
 export function calculateDetailedInheritanceTax(
   estateValue: number,
   composition: HeirComposition,
-  spouseMode: SpouseAcquisitionMode
+  spouseMode: SpouseAcquisitionMode,
+  registeredLegalHeirShares?: readonly number[],
 ): DetailedTaxCalculationResult {
   const { rank, totalHeirsCount, rankHeirsCount } = getHeirInfo(composition);
 
@@ -218,12 +219,12 @@ export function calculateDetailedInheritanceTax(
   // 他の相続人（代襲相続考慮）
   if (othersLegalRatio > 0 && rankHeirsCount > 0) {
     const shares = getEffectiveHeirShares(composition);
-    for (const share of shares) {
-      const legalShareRatio = othersLegalRatio * share.ratio;
+    for (const [index, share] of shares.entries()) {
+      const legalShareRatio = registeredLegalHeirShares?.[index] ?? othersLegalRatio * share.ratio;
       const legalShareAmount = Math.floor(taxableAmount * legalShareRatio);
       breakdowns.push({
         heirId: share.id,
-        label: share.label,
+        label: registeredLegalHeirShares ? `相続人${index + 1}` : share.label,
         type: share.type,
         legalShareRatio,
         legalShareAmount,

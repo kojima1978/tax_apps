@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Heir, HeirComposition, HeirTaxBreakdown, HeirType, SpouseAcquisitionMode } from '../src/types';
 import { calculateDetailedInheritanceTax } from '../src/utils/taxCalculator';
-import { SHARE_RATIOS } from '../src/constants';
+import { getLegalShareRatios } from '../src/utils/taxCore';
 import { reapportionTax } from '../src/utils/reapportionTax';
 
 const JPY_PER_MAN_YEN = 10_000;
@@ -11,6 +11,7 @@ const RETIREMENT_EXEMPTION_PER_LEGAL_HEIR_JPY = 5_000_000;
 const CALCULATION_VERSION = 'inheritance-tax-2026.3-gifts';
 const TAX_RULE_AS_OF = '2026-01-01';
 const rankSchema = z.enum(['none', 'rank1', 'rank2', 'rank3']);
+const rankNumber = { none: 0, rank1: 1, rank2: 2, rank3: 3 } as const;
 const jpySchema = z.number().finite().int().min(0).max(Number.MAX_SAFE_INTEGER).multipleOf(JPY_PER_MAN_YEN, {
   message: '金額は1万円単位で指定してください。',
 });
@@ -55,6 +56,8 @@ export const familyCompositionSchema = z.object({
 const requestSchema = z.object({
   estateValueJpy: jpySchema,
   familyComposition: familyCompositionSchema,
+  // 配偶者以外の法定相続分を相続人番号順に指定。各値は遺産全体に対する割合。
+  registeredLegalHeirShares: z.array(z.number().finite().positive().max(1)).min(1).max(20).optional(),
   spouseAcquisition: z.union([
     z.object({ mode: z.literal('legal') }),
     z.object({ mode: z.literal('limit160m') }),
@@ -97,6 +100,13 @@ const requestSchema = z.object({
   // 受取人の指定が家族構成と食い違うと、帰属先が見つからず黙って按分へ混ざる。
   // 気づけないまま税額だけずれるのを避けるため、ここで弾く。
   const { hasSpouse, selectedRank, heirCount } = value.familyComposition;
+  if (value.registeredLegalHeirShares) {
+    const total = value.registeredLegalHeirShares.reduce((sum, ratio) => sum + ratio, 0);
+    const { others } = getLegalShareRatios(hasSpouse, rankNumber[selectedRank]);
+    if (value.registeredLegalHeirShares.length !== heirCount || Math.abs(total - others) > 1e-9) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ['registeredLegalHeirShares'], message: '登録した法定相続分の人数と合計を家族構成に合わせてください。' });
+    }
+  }
   const checkRecipients = (asset: DeemedAssetInput | undefined, key: 'lifeInsurance' | 'retirementAllowance') => {
     asset?.contracts.forEach((contract, index) => {
       const path = [key, 'contracts', index, 'recipient'];
@@ -293,16 +303,18 @@ export function calculateInheritanceTaxApi(payload: unknown) {
 
   const composition = createComposition(input.familyComposition);
   const spouseMode = createSpouseMode(input.spouseAcquisition);
-  const baseResult = calculateDetailedInheritanceTax(adjustedEstateValueJpy / JPY_PER_MAN_YEN, composition, spouseMode);
+  const baseResult = calculateDetailedInheritanceTax(adjustedEstateValueJpy / JPY_PER_MAN_YEN, composition, spouseMode, input.registeredLegalHeirShares);
   // 基礎控除以下でも、精算課税の還付先を消さない。
   if (input.giftAdjustments.length && !baseResult.heirBreakdowns.length) {
-    const rankNumber = { rank1: 1, rank2: 2, rank3: 3 } as const;
-    const spouseRatio = input.familyComposition.hasSpouse ? (input.familyComposition.selectedRank === 'none' ? 1 : SHARE_RATIOS[rankNumber[input.familyComposition.selectedRank]].spouse) : 0;
+    const { spouse: spouseRatio } = getLegalShareRatios(input.familyComposition.hasSpouse, rankNumber[input.familyComposition.selectedRank]);
     const empty = (heirId: string, type: HeirType, label: string, legalShareRatio: number): HeirTaxBreakdown => ({ heirId, type, label, legalShareRatio, legalShareAmount: 0, taxOnShare: 0, acquisitionAmount: 0, proportionalTax: 0, surchargeAmount: 0, spouseDeduction: 0, finalTax: 0 });
     if (input.familyComposition.hasSpouse) baseResult.heirBreakdowns.push(empty('spouse', 'spouse', '配偶者', spouseRatio));
     if (input.familyComposition.selectedRank !== 'none') {
       const type = heirTypeByRank[input.familyComposition.selectedRank];
-      for (let index = 0; index < input.familyComposition.heirCount; index++) baseResult.heirBreakdowns.push(empty(`${type}-${index+1}`, type, `相続人${index+1}`, (1-spouseRatio)/input.familyComposition.heirCount));
+      for (let index = 0; index < input.familyComposition.heirCount; index++) {
+        const ratio = input.registeredLegalHeirShares?.[index] ?? (1 - spouseRatio) / input.familyComposition.heirCount;
+        baseResult.heirBreakdowns.push(empty(`${type}-${index + 1}`, type, `相続人${index + 1}`, ratio));
+      }
     }
   }
   const otherRecipients = new Map<string, { label: string; share: number; specialTaxAddition: boolean }>(
@@ -383,6 +395,7 @@ export function calculateInheritanceTaxApi(payload: unknown) {
   };
   const totalInheritanceTaxJpy = result.heirBreakdowns.reduce((sum, heir) => sum + giftsOf(heir).finalTaxJpy, 0);
   return {
+    ...(input.registeredLegalHeirShares ? { registeredLegalHeirSharesApplied: true } : {}),
     giftAdjustmentsApplied: true,
     giftAdditionJpy,
     calendarGiftCreditJpy: result.heirBreakdowns.reduce((sum, heir) => sum + giftsOf(heir).calendarGiftCreditJpy, 0),
