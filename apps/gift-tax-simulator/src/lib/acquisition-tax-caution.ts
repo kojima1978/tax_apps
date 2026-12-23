@@ -15,10 +15,10 @@ export function acquisitionTaxCaution(selection: AcquisitionSelection): string |
     if (!land && !building) return null;
 
     const messages = [
-        '不動産取得税は令和9年3月31日までの税率・特例を前提とした概算です。',
-        '取得日による期限判定、免税点および法定の端数処理は未反映です。',
+        '取得日別の成立法（令和9年3月31日で3％・宅地等1/2特例終了）による概算。',
+        '1区分1取得単位（建物1戸）。免税点・端数処理適用。隣接地合算・複数戸・併用住宅・取得後耐震改修等は対象外。',
     ];
-    if (land) messages.push('宅地比準土地は宅地欄に入力し、住宅用地の軽減要件・住宅持分を確認してください。');
-    if (building && selection.isResidential) messages.push('住宅控除の適用要件（自己居住・耐震・床面積等）は別途確認してください。');
+    if (land) messages.push('宅地比準土地は宅地等、土地・住宅持分は共同取得分の合計。');
+    if (building && selection.isResidential) messages.push('住宅控除は確認済み要件のみ。新築は県税評価額を使用。');
     return messages.join(' ');
 }

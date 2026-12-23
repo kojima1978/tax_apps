@@ -20,6 +20,7 @@ type BuildingInputProps = {
     selDay: string;
     isResidential: boolean;
     isLongLifeQuality: boolean;
+    showLongLife: boolean;
     acquisitionDeduction: string;
     deductionMessage: string;
     yearOptions: number[];
@@ -31,7 +32,6 @@ type BuildingInputProps = {
     setSelDay: (v: string) => void;
     setIsResidential: (v: boolean) => void;
     setIsLongLifeQuality: (v: boolean) => void;
-    onDeductionChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     shareNumerator: string;
     shareDenominator: string;
     onShareNumeratorChange: (v: string) => void;
@@ -52,6 +52,7 @@ const BuildingInput = ({
     selDay,
     isResidential,
     isLongLifeQuality,
+    showLongLife,
     acquisitionDeduction,
     deductionMessage,
     yearOptions,
@@ -63,7 +64,6 @@ const BuildingInput = ({
     setSelDay,
     setIsResidential,
     setIsLongLifeQuality,
-    onDeductionChange,
     shareNumerator,
     shareDenominator,
     onShareNumeratorChange,
@@ -81,7 +81,7 @@ const BuildingInput = ({
             <DisabledSectionNotice target="建物" onEnable={onEnable} />
         )}
         <FormattedNumberInput
-            label="固定資産税評価額"
+            label={transactionType === 'new_build' ? '評価額（新築）' : '固定資産税評価額'}
             placeholder="例: 10,000,000"
             value={valuation}
             onChange={onValuationChange}
@@ -156,7 +156,7 @@ const BuildingInput = ({
             </label>
         </div>
         {children}
-        {isResidential && transactionType === 'new_build' && (
+        {isResidential && showLongLife && transactionType !== 'inheritance' && (
             <div className="input-item">
                 <label className="checkbox-label">
                     <input
@@ -170,15 +170,11 @@ const BuildingInput = ({
             </div>
         )}
         {isResidential && (
-            <FormattedNumberInput
-                label="建物不動産取得税の控除額"
-                placeholder="例: 12,000,000"
-                value={acquisitionDeduction}
-                onChange={onDeductionChange}
-                disabled={disabled}
-                hint={deductionMessage}
-                hintClassName="text-primary"
-            />
+            <div className="input-item">
+                <label>建物不動産取得税の控除額</label>
+                <output>{acquisitionDeduction ? acquisitionDeduction + ' 円' : '—'}</output>
+                <small className="text-primary">{deductionMessage}</small>
+            </div>
         )}
         <ShareInput
             numerator={shareNumerator}

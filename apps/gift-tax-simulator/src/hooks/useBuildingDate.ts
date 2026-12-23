@@ -1,11 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
-    calculateBuildingDeduction,
     getWareki,
     parseYearInput,
-    type TransactionType,
 } from '@/lib/real-estate-tax';
-import { formatInputValue, formatYen } from '@/lib/utils';
 
 const currentYear = new Date().getFullYear();
 const MIN_YEAR = 1900;
@@ -20,19 +17,11 @@ const YEAR_FORMAT_HINT = '西暦4桁（1985）または和暦（昭和60 / S60�
 const YEAR_FORMAT_ERROR = `※${YEAR_FORMAT_HINT}してください。`;
 const YEAR_RANGE_ERROR = `※${MIN_YEAR}年〜${currentYear}年の範囲で入力してください。`;
 
-export const useBuildingDate = (
-    transactionType: TransactionType,
-    isResidential: boolean,
-    isLongLifeQuality: boolean,
-) => {
+export const useBuildingDate = () => {
     // 打った文字列をそのまま保持し、西暦年は解決結果として導出する
     const [yearInput, setYearInput] = useState('');
     const [selMonth, setSelMonth] = useState('');
     const [selDay, setSelDay] = useState('');
-    const [buildingDate, setBuildingDate] = useState('');
-    const [acquisitionDeduction, setAcquisitionDeduction] = useState('');
-    const [deductionMessage, setDeductionMessage] = useState('');
-
     const { selYear, yearError, yearHint } = useMemo(() => {
         if (!yearInput.trim()) {
             return { selYear: '', yearError: '', yearHint: YEAR_FORMAT_HINT };
@@ -47,34 +36,10 @@ export const useBuildingDate = (
         return { selYear: String(parsed), yearError: '', yearHint: `${parsed}年 (${getWareki(parsed)})` };
     }, [yearInput]);
 
-    // 建築年月日の組み立て
-    useEffect(() => {
-        if (selYear && selMonth && selDay) {
-            const m = selMonth.padStart(2, '0');
-            const d = selDay.padStart(2, '0');
-            setBuildingDate(`${selYear}-${m}-${d}`);
-        } else {
-            setBuildingDate('');
-        }
-    }, [selYear, selMonth, selDay]);
-
-    // 建物控除額の自動計算
-    useEffect(() => {
-        const result = calculateBuildingDeduction(buildingDate, transactionType, isResidential, isLongLifeQuality);
-        setAcquisitionDeduction(formatInputValue(result.deduction));
-        if (result.deduction > 0) {
-            setDeductionMessage(`建築時期により自動設定: ${formatYen(result.deduction)} (${result.message})`);
-        } else {
-            setDeductionMessage(result.message);
-        }
-    }, [buildingDate, transactionType, isResidential, isLongLifeQuality]);
-
     return {
         yearInput, setYearInput,
         selYear, yearError, yearHint,
         selMonth, setSelMonth,
         selDay, setSelDay,
-        acquisitionDeduction, setAcquisitionDeduction,
-        deductionMessage,
     };
 };

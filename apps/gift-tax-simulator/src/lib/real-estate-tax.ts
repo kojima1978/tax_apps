@@ -1,10 +1,9 @@
 // 不動産税計算ロジック
-// 不動産取得税と登録免許税の計算
+// 登録免許税と共有型・建築時期別控除額表（取得税本体は acquisition-breakdown.ts）
 
 import { floorTo, formatYen } from './utils';
 
 export type TransactionType = 'purchase' | 'new_build' | 'inheritance' | 'gift';
-export type LandType = 'residential' | 'other';
 
 // 措法72条1項：令和5・8年度改正で軽減期限を延長。令和8年4月1日現在の法令。
 export const LAND_SALE_REGISTRATION_MIN_DATE = '2023-04-01';
@@ -63,15 +62,8 @@ export interface RealEstateTaxInput {
     buildingTransactionType?: TransactionType;
     /** 土地売買の登記予定日（取得日・建築日とは別）。 */
     landRegistrationDate?: string;
-    /** 不動産取得税だけを出す場合、登記税は計算しない。 */
-    acquisitionOnly?: boolean;
-    landType: LandType;
-    landArea: number;
-    buildingArea: number;
     isResidential: boolean;
     hasHousingCertificate: boolean;
-    acquisitionDeduction: number;
-    isLongLifeQuality?: boolean;
     landShare?: { n: number; d: number };
     buildingShare?: { n: number; d: number };
 }
@@ -158,7 +150,7 @@ export const calculateBuildingDeduction = (
     return match ?? { deduction: 0, message: '1954年6月30日以前 (控除なし)' };
 };
 
-// 不動産税計算メイン関数
+// 登録免許税計算メイン関数
 export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults => {
     const {
         includeLand,
@@ -166,12 +158,8 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
         landValuation,
         buildingValuation,
         transactionType,
-        landType,
-        landArea,
-        buildingArea,
         isResidential,
         hasHousingCertificate,
-        acquisitionDeduction,
     } = input;
     const landTransactionType = input.landTransactionType ?? transactionType;
     const buildingTransactionType = input.buildingTransactionType ?? transactionType;
@@ -196,198 +184,86 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
 
     // --- 土地の計算 ---
     if (includeLand && landValuation > 0) {
-        // 不動産取得税
-        if (landTransactionType === 'inheritance') {
-            result.landAcq = 0;
-            result.process.landAcq.push('相続のため不動産取得税は非課税 (0円)');
-        } else {
-            // 持ち分適用前の課税標準（Q14軽減の単価計算用）
-            const landAcqBasePreShare = landType === 'residential'
-                ? Math.floor(landValuation / 2)
-                : landValuation;
-            // 持ち分を適用した課税標準
-            const landAcqBase = hasLandShare
-                ? Math.floor(landAcqBasePreShare * lN / lD)
-                : landAcqBasePreShare;
+        // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
+        const landValWithShare = hasLandShare ? Math.floor(landValuation * lN / lD) : landValuation;
+        const landRegBase = floorTo(landValWithShare, 1000);
+        let landRegRate = 0.02;
+        let landRegRateNote = '本則税率';
 
-            const originalTax = Math.floor(landAcqBase * 0.03);
-
-            result.process.landAcq.push(`評価額: ${formatYen(landValuation)}`);
-            if (landType === 'residential' && hasLandShare) {
-                result.process.landAcq.push(
-                    `課税標準額: ${formatYen(landValuation)} × ${lN}/${lD} (持ち分) × 1/2 (宅地特例) = ${formatYen(landAcqBase)}`
-                );
-            } else if (landType === 'residential') {
-                result.process.landAcq.push(
-                    `課税標準額: ${formatYen(landAcqBasePreShare)} (宅地特例 1/2)`
-                );
-            } else if (hasLandShare) {
-                result.process.landAcq.push(
-                    `課税標準額: ${formatYen(landValuation)} × ${lN}/${lD} (持ち分) = ${formatYen(landAcqBase)}`
-                );
-            }
-            result.process.landAcq.push(
-                `計算上の税額: ${formatYen(landAcqBase)} × 3% = ${formatYen(originalTax)}`
-            );
-
-            let reductionAmount = 0;
-
-            if (isResidential && landArea > 0 && buildingArea > 0) {
-                const reductionA = 45_000;
-                // 単価はQ14の「取得した宅地等の1m²当たりの価格」= 課税標準÷取得面積。
-                // 持ち分が分子・分母で打ち消し合うため、持ち分適用前の課税標準÷全体面積と等しい。
-                const unitPrice = landAcqBasePreShare / landArea;
-                const cappedArea = Math.min(buildingArea * 2, 200);
-                const reductionB = Math.floor(unitPrice * cappedArea * 0.03);
-
-                reductionAmount = Math.max(reductionA, reductionB);
-
-                result.process.landAcq.push(`--- 税額軽減 (住宅用地) ---`);
-                result.process.landAcq.push(
-                    `土地1m²あたりの課税標準額: ${Math.floor(unitPrice).toLocaleString()}円`
-                );
-                result.process.landAcq.push(
-                    `控除対象面積 (床面積×2, 上限200m²): ${cappedArea}m²`
-                );
-                result.process.landAcq.push(
-                    `控除額計算 B: ${Math.floor(unitPrice).toLocaleString()} × ${cappedArea} × 3% = ${formatYen(reductionB)}`
-                );
-                result.process.landAcq.push(
-                    `適用控除額 (45,000円と比較し大きい方): ${formatYen(reductionAmount)}`
-                );
-            } else if (isResidential && (landArea <= 0 || buildingArea <= 0)) {
-                result.process.landAcq.push(
-                    `※土地面積と建物床面積を入力すると、税額軽減（最大45,000円等）が計算されます`
-                );
-            }
-
-            result.landAcq = Math.max(0, originalTax - reductionAmount);
-            if (reductionAmount > 0) {
-                result.process.landAcq.push(
-                    `納付税額: ${formatYen(originalTax)} - ${formatYen(reductionAmount)} = ${formatYen(result.landAcq)}`
-                );
-            }
+        if (isLandSale(landTransactionType)) {
+            const sale = landSaleRegistrationRate(input.landRegistrationDate ?? '');
+            landRegRate = sale.rate;
+            landRegRateNote = sale.note;
+            result.process.landReg.push(`土地登記予定日: ${input.landRegistrationDate}`);
+        } else if (landTransactionType === 'inheritance') {
+            landRegRate = 0.004;
+            landRegRateNote = '相続';
+        } else if (landTransactionType === 'gift') {
+            landRegRate = 0.02;
+            landRegRateNote = '贈与';
         }
 
-        if (!input.acquisitionOnly) {
-            // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
-            const landValWithShare = hasLandShare ? Math.floor(landValuation * lN / lD) : landValuation;
-            const landRegBase = floorTo(landValWithShare, 1000);
-            let landRegRate = 0.02;
-            let landRegRateNote = '本則税率';
+        const rawLandReg = isLandSale(landTransactionType) ? (landRegBase / 1000) * Math.round(landRegRate * 1000) : Math.floor(landRegBase * landRegRate);
+        result.landReg = floorTo(rawLandReg, 100);
+        if (result.landReg < 1000) result.landReg = 1000;
 
-            if (isLandSale(landTransactionType)) {
-                const sale = landSaleRegistrationRate(input.landRegistrationDate ?? '');
-                landRegRate = sale.rate;
-                landRegRateNote = sale.note;
-                result.process.landReg.push(`土地登記予定日: ${input.landRegistrationDate}`);
-            } else if (landTransactionType === 'inheritance') {
-                landRegRate = 0.004;
-                landRegRateNote = '相続';
-            } else if (landTransactionType === 'gift') {
-                landRegRate = 0.02;
-                landRegRateNote = '贈与';
-            }
-
-            const rawLandReg = isLandSale(landTransactionType) ? (landRegBase / 1000) * Math.round(landRegRate * 1000) : Math.floor(landRegBase * landRegRate);
-            result.landReg = floorTo(rawLandReg, 100);
-            if (result.landReg < 1000) result.landReg = 1000;
-
-            if (hasLandShare) {
-                result.process.landReg.push(
-                    `課税標準額: ${formatYen(landValuation)} × ${lN}/${lD} (持ち分) = ${formatYen(landValWithShare)} → ${formatYen(landRegBase)} (1,000円未満切捨)`
-                );
-            } else {
-                result.process.landReg.push(`課税標準額: ${formatYen(landRegBase)}`);
-            }
+        if (hasLandShare) {
             result.process.landReg.push(
-                `税額: ${formatYen(landRegBase)} × ${(landRegRate * 100).toFixed(2)}% (${landRegRateNote}) = ${formatYen(rawLandReg)} → ${formatYen(result.landReg)}`
+                `課税標準額: ${formatYen(landValuation)} × ${lN}/${lD} (持ち分) = ${formatYen(landValWithShare)} → ${formatYen(landRegBase)} (1,000円未満切捨)`
             );
+        } else {
+            result.process.landReg.push(`課税標準額: ${formatYen(landRegBase)}`);
         }
+        result.process.landReg.push(
+            `税額: ${formatYen(landRegBase)} × ${(landRegRate * 100).toFixed(2)}% (${landRegRateNote}) = ${formatYen(rawLandReg)} → ${formatYen(result.landReg)}`
+        );
     }
 
     // --- 建物の計算 ---
     if (includeBuilding && buildingValuation > 0) {
-        // 不動産取得税
-        if (buildingTransactionType === 'inheritance') {
-            result.bldgAcq = 0;
-            result.process.bldgAcq.push('相続のため不動産取得税は非課税 (0円)');
-        } else {
-            const bldgBasePreShare = Math.max(0, buildingValuation - acquisitionDeduction);
-            const bldgAcqBase = hasBldgShare
-                ? Math.floor(bldgBasePreShare * bN / bD)
-                : bldgBasePreShare;
-            const bldgAcqRate = isResidential ? 0.03 : 0.04;
-            const bldgRateNote = isResidential ? '住宅用' : '非住宅';
+        // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
+        const bldgValWithShare = hasBldgShare ? Math.floor(buildingValuation * bN / bD) : buildingValuation;
+        const bldgRegBase = floorTo(bldgValWithShare, 1000);
+        let bldgRegRate = 0.02;
+        let bldgRegRateNote = '本則';
 
-            result.bldgAcq = Math.floor(bldgAcqBase * bldgAcqRate);
-
-            result.process.bldgAcq.push(`評価額: ${formatYen(buildingValuation)}`);
-            if (acquisitionDeduction > 0 && hasBldgShare) {
-                result.process.bldgAcq.push(
-                    `課税標準額: (${formatYen(buildingValuation)} - ${formatYen(acquisitionDeduction)}(控除)) × ${bN}/${bD} (持ち分) = ${formatYen(bldgAcqBase)}`
-                );
-            } else if (acquisitionDeduction > 0) {
-                result.process.bldgAcq.push(
-                    `課税標準額: ${formatYen(buildingValuation)} - ${formatYen(acquisitionDeduction)}(控除) = ${formatYen(bldgAcqBase)}`
-                );
-            } else if (hasBldgShare) {
-                result.process.bldgAcq.push(
-                    `課税標準額: ${formatYen(buildingValuation)} × ${bN}/${bD} (持ち分) = ${formatYen(bldgAcqBase)}`
-                );
+        if (buildingTransactionType === 'purchase') {
+            if (isResidential && hasHousingCertificate) {
+                bldgRegRate = 0.003;
+                bldgRegRateNote = '住宅用家屋証明あり';
             } else {
-                result.process.bldgAcq.push(`課税標準額: ${formatYen(bldgAcqBase)}`);
-            }
-            result.process.bldgAcq.push(
-                `税額: ${formatYen(bldgAcqBase)} × ${(bldgAcqRate * 100).toFixed(0)}% (${bldgRateNote}) = ${formatYen(result.bldgAcq)}`
-            );
-        }
-
-        if (!input.acquisitionOnly) {
-            // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
-            const bldgValWithShare = hasBldgShare ? Math.floor(buildingValuation * bN / bD) : buildingValuation;
-            const bldgRegBase = floorTo(bldgValWithShare, 1000);
-            let bldgRegRate = 0.02;
-            let bldgRegRateNote = '本則';
-
-            if (buildingTransactionType === 'purchase') {
-                if (isResidential && hasHousingCertificate) {
-                    bldgRegRate = 0.003;
-                    bldgRegRateNote = '住宅用家屋証明あり';
-                } else {
-                    bldgRegRate = 0.02;
-                }
-            } else if (buildingTransactionType === 'new_build') {
-                if (isResidential && hasHousingCertificate) {
-                    bldgRegRate = 0.0015;
-                    bldgRegRateNote = '住宅用家屋証明あり';
-                } else {
-                    bldgRegRate = 0.004;
-                    bldgRegRateNote = '本則(保存)';
-                }
-            } else if (buildingTransactionType === 'inheritance') {
-                bldgRegRate = 0.004;
-                bldgRegRateNote = '相続';
-            } else if (buildingTransactionType === 'gift') {
                 bldgRegRate = 0.02;
-                bldgRegRateNote = '贈与';
             }
-
-            const rawBldgReg = Math.floor(bldgRegBase * bldgRegRate);
-            result.bldgReg = floorTo(rawBldgReg, 100);
-            if (result.bldgReg < 1000) result.bldgReg = 1000;
-
-            if (hasBldgShare) {
-                result.process.bldgReg.push(
-                    `課税標準額: ${formatYen(buildingValuation)} × ${bN}/${bD} (持ち分) = ${formatYen(bldgValWithShare)} → ${formatYen(bldgRegBase)} (1,000円未満切捨)`
-                );
+        } else if (buildingTransactionType === 'new_build') {
+            if (isResidential && hasHousingCertificate) {
+                bldgRegRate = 0.0015;
+                bldgRegRateNote = '住宅用家屋証明あり';
             } else {
-                result.process.bldgReg.push(`課税標準額: ${formatYen(bldgRegBase)}`);
+                bldgRegRate = 0.004;
+                bldgRegRateNote = '本則(保存)';
             }
-            result.process.bldgReg.push(
-                `税額: ${formatYen(bldgRegBase)} × ${(bldgRegRate * 100).toFixed(2)}% (${bldgRegRateNote}) = ${formatYen(rawBldgReg)} → ${formatYen(result.bldgReg)}`
-            );
+        } else if (buildingTransactionType === 'inheritance') {
+            bldgRegRate = 0.004;
+            bldgRegRateNote = '相続';
+        } else if (buildingTransactionType === 'gift') {
+            bldgRegRate = 0.02;
+            bldgRegRateNote = '贈与';
         }
+
+        const rawBldgReg = Math.floor(bldgRegBase * bldgRegRate);
+        result.bldgReg = floorTo(rawBldgReg, 100);
+        if (result.bldgReg < 1000) result.bldgReg = 1000;
+
+        if (hasBldgShare) {
+            result.process.bldgReg.push(
+                `課税標準額: ${formatYen(buildingValuation)} × ${bN}/${bD} (持ち分) = ${formatYen(bldgValWithShare)} → ${formatYen(bldgRegBase)} (1,000円未満切捨)`
+            );
+        } else {
+            result.process.bldgReg.push(`課税標準額: ${formatYen(bldgRegBase)}`);
+        }
+        result.process.bldgReg.push(
+            `税額: ${formatYen(bldgRegBase)} × ${(bldgRegRate * 100).toFixed(2)}% (${bldgRegRateNote}) = ${formatYen(rawBldgReg)} → ${formatYen(result.bldgReg)}`
+        );
     }
 
     result.totalAcq = result.landAcq + result.bldgAcq;

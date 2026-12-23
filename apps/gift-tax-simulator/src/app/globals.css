@@ -3673,3 +3673,29 @@ tr.rate-row-highlight td {
     display: none !important;
   }
 }
+
+/* 取得日・軽減区分を追加した取得税帳票: 条件欄の土地・建物を横並びにする。
+   共通条件と見出しは全幅。未選択のグループは残りの幅を使う。 */
+@media print {
+  :is(.acquisition-tax-page, .real-estate-summary) .print-conditions {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 8px;
+    align-content: start;
+  }
+  :is(.acquisition-tax-page, .real-estate-summary) .print-conditions > :first-child,
+  :is(.acquisition-tax-page, .real-estate-summary) .print-conditions > .print-condition-group:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  :is(.acquisition-tax-page, .real-estate-summary) .print-condition-group:nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+  :is(.acquisition-tax-page, .real-estate-summary) .print-condition-row {
+    gap: 3px;
+    line-height: 1.25;
+  }
+  :is(.acquisition-tax-page, .real-estate-summary) .print-condition-row dd {
+    font-size: 8.5pt;
+    white-space: normal;
+  }
+}

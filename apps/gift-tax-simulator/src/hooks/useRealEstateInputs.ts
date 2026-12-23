@@ -1,7 +1,5 @@
 import { useCallback, useState } from 'react';
-import { calculateBuildingDeduction, type TransactionType } from '@/lib/real-estate-tax';
-import { formatInputValue } from '@/lib/utils';
-import { REAL_ESTATE_SAMPLE, sampleBuildingDate } from '@/lib/real-estate-sample';
+import { REAL_ESTATE_SAMPLE } from '@/lib/real-estate-sample';
 import { useBuildingDate, YEAR_OPTIONS } from './useBuildingDate';
 import { useDecimalInput } from './useFormattedInput';
 
@@ -10,7 +8,7 @@ import { useDecimalInput } from './useFormattedInput';
  * 不動産取得税ページとまとめページが同じ入力欄を持つのでここに集約する。
  * 取引種別と計算対象は useRealEstateFormBase 側にあるため transactionType だけ受け取る。
  */
-export const useRealEstateInputs = (transactionType: TransactionType) => {
+export const useRealEstateInputs = () => {
     // 土地（宅地）
     const [resLandValuation, setResLandValuation] = useState('');
     const [resLandArea, setResLandArea] = useState('');
@@ -31,7 +29,7 @@ export const useRealEstateInputs = (transactionType: TransactionType) => {
     const [buildingShareDenominator, setBuildingShareDenominator] = useState('1');
 
     // 建築年月日・控除額
-    const buildingDate = useBuildingDate(transactionType, isResidential, isLongLifeQuality);
+    const buildingDate = useBuildingDate();
 
     // 面積decimal入力ハンドラ
     const handleDecimalInput = useDecimalInput();
@@ -73,15 +71,10 @@ export const useRealEstateInputs = (transactionType: TransactionType) => {
         buildingDate.setYearInput(REAL_ESTATE_SAMPLE.buildingYear);
         buildingDate.setSelMonth(REAL_ESTATE_SAMPLE.buildingMonth);
         buildingDate.setSelDay(REAL_ESTATE_SAMPLE.buildingDay);
-        // 控除額は建築年月日から effect 経由で決まるため、計算に間に合わない。
-        // 同じ関数で先に求めて入れておく（effect が後から同じ値を入れ直す）
-        const { deduction } = calculateBuildingDeduction(sampleBuildingDate(), 'gift', true, false);
-        buildingDate.setAcquisitionDeduction(formatInputValue(deduction));
     }, [
         buildingDate.setYearInput,
         buildingDate.setSelMonth,
         buildingDate.setSelDay,
-        buildingDate.setAcquisitionDeduction,
     ]);
 
     return {

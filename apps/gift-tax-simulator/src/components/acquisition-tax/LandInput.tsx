@@ -41,7 +41,7 @@ const LandInput = ({
         )}
 
         <div className="land-subsection">
-            <h4 className="land-subsection-title">宅地（特例あり）</h4>
+            <h4 className="land-subsection-title">宅地等（宅地・宅地比準土地）</h4>
             <FormattedNumberInput
                 label="固定資産税評価額"
                 placeholder="例: 15,000,000"
@@ -61,7 +61,7 @@ const LandInput = ({
         </div>
 
         <div className="land-subsection">
-            <h4 className="land-subsection-title other">その他（宅地以外）</h4>
+            <h4 className="land-subsection-title other">その他（宅地等以外）</h4>
             <FormattedNumberInput
                 label="固定資産税評価額"
                 placeholder="例: 5,000,000"

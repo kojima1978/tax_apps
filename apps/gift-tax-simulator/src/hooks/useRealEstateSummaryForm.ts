@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { calculateRealEstateTax, landRegistrationDateError, type TaxResults, type TransactionType } from '@/lib/real-estate-tax';
 import { calculateAcquisitionBreakdown, type AcquisitionResults } from '@/lib/acquisition-breakdown';
-import { parseFormattedNumber, parseDecimalNumber, parseShare } from '@/lib/utils';
-import { validateRealEstateInput, validateResult, validateBuildingArea } from '@/lib/validate-real-estate';
+import { parseFormattedNumber, parseShare } from '@/lib/utils';
+import { validateRealEstateInput, validateResult } from '@/lib/validate-real-estate';
 import { useRealEstateFormBase } from './useRealEstateFormBase';
 import { useRealEstateInputs } from './useRealEstateInputs';
 import { useRealEstateInputSync } from './useRealEstateInputSync';
 import { useSampleFill } from './useSampleFill';
+import { useAcquisitionConditions, buildAcquisitionInput, deductionPreview, EMPTY_ACQUISITION_CONDITIONS, SAMPLE_ACQUISITION_CONDITIONS } from './useAcquisitionConditions';
+import { validateAcquisitionInput } from '@/lib/acquisition-breakdown';
 import type { TokushimaBuildingStructure, TokushimaBuildingUse } from '@/lib/tokushima-new-building';
 
 /** 同じ物件に対する不動産取得税と登録免許税を並べて持つ */
@@ -28,14 +30,16 @@ export const useRealEstateSummaryForm = () => {
     const [buildingTransactionType, setBuildingTransactionType] = useState<TransactionType>('gift');
     const [newBuildingUse, setNewBuildingUse] = useState<TokushimaBuildingUse>('residence');
     const [newBuildingStructure, setNewBuildingStructure] = useState<TokushimaBuildingStructure>('wood');
-    const inputs = useRealEstateInputs(buildingTransactionType);
+    const inputs = useRealEstateInputs();
 
     // 登録免許税だけが使う条件
     const [hasHousingCertificate, setHasHousingCertificate] = useState(true);
     const [landRegistrationDate, setLandRegistrationDate] = useState('');
 
-    // 面積警告
-    const [areaWarning, setAreaWarning] = useState('');
+    const [conditions, setConditions] = useAcquisitionConditions();
+    const acqInput = buildAcquisitionInput(inputs, conditions, includeLand, includeBuilding, landTransactionType, buildingTransactionType);
+    if (buildingTransactionType === 'new_build') acqInput.buildingValuation = parseFormattedNumber(conditions.newBuildingAcquisitionValuation);
+    const deduction = deductionPreview(acqInput);
 
     // 入力条件の保存と、他ページからの引用。住宅用家屋証明書も運ぶ
     const importInputs = useRealEstateInputSync('real-estate-summary', inputs, {
@@ -44,6 +48,7 @@ export const useRealEstateSummaryForm = () => {
     });
 
     const importFrom: typeof importInputs = (page, field) => {
+        setConditions(EMPTY_ACQUISITION_CONDITIONS);
         if (field === 'land') setLandRegistrationDate('');
         importInputs(page, field);
     };
@@ -59,7 +64,7 @@ export const useRealEstateSummaryForm = () => {
         inputs.selYear, inputs.selMonth, inputs.selDay,
         hasHousingCertificate, landRegistrationDate,
         landTransactionType, buildingTransactionType,
-        base.markResultStale,
+        conditions, base.markResultStale,
     ]);
 
     const resetForm = useCallback(() => {
@@ -71,7 +76,7 @@ export const useRealEstateSummaryForm = () => {
         setNewBuildingStructure('wood');
         setHasHousingCertificate(true);
         setLandRegistrationDate('');
-        setAreaWarning('');
+        setConditions(EMPTY_ACQUISITION_CONDITIONS);
     }, [base.resetBase, inputs.resetInputs]);
 
     const calculateTax = useCallback(() => {
@@ -79,8 +84,6 @@ export const useRealEstateSummaryForm = () => {
         const resVal = parseFormattedNumber(inputs.resLandValuation);
         const otherVal = parseFormattedNumber(inputs.otherLandValuation);
         const bldgVal = parseFormattedNumber(inputs.buildingValuation);
-        const bArea = parseDecimalNumber(inputs.buildingArea);
-        const rArea = parseDecimalNumber(inputs.resLandArea);
 
         const validation = validateRealEstateInput(
             includeLand && (resVal > 0 || otherVal > 0),
@@ -100,29 +103,16 @@ export const useRealEstateSummaryForm = () => {
             return;
         }
 
-        // 面積要件チェック（警告のみ、計算は続行）
-        setAreaWarning(validateBuildingArea(bArea) ?? '');
+        if (includeBuilding && buildingTransactionType === 'new_build' && (bldgVal <= 0 || acqInput.buildingValuation <= 0)) {
+            setErrorMsg('新築建物の登録免許税用評価額と県税評価額（不動産取得税用）を両方入力してください。'); setResults(null); return;
+        }
+        const acqError = validateAcquisitionInput(acqInput);
+        if (acqError) { setErrorMsg(acqError); setResults(null); return; }
 
         const landShare = parseShare(inputs.landShareNumerator, inputs.landShareDenominator);
         const buildingShare = parseShare(inputs.buildingShareNumerator, inputs.buildingShareDenominator);
-        const acquisitionDeduction = parseFormattedNumber(inputs.acquisitionDeduction);
 
-        const acquisition = calculateAcquisitionBreakdown({
-            includeLand,
-            includeBuilding,
-            resLandValuation: resVal,
-            otherLandValuation: otherVal,
-            resLandArea: rArea,
-            buildingValuation: bldgVal,
-            buildingArea: bArea,
-            transactionType: landTransactionType,
-            landTransactionType,
-            buildingTransactionType,
-            isResidential: inputs.isResidential,
-            acquisitionDeduction,
-            landShare,
-            buildingShare,
-        });
+        const acquisition = calculateAcquisitionBreakdown(acqInput);
 
         // 登録免許税は宅地とその他を区別しないので、土地は合算して1回で計算する
         const registration = calculateRealEstateTax({
@@ -134,12 +124,8 @@ export const useRealEstateSummaryForm = () => {
             transactionType: landTransactionType,
             landTransactionType,
             buildingTransactionType,
-            landType: 'residential',
-            landArea: 0,
-            buildingArea: 0,
             isResidential: inputs.isResidential,
             hasHousingCertificate,
-            acquisitionDeduction: 0,
             landShare,
             buildingShare,
         });
@@ -159,7 +145,7 @@ export const useRealEstateSummaryForm = () => {
         inputs.buildingValuation, inputs.buildingArea,
         landTransactionType, buildingTransactionType,
         inputs.isResidential, inputs.isLongLifeQuality,
-        inputs.acquisitionDeduction,
+        conditions, inputs.selYear, inputs.selMonth, inputs.selDay,
         inputs.landShareNumerator, inputs.landShareDenominator,
         inputs.buildingShareNumerator, inputs.buildingShareDenominator,
         hasHousingCertificate, landRegistrationDate,
@@ -175,6 +161,7 @@ export const useRealEstateSummaryForm = () => {
         base.setIncludeLand(true);
         base.setIncludeBuilding(true);
         inputs.applySample();
+        setConditions(SAMPLE_ACQUISITION_CONDITIONS);
         setHasHousingCertificate(true);
         setLandRegistrationDate('');
     }), [
@@ -192,7 +179,7 @@ export const useRealEstateSummaryForm = () => {
         newBuildingStructure, setNewBuildingStructure,
         hasHousingCertificate, setHasHousingCertificate,
         landRegistrationDate, setLandRegistrationDate,
-        areaWarning,
+        ...deduction, conditions, setConditions,
         calculateTax,
         resetForm,
         handleSample,

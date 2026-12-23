@@ -24,8 +24,8 @@ const TaxReference = () => (
 
             <h3 className="tax-ref-h3">【軽減の計算方法】</h3>
             <div className="tax-ref-formula-block">
-                <div><strong>ア</strong>　45,000円</div>
-                <div><strong>イ</strong>　土地1㎡当たりの価格（宅地は評価額×1/2÷地積）×　住宅の床面積の2倍（1戸200㎡限度）×　住宅の取得持分　×　3%</div>
+                <div><strong>ア</strong>　45,000円（税率3％の場合。4％なら60,000円）</div>
+                <div><strong>イ</strong>　土地1㎡当たりの価格（宅地等の1/2特例は令和9年3月31日まで）×　住宅の床面積の2倍（1戸200㎡限度）×　住宅の取得持分　×　取得日の税率</div>
                 <div className="tax-ref-note">適用額: ア・イのうち大きい方を土地の税額から減額（税額が減額額未満の場合はその額が限度）</div>
             </div>
 
@@ -33,7 +33,7 @@ const TaxReference = () => (
                 <div>
                     <h3 className="tax-ref-h3">【適用要件】（1）新築住宅用の土地</h3>
                     <ul className="tax-ref-ul">
-                        <li><strong>ア 土地を先に取得した場合：</strong>取得後3年以内に当該土地上に住宅が新築されていること（土地を引き続き所有、または譲渡先が新築）</li>
+                        <li><strong>ア 土地を先に取得した場合：</strong>取得後3年以内（令和10年4月以降取得は原則2年以内）に当該土地上に住宅が新築されていること（土地を引き続き所有、または譲渡先が新築）</li>
                         <li><strong>イ 新築住宅を先に取得した場合：</strong>新築後1年以内に敷地取得 または 新築未使用の住宅と敷地を新築後1年以内に同一人が取得</li>
                     </ul>
                     <p className="tax-ref-note">※当該住宅がQ12の軽減要件を満たす場合に限る　（地方税法第73条の24第1項）</p>
@@ -75,7 +75,7 @@ const TaxReference = () => (
                     <p className="tax-ref-note">（法第73条の14第3項）</p>
 
                     <h3 className="tax-ref-h3" style={{ marginTop: '0.5rem' }}>【計算式】</h3>
-                    <p>（固定資産評価額 − 控除額）× 3% ＝ 税額</p>
+                    <p>（固定資産評価額 − 控除額）× 取得日の税率 ＝ 税額</p>
                     <p className="tax-ref-note">※持分取得の場合は評価額・控除額に持分を乗じた額</p>
                 </div>
 

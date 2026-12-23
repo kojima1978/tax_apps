@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { calculateRealEstateTax, landRegistrationDateError, type RealEstateTaxInput } from './real-estate-tax';
-import { calculateAcquisitionBreakdown } from './acquisition-breakdown';
 import { landRegistrationDateRow } from './print-conditions';
 
 const base: RealEstateTaxInput = {
     includeLand: true, includeBuilding: false,
     landValuation: 10_000_000, buildingValuation: 0,
-    transactionType: 'purchase', landType: 'residential',
-    landArea: 0, buildingArea: 0, isResidential: false,
-    hasHousingCertificate: false, acquisitionDeduction: 0,
+    transactionType: 'purchase',
+    isResidential: false,
+    hasHousingCertificate: false,
 };
 
 describe('土地売買の登録免許税（措法72条1項）', () => {
@@ -55,12 +54,8 @@ describe('土地売買の登録免許税（措法72条1項）', () => {
         expect(calculateRealEstateTax({ ...both, includeLand: false }).bldgReg).toBe(15_000);
     });
 
-    it('取得税だけでは登記日不要。2税まとめでも取得税は登記日に左右されない', () => {
-        const common = { includeLand: true, includeBuilding: false, resLandValuation: 10_000_000, otherLandValuation: 0, resLandArea: 0, buildingValuation: 0, buildingArea: 0, transactionType: 'purchase' as const, isResidential: false, acquisitionDeduction: 0, landShare: { n: 1, d: 1 }, buildingShare: { n: 1, d: 1 } };
-        const acquisition = calculateAcquisitionBreakdown(common);
-        expect(acquisition.totalReg).toBe(0);
-        expect(acquisition.totalAcq).toBe(150_000);
-        expect(calculateRealEstateTax({ ...base, landRegistrationDate: '2029-03-31' }).totalAcq).toBe(acquisition.totalAcq);
-        expect(calculateRealEstateTax({ ...base, landRegistrationDate: '2029-04-01' }).totalAcq).toBe(acquisition.totalAcq);
+    it('登録免許税の関数では取得税を計算しない', () => {
+        expect(calculateRealEstateTax({ ...base, landRegistrationDate: '2029-03-31' }).totalAcq).toBe(0);
+        expect(calculateRealEstateTax({ ...base, landRegistrationDate: '2029-04-01' }).totalAcq).toBe(0);
     });
 });

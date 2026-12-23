@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AcquisitionLandConditions, AcquisitionBuildingConditions } from '@/components/acquisition-tax/AcquisitionConditions';
 import { acquisitionTaxCaution } from '@/lib/acquisition-tax-caution';
 import LandRegistrationDateInput from '@/components/shared/LandRegistrationDateInput';
 import { isLandSale } from '@/lib/real-estate-tax';
@@ -90,7 +91,11 @@ export default function RealEstateSummaryPage() {
         {
             title: '土地',
             rows: form.includeLand ? compactRows([
-                yenRow('宅地 固定資産税評価額', form.resLandValuation),
+                form.landTransactionType !== 'inheritance' && form.conditions.landAcquisitionDate ? { label: '土地取得日', value: form.conditions.landAcquisitionDate } : null,
+                form.landTransactionType !== 'inheritance' ? { label: '住宅用地減額', value: form.conditions.landReliefTarget === 'none' ? 'なし・未確認' : form.conditions.landReliefTarget === 'residential' ? '宅地等（確認済）' : 'その他（確認済）' } : null,
+                form.conditions.landReliefTarget === 'other' ? areaRow('その他 土地面積', form.conditions.otherLandArea) : null,
+                !form.includeBuilding && form.conditions.landReliefTarget !== 'none' ? { label: '対象住宅', value: form.conditions.relatedHousingArea + '㎡、取得持分 ' + form.conditions.relatedHousingNumerator + '/' + form.conditions.relatedHousingDenominator } : null,
+                yenRow('宅地等 固定資産税評価額', form.resLandValuation),
                 areaRow('宅地 土地面積', form.resLandArea),
                 yenRow('その他 固定資産税評価額', form.otherLandValuation),
                 landRegistrationDateRow(form.landTransactionType, form.landRegistrationDate),
@@ -100,7 +105,10 @@ export default function RealEstateSummaryPage() {
         {
             title: '建物',
             rows: form.includeBuilding ? compactRows([
-                yenRow('固定資産税評価額', form.buildingValuation),
+                form.buildingTransactionType !== 'inheritance' && form.conditions.buildingAcquisitionDate ? { label: '建物取得日', value: form.conditions.buildingAcquisitionDate } : null,
+                form.buildingTransactionType !== 'inheritance' && form.isResidential ? { label: '住宅控除区分', value: form.conditions.housingRelief === 'none' ? 'なし・未確認' : form.conditions.housingRelief === 'new' ? '新築（確認済）' : '中古（確認済）' } : null,
+                yenRow(form.buildingTransactionType === 'new_build' ? '登録免許税用評価額' : '固定資産税評価額', form.buildingValuation),
+                form.buildingTransactionType === 'new_build' ? yenRow('不動産取得税用県税評価額', form.conditions.newBuildingAcquisitionValuation) : null,
                 areaRow('建物床面積', form.buildingArea),
                 form.buildingTransactionType === 'new_build'
                     ? { label: '概算基準', value: '徳島地方法務局 令和6年度' }
@@ -124,13 +132,14 @@ export default function RealEstateSummaryPage() {
                 usageRow(form.isResidential),
                 // 登録免許税の税率が変わるので「なし」も紙に残す
                 form.isResidential ? yesNoRow('住宅用家屋証明書', form.hasHousingCertificate) : null,
-                flagRow('認定長期優良住宅', form.isResidential && form.isLongLifeQuality),
+                flagRow('認定長期優良住宅', form.isResidential && form.conditions.housingRelief === 'new' && form.isLongLifeQuality),
+                flagRow('旧耐震適合証明', form.isResidential && form.conditions.housingRelief === 'used' && form.conditions.seismicCertified),
                 form.isResidential ? yenRow('建物不動産取得税の控除額', form.acquisitionDeduction) : null,
                 shareRow(form.buildingShareNumerator, form.buildingShareDenominator),
             ]) : [],
         },
     ], [
-        form.includeLand, form.resLandValuation, form.resLandArea, form.otherLandValuation,
+        form.conditions, form.includeLand, form.resLandValuation, form.resLandArea, form.otherLandValuation,
         form.landShareNumerator, form.landShareDenominator,
         form.landTransactionType, form.landRegistrationDate,
         form.includeBuilding, form.buildingValuation, form.buildingArea,
@@ -148,7 +157,7 @@ export default function RealEstateSummaryPage() {
 
     const inputNotice = useMemo(() => {
         const notices = [];
-        if (acquisitionCaution) notices.push(<p key="acq-condition" className="notice-warning">{acquisitionCaution}</p>);
+        if (acquisitionCaution) notices.push(<p key="acq-condition" className="notice-warning no-print">{acquisitionCaution}</p>);
         const inheritedTargets = [
             form.includeLand && form.landTransactionType === 'inheritance' ? '土地' : '',
             form.includeBuilding && form.buildingTransactionType === 'inheritance' ? '建物' : '',
@@ -160,14 +169,11 @@ export default function RealEstateSummaryPage() {
                 </p>,
             );
         }
-        if (form.areaWarning) {
-            notices.push(<p key="area" className="notice-warning">{form.areaWarning}</p>);
-        }
         return notices.length > 0 ? <>{notices}</> : undefined;
     }, [
         form.includeLand, form.includeBuilding,
         form.landTransactionType, form.buildingTransactionType,
-        form.areaWarning, acquisitionCaution,
+        acquisitionCaution,
     ]);
 
     return (
@@ -201,6 +207,9 @@ export default function RealEstateSummaryPage() {
                         onShareNumeratorChange={form.setLandShareNumerator}
                         onShareDenominatorChange={form.setLandShareDenominator}
                     >
+                        {form.includeLand && <AcquisitionLandConditions conditions={form.conditions} setConditions={form.setConditions}
+                            includeBuilding={form.includeBuilding} transactionType={form.landTransactionType} isResidential={form.isResidential}
+                            bothLandTypes={!!form.resLandValuation && !!form.otherLandValuation} />}
                         {isLandSale(form.landTransactionType) && form.includeLand && (
                             <LandRegistrationDateInput value={form.landRegistrationDate} onChange={form.setLandRegistrationDate} />
                         )}
@@ -217,6 +226,7 @@ export default function RealEstateSummaryPage() {
                         selDay={form.selDay}
                         isResidential={form.isResidential}
                         isLongLifeQuality={form.isLongLifeQuality}
+                        showLongLife={form.conditions.housingRelief === 'new'}
                         acquisitionDeduction={form.acquisitionDeduction}
                         deductionMessage={form.deductionMessage}
                         yearOptions={form.yearOptions}
@@ -228,12 +238,19 @@ export default function RealEstateSummaryPage() {
                         setSelDay={form.setSelDay}
                         setIsResidential={form.setIsResidential}
                         setIsLongLifeQuality={form.setIsLongLifeQuality}
-                        onDeductionChange={(e) => form.handleFormattedInput(e, form.setAcquisitionDeduction)}
                         shareNumerator={form.buildingShareNumerator}
                         shareDenominator={form.buildingShareDenominator}
                         onShareNumeratorChange={form.setBuildingShareNumerator}
                         onShareDenominatorChange={form.setBuildingShareDenominator}
                     >
+                        {form.includeBuilding && <AcquisitionBuildingConditions conditions={form.conditions} setConditions={form.setConditions}
+                            includeBuilding={form.includeBuilding} transactionType={form.buildingTransactionType} isResidential={form.isResidential} buildingYear={form.selYear} />}
+                        {form.includeBuilding && form.buildingTransactionType === 'new_build' && (
+                            <div className="input-item">
+                                <label>不動産取得税用の県税評価額<input inputMode="numeric" value={form.conditions.newBuildingAcquisitionValuation} onChange={e => form.setConditions(p => ({...p, newBuildingAcquisitionValuation: formatInputValue(e.target.value)}))}/></label>
+                                <small>法務局の認定価格とは別。県税評価額またはその見込額を入力。</small>
+                            </div>
+                        )}
                         {form.buildingTransactionType === 'new_build' && (
                             <TokushimaNewBuildingEstimator
                                 area={form.buildingArea}

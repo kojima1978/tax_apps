@@ -1,24 +1,27 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useCallback } from 'react';
 import {
     calculateAcquisitionBreakdown,
     type AcquisitionResults,
 } from '@/lib/acquisition-breakdown';
-import { parseFormattedNumber, parseDecimalNumber, parseShare } from '@/lib/utils';
-import { validateRealEstateInput, validateResult, validateBuildingArea } from '@/lib/validate-real-estate';
+import { parseFormattedNumber } from '@/lib/utils';
+import { validateRealEstateInput, validateResult } from '@/lib/validate-real-estate';
 import { useRealEstateFormBase } from './useRealEstateFormBase';
 import { useRealEstateInputs } from './useRealEstateInputs';
 import { useRealEstateInputSync } from './useRealEstateInputSync';
 import { useSampleFill } from './useSampleFill';
+import { useAcquisitionConditions, buildAcquisitionInput, deductionPreview, EMPTY_ACQUISITION_CONDITIONS, SAMPLE_ACQUISITION_CONDITIONS } from './useAcquisitionConditions';
+import { validateAcquisitionInput } from '@/lib/acquisition-breakdown';
 
 export type { AcquisitionResults };
 
 export const useAcquisitionTaxForm = () => {
     const base = useRealEstateFormBase<AcquisitionResults>();
     const { transactionType, includeLand, includeBuilding, setErrorMsg, setResults } = base;
-    const inputs = useRealEstateInputs(transactionType);
+    const inputs = useRealEstateInputs();
 
-    // 面積警告
-    const [areaWarning, setAreaWarning] = useState('');
+    const [conditions, setConditions] = useAcquisitionConditions();
+    const acqInput = buildAcquisitionInput(inputs, conditions, includeLand, includeBuilding, transactionType, transactionType);
+    const deduction = deductionPreview(acqInput);
 
     // 入力が変わったら結果を消さずに「再計算が必要」の印を付ける
     useEffect(() => {
@@ -29,16 +32,20 @@ export const useAcquisitionTaxForm = () => {
         inputs.landShareNumerator, inputs.landShareDenominator,
         inputs.buildingShareNumerator, inputs.buildingShareDenominator,
         inputs.selYear, inputs.selMonth, inputs.selDay,
-        base.markResultStale,
+        conditions, base.markResultStale,
     ]);
 
     // 入力条件の保存と、他ページからの引用
-    const importFrom = useRealEstateInputSync('acquisition-tax', inputs);
+    const importInputs = useRealEstateInputSync('acquisition-tax', inputs);
+    const importFrom: typeof importInputs = (page, field) => {
+        setConditions(EMPTY_ACQUISITION_CONDITIONS);
+        importInputs(page, field);
+    };
 
     const resetForm = useCallback(() => {
         base.resetBase();
         inputs.resetInputs();
-        setAreaWarning('');
+        setConditions(EMPTY_ACQUISITION_CONDITIONS);
     }, [base.resetBase, inputs.resetInputs]);
 
     const calculateTax = useCallback(() => {
@@ -46,8 +53,6 @@ export const useAcquisitionTaxForm = () => {
         const resVal = parseFormattedNumber(inputs.resLandValuation);
         const otherVal = parseFormattedNumber(inputs.otherLandValuation);
         const bldgVal = parseFormattedNumber(inputs.buildingValuation);
-        const bArea = parseDecimalNumber(inputs.buildingArea);
-        const rArea = parseDecimalNumber(inputs.resLandArea);
 
         const validation = validateRealEstateInput(
             includeLand && (resVal > 0 || otherVal > 0),
@@ -60,23 +65,10 @@ export const useAcquisitionTaxForm = () => {
             return;
         }
 
-        // 面積要件チェック（警告のみ、計算は続行）
-        setAreaWarning(validateBuildingArea(bArea) ?? '');
+        const acqError = validateAcquisitionInput(acqInput);
+        if (acqError) { setErrorMsg(acqError); setResults(null); return; }
 
-        const breakdown = calculateAcquisitionBreakdown({
-            includeLand,
-            includeBuilding,
-            resLandValuation: resVal,
-            otherLandValuation: otherVal,
-            resLandArea: rArea,
-            buildingValuation: bldgVal,
-            buildingArea: bArea,
-            transactionType,
-            isResidential: inputs.isResidential,
-            acquisitionDeduction: parseFormattedNumber(inputs.acquisitionDeduction),
-            landShare: parseShare(inputs.landShareNumerator, inputs.landShareDenominator),
-            buildingShare: parseShare(inputs.buildingShareNumerator, inputs.buildingShareDenominator),
-        });
+        const breakdown = calculateAcquisitionBreakdown(acqInput);
 
         const resultError = validateResult(breakdown.total);
         if (resultError) {
@@ -91,7 +83,7 @@ export const useAcquisitionTaxForm = () => {
         inputs.otherLandValuation,
         inputs.buildingValuation, inputs.buildingArea,
         transactionType, inputs.isResidential, inputs.isLongLifeQuality,
-        inputs.acquisitionDeduction,
+        conditions, inputs.selYear, inputs.selMonth, inputs.selDay,
         inputs.landShareNumerator, inputs.landShareDenominator,
         inputs.buildingShareNumerator, inputs.buildingShareDenominator,
     ]);
@@ -103,6 +95,7 @@ export const useAcquisitionTaxForm = () => {
         base.setIncludeLand(true);
         base.setIncludeBuilding(true);
         inputs.applySample();
+        setConditions(SAMPLE_ACQUISITION_CONDITIONS);
     }), [
         fillSample,
         base.setTransactionType, base.setIncludeLand, base.setIncludeBuilding,
@@ -112,7 +105,7 @@ export const useAcquisitionTaxForm = () => {
     return {
         ...base,
         ...inputs,
-        areaWarning,
+        ...deduction, conditions, setConditions,
         calculateTax,
         resetForm,
         handleSample,

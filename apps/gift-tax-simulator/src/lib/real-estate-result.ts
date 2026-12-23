@@ -39,8 +39,8 @@ export const acquisitionResultGroups = (
         title: '土地',
         show: includeLand,
         items: [
-            { label: '宅地', value: results.resLandAcq, show: hasResLand },
-            { label: 'その他（宅地以外）', value: results.otherLandAcq, show: hasOtherLand },
+            { label: '宅地等', value: results.resLandAcq, show: hasResLand },
+            { label: 'その他（宅地等以外）', value: results.otherLandAcq, show: hasOtherLand },
         ],
     },
     {

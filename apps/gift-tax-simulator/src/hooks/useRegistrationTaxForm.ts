@@ -123,12 +123,8 @@ export const useRegistrationTaxForm = () => {
             landValuation: landVal,
             buildingValuation: bldgVal,
             transactionType,
-            landType: 'residential',
-            landArea: 0,
-            buildingArea: 0,
             isResidential,
             hasHousingCertificate,
-            acquisitionDeduction: 0,
             landShare: parseShare(landShareNumerator, landShareDenominator),
             buildingShare: parseShare(buildingShareNumerator, buildingShareDenominator),
         });
