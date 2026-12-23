@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { acquisitionTaxCaution } from '@/lib/acquisition-tax-caution';
 import LandInput from '@/components/acquisition-tax/LandInput';
 import BuildingInput from '@/components/acquisition-tax/BuildingInput';
 import RealEstatePageLayout from '@/components/shared/RealEstatePageLayout';
@@ -66,8 +67,15 @@ export default function AcquisitionTaxPage() {
         form.buildingShareNumerator, form.buildingShareDenominator,
     ]);
 
+    const acquisitionCaution = acquisitionTaxCaution({
+        includeLand: form.includeLand, includeBuilding: form.includeBuilding,
+        landTransactionType: form.transactionType, buildingTransactionType: form.transactionType,
+        isResidential: form.isResidential,
+    });
+
     const inputNotice = useMemo(() => {
         const notices = [];
+        if (acquisitionCaution) notices.push(<p key="acq-condition" className="notice-warning">{acquisitionCaution}</p>);
         if (form.transactionType === 'inheritance') {
             notices.push(<p key="inh" className="notice-primary">※ 相続の場合、不動産取得税は非課税です。</p>);
         }
@@ -75,7 +83,7 @@ export default function AcquisitionTaxPage() {
             notices.push(<p key="area" className="notice-warning">{form.areaWarning}</p>);
         }
         return notices.length > 0 ? <>{notices}</> : undefined;
-    }, [form.transactionType, form.areaWarning]);
+    }, [form.transactionType, form.areaWarning, acquisitionCaution]);
 
     return (
         <RealEstatePageLayout
@@ -143,7 +151,7 @@ export default function AcquisitionTaxPage() {
             onReset={form.resetForm}
             errorMsg={form.errorMsg}
             resultSections={resultSections}
-            disclaimer="※この計算は概算です。実際の税額は、自治体の条例や端数処理のルールにより異なる場合があります。"
+            disclaimer={acquisitionCaution ?? "※この計算は概算です。実際の税額は、自治体の条例や端数処理のルールにより異なる場合があります。"}
             isStale={form.isStale}
             showDetails={form.showDetails}
             setShowDetails={form.setShowDetails}
