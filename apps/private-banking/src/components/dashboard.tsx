@@ -48,8 +48,8 @@ import { YearSwitcher } from "@/components/year-switcher";
 import { API_BASE } from "@/lib/api";
 import { buildBalanceView, loanBreakdownTotals, successionAssetTotals } from "@/lib/balance-view";
 import { legalHeirNames, type FamilyMemberDraft } from "@/lib/family";
-import { balanceTaxState, taxCalcLabel, type TaxCalcStatus } from "@/lib/inheritance-tax-calculation";
-import { dateJaWithWareki, unformatNumberInput } from "@/lib/format";
+import { balanceTaxState, taxCalcLabel } from "@/lib/inheritance-tax-calculation";
+import { compactYen, dateJaWithWareki, unformatNumberInput } from "@/lib/format";
 import {
   type BalanceScenario,
   type BulkPositionPayload,
@@ -112,7 +112,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   const [printSections, setPrintSections] = useState<Set<PrintSection> | null>(null);
   const [clientDeleteOpen, setClientDeleteOpen] = useState(false);
   const [clientSaved, setClientSaved] = useState(false);
-  const [taxApiStatus, setTaxApiStatus] = useState<TaxCalcStatus>("idle");
+  const [taxCalculating, setTaxCalculating] = useState(false);
   const { toast, showToast, dismissToast } = useToast();
   // 削除の確認後も、「元に戻す」を押せる猶予を残す。
   const positionDelete = useUndoableDelete<Position>({
@@ -443,16 +443,15 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   }
 
   async function calculateInheritanceTaxViaApi() {
-    if (!portfolio || taxApiStatus === "loading") return;
-    setTaxApiStatus("loading");
+    if (!portfolio || taxCalculating) return;
+    setTaxCalculating(true);
     const { ok } = await mutate("/inheritance-tax-calculate", "POST", { householdId: portfolio.household.id, snapshotId: workingSnapshot?.id }, "相続税を計算できませんでした。");
-    if (!ok) { setTaxApiStatus("idle"); return; }
+    if (!ok) { setTaxCalculating(false); return; }
     await load();
     setBalanceScenario("with-tax");
-    setTaxApiStatus("success");
-    // 概算画面のボタンは計算が済むと消えるので、済んだことは通知で知らせる。
+    setTaxCalculating(false);
+    // ボタンは計算が済むと消えるので、済んだことは通知で知らせる。
     showToast("相続税を計算しました。");
-    window.setTimeout(() => setTaxApiStatus("idle"), 3_000);
   }
 
   if (notFound) return <NotFoundNotice title="この顧客は見つかりません" description="削除されたか、URL が違います。" />;
@@ -522,17 +521,19 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
             id="print-section-tax-calculation"
             className={`report-document tax-calculation-document ${section !== "tax" ? "print-only-document" : ""} ${printIncludes("tax-calculation") ? "" : "print-excluded-document"}`}
           >
-            {/* 上のボタンは未計算のときだけ。計算後は、内容が変わったときだけ概算の注意に「再計算」が出る
-                （常に「再計算」を出していると、最新なのに計算し直しを求めているように見える）。 */}
-            {section === "tax" && !reportSnapshot.inheritanceTaxCalculation ? <div className="tax-section-toolbar">
-              <button className="button secondary tax-api-button" type="button" onClick={() => void calculateInheritanceTaxViaApi()} disabled={taxApiStatus === "loading"} aria-live="polite">{taxApiStatus === "loading" ? <LoaderCircle className="spin" /> : <Calculator />}{taxCalcLabel(taxApiStatus, false)}</button>
-            </div> : null}
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
-                <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxApiStatus === "loading"} />
+                <InheritanceTaxReport household={portfolio.household} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxCalculating} />
                 {section === "tax" && secondaryState !== "unavailable" ? <SecondaryInheritanceSimulator key={reportSnapshot.id} householdId={portfolio.household.id} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} onSaved={load} /> : null}
               </>
-              : section === "tax" ? <div className="tax-empty-state" role="note"><Calculator /><p>まだ相続税の概算を計算していません。</p><p>上のボタンから、表示年度のB/S・親族関係・贈与記録をもとに概算税額を計算できます。</p></div>
+              : section === "tax" ? <div className="tax-empty-state">
+                {/* 計算ボタンは未計算のときだけ。計算後は、内容が変わったときだけ概算の注意に「再計算」が出る
+                    （常に「再計算」を出していると、最新なのに計算し直しを求めているように見える）。 */}
+                <Calculator className="tax-empty-icon" /><p>まだ相続税の概算を計算していません。</p>
+                <p>表示年度のB/S・親族関係・贈与記録をもとに概算税額を計算し、貸借対照表の「税金あり」にも反映します。</p>
+                {estimatedInheritanceTax > 0 ? <p>いまは手入力の相続税（{compactYen(estimatedInheritanceTax)}）を使っています。計算すると、計算結果に置き換わります。</p> : null}
+                <button className="button primary" type="button" onClick={() => void calculateInheritanceTaxViaApi()} disabled={taxCalculating} aria-live="polite">{taxCalculating ? <LoaderCircle className="spin" /> : <Calculator />}{taxCalcLabel(taxCalculating, false)}</button>
+              </div>
               : null}
           </div> : null}
           {printIncludes("secondary-inheritance") && reportSnapshot.secondaryInheritanceSimulation?.result ? <div id="print-section-secondary-inheritance" className="report-document print-only-document"><SecondaryInheritancePrintView household={portfolio.household} snapshot={reportSnapshot} simulation={{ ...reportSnapshot.secondaryInheritanceSimulation, result: reportSnapshot.secondaryInheritanceSimulation.result }} /></div> : null}
@@ -560,11 +561,10 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
                     action={reportScenario === balanceScenario ? <BalanceScenarioActions
                       taxIncluded={view.taxIncluded}
                       isCurrent={reportSnapshot.isCurrent}
-                      taxApiStatus={taxApiStatus}
                       taxState={balanceTaxState(Boolean(reportSnapshot.inheritanceTaxCalculation), taxStaleness === "fresh", estimatedInheritanceTax)}
                       inheritanceTax={estimatedInheritanceTax}
+                      taxHref={sectionHref("tax", reportSnapshot.id)}
                       onSelectScenario={setBalanceScenario}
-                      onCalculateTax={() => void calculateInheritanceTaxViaApi()}
                       onOpenForecast={() => setForecastModalOpen(true)}
                     /> : undefined}
                   />;

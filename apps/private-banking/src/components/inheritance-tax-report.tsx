@@ -119,7 +119,7 @@ export function InheritanceTaxReport({
       </dl>
     </header>
 
-    {staleness !== "fresh" ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>{staleness === "rounding" ? "概算用の端数処理を切捨てに変更しました。再計算すると新しい結果に更新されます。" : "計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。"}</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(recalculating ? "loading" : "idle", true)}</button> : null}</p> : null}
+    {staleness !== "fresh" ? <p className="tax-calc-stale" role="alert"><AlertTriangle /><span>{staleness === "rounding" ? "概算用の端数処理を切捨てに変更しました。再計算すると新しい結果に更新されます。" : "計算後にB/S・家族情報・贈与記録が変更されています。最新条件で再計算してください。"}</span>{onRecalculate ? <button type="button" className="tax-calc-recalc" onClick={onRecalculate} disabled={recalculating}>{recalculating ? <LoaderCircle className="spin" /> : <RefreshCw />}{taxCalcLabel(Boolean(recalculating), true)}</button> : null}</p> : null}
 
     <div className="tax-calc-columns">
       <article className="tax-calc-statement">

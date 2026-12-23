@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertTriangle, Calculator, LoaderCircle } from "lucide-react";
+import { AlertTriangle, Calculator } from "lucide-react";
+import Link from "next/link";
 import { Fragment, ReactNode, useState } from "react";
 import { PanelHeader } from "@/components/panel-header";
 import { DENSE_AREA_RATIO, MICRO_AREA_RATIO, SMALL_AREA_RATIO, balanceCallouts, type BalanceView, type BsAccount } from "@/lib/balance-view";
 import { compactYen, percent } from "@/lib/format";
-import { taxCalcLabel, type BalanceTaxState, type TaxCalcStatus } from "@/lib/inheritance-tax-calculation";
+import { type BalanceTaxState } from "@/lib/inheritance-tax-calculation";
 
 const areaHeight = (value: number, total: number) => `${Math.abs(value) / Math.max(total, 1) * 100}%`;
 // 密度の境目は balance-view.ts と共有する。あちらは印刷で「内訳が枠に収まるか」をこのクラスごとの
@@ -112,6 +113,13 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
   </article>;
 }
 
+const TAX_LINK_LABELS: Record<BalanceTaxState, string> = {
+  none: "相続税の概算で計算",
+  manual: "相続税の概算で計算",
+  stale: "相続税の概算で再計算",
+  calculated: "相続税の概算を見る",
+};
+
 /** 「税金あり」のボタンに出す一言。押す前から、相続税が計算済みか・いくらかが分かるようにする。 */
 function taxStateCaption(state: BalanceTaxState, inheritanceTax: number) {
   if (state === "none") return "相続税は未計算";
@@ -119,14 +127,14 @@ function taxStateCaption(state: BalanceTaxState, inheritanceTax: number) {
   return `相続税 ${compactYen(inheritanceTax)}${state === "manual" ? "（手入力）" : ""}`;
 }
 
-export function BalanceScenarioActions({ taxIncluded, isCurrent, taxApiStatus, taxState, inheritanceTax, onSelectScenario, onCalculateTax, onOpenForecast }: {
+export function BalanceScenarioActions({ taxIncluded, isCurrent, taxState, inheritanceTax, taxHref, onSelectScenario, onOpenForecast }: {
   taxIncluded: boolean;
   isCurrent: boolean;
-  taxApiStatus: TaxCalcStatus;
   taxState: BalanceTaxState;
   inheritanceTax: number;
+  /** 同じ年度の「相続税の概算」。計算はそちらでだけ行う。 */
+  taxHref: string;
   onSelectScenario: (scenario: "without-tax" | "with-tax") => void;
-  onCalculateTax: () => void;
   onOpenForecast: () => void;
 }) {
   return <div className="balance-panel-actions">
@@ -134,12 +142,9 @@ export function BalanceScenarioActions({ taxIncluded, isCurrent, taxApiStatus, t
       <button type="button" aria-pressed={!taxIncluded} onClick={() => onSelectScenario("without-tax")}><span>税金なし</span><small>現在の価値</small></button>
       <button type="button" aria-pressed={taxIncluded} onClick={() => onSelectScenario("with-tax")}><span>税金あり</span><small className={taxState === "none" || taxState === "stale" ? "needs-calculation" : undefined}>{taxStateCaption(taxState, inheritanceTax)}</small></button>
     </div>
-    {/* 税金の操作は、どちらの表を見ていても出す。税金ありを選んだときだけにしていたころは、
-        計算できること自体に気付けなかった。計算や入力が済むと税金ありの表へ切り替わる。
-        計算ボタンは概算の画面と同じく、計算が要るときだけ出す（最新なのに計算し直しを求めない）。 */}
-    {isCurrent ? <>
-      {taxState !== "calculated" || taxApiStatus !== "idle" ? <button className="text-button compact tax-api-button" type="button" onClick={onCalculateTax} disabled={taxApiStatus === "loading"} aria-live="polite">{taxApiStatus === "loading" ? <LoaderCircle className="spin" /> : <Calculator />}{taxCalcLabel(taxApiStatus, taxState === "stale")}</button> : null}
-      <button className="text-button compact" type="button" onClick={onOpenForecast}>税金を入力</button>
-    </> : null}
+    {/* 相続税の計算は「相続税の概算」の画面に一本化し、ここからは案内だけを出す。どちらの表を見ていても出す
+        （税金ありを選んだときだけにしていたころは、計算できること自体に気付けなかった）。 */}
+    <Link className="text-button compact tax-link-button" href={taxHref}><Calculator />{TAX_LINK_LABELS[taxState]}</Link>
+    {isCurrent ? <button className="text-button compact" type="button" onClick={onOpenForecast}>税金を入力</button> : null}
   </div>;
 }

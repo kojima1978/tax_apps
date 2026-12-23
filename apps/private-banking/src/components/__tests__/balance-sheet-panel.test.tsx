@@ -150,11 +150,10 @@ describe("BalanceScenarioActions", () => {
   const renderActions = (overrides: Partial<Parameters<typeof BalanceScenarioActions>[0]> = {}) => render(<BalanceScenarioActions
     taxIncluded={false}
     isCurrent
-    taxApiStatus="idle"
     taxState="none"
     inheritanceTax={0}
     onSelectScenario={() => {}}
-    onCalculateTax={() => {}}
+    taxHref="/customers/1/tax?year=5"
     onOpenForecast={() => {}}
     {...overrides}
   />);
@@ -166,46 +165,31 @@ describe("BalanceScenarioActions", () => {
     expect(within(group).getByText("税金あり").closest("button")?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("税金なしを見ているときも、相続税の状態と計算・入力のボタンを出す", () => {
-    renderActions({ taxIncluded: false });
-    expect(screen.getByText("相続税は未計算")).toBeTruthy();
-    expect(screen.getByText("相続税を計算")).toBeTruthy();
-    expect(screen.getByText("税金を入力")).toBeTruthy();
+  it("どちらの表でも、相続税の状態と「相続税の概算」への案内を出し、ここでは計算しない", () => {
+    for (const taxIncluded of [false, true]) {
+      renderActions({ taxIncluded });
+      expect(screen.getByText("相続税は未計算")).toBeTruthy();
+      expect(screen.getByRole("link", { name: "相続税の概算で計算" }).getAttribute("href")).toBe("/customers/1/tax?year=5");
+      expect(screen.queryByRole("button", { name: "相続税を計算" })).toBeNull();
+      expect(screen.getByText("税金を入力")).toBeTruthy();
+      cleanup();
+    }
   });
 
-  it("計算済みなら税額を出し、計算ボタンは出さない", () => {
-    renderActions({ taxState: "calculated", inheritanceTax: 12_000_000 });
-    expect(screen.getByText("相続税 1,200万円")).toBeTruthy();
-    expect(screen.queryByText("相続税を計算")).toBeNull();
-    expect(screen.queryByText("再計算")).toBeNull();
-    expect(screen.getByText("税金を入力")).toBeTruthy();
+  it.each([
+    ["calculated", "相続税 1,200万円", "相続税の概算を見る"],
+    ["stale", "相続税の再計算が必要", "相続税の概算で再計算"],
+    ["manual", "相続税 1,200万円（手入力）", "相続税の概算で計算"],
+  ] as const)("%s の状態に合わせて案内の文言を変える", (taxState, caption, link) => {
+    renderActions({ taxState, inheritanceTax: 12_000_000 });
+    expect(screen.getByText(caption)).toBeTruthy();
+    expect(screen.getByRole("link", { name: link })).toBeTruthy();
   });
 
-  it("前提が変わったら再計算を、手入力なら手入力の税額と計算を出す", () => {
-    renderActions({ taxState: "stale", inheritanceTax: 12_000_000 });
-    expect(screen.getByText("相続税の再計算が必要")).toBeTruthy();
-    expect(screen.getByText("再計算")).toBeTruthy();
-    cleanup();
-    renderActions({ taxState: "manual", inheritanceTax: 12_000_000 });
-    expect(screen.getByText("相続税 1,200万円（手入力）")).toBeTruthy();
-    expect(screen.getByText("相続税を計算")).toBeTruthy();
-  });
-
-  it("税金ありの現在年度では税金の操作ボタンを出す", () => {
-    renderActions({ taxIncluded: true });
-    expect(screen.getByText("相続税を計算")).toBeTruthy();
-    expect(screen.getByText("税金を入力")).toBeTruthy();
-  });
-
-  it("過去年度では税金の操作ボタンを出さない", () => {
-    renderActions({ taxIncluded: true, isCurrent: false });
-    expect(screen.queryByText("相続税を計算")).toBeNull();
+  it("過去年度では税金の入力を出さず、概算への案内だけを出す", () => {
+    renderActions({ isCurrent: false });
+    expect(screen.getByRole("link", { name: "相続税の概算で計算" })).toBeTruthy();
     expect(screen.queryByText("税金を入力")).toBeNull();
-  });
-
-  it("計算中は計算ボタンを押せなくする", () => {
-    renderActions({ taxIncluded: true, taxApiStatus: "loading" });
-    expect((screen.getByText("計算中").closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

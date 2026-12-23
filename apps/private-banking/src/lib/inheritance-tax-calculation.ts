@@ -103,9 +103,6 @@ export function parseInheritanceTaxCalculation(value: unknown): InheritanceTaxCa
   return parsed.success ? parsed.data : null;
 }
 
-/** 相続税を計算するボタンの状態。success は押した直後の短い表示。 */
-export type TaxCalcStatus = "idle" | "loading" | "success";
-
 /** 貸借対照表の切り替えに出す、その年度の相続税の状態。 */
 export type BalanceTaxState = "none" | "manual" | "stale" | "calculated";
 
@@ -115,12 +112,11 @@ export function balanceTaxState(calculated: boolean, fresh: boolean, estimatedIn
 }
 
 /**
- * 相続税を計算するボタンの文言。同じ操作のボタンが3箇所（B/Sパネル・税金タブ・
- * 再計算を促す警告）にあるので、文言はここだけで決める。「API」「連携」のような
+ * 相続税を計算するボタンの文言。同じ操作のボタンが2箇所（「相続税の概算」の
+ * 未計算の案内・再計算を促す警告）にあるので、文言はここだけで決める。「API」「連携」のような
  * 内部の作りの言葉は出さない ── 使う人に見えているのは計算そのものだけ。
  */
-export function taxCalcLabel(status: TaxCalcStatus, calculated: boolean) {
-  if (status === "loading") return "計算中";
-  if (status === "success") return "計算しました";
+export function taxCalcLabel(calculating: boolean, calculated: boolean) {
+  if (calculating) return "計算中";
   return calculated ? "再計算" : "相続税を計算";
 }

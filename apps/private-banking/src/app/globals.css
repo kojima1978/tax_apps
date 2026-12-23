@@ -152,10 +152,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .position-summary-reference-heading { white-space: nowrap; }
 .text-button.compact { min-height: 42px; font-size: var(--font-note); }
 .balance-panel-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.tax-api-button { padding-inline: 11px; color: #16655d; background: #f0fdfc; border: 1px solid #bbf7f1; border-radius: 7px; }
-.tax-api-button:hover { color: #14534d; background: #dcfcf9; }
-.tax-api-button:disabled { color: var(--slate-500); background: var(--slate-100); border-color: var(--line); cursor: wait; }
-.tax-api-button:focus-visible { outline: 3px solid #bbf7f1; outline-offset: 1px; }
+.tax-link-button { padding-inline: 11px; color: #16655d; background: #f0fdfc; border: 1px solid #bbf7f1; border-radius: 7px; }
+.tax-link-button:hover { color: #14534d; background: #dcfcf9; }
+.tax-link-button:focus-visible { outline: 3px solid #bbf7f1; outline-offset: 1px; }
 .balance-scenario-switch { padding: 3px; border: 1px solid #cdd3db; border-radius: 8px; background: #f3f5f7; display: inline-flex; align-items: stretch; gap: 3px; }
 .balance-scenario-switch button { min-width: 112px; min-height: 44px; padding: 5px 14px; border: 1px solid transparent; border-radius: 6px; color: var(--slate-600); background: transparent; cursor: pointer; }
 .balance-scenario-switch button span, .balance-scenario-switch button small { display: block; }
@@ -1262,10 +1261,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-money-row.total { margin-top: 6px; padding: 8px 5px; align-items: center; color: #991b1b; background: #fef2f2; border: 2px solid #b91c1c; font-size: 13px; font-weight: 900; }
 .tax-calc-money-row.total strong { color: #b91c1c; font-size: 20px; }
 .tax-calc-money-row.total .tax-calc-operator { color: #b91c1c; }
-.tax-section-toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
 .tax-empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px; text-align: center; color: #606e82; background: #f6fafa; border: 1px dashed #b7bfca; border-radius: 12px; }
-.tax-empty-state svg { width: 32px; height: 32px; color: #8c99aa; }
+.tax-empty-icon { width: 32px; height: 32px; color: #8c99aa; }
 .tax-empty-state p { margin: 0; }
+.tax-empty-state .button { margin-top: 12px; }
 .tax-empty-state p:first-of-type { color: #323e4e; font-weight: 700; }
 .secondary-sim { margin-top: 20px; padding: 18px 20px; border: 1px solid #d5dbe3; border-radius: 12px; background: #fbfdfd; }
 .secondary-sim-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
@@ -1489,7 +1488,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .balance-panel-actions { width: 100%; align-items: stretch; justify-content: space-between; }
   .balance-scenario-switch { flex: 1 1 auto; }
   .balance-scenario-switch button { min-width: 0; flex: 1 1 0; }
-  .tax-api-button { flex: 1 1 auto; justify-content: center; }
+  .tax-link-button { flex: 1 1 auto; justify-content: center; }
   .insurance-data-note { margin-inline: 14px; }
   .table-scroll { overflow: visible; }
   .trend-scroll, .history-list-panel .table-scroll, .properties-panel .table-scroll, .location-adopt-scroll, .position-history-body .table-scroll, .secondary-sim .table-scroll, .tax-calc-share-scroll { overflow-x: auto; }
@@ -2491,7 +2490,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .detail-page-heading h1 { margin: 1px 0 2px; font-size: 18px; }
   .detail-heading-meta { gap: 6px; font-size: 9.5px; }
   .detail-status.current::after { display: none !important; }
-  .position-table-tools, .list-pager, .tax-section-toolbar, .tax-calc-recalc, .secondary-sim { display: none !important; }
+  .position-table-tools, .list-pager, .tax-empty-state .button, .tax-calc-recalc, .secondary-sim { display: none !important; }
   .tax-calculation-document { margin-top: 0; }
   .inheritance-tax-report { width: 100%; height: auto; max-height: none; padding: 4mm 5mm 3mm; border: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
   .inheritance-tax-report-heading { min-height: 18mm; padding: 0 1mm 3mm; gap: 8mm; }
