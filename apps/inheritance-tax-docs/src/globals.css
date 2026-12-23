@@ -555,18 +555,26 @@ label:has(input[type="file"]:focus-visible) {
 }
 
 /* 必要書類リストの印刷 — 下余白の中央に「ページ / 総ページ」。番号は書類リストにだけ付ける
-   （名前付きページに閉じて、取得案内・委任状など1枚ものの印刷には出さない） */
+   （名前付きページに閉じて、取得案内・委任状など1枚ものの印刷には出さない）。
+   番号は紙の下端から約10mm。余白の中央に置くと下端から4mmほどになり、
+   プリンタが刷れない帯にかかって欠けることがある（PDF では欠けないので気づけない） */
 @media print {
   @page doclist {
     size: A4 landscape;
-    margin: 12mm 15mm;
+    margin: 12mm 15mm 16mm;
     @bottom-center {
       content: counter(page) " / " counter(pages);
+      vertical-align: top;
+      padding-top: 2mm;
       font-size: 9pt;
       color: #334155;
     }
   }
   .doc-list-print { page: doclist; }
+  /* 区分の見出しだけがページの末尾に残らないように、書類1件と末尾の留意事項が途中で分かれないようにする */
+  .doc-list-print h3 { break-after: avoid; }
+  .doc-list-print li,
+  .doc-list-print > div:last-child { break-inside: avoid; }
 }
 
 /* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */
