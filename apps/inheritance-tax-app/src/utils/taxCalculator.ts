@@ -12,14 +12,16 @@ import {
   SPOUSE_DEDUCTION_LIMIT,
 } from '../constants';
 import { getHeirInfo, getEffectiveHeirShares } from './heirUtils';
-import { getLegalShareRatios, calculateBasicDeduction, calculateTaxForShare } from './taxCore';
+import { getLegalShareRatios, calculateBasicDeduction, calculateLegalShareAmount, calculateTaxForShare } from './taxCore';
 
 /**
  * 相続税を計算
+ * registeredLegalHeirShares は配偶者以外の法定相続分（相続人順・遺産全体に対する割合）。省略時は構成から求める。
  */
 export function calculateInheritanceTax(
   estateValue: number, // 相続財産額（万円）
-  composition: HeirComposition
+  composition: HeirComposition,
+  registeredLegalHeirShares?: readonly number[],
 ): TaxCalculationResult {
   // 1. 相続人情報の取得
   const { rank, totalHeirsCount, rankHeirsCount } = getHeirInfo(composition);
@@ -50,7 +52,7 @@ export function calculateInheritanceTax(
 
   // A. 配偶者の税額（法定相続分で取得したと仮定）
   if (spouseShareRatio > 0) {
-    const spouseAmount = Math.floor(taxableAmount * spouseShareRatio);
+    const spouseAmount = calculateLegalShareAmount(taxableAmount, spouseShareRatio);
     totalTax += calculateTaxForShare(spouseAmount);
   }
 
@@ -59,8 +61,8 @@ export function calculateInheritanceTax(
   if (otherShareRatio > 0 && rankHeirsCount > 0) {
     const shares = getEffectiveHeirShares(composition);
     let othersTax = 0;
-    for (const share of shares) {
-      const shareAmount = Math.floor(taxableAmount * otherShareRatio * share.ratio);
+    for (const [index, share] of shares.entries()) {
+      const shareAmount = calculateLegalShareAmount(taxableAmount, registeredLegalHeirShares?.[index] ?? otherShareRatio * share.ratio);
       othersTax += calculateTaxForShare(shareAmount);
     }
 
@@ -200,7 +202,7 @@ export function calculateDetailedInheritanceTax(
 
   // 配偶者
   if (composition.hasSpouse) {
-    const legalShareAmount = Math.floor(taxableAmount * spouseLegalRatio);
+    const legalShareAmount = calculateLegalShareAmount(taxableAmount, spouseLegalRatio);
     breakdowns.push({
       heirId: 'spouse',
       label: '配偶者',
@@ -221,7 +223,7 @@ export function calculateDetailedInheritanceTax(
     const shares = getEffectiveHeirShares(composition);
     for (const [index, share] of shares.entries()) {
       const legalShareRatio = registeredLegalHeirShares?.[index] ?? othersLegalRatio * share.ratio;
-      const legalShareAmount = Math.floor(taxableAmount * legalShareRatio);
+      const legalShareAmount = calculateLegalShareAmount(taxableAmount, legalShareRatio);
       breakdowns.push({
         heirId: share.id,
         label: registeredLegalHeirShares ? `相続人${index + 1}` : share.label,

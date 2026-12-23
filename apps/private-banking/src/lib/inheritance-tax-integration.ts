@@ -12,6 +12,9 @@ type DeemedRecipient =
   | { kind: "other" }
   | { kind: "namedOther"; id: string; label: string; specialTaxAddition: boolean };
 
+/** 計算サービスが旧い版で、渡した法定相続分を無視したとき（応答に registeredLegalHeirSharesApplied が無い）の案内。 */
+export const LEGAL_SHARES_UNSUPPORTED_MESSAGE = "相続税計算サービスが登録済みの法定相続分に対応していません。サービスを更新してください。";
+
 export class InvalidRepresentativeSharesError extends Error {
   constructor() {
     super("代襲相続人を含むため、親族関係で相続人全員の税法上の法定相続分を登録し、合計が1になることを確認してください。");

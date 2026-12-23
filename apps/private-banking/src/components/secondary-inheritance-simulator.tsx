@@ -129,7 +129,7 @@ export function SecondaryInheritanceSimulator({ householdId, snapshot, planning,
 
     {result ? <div className="secondary-sim-result">
       <p className="secondary-sim-meta">
-        {secondaryCalculatedAtLabel(result)}に試算／配偶者の固有財産 {compactYen(saved!.spouseOwnAssetsJpy)}・一次の遺産額 {compactYen(result.primaryEstateValueJpy)}・子 {result.heirCount}人
+        {secondaryCalculatedAtLabel(result)}に試算／配偶者の固有財産 {compactYen(saved!.spouseOwnAssetsJpy)}・一次の遺産額 {compactYen(result.primaryEstateValueJpy)}・二次の相続人 {result.heirCount}人
       </p>
       {state === "changed" || inputChanged ? <p className="secondary-sim-stale" role="alert">
         <AlertTriangle />

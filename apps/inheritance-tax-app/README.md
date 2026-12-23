@@ -233,8 +233,9 @@ Content-Type: application/json
 
 死亡保険金・死亡退職金は遺産分割の対象ではなく受取人固有の権利なので、非課税枠を控除した課税対象額を受取人の取得額へ直接加算し、残りの財産（`divisibleEstateJpy`）だけを法定相続分で按分します。相続税の総額は課税価格の合計額から決まるため受取人の指定では変わりませんが、各人の取得額が変わることで按分税額・2割加算・配偶者の税額軽減が変わり、納付税額は変動します。`{ "kind": "other" }` の分は課税価格には加算しますが受取人へは帰属させず、法定相続人だけで按分します（相続人以外の取得者としての税額計算は行いません）。
 
-実際の分け方で按分したい場合は、次の2つも指定できます（どちらも省略可）。
+実際の分け方で按分したい場合は、次の3つも指定できます（どちらも省略可）。
 
+- `registeredLegalHeirShares`: 配偶者以外の法定相続分（代襲相続で均等にならないとき）。`heirCount` と同じ人数の配列で、各値は遺産全体に対する割合、合計は構成ごとの配偶者以外の法定相続分（配偶者＋子なら 1/2）。指定すると相続税の総額もこの割合で計算し、応答に `registeredLegalHeirSharesApplied: true` が付きます
 - `actualAcquisitionShares`: `divisibleEstateJpy` を分ける割合。`spouse`（配偶者）・`heirs`（`heirCount` と同じ人数の配列）・`others`（相続人以外の取得者。`id` / `label` / `share` / `specialTaxAddition`）で、合計を1にします。指定すると応答の `acquisitionAllocationMode` が `ACTUAL` になります（省略時は `LEGAL`）
 - `specialTaxAdditionTargets`: 2割加算の対象者。`spouse` と `heirs`（`heirCount` と同じ人数の配列）を真偽値で指定します
 
@@ -266,6 +267,7 @@ Content-Type: application/json
 
 - 金額は円で、500万円刻み（`stepJpy`）。1回に返すのは61行まで
 - `rows[]` は `estateValueJpy`（相続財産）・`totalTaxJpy`（相続税の総額）・`effectiveTaxRate`（負担率%）・`taxAfterSpouseDeductionJpy`（配偶者が法定相続分を取得したときの配偶者の税額軽減後）・`secondary`（配偶者がいるときだけ。同じ遺産額で配偶者を除いた構成の `totalTaxJpy` / `effectiveTaxRate`。それ以外は `null`）
+- 代襲相続の法定相続分は、相続税計算 API と同じ `registeredLegalHeirShares`（省略可）で渡せます。`secondary` は配偶者を除いて合計1に直した割合で計算し、応答に `registeredLegalHeirSharesApplied: true` が付きます
 - 認証・エラーの形・`no-store` は相続税計算 API と同じ
 
 エラーは `{ "error": "..." }` の形で返します。

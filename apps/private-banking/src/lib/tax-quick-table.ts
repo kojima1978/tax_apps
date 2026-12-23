@@ -34,6 +34,7 @@ const rate = z.number().finite().min(0);
 /** シミュレーターの /api/tax-table の応答のうち、印刷に使う部分。 */
 export const taxQuickTableApiSchema = z.object({
   stepJpy: z.literal(TAX_QUICK_TABLE_STEP_JPY),
+  registeredLegalHeirSharesApplied: z.boolean().optional(),
   rows: z.array(z.object({
     estateValueJpy: jpy,
     totalTaxJpy: jpy,

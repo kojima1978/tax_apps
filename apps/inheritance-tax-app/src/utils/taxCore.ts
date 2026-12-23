@@ -16,6 +16,14 @@ export function calculateBasicDeduction(totalHeirsCount: number): number {
     : BASIC_DEDUCTION.BASE;
 }
 
+/**
+ * 法定取得額（万円未満切捨て）。割合は小数で持つので、7/10 などは 90 × 0.7 = 62.999… となり
+ * そのまま切り捨てると1万円少なくなる。計算誤差だけを吸収してから切り捨てる。
+ */
+export function calculateLegalShareAmount(taxableAmount: number, ratio: number): number {
+  return Math.floor(taxableAmount * ratio + 1e-6);
+}
+
 /** 法定相続分に対する税額を計算 */
 export function calculateTaxForShare(shareAmount: number): number {
   if (shareAmount <= 0) return 0;

@@ -19,6 +19,16 @@ describe('calculateInheritanceTaxApi', () => {
     expect(result.totalTaxBeforeDeductionsJpy).toBe(17_000_000);
   });
 
+  it('小数で割り切れない割合でも法定取得額が1万円少なくならない', () => {
+    // 課税遺産総額 900,000円。90 × 0.7 は 62.999… になる。
+    const result = calculateInheritanceTaxApi({
+      estateValueJpy: 42_900_000,
+      familyComposition: { hasSpouse: false, selectedRank: 'rank1', heirCount: 2 },
+      registeredLegalHeirShares: [7 / 10, 3 / 10],
+    });
+    expect(result.heirs.map((heir) => heir.legalShareAmountJpy)).toEqual([630_000, 270_000]);
+  });
+
   it('配偶者を除いた登録割合の合計が法定相続分と合わない場合は拒否する', () => {
     const parsed = parseInheritanceTaxApiRequest({
       estateValueJpy: 174_000_000,

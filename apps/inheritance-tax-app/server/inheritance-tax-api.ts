@@ -53,11 +53,27 @@ export const familyCompositionSchema = z.object({
   }
 });
 
+/** 配偶者以外の法定相続分（代襲相続など均等でないとき）。相続人番号順で、各値は遺産全体に対する割合。 */
+export const registeredLegalHeirSharesSchema = z.array(z.number().finite().positive().max(1)).min(1).max(20).optional();
+
+/** 登録した法定相続分の人数と合計を家族構成と突き合わせる。相続税の計算と早見表の API で共用する。 */
+export function checkRegisteredLegalHeirShares(
+  value: { familyComposition: z.infer<typeof familyCompositionSchema>; registeredLegalHeirShares?: number[] },
+  context: z.RefinementCtx,
+) {
+  if (!value.registeredLegalHeirShares) return;
+  const { hasSpouse, selectedRank, heirCount } = value.familyComposition;
+  const total = value.registeredLegalHeirShares.reduce((sum, ratio) => sum + ratio, 0);
+  const { others } = getLegalShareRatios(hasSpouse, rankNumber[selectedRank]);
+  if (value.registeredLegalHeirShares.length !== heirCount || Math.abs(total - others) > 1e-9) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['registeredLegalHeirShares'], message: '登録した法定相続分の人数と合計を家族構成に合わせてください。' });
+  }
+}
+
 const requestSchema = z.object({
   estateValueJpy: jpySchema,
   familyComposition: familyCompositionSchema,
-  // 配偶者以外の法定相続分を相続人番号順に指定。各値は遺産全体に対する割合。
-  registeredLegalHeirShares: z.array(z.number().finite().positive().max(1)).min(1).max(20).optional(),
+  registeredLegalHeirShares: registeredLegalHeirSharesSchema,
   spouseAcquisition: z.union([
     z.object({ mode: z.literal('legal') }),
     z.object({ mode: z.literal('limit160m') }),
@@ -100,13 +116,7 @@ const requestSchema = z.object({
   // 受取人の指定が家族構成と食い違うと、帰属先が見つからず黙って按分へ混ざる。
   // 気づけないまま税額だけずれるのを避けるため、ここで弾く。
   const { hasSpouse, selectedRank, heirCount } = value.familyComposition;
-  if (value.registeredLegalHeirShares) {
-    const total = value.registeredLegalHeirShares.reduce((sum, ratio) => sum + ratio, 0);
-    const { others } = getLegalShareRatios(hasSpouse, rankNumber[selectedRank]);
-    if (value.registeredLegalHeirShares.length !== heirCount || Math.abs(total - others) > 1e-9) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ['registeredLegalHeirShares'], message: '登録した法定相続分の人数と合計を家族構成に合わせてください。' });
-    }
-  }
+  checkRegisteredLegalHeirShares(value, context);
   const checkRecipients = (asset: DeemedAssetInput | undefined, key: 'lifeInsurance' | 'retirementAllowance') => {
     asset?.contracts.forEach((contract, index) => {
       const path = [key, 'contracts', index, 'recipient'];

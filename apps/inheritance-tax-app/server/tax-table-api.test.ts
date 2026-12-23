@@ -31,6 +31,32 @@ describe('calculateTaxTableApi（早見表の一部）', () => {
     expect(result.rows[0].totalTaxJpy).toBe(result.rows[0].taxAfterSpouseDeductionJpy);
   });
 
+  it('代襲相続の法定相続分を渡すと、1次は計算 API と、2次は配偶者を除いて合計1に直した割合と一致する', () => {
+    const familyComposition = { hasSpouse: true, selectedRank: 'rank1', heirCount: 3 } as const;
+    const range = { fromEstateValueJpy: 355_000_000, toEstateValueJpy: 355_000_000 };
+    const registeredLegalHeirShares = [1 / 4, 1 / 8, 1 / 8];
+    const table = calculateTaxTableApi({ familyComposition, registeredLegalHeirShares, ...range });
+    const primary = calculateInheritanceTaxApi({ estateValueJpy: 355_000_000, familyComposition, registeredLegalHeirShares });
+    const secondary = calculateInheritanceTaxApi({
+      estateValueJpy: 355_000_000,
+      familyComposition: { hasSpouse: false, selectedRank: 'rank1', heirCount: 3 },
+      registeredLegalHeirShares: [1 / 2, 1 / 4, 1 / 4],
+    });
+    expect(table.registeredLegalHeirSharesApplied).toBe(true);
+    expect(table.rows[0].totalTaxJpy).toBe(primary.totalTaxBeforeDeductionsJpy);
+    expect(table.rows[0].taxAfterSpouseDeductionJpy).toBe(primary.totalInheritanceTaxJpy);
+    expect(table.rows[0].secondary?.totalTaxJpy).toBe(secondary.totalTaxBeforeDeductionsJpy);
+    const equal = calculateTaxTableApi({ familyComposition, ...range });
+    expect(equal).not.toHaveProperty('registeredLegalHeirSharesApplied');
+    expect(equal.rows[0].totalTaxJpy).not.toBe(table.rows[0].totalTaxJpy);
+  });
+
+  it('法定相続分の人数・合計が家族構成と合わなければ受け付けない', () => {
+    const range = { fromEstateValueJpy: 100_000_000, toEstateValueJpy: 100_000_000 };
+    expect(() => calculateTaxTableApi({ familyComposition: spouseAndTwoChildren, registeredLegalHeirShares: [1 / 2, 1 / 2], ...range })).toThrow();
+    expect(() => calculateTaxTableApi({ familyComposition: spouseAndTwoChildren, registeredLegalHeirShares: [1 / 2], ...range })).toThrow();
+  });
+
   it('500万円刻みでない金額・逆順・行数の上限超えは受け付けない', () => {
     expect(() => calculateTaxTableApi({ familyComposition: spouseAndTwoChildren, fromEstateValueJpy: 101_000_000, toEstateValueJpy: 110_000_000 })).toThrow();
     expect(() => calculateTaxTableApi({ familyComposition: spouseAndTwoChildren, fromEstateValueJpy: 110_000_000, toEstateValueJpy: 100_000_000 })).toThrow();

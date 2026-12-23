@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { TABLE_CONFIG } from '../src/constants';
 import { buildTaxTableRows, taxTableValues } from '../src/utils/taxTableRows';
-import { createComposition, familyCompositionSchema } from './inheritance-tax-api';
+import { checkRegisteredLegalHeirShares, createComposition, familyCompositionSchema, registeredLegalHeirSharesSchema } from './inheritance-tax-api';
 
 const JPY_PER_MAN_YEN = 10_000;
 const STEP_JPY = TABLE_CONFIG.STEP * JPY_PER_MAN_YEN;
@@ -14,9 +14,11 @@ const stepJpySchema = z.number().int().min(STEP_JPY).max(1_000_000_000_000).mult
 
 const requestSchema = z.object({
   familyComposition: familyCompositionSchema,
+  registeredLegalHeirShares: registeredLegalHeirSharesSchema,
   fromEstateValueJpy: stepJpySchema,
   toEstateValueJpy: stepJpySchema,
 }).superRefine((value, context) => {
+  checkRegisteredLegalHeirShares(value, context);
   const rows = (value.toEstateValueJpy - value.fromEstateValueJpy) / STEP_JPY + 1;
   if (rows < 1) context.addIssue({ code: z.ZodIssueCode.custom, path: ['toEstateValueJpy'], message: 'toEstateValueJpy は fromEstateValueJpy 以上にしてください。' });
   if (rows > TAX_TABLE_MAX_ROWS) context.addIssue({ code: z.ZodIssueCode.custom, path: ['toEstateValueJpy'], message: `一度に返せるのは${TAX_TABLE_MAX_ROWS}行までです。` });
@@ -31,11 +33,12 @@ const toJpy = (valueInManYen: number) => Math.round(valueInManYen * JPY_PER_MAN_
 export function calculateTaxTableApi(payload: unknown) {
   const input = requestSchema.parse(payload);
   const values = taxTableValues(input.fromEstateValueJpy / JPY_PER_MAN_YEN, input.toEstateValueJpy / JPY_PER_MAN_YEN);
-  const rows = buildTaxTableRows(createComposition(input.familyComposition), values);
+  const rows = buildTaxTableRows(createComposition(input.familyComposition), values, input.registeredLegalHeirShares);
   return {
     unit: 'JPY' as const,
     stepJpy: STEP_JPY,
     familyComposition: input.familyComposition,
+    ...(input.registeredLegalHeirShares ? { registeredLegalHeirSharesApplied: true } : {}),
     rows: rows.map(({ primary, secondary }) => ({
       estateValueJpy: toJpy(primary.estateValue),
       totalTaxJpy: toJpy(primary.totalTax),

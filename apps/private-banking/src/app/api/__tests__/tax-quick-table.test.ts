@@ -65,6 +65,27 @@ it("別年度の資産額変更で古い早見表を拒否し、再計算後は�
   expect(await fresh.json()).toMatchObject({ calculatedAt: recalculated.calculatedAt, estateValueJpy: 344_560_000, nearestJpy: 345_000_000 });
 });
 
+it("代襲相続では登録した法定相続分も渡し、計算サービスが無視したら 502", async () => {
+  const share = (taxShareNumerator: number, taxShareDenominator: number) => ({ taxShareNumerator, taxShareDenominator, acquisitionReason: "INHERITANCE" });
+  const family = {
+    planning: { hasSpouse: true, heirRank: "rank1", heirCount: 3 },
+    familyMembers: [
+      { id: 1, name: "架空 花子", relationship: "SPOUSE", ...share(1, 2) },
+      { id: 2, name: "架空 一郎", relationship: "CHILD", ...share(1, 4) },
+      { id: 3, name: "架空 孫一", relationship: "GRANDCHILD", ...share(1, 8) },
+      { id: 4, name: "架空 孫二", relationship: "GRANDCHILD", ...share(1, 8) },
+    ],
+  };
+  const { request: taxRequest, source } = createInheritanceTaxRequest({ ...family, snapshots: [{ ...savedYear, isCurrent: true }] } as unknown as Portfolio, { useRepresentativeShares: true });
+  const saved = { ...calculation, source, familyComposition: taxRequest.familyComposition, registeredLegalHeirSharesApplied: true };
+  vi.mocked(getPortfolio).mockResolvedValue({ ...family, snapshots: [{ ...savedYear, inheritanceTaxCalculation: saved }, currentYear] } as unknown as Awaited<ReturnType<typeof getPortfolio>>);
+
+  expect((await GET(request(1))).status).toBe(502);
+  expect(JSON.parse(String(taxApi.mock.calls[0][1].body)).registeredLegalHeirShares).toEqual([1 / 4, 1 / 8, 1 / 8]);
+  taxApi.mockResolvedValueOnce({ ok: true, json: async () => ({ stepJpy: 5_000_000, registeredLegalHeirSharesApplied: true, rows: [row(335_000_000)] }) } as never);
+  expect((await GET(request(1))).status).toBe(200);
+});
+
 it("メモだけの変更では再計算を求めない", async () => {
   vi.mocked(getPortfolio).mockResolvedValueOnce(portfolioFor({
     ...savedYear,

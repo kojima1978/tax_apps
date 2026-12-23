@@ -3,15 +3,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { writeActivityLog } from "@/lib/activity-log";
 import { inheritanceTaxApiCalculationSchema } from "@/lib/inheritance-tax-calculation";
-import { createInheritanceTaxRequest } from "@/lib/inheritance-tax-integration";
+import { createInheritanceTaxRequest, InvalidRepresentativeSharesError, LEGAL_SHARES_UNSUPPORTED_MESSAGE } from "@/lib/inheritance-tax-integration";
 import { getPortfolio } from "@/lib/portfolio";
 import type { Portfolio } from "@/lib/portfolio-view";
 import { prisma } from "@/lib/prisma";
 import {
   MAX_SPOUSE_OWN_ASSETS_JPY,
   SPOUSE_SHARE_PERCENTS,
+  canSimulateSecondaryInheritance,
   recommendedScenario,
   secondaryEstateJpy,
+  secondaryLegalHeirShares,
   type SecondaryInheritanceSimulation,
   type SecondaryScenario,
 } from "@/lib/secondary-inheritance";
@@ -23,7 +25,7 @@ const inputSchema = z.object({
 });
 
 /**
- * 二次相続の試算。表示中の年度の B/S で一次相続を5パターン計算し、結果を配偶者の固有財産と一緒に
+ * 二次相続の試算。表示中の年度の B/S で一次相続を取得割合ごと（`SPOUSE_SHARE_PERCENTS`）に計算し、結果を配偶者の固有財産と一緒に
  * その年度へ保存する（相続税の概算と同じく、計算中に年度が変わったら保存しない）。
  */
 export async function POST(request: Request) {
@@ -41,17 +43,19 @@ export async function POST(request: Request) {
   const snapshot = portfolio.snapshots.find((row) => row.id === snapshotId);
   if (!snapshot) return NextResponse.json({ error: "対象年度がこの顧客に見つかりません。" }, { status: 404 });
 
+  if (!canSimulateSecondaryInheritance(portfolio.planning as Portfolio["planning"])) {
+    return NextResponse.json({ error: "二次相続の試算は、配偶者と第1順位（子）がいる場合に利用できます。" }, { status: 422 });
+  }
+
   let integration;
   try {
-    integration = createInheritanceTaxRequest({ ...portfolio, snapshots: portfolio.snapshots.map((row) => ({ ...row, isCurrent: row.id === snapshotId })) } as Portfolio);
-  } catch {
+    integration = createInheritanceTaxRequest({ ...portfolio, snapshots: portfolio.snapshots.map((row) => ({ ...row, isCurrent: row.id === snapshotId })) } as Portfolio, { useRepresentativeShares: true });
+  } catch (error) {
+    if (error instanceof InvalidRepresentativeSharesError) return NextResponse.json({ error: error.message }, { status: 422 });
     return NextResponse.json({ error: "対象年度のB/Sがありません。" }, { status: 404 });
   }
 
-  const { familyComposition } = integration.request;
-  if (!familyComposition.hasSpouse || familyComposition.selectedRank !== "rank1" || familyComposition.heirCount < 1) {
-    return NextResponse.json({ error: "二次相続の試算は、配偶者と第1順位（子）がいる場合に利用できます。" }, { status: 422 });
-  }
+  const { familyComposition, registeredLegalHeirShares } = integration.request;
 
   const apiUrl = process.env.INHERITANCE_TAX_API_URL
     ?? "http://inheritance-tax-app:3004/inheritance-tax-app/api/calculate";
@@ -82,13 +86,15 @@ export async function POST(request: Request) {
         spouseAcquisition: { mode: "custom", value: percent, unit: "percent" },
       });
       if (!primary) return NextResponse.json({ error: "相続税を計算できませんでした。" }, { status: 502 });
+      if (registeredLegalHeirShares && !primary.registeredLegalHeirSharesApplied) return NextResponse.json({ error: LEGAL_SHARES_UNSUPPORTED_MESSAGE }, { status: 502 });
       const spouseAcquiredJpy = primary.heirs.find((heir) => heir.type === "spouse")?.acquisitionAmountJpy ?? 0;
 
-      // 二次相続：配偶者の固有財産 ＋ 一次で取得した財産を、子のみで相続すると仮定。
+      // 二次相続：配偶者の固有財産 ＋ 一次で取得した財産を、第1順位（子・代襲相続の孫）のみで相続すると仮定。
       const estate = secondaryEstateJpy(spouseOwnAssetsJpy, spouseAcquiredJpy);
       const secondary = await callTaxApi({
         estateValueJpy: estate,
         familyComposition: { hasSpouse: false, selectedRank: "rank1", heirCount: familyComposition.heirCount },
+        ...(registeredLegalHeirShares ? { registeredLegalHeirShares: secondaryLegalHeirShares(registeredLegalHeirShares) } : {}),
         spouseAcquisition: { mode: "legal" },
       });
       if (!secondary) return NextResponse.json({ error: "相続税を計算できませんでした。" }, { status: 502 });

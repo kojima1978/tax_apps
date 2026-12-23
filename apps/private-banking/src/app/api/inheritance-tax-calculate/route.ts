@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { inheritanceTaxApiCalculationSchema } from "@/lib/inheritance-tax-calculation";
-import { createInheritanceTaxRequest, InvalidRepresentativeSharesError } from "@/lib/inheritance-tax-integration";
+import { createInheritanceTaxRequest, InvalidRepresentativeSharesError, LEGAL_SHARES_UNSUPPORTED_MESSAGE } from "@/lib/inheritance-tax-integration";
 import { getPortfolio } from "@/lib/portfolio";
 import type { Portfolio } from "@/lib/portfolio-view";
 import { prisma } from "@/lib/prisma";
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   if (integration.request.giftAdjustments?.length && (!calculation.data.giftAdjustmentsApplied || calculation.data.giftAdditionJpy !== integration.request.giftAdjustments.reduce((sum, row) => sum + row.additionJpy, 0))) return NextResponse.json({ error: "相続税計算サービスが贈与加算に対応していません。サービスを更新してください。" }, { status: 502 });
 
   if (integration.request.registeredLegalHeirShares && !calculation.data.registeredLegalHeirSharesApplied) {
-    return NextResponse.json({ error: "相続税計算サービスが登録済みの法定相続分に対応していません。サービスを更新してください。" }, { status: 502 });
+    return NextResponse.json({ error: LEGAL_SHARES_UNSUPPORTED_MESSAGE }, { status: 502 });
   }
   const estimatedInheritanceTax = new Prisma.Decimal(calculation.data.totalInheritanceTaxJpy);
   const inheritanceTaxUpdatedAt = new Date(calculation.data.calculatedAt);

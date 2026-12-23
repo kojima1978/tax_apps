@@ -58,6 +58,12 @@ export function secondaryEstateJpy(spouseOwnAssetsJpy: number, spouseAcquiredJpy
   return Math.round(Math.max(0, spouseOwnAssetsJpy + spouseAcquiredJpy) / JPY_PER_MAN_YEN) * JPY_PER_MAN_YEN;
 }
 
+/** 二次相続の法定相続分。一次の配偶者以外の割合を、配偶者を除いて合計1に直す（代襲相続の割合を保つ）。 */
+export function secondaryLegalHeirShares(primaryShares: readonly number[]) {
+  const total = primaryShares.reduce((sum, ratio) => sum + ratio, 0);
+  return primaryShares.map((ratio) => ratio / total);
+}
+
 /** 合計税額が最小のパターン。同額なら配偶者の取得割合が小さい方（先に並ぶ方）。 */
 export function recommendedScenario(scenarios: readonly SecondaryScenario[]) {
   return scenarios.reduce((best, scenario) => scenario.combinedTaxJpy < best.combinedTaxJpy ? scenario : best, scenarios[0]!);
@@ -96,10 +102,10 @@ export function secondaryInheritanceState(
   const result = snapshot.secondaryInheritanceSimulation?.result;
   if (!result) return "none";
   try {
-    const integration = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...snapshot, isCurrent: true }] } as Portfolio);
+    const integration = createInheritanceTaxRequest({ ...portfolio, snapshots: [{ ...snapshot, isCurrent: true }] } as Portfolio, { useRepresentativeShares: true });
     return integration.source.requestSignature === result.requestSignature ? "fresh" : "changed";
   } catch {
-    // 贈与の受取人が親族から外れたなど、今の内容では計算の入力を組めない。試算時から変わっている。
+    // 贈与の受取人が親族から外れた、代襲相続の法定相続分が未登録など、今の内容では計算の入力を組めない。試算時から変わっている。
     return "changed";
   }
 }

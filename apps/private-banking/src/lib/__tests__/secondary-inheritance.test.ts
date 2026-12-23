@@ -8,6 +8,7 @@ import {
   recommendedScenario,
   secondaryEstateJpy,
   secondaryInheritanceState,
+  secondaryLegalHeirShares,
   type SecondaryScenario,
 } from "@/lib/secondary-inheritance";
 
@@ -54,6 +55,10 @@ describe("二次相続の試算の保存値", () => {
 });
 
 describe("二次相続の計算の補助", () => {
+  it("二次の法定相続分は配偶者を除いて合計1に直す", () => {
+    expect(secondaryLegalHeirShares([1 / 4, 1 / 8, 1 / 8])).toEqual([1 / 2, 1 / 4, 1 / 4]);
+  });
+
   it("二次の遺産額は固有財産＋一次の取得額を1万円単位に丸める", () => {
     expect(secondaryEstateJpy(50_000_000, 123_456_789)).toBe(173_460_000);
     expect(secondaryEstateJpy(0, 4_999)).toBe(0);
@@ -84,6 +89,24 @@ describe("secondaryInheritanceState（保存済みの試算が今の内容と合
     expect(state({ ...saved, updatedAt: "2026-12-20T00:00:00.000Z", positions: saved.positions.map((position) => ({ ...position, note: "面談メモ" })) })).toBe("fresh");
     expect(state({ ...saved, positions: saved.positions.map((position) => ({ ...position, valueJpy: 310_000_000 })) })).toBe("changed");
     expect(state(saved, { ...planning, heirCount: 3 })).toBe("changed");
+  });
+
+  it("代襲相続は登録した法定相続分も比べる。均等割りで試算した保存分や持分の変更は changed", () => {
+    const share = (taxShareNumerator: number, taxShareDenominator: number) => ({ taxShareNumerator, taxShareDenominator });
+    const family = (first: object, second: object) => [
+      { ...familyMembers[0], ...share(1, 2) },
+      { ...familyMembers[1], ...share(1, 4) },
+      { id: 104, name: "架空 孫一", relationship: "GRANDCHILD", acquisitionReason: "INHERITANCE", ...first },
+      { id: 105, name: "架空 孫二", relationship: "GRANDCHILD", acquisitionReason: "INHERITANCE", ...second },
+    ] as Portfolio["familyMembers"];
+    const plan = { ...planning, heirCount: 3 };
+    const members = family(share(1, 8), share(1, 8));
+    const signature = (useRepresentativeShares: boolean) => createInheritanceTaxRequest({ planning: plan, familyMembers: members, snapshots: [baseSnapshot] } as unknown as Portfolio, { useRepresentativeShares }).source.requestSignature;
+    const stateOf = (rows: Portfolio["familyMembers"], requestSignature: string) => secondaryInheritanceState({ planning: plan, familyMembers: rows }, withResult(baseSnapshot, requestSignature));
+    expect(stateOf(members, signature(true))).toBe("fresh");
+    expect(stateOf(members, signature(false))).toBe("changed");
+    expect(stateOf(family(share(1, 6), share(1, 12)), signature(true))).toBe("changed");
+    expect(stateOf(family({}, {}), signature(true))).toBe("changed");
   });
 
   it("過去の年度を見ていても、その年度の内容で判定する", () => {
