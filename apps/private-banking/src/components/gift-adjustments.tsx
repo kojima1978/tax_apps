@@ -8,7 +8,8 @@ import { yenNumber } from "@/lib/format";
 import { CommaNumberInput } from "@/components/form-fields";
 import { ScrollRegion } from "@/components/scroll-region";
 import { useModalDialog } from "@/components/use-modal-dialog";
-import { RowSelectionBar, RowSelector, useRowSelection } from "@/components/row-selection";
+import { moveSelectedRows } from "@/lib/position-order";
+import { AllRowsSelector, type MoveDirection, RowSelector, RowToolbar, useRowSelection } from "@/components/row-selection";
 import { reorderBulkRows, useBulkRowReorder } from "@/components/use-bulk-row-reorder";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 type Save = (value: GiftAdjustments) => Promise<string | null>;
@@ -47,10 +48,10 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string[] | null>(null);
   const data = giftAdjustmentsOf(snapshot.giftAdjustments); const groups = groupData(data);
   const names = new Map(members.map((member) => [member.id, member.name]));
-  const selection = useRowSelection(groups.map((group) => group.key), (key, direction) => moveRow(groups.findIndex((group) => group.key === key), direction));
+  const selection = useRowSelection(groups.map((group) => group.key), moveRows);
   const groupLabel = (group: Group) => `${names.get(group.member) ?? "受贈者を確認"} ${period(group.year, snapshot.fiscalYear)}`;
   async function saveRows(rows: Group[]) {
     if (!onSave || saving) return;
@@ -61,15 +62,17 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
     } catch { setError("保存できませんでした。もう一度お試しください。"); selection.forgetMove(); }
     finally { setSaving(false); }
   }
-  function moveRow(index: number, direction: number) {
-    const rows = [...groups]; const target = index + direction;
-    if (saving || index < 0 || target < 0 || target >= rows.length) return false;
-    [rows[index], rows[target]] = [rows[target], rows[index]];
+  function movedRows(keys: string[], direction: MoveDirection) {
+    return moveSelectedRows(groups, (group) => keys.includes(group.key), direction);
+  }
+  function moveRows(keys: string[], direction: MoveDirection) {
+    const rows = movedRows(keys, direction);
+    if (saving || !rows) return false;
     void saveRows(rows);
     return true;
   }
   const editable = Boolean(onSave && detailPage);
-  const selectedGroup = editable ? groups[selection.index] : undefined;
+  const selectedGroup = groups[selection.index];
   if (!onSave && !data.assets.length && !data.taxes.length) return null;
   if (printDetail) return <GiftPrintTable data={data} members={members} standalone />;
   return <>
@@ -77,14 +80,13 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
     {navigation}
     <section className="panel gift-adjustments-section" aria-label="生前贈与・贈与税">
       <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。「税金あり」の貸借対照表に加算対象額を反映します。分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing("all")}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
-      {editable && groups.length ? <p className="row-selection-hint">行を選ぶと、並び替え・削除ができます。</p> : null}
-      {groups.length ? <><ScrollRegion className="gift-table-scroll gift-screen-table" label="生前贈与・贈与税の明細"><table className={`gift-record-table${editable ? " is-editable" : ""}`}><thead><tr>{editable ? <th className="gift-number-column">No.</th> : null}<th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th>{editable ? <th className="gift-edit-column">修正</th> : null}</tr></thead><tbody {...selection.bodyProps}>
+      {editable && groups.length ? <RowToolbar selection={selection} label={selectedGroup ? groupLabel(selectedGroup) : ""} canMove={(direction) => movedRows(selection.keys, direction) !== null} moveDisabled={saving || deleting !== null} busy={saving || deleting !== null} onEdit={() => setEditing(selection.keys[0])} onDelete={() => setDeleting(selection.keys)} /> : null}
+      {groups.length ? <><ScrollRegion className="gift-table-scroll gift-screen-table" label="生前贈与・贈与税の明細"><table className={`gift-record-table${editable ? " is-editable" : ""}`}><thead><tr>{editable ? <th className="gift-number-column"><AllRowsSelector selection={selection} /></th> : null}<th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th>{editable ? <th className="gift-edit-column">修正</th> : null}</tr></thead><tbody {...selection.bodyProps}>
         {groups.map((group, index) => <tr key={group.key} {...(editable ? selection.rowProps(group.key) : {})}>{editable ? <td><RowSelector selection={selection} rowKey={group.key} number={index + 1} label={groupLabel(group)} /></td> : null}<th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{period(group.year, snapshot.fiscalYear)}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td>{editable ? <td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を修正`} disabled={saving} onClick={() => setEditing(group.key)}><Pencil /></button></div></td> : null}</tr>)}
         </tbody><tfoot><tr><th scope="row" colSpan={editable ? 4 : 3}>小計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td>{editable ? <td /> : null}</tr></tfoot>
       </table></ScrollRegion><GiftPrintTable data={data} members={members} /></> : <p>贈与は未登録です。</p>}
-      {deleting ? <div role="alert" className="gift-delete-confirm"><p>この受贈者・贈与年の贈与額と贈与税額を削除しますか？</p><button className="button secondary" disabled={saving} onClick={() => setDeleting(null)}>キャンセル</button><button className="button danger-button" disabled={saving} onClick={() => void saveRows(groups.filter(row => row.key !== deleting))}>削除する</button></div> : null}
+      {deleting ? <div role="alert" className="gift-delete-confirm"><p>{deleting.length > 1 ? `選んだ${deleting.length}件` : `「${groups.filter((group) => group.key === deleting[0]).map(groupLabel).join()}」`}の贈与額と贈与税額を削除しますか？</p><button className="button secondary" disabled={saving} onClick={() => setDeleting(null)}>キャンセル</button><button className="button danger-button" disabled={saving} onClick={() => void saveRows(groups.filter(row => !deleting.includes(row.key)))}>削除する</button></div> : null}
       {error ? <p role="alert">{error}</p> : null}
-      {selectedGroup && !deleting ? <RowSelectionBar selection={selection} label={groupLabel(selectedGroup)} canMove={(direction) => Boolean(groups[selection.index + direction])} moveDisabled={saving} busy={saving} onEdit={() => setEditing(selectedGroup.key)} onDelete={() => setDeleting(selectedGroup.key)} /> : null}
     </section>
     {editing && onSave ? <GiftEditor mode={editing} snapshot={snapshot} members={members} data={data} onSave={onSave} onClose={() => setEditing(null)} /> : null}
   </>;

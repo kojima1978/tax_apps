@@ -568,7 +568,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(table.querySelector("tfoot th")?.textContent).toBe("小計");
     expect(within(table).getAllByRole("columnheader")[0].textContent).toBe("No.");
-    expect(within(table).getByRole("radio", { name: /^No\.1 / }).closest("td")?.textContent).toBe("1");
+    expect(within(table).getByRole("checkbox", { name: /^No\.1 / }).closest("td")?.textContent).toBe("1");
     expect(within(table).queryByRole("columnheader", { name: "取得者" })).toBeNull();
     expect(within(table).getByRole("columnheader", { name: "受取人・取り分" })).toBeTruthy();
     expect(table.querySelector('tbody [data-column="死亡保険金"]')?.textContent).toContain("50,000,000");
@@ -586,7 +586,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     render(<PositionDetailsView {...props} />);
     const columnButton = screen.getByRole("button", { name: "表示する列" });
     const panel = screen.getByRole("table", { name: "生命保険の明細" }).closest(".category-table-panel");
-    expect(columnButton.parentElement?.nextElementSibling).toBe(panel);
+    expect(panel?.firstElementChild?.contains(columnButton)).toBe(true);
     fireEvent.click(columnButton);
     expect(columnButton.getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByRole("checkbox", { name: "取得者を表示" })).toBeNull();
@@ -739,27 +739,66 @@ describe("行を選んで操作する", () => {
     return render(<PositionDetailsView snapshot={{ ...snapshot, positions: policies }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} {...patch} />);
   };
   const order = () => [...document.querySelectorAll('tbody tr[id^="position-"]')].map((row) => row.id);
-  const bar = () => screen.queryByRole("group", { name: "選んだ行の操作" });
-  const button = (name: string) => within(bar()!).getByRole("button", { name }) as HTMLButtonElement;
+  const bar = () => screen.getByRole("group", { name: "選んだ行の操作" });
+  const selected = () => [...document.querySelectorAll("tr[data-selected]")].map((row) => row.id);
+  const check = (name: string, init = {}) => fireEvent.click(screen.getByRole("checkbox", { name }), init);
+  const button = (name: string) => within(bar()).getByRole("button", { name }) as HTMLButtonElement;
   const selectRow = (name: string) => fireEvent.click(screen.getByText(name, { selector: "td *" }));
   afterEach(() => { vi.restoreAllMocks(); });
 
-  it("行を押すと選ばれて操作の帯が出る。修正・コピー・削除はその明細を渡し、解除と Escape で帯が消える", () => {
+  it("操作欄はいつも出し、選ぶまでは押せない。修正・コピー・削除は選んだ明細を渡し、解除と Escape で戻る", () => {
     const onEdit = vi.fn(); const onCopy = vi.fn(); const onDelete = vi.fn();
     renderPolicies({ onEdit, onCopy, onDelete });
-    expect(bar()).toBeNull();
+    const names = ["上へ移動", "下へ移動", "修正", "コピーして下に追加", "削除"];
+    expect(names.map((name) => button(name).disabled)).toEqual(names.map(() => true));
     selectRow("保険3");
-    expect(screen.getByRole("radio", { name: "No.2 保険3を選ぶ" })).toHaveProperty("checked", true);
-    expect(bar()!.textContent).toContain("選択中：No.2 保険3");
+    expect(names.map((name) => button(name).disabled)).toEqual(names.map(() => false));
+    expect(screen.getByRole("checkbox", { name: "No.2 保険3を選ぶ" })).toHaveProperty("checked", true);
+    expect(bar().textContent).toContain("No.2 保険3");
     expect(onEdit).not.toHaveBeenCalled();
     fireEvent.click(button("修正")); fireEvent.click(button("コピーして下に追加")); fireEvent.click(button("削除"));
-    for (const handler of [onEdit, onCopy, onDelete]) expect(handler).toHaveBeenCalledExactlyOnceWith(policies[1]);
+    for (const handler of [onEdit, onCopy]) expect(handler).toHaveBeenCalledExactlyOnceWith(policies[1]);
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith([policies[1]]);
     fireEvent.click(button("選択を解除"));
-    expect(bar()).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "No.1 保険2を選ぶ" }));
-    expect(bar()!.textContent).toContain("保険2");
+    expect(selected()).toEqual([]);
+    selectRow("保険2");
     fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(bar()).toBeNull();
+    expect(selected()).toEqual([]);
+    expect(bar().textContent).toContain("行を選ぶと操作できます");
+  });
+
+  it("チェックは足し引き、Shift は間の行も、見出しはすべての行を選ぶ。行を押すとその行だけになる", () => {
+    renderPolicies();
+    const all = screen.getByRole("checkbox", { name: "すべての行を選ぶ" }) as HTMLInputElement;
+    check("No.1 保険2を選ぶ"); check("No.3 保険4を選ぶ");
+    expect(selected()).toEqual(["position-2", "position-4"]);
+    expect(all.indeterminate).toBe(true);
+    check("No.1 保険2を選ぶ");
+    expect(selected()).toEqual(["position-4"]);
+    fireEvent.click(screen.getByText("保険3", { selector: "td *" }), { shiftKey: true });
+    expect(selected()).toEqual(["position-2", "position-3", "position-4"]);
+    expect([all.checked, all.indeterminate]).toEqual([true, false]);
+    selectRow("保険3");
+    expect(selected()).toEqual(["position-3"]);
+    fireEvent.click(all);
+    expect(selected()).toHaveLength(3);
+    fireEvent.click(all);
+    expect(selected()).toEqual([]);
+  });
+
+  it("複数を選ぶと、順番を保ってまとめて動き、まとめて削除できる。修正とコピーは押せない", async () => {
+    const onDelete = vi.fn(); const onReorder = vi.fn(async () => true);
+    renderPolicies({ onDelete, onReorder });
+    check("No.2 保険3を選ぶ"); check("No.3 保険4を選ぶ");
+    expect(bar().textContent).toContain("2件を選択中");
+    expect([button("修正").disabled, button("コピーして下に追加").disabled, button("下へ移動").disabled]).toEqual([true, true, true]);
+    fireEvent.click(button("上へ移動"));
+    expect(order()).toEqual(["position-3", "position-4", "position-2"]);
+    expect(screen.getByText("2件を移動しました")).toBeTruthy();
+    await waitFor(() => expect(button("削除").disabled).toBe(false));
+    expect(onReorder).toHaveBeenCalledExactlyOnceWith("ASSET", [3, 4, 2]);
+    fireEvent.click(button("削除"));
+    expect(onDelete.mock.calls[0][0].map((item: Position) => item.id)).toEqual([3, 4]);
   });
 
   it("文字をなぞって選択しているときは、選んだ行を変えない", () => {
@@ -767,7 +806,7 @@ describe("行を選んで操作する", () => {
     selectRow("保険2");
     vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false } as Selection);
     selectRow("保険4");
-    expect(bar()!.textContent).toContain("保険2");
+    expect(bar().textContent).toContain("保険2");
   });
 
   it("行の修正ボタンは、選んでいる行を変えない", () => {
@@ -776,7 +815,7 @@ describe("行を選んで操作する", () => {
     selectRow("保険2");
     fireEvent.click(screen.getByRole("button", { name: "保険4を修正" }));
     expect(onEdit).toHaveBeenCalledExactlyOnceWith(policies[2]);
-    expect(bar()!.textContent).toContain("保険2");
+    expect(bar().textContent).toContain("保険2");
   });
 
   it("保存を待たずに行が動き、選択は動かした行に残る。端では反対向きのボタンへフォーカスが移る", async () => {
@@ -805,9 +844,9 @@ describe("行を選んで操作する", () => {
 
   it("Alt＋↑↓ で、フォーカスのある行を動かせる", async () => {
     renderPolicies();
-    fireEvent.keyDown(screen.getByRole("radio", { name: "No.3 保険4を選ぶ" }), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(screen.getByRole("checkbox", { name: "No.3 保険4を選ぶ" }), { key: "ArrowUp", altKey: true });
     expect(order()).toEqual(["position-2", "position-4", "position-3"]);
-    expect(bar()!.textContent).toContain("No.2 保険4");
+    expect(bar().textContent).toContain("No.2 保険4");
     await waitFor(() => expect(button("修正").disabled).toBe(false));
   });
 
@@ -816,15 +855,15 @@ describe("行を選んで操作する", () => {
     selectRow("保険2");
     fireEvent.click(button("下へ移動"));
     await waitFor(() => expect(order()).toEqual(["position-2", "position-3", "position-4"]));
-    expect(bar()!.textContent).toContain("No.1 保険2");
+    expect(bar().textContent).toContain("No.1 保険2");
     expect(screen.queryByText(/番目へ移動しました/)).toBeNull();
   });
 
-  it("選んだ行が削除で消えたら、帯も消える", () => {
+  it("選んだ行が削除で消えたら、選んでいない状態に戻る", () => {
     const { rerender } = renderPolicies();
     selectRow("保険3");
     rerender(<PositionDetailsView snapshot={{ ...snapshot, positions: [policies[0], policies[2]] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
-    expect(bar()).toBeNull();
+    expect(button("削除").disabled).toBe(true);
   });
 });
 
@@ -835,7 +874,7 @@ it("固定する列は、どの科目でも同じ並び・同じ幅で、科目�
     render(<PositionDetailsView snapshot={{ ...snapshot, positions: [position(2, { category })] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
     const table = document.querySelector(".category-detail-table")!;
     const cols = [...table.querySelectorAll("col")];
-    expect([cols[0], cols[1], ...cols.slice(-2)].map((col) => col.style.width)).toEqual(["64px", "160px", "130px", "44px"]);
+    expect([cols[0], cols[1], ...cols.slice(-2)].map((col) => col.style.width)).toEqual(["64px", "160px", "130px", "64px"]);
     expect(cols.at(-2)!.getAttribute("data-column-width")).toBe("value");
     expect(table.querySelector("tbody td:nth-child(2)")!.className).toContain("fixed-name");
     expect(table.querySelector("tfoot td")!.className).toContain("fixed-name");

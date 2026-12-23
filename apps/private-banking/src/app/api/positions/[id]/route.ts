@@ -105,19 +105,3 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   });
   return NextResponse.json({ id: position.id });
 }
-
-export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const { id } = await context.params;
-  const position = await prisma.position.findUnique({ where: { id: Number(id) }, include: { snapshot: true } });
-  if (!position) {
-    return NextResponse.json({ error: "削除対象が見つかりません。" }, { status: 404 });
-  }
-  const household = await prisma.household.findUnique({ where: { id: position.snapshot.householdId }, select: { id: true, name: true, clientCode: true } });
-  if (!household) return NextResponse.json({ error: "顧客が見つかりません。" }, { status: 404 });
-  await prisma.$transaction(async (tx) => {
-    await tx.position.delete({ where: { id: position.id } });
-    await tx.snapshot.update({ where: { id: position.snapshotId }, data: { updatedAt: new Date() } });
-    await writeActivityLog(tx, { householdId: household.id, householdName: household.name, clientCode: household.clientCode, action: "DELETE", entityType: "POSITION", entityId: position.id, summary: `明細「${position.name}」を削除`, details: { snapshotId: position.snapshotId, category: position.category, valueJpy: Number(position.valueJpy) } });
-  });
-  return new NextResponse(null, { status: 204 });
-}

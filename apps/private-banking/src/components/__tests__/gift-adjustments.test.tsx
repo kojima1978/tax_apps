@@ -110,7 +110,7 @@ it("詳細は選んだ行を並び替え、まとめて入力と個別編集か�
   const {container}=render(<GiftAdjustmentsSection snapshot={{...snapshot,giftAdjustments:{assets:[asset,second],taxes:[]}}} members={members} onSave={save} detailPage/>);
   const headers=[...container.querySelectorAll('.gift-screen-table thead th')].map(th=>th.textContent);
   expect(headers[0]).toBe('No.');expect(headers.at(-1)).toBe('修正');
-  fireEvent.click(screen.getAllByRole('radio')[1]);
+  fireEvent.click(screen.getByRole('checkbox',{name:/^No.2 /}));
   fireEvent.click(screen.getByRole('button',{name:'上へ移動'}));
   await waitFor(()=>expect(save).toHaveBeenCalledOnce());expect(save.mock.calls[0][0].assets).toEqual([second,asset]);
   fireEvent.click(screen.getByRole('button',{name:'1行目を修正'}));
@@ -129,7 +129,7 @@ it("個別追加と確認後の削除は他の年度の明細を保つ", async (
   fireEvent.change(screen.getByLabelText('贈与額合計（円）'),{target:{value:'200'}});
   fireEvent.change(screen.getByLabelText('加算対象額（円）'),{target:{value:'0'}});saveButton();
   await waitFor(()=>expect(save).toHaveBeenCalledOnce());expect(save.mock.calls[0][0].assets).toContainEqual(asset);expect(save.mock.calls[0][0].assets).toHaveLength(2);
-  fireEvent.click(screen.getByRole('radio'));fireEvent.click(screen.getByRole('button',{name:'削除'}));expect(save).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('checkbox',{name:/^No.1 /}));fireEvent.click(screen.getByRole('button',{name:'削除'}));expect(save).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button',{name:'削除する'}));await waitFor(()=>expect(save).toHaveBeenCalledTimes(2));expect(save.mock.calls[1][0]).toEqual({assets:[],taxes:[]});
 });
 

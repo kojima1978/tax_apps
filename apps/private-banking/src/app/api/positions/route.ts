@@ -2,10 +2,32 @@ import { storedBenefitDetails } from "@/lib/benefit-recipients";
 import { bindBenefitRecipients } from "@/lib/save-benefit-recipients";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { fxRateFor, missingFxRateMessage, parseFxRates } from "@/lib/fx-rates";
 import { prisma } from "@/lib/prisma";
 import { calculatedOriginalAmount, calculatedOwnershipShare, liquidityForCategory, normalizedValuationMethod, positionInputErrorMessage, positionInputSchema } from "@/lib/position-input";
 import { writeActivityLog } from "@/lib/activity-log";
+
+const deleteSchema = z.object({ ids: z.array(z.number().int().positive()).min(1) });
+
+/** 選んだ明細をまとめて削除する。途中で失敗したら1件も消さない。 */
+export async function DELETE(request: Request) {
+  const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "削除する明細を確認してください。" }, { status: 400 });
+  const positions = await prisma.position.findMany({ where: { id: { in: parsed.data.ids } }, include: { snapshot: { include: { household: { select: { id: true, name: true, clientCode: true } } } } } });
+  if (positions.length === 0) return NextResponse.json({ error: "削除対象が見つかりません。" }, { status: 404 });
+  const { snapshot } = positions[0];
+  if (positions.some((position) => position.snapshotId !== snapshot.id)) return NextResponse.json({ error: "別の年度の明細は、まとめて削除できません。" }, { status: 400 });
+  const { household } = snapshot;
+  await prisma.$transaction(async (tx) => {
+    await tx.position.deleteMany({ where: { id: { in: positions.map((position) => position.id) } } });
+    await tx.snapshot.update({ where: { id: snapshot.id }, data: { updatedAt: new Date() } });
+    for (const position of positions) {
+      await writeActivityLog(tx, { householdId: household.id, householdName: household.name, clientCode: household.clientCode, action: "DELETE", entityType: "POSITION", entityId: position.id, summary: `明細「${position.name}」を削除`, details: { snapshotId: snapshot.id, category: position.category, valueJpy: Number(position.valueJpy) } });
+    }
+  });
+  return new NextResponse(null, { status: 204 });
+}
 
 export async function POST(request: Request) {
   const body = await request.json();

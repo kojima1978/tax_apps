@@ -29,7 +29,7 @@ import { PositionDetailsPrintView } from "@/components/position-details-print-vi
 import { PropertyPlanReport } from "@/components/property-plan-report";
 import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
 import type { DetailPage } from "@/lib/position-detail-pages";
-import { restoreHiddenId } from "@/lib/position-order";
+import { restoreHiddenIds } from "@/lib/position-order";
 import { carriedOverPositions } from "@/lib/position-trend";
 import { type PropertyPlan } from "@/lib/property-plan";
 import { ActivityView } from "@/components/activity-view";
@@ -77,6 +77,8 @@ const SECTIONS = (Object.keys(sectionLabels) as Section[]).map((key) => ({ key, 
 /** 行を光らせておく長さ。送られた先を目で拾えれば十分なので短くする。 */
 const SPOTLIGHT_MS = 2_400;
 
+const deletedLabel = (positions: Position[]) => positions.length === 1 ? positions[0].name || "明細" : `${positions.length}件の明細`;
+
 export function Dashboard({ householdId, section }: { householdId: number; section: Section }) {
   const { portfolio, notFound, saving, error, setError, load, mutate, router } = usePortfolio(householdId);
   const [balanceScenario, setBalanceScenario] = useState<BalanceScenario>("without-tax");
@@ -117,22 +119,23 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   // 削除の確認後も、「元に戻す」を押せる猶予を残す。
   const positionDelete = useUndoableDelete<Position>({
     delayMs: 6_000,
-    commit: async (position) => {
-      const { ok } = await mutate(`/positions/${position.id}`, "DELETE", undefined, `${position.name}を削除できませんでした。`);
+    commit: async (positions) => {
+      const { ok } = await mutate("/positions", "DELETE", { ids: positions.map((position) => position.id) }, `${deletedLabel(positions)}を削除できませんでした。`);
       if (ok) await load();
     },
-    commitOnUnload: (position) => { void fetch(`${API_BASE}/positions/${position.id}`, { method: "DELETE", keepalive: true }); },
+    commitOnUnload: (positions) => { void fetch(`${API_BASE}/positions`, { method: "DELETE", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: positions.map((position) => position.id) }) }); },
   });
 
   const current = portfolio?.snapshots.find((snapshot) => snapshot.isCurrent);
   const selectedSnapshot = portfolio?.snapshots.find((snapshot) => snapshot.id === workingSnapshotId) ?? current;
   // 削除の猶予中の明細は、確定前でも画面と集計から外しておく。
-  const pendingDeleteId = positionDelete.pending?.id;
+  const pendingDelete = positionDelete.pending;
+  const pendingDeleteIds = useMemo(() => new Set(pendingDelete?.map((position) => position.id)), [pendingDelete]);
   const workingSnapshot = useMemo(
-    () => selectedSnapshot && pendingDeleteId !== undefined
-      ? { ...selectedSnapshot, positions: selectedSnapshot.positions.filter((position) => position.id !== pendingDeleteId) }
+    () => selectedSnapshot && pendingDeleteIds.size > 0
+      ? { ...selectedSnapshot, positions: selectedSnapshot.positions.filter((position) => !pendingDeleteIds.has(position.id)) }
       : selectedSnapshot,
-    [selectedSnapshot, pendingDeleteId],
+    [selectedSnapshot, pendingDeleteIds],
   );
   const taxCalculation = workingSnapshot?.inheritanceTaxCalculation;
   const taxStaleness = useMemo(
@@ -324,17 +327,17 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     return true;
   }
 
-  function deletePosition(position: Position) {
-    if (!window.confirm(`「${position.name || "この明細"}」を削除しますか？`)) return;
-    positionDelete.schedule(position);
-    showToast(`${position.name}を削除しました`, { durationMs: 6_000, action: { label: "元に戻す", onClick: positionDelete.undo } });
+  function deletePositions(positions: Position[]) {
+    if (!window.confirm(positions.length === 1 ? `「${positions[0].name || "この明細"}」を削除しますか？` : `選んだ${positions.length}件の明細を削除しますか？`)) return;
+    positionDelete.schedule(positions);
+    showToast(`${deletedLabel(positions)}を削除しました`, { durationMs: 6_000, action: { label: "元に戻す", onClick: positionDelete.undo } });
   }
 
   async function reorderPositions(snapshotId: number, section: PositionSection, visibleIds: number[]) {
     // 削除の「元に戻す」を待っている明細は画面に無いがまだ登録されている。元の位置のまま一緒に送る
     // （抜いて送ると、明細の構成が違うとみなされて並び替えが保存されなかった）。
-    const orderedIds = restoreHiddenId(visibleIds, selectedSnapshot?.id === snapshotId
-      ? selectedSnapshot.positions.filter((position) => positionSection(position) === section).map((position) => position.id) : [], pendingDeleteId);
+    const orderedIds = restoreHiddenIds(visibleIds, selectedSnapshot?.id === snapshotId
+      ? selectedSnapshot.positions.filter((position) => positionSection(position) === section).map((position) => position.id) : [], pendingDeleteIds);
     const { ok } = await mutate("/positions/reorder", "PUT", { snapshotId, section, orderedIds }, "並び順を保存できませんでした。");
     if (!ok) return false;
     await load();
@@ -574,7 +577,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
           ) : null}
 
           {(section === "position-list" || printIncludes("position-list")) && workingSnapshot ? <div id="print-section-position-list" className={`report-document ${section !== "position-list" ? "print-only-document" : ""} ${printIncludes("position-list") ? "" : "print-excluded-document"}`}><PositionListView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} familyMembers={portfolio.familyMembers} onSaveAllocations={savePositionAllocations} saving={saving} /></div> : null}
-          {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen">{pathname.endsWith("/positions/gifts") ? <GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} onSave={saveGiftAdjustments} detailPage navigation={<PositionDetailNavigation snapshot={workingSnapshot} root={pathname.replace(/\/positions(?:\/[^/]+)?$/, "/positions")} pageKey="gifts" />} /> : <PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={setBulkModalPage} onEdit={openEditPosition} onCopy={openCopyPosition} onDelete={deletePosition} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} />}</div> : null}
+          {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen">{pathname.endsWith("/positions/gifts") ? <GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} onSave={saveGiftAdjustments} detailPage navigation={<PositionDetailNavigation snapshot={workingSnapshot} root={pathname.replace(/\/positions(?:\/[^/]+)?$/, "/positions")} pageKey="gifts" />} /> : <PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={setBulkModalPage} onEdit={openEditPosition} onCopy={openCopyPosition} onDelete={deletePositions} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} />}</div> : null}
           {printIncludes("details") && workingSnapshot ? <div id="print-section-details" className="report-document print-only-document"><PositionDetailsPrintView snapshot={workingSnapshot} taxBurden={positionTaxBurden} /><GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} printDetail /></div> : null}
           {(section === "property-plan" || printIncludes("property-plan")) && workingSnapshot ? <div id="print-section-property-plan" className={`report-document ${section !== "property-plan" ? "print-only-document" : ""} ${printIncludes("property-plan") ? "" : "print-excluded-document"}`}><PropertyPlanReport key={workingSnapshot.id} snapshot={workingSnapshot} onChangePlan={section === "property-plan" ? savePropertyPlan : undefined} /></div> : null}
           {section === "profile" ? <div className="report-document print-excluded-document"><PersonView household={portfolio.household} referenceDate={reportSnapshot.asOfDate} saving={saving} saved={clientSaved} onSubmit={saveClient} onRequestDelete={() => { setError(""); setClientDeleteOpen(true); }} /></div> : null}
