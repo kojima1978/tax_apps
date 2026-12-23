@@ -4,7 +4,7 @@ import { BenefitRecipientLines } from "@/components/benefit-recipient-lines";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowUp, Columns3, Copy, Pencil, Plus, Table2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Pencil, Plus, Table2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { giftAdjustmentsOf } from "@/lib/gift-adjustments";
 import { detailGroup, positionDetailTableValue } from "@/lib/position-display";
@@ -15,6 +15,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { DetailSubtotalRow } from "@/components/position-detail-subtotal";
 import { CarryoverBadge } from "@/components/carryover-badge";
 import { type CarriedOverPositions } from "@/lib/position-trend";
+import { RowSelectionBar, RowSelector, useRowSelection } from "@/components/row-selection";
 import { useMovedRowFollow } from "@/components/use-moved-row-follow";
 
 type Props = {
@@ -28,11 +29,10 @@ type Props = {
 };
 /**
  * 固定する列の幅。科目を切り替えても固定した列が同じ場所・同じ幅に出るよう、全科目でこの1組だけを使う（科目ごとの列幅の設定は効かせない）。
- * 並び順は44pxのボタン2つ、操作は3つ分。右側の固定位置（globals.css）と揃える。
+ * No. は選択の丸印と番号、修正は44pxのボタン1つ。左右の固定位置（globals.css）と揃える。
  */
-const NUMBER_COLUMN_WIDTH = 44;
-const ORDER_COLUMN_WIDTH = 44 * 2;
-const ACTIONS_COLUMN_WIDTH = 44 * 3;
+const NUMBER_COLUMN_WIDTH = 64;
+const EDIT_COLUMN_WIDTH = 44;
 const PINNED_NAME_WIDTH = 160;
 const PINNED_VALUE_WIDTH = 130;
 
@@ -105,14 +105,14 @@ function CategoryTable({ page, root, snapshot, taxBurden, carriedOver, onAdd, on
     catch { setStorageNotice("このブラウザでは列設定を保存できません。今回の表示には適用しています。"); }
   }
   const orderedColumns = preferences.order.map((key) => columns.find((c) => c.key === key)).filter((c): c is typeof columns[number] => Boolean(c));
-  // 金額は、設定の並び順に関わらず画面では必ず右端（並び順の手前）に置く。設定の並び順どおりに出すのは印刷だけ。
+  // 金額は、設定の並び順に関わらず画面では必ず右端（修正の手前）に置く。設定の並び順どおりに出すのは印刷だけ。
   const shown = orderedColumns.filter((c) => preferences.visible.includes(c.key));
   const visibleColumns = [...shown.filter((c) => c.key !== "value"), ...shown.filter((c) => c.key === "value")];
   // 左に固定する列。名称にあたる列の無い科目（現金・預貯金）では、先頭の列をその場所に置く。
   const pinnedColumn = identityColumn ?? visibleColumns.find((c) => c.key !== "value");
   const flexibleColumns = visibleColumns.filter((c) => c.key !== "value" && c !== pinnedColumn);
   const flexibleWidth = flexibleColumns.reduce((sum, c) => sum + preferences.widths[c.key], 0);
-  const pinnedWidth = NUMBER_COLUMN_WIDTH + (pinnedColumn ? PINNED_NAME_WIDTH : 0) + PINNED_VALUE_WIDTH + ORDER_COLUMN_WIDTH + ACTIONS_COLUMN_WIDTH;
+  const pinnedWidth = NUMBER_COLUMN_WIDTH + (pinnedColumn ? PINNED_NAME_WIDTH : 0) + PINNED_VALUE_WIDTH + EDIT_COLUMN_WIDTH;
   /** 枠が余ったら、余りは固定しない列だけで分け合う。表まかせにすると固定した列まで広がり、科目ごとに位置がずれる。 */
   function columnWidth(key: string) {
     if (key === pinnedColumn?.key) return PINNED_NAME_WIDTH;
@@ -157,17 +157,22 @@ function CategoryTable({ page, root, snapshot, taxBurden, carriedOver, onAdd, on
     while (queuedOrder.current) {
       const { section, ids } = queuedOrder.current;
       queuedOrder.current = null;
-      if (!await onReorder(section, ids)) { queuedOrder.current = null; rowFollow.forget(); }
+      if (!await onReorder(section, ids)) { queuedOrder.current = null; selection.forgetMove(); }
     }
     setDraftOrder(null);
   }
-  const rowFollow = useMovedRowFollow(rows.map((p) => p.id), (key, direction) => {
+  const selection = useRowSelection(rows.map((p) => p.id), (key, direction) => {
     const target = rows.find((p) => String(p.id) === key);
     return target ? move(target, direction) : false;
   });
   const columnFollow = useMovedRowFollow(preferences.order, reorderColumn);
   const busy = saving || reordering;
-  const movedRow = rowFollow.movedPosition === null ? undefined : rows[rowFollow.movedPosition - 1];
+  const selectedRow = rows[selection.index];
+  /** 行を指す名前。画面の左に固定している列と同じ中身にして、表と見比べられるようにする。 */
+  function rowLabel(p: Position) {
+    const pinned = pinnedColumn && pinnedColumn.key !== "name" ? positionDetailTableValue(p, pinnedColumn.key) : "";
+    return (pinned === "—" ? "" : pinned) || p.name || "明細";
+  }
   const add = () => onAdd(page.section, page.category, page.propertyType);
   function cell(p: Position, key: string) {
     if (key === "受取人・取り分") return <BenefitRecipientLines position={p} />;
@@ -186,11 +191,11 @@ function CategoryTable({ page, root, snapshot, taxBurden, carriedOver, onAdd, on
     <section className="page-heading"><div><h1>{sectionLabels.positions}</h1><p>{page.label}を登録・編集します。1件ずつ追加、または表でまとめて入力できます。</p></div><div className="page-heading-actions"><button className="button primary" onClick={add} disabled={busy}><Plus />{page.label}を追加</button><button className="button secondary" onClick={() => onBulkManage(page)} disabled={busy}><Table2 />まとめて入力</button></div></section>
     <PositionDetailNavigation snapshot={snapshot} root={root} pageKey={page.key} />
     <div className="category-table-toolbar">
-      <p className="position-result-count">中分類：{detailPageGroup(page)} ／ {page.label}・{rows.length}件・{snapshot.fiscalYear}年度{snapshot.isCurrent ? "（現在）" : "（過年度）"}{page.section === "CONTINGENT" ? "・B/S外" : ""}{carryoverCount > 0 ? `・前年のまま${carryoverCount}件` : ""}</p>
+      <div><p className="position-result-count">中分類：{detailPageGroup(page)} ／ {page.label}・{rows.length}件・{snapshot.fiscalYear}年度{snapshot.isCurrent ? "（現在）" : "（過年度）"}{page.section === "CONTINGENT" ? "・B/S外" : ""}{carryoverCount > 0 ? `・前年のまま${carryoverCount}件` : ""}</p>{rows.length ? <p className="row-selection-hint">行を選ぶと、並び替え・コピー・削除ができます。</p> : null}</div>
       <button type="button" className="button secondary" aria-expanded={settingsOpen} aria-controls="detail-column-settings" onClick={() => setSettingsOpen((v) => !v)}><Columns3 />表示する列</button>
     </div>
     {settingsOpen ? <section id="detail-column-settings" className="panel detail-column-settings" aria-label="列の表示設定"><header><div><h2>{page.label}の列設定</h2><p>{Boolean(identityColumn) ? `${identityColumn?.label}と金額は常に表示します。` : "金額は常に表示します。"}設定は科目ごとにこのブラウザに保存します。</p></div><button className="button secondary" onClick={() => update(defaultColumns(columns))}>標準表示に戻す</button></header><div className="detail-column-options" data-move-scope>{orderedColumns.map((c, index) => <div key={c.key} className={`detail-column-option${columnFollow.isMoved(c.key) ? " is-just-moved" : ""}`}><label><input type="checkbox" aria-label={`${c.label}を表示`} checked={preferences.visible.includes(c.key)} disabled={c.required} onChange={(e) => update({ ...preferences, visible: e.target.checked ? [...preferences.visible, c.key] : preferences.visible.filter((key) => key !== c.key) })} />{c.label}</label>{c.key === "value" ? <span className="column-width-label">右に固定（順番は印刷用）</span> : c === pinnedColumn ? <span className="column-width-label">左に固定</span> : <label className="column-width-label">幅<input type="number" aria-label={`${c.label}の列幅`} min={90} max={600} step={10} value={preferences.widths[c.key]} onChange={(e) => { const width = Number(e.target.value); if (width >= 90 && width <= 600) update({ ...preferences, widths: { ...preferences.widths, [c.key]: width } }); }} /><span>px</span></label>}<button className="icon-button" aria-label={`${c.label}の列を前へ`} disabled={c.key === identityColumn?.key || index <= (Boolean(identityColumn) ? 1 : 0)} {...columnFollow.buttonProps(c.key, -1)}><ArrowUp /></button><button className="icon-button" aria-label={`${c.label}の列を後ろへ`} disabled={c.key === identityColumn?.key || index === orderedColumns.length - 1} {...columnFollow.buttonProps(c.key, 1)}><ArrowDown /></button></div>)}</div>{storageNotice ? <p role="status">{storageNotice}</p> : null}</section> : null}
-    <section className="panel category-table-panel"><ScrollRegion className="category-table-scroll" label={`${page.label}の明細表`}><table className="category-detail-table" data-category={page.category} data-property-type={page.propertyType} style={{ width: pinnedWidth + flexibleWidth }}><caption className="sr-only">{page.label}の明細</caption><colgroup><col data-column-width="number" style={{ width: NUMBER_COLUMN_WIDTH }} />{visibleColumns.map((c) => <col key={c.key} data-column-width={c.key} style={{ width: columnWidth(c.key) }} />)}<col data-column-width="order" style={{ width: ORDER_COLUMN_WIDTH }} /><col data-column-width="actions" style={{ width: ACTIONS_COLUMN_WIDTH }} /></colgroup><thead><tr><th scope="col" className="number fixed-number">No.</th>{visibleColumns.map((c) => <th key={c.key} scope="col" data-column={c.key} className={`${c.key === pinnedColumn?.key ? "fixed-name" : ""} ${c.alignment ?? "text"}`}>{c.label}</th>)}<th scope="col" className="center category-row-actions-cell">並び順</th><th scope="col" className="center category-row-actions-cell">操作</th></tr></thead><tbody data-move-scope>{rows.map((p, index) => <tr id={`position-${p.id}`} key={p.id} className={spotlightId === p.id ? "is-spotlight" : rowFollow.isMoved(p.id) ? "is-just-moved" : undefined}><td className="number fixed-number" aria-label={`詳細番号 ${index + 1}`}>{index + 1}</td>{visibleColumns.map((c) => <td key={c.key} data-column={c.key} className={`${c.key === pinnedColumn?.key ? "fixed-name" : ""} ${c.alignment ?? "text"}`}>{cell(p, c.key)}</td>)}<td className="category-row-actions-cell"><div className="category-row-actions"><button className="icon-button" aria-label={`${p.name}を前へ移動`} title="上へ移動" disabled={(saving && !reordering) || !neighbor(p, -1)} {...rowFollow.buttonProps(p.id, -1)}><ArrowUp /></button><button className="icon-button" aria-label={`${p.name}を後ろへ移動`} title="下へ移動" disabled={(saving && !reordering) || !neighbor(p, 1)} {...rowFollow.buttonProps(p.id, 1)}><ArrowDown /></button></div></td><td className="category-row-actions-cell"><div className="category-row-actions"><button className="icon-button" aria-label={`${p.name}を修正（操作）`} title="修正" disabled={busy} onClick={() => onEdit(p)}><Pencil /></button><button className="icon-button" aria-label={`${p.name}をコピーして下に追加`} title="コピーして下に追加" disabled={busy} onClick={() => onCopy(p)}><Copy /></button><button className="icon-button danger" aria-label={`${p.name}を削除`} title="削除" disabled={busy} onClick={() => onDelete(p)}><Trash2 /></button></div></td></tr>)}</tbody><DetailSubtotalRow rows={rows} columns={visibleColumns} taxBurden={taxBurden} pinnedKey={pinnedColumn?.key} withActions /></table></ScrollRegion><p className="sr-only" role="status">{movedRow ? `${movedRow.name || "明細"}を${rowFollow.movedPosition}番目へ移動しました` : ""}</p>{rows.length === 0 ? <div className="position-detail-empty"><strong>この科目の明細はまだありません</strong><button className="button primary" onClick={add} disabled={busy}><Plus />{page.label}を追加</button></div> : null}</section>
-    <p className="position-list-note">必要な列は「表示する列」から追加でき、収まらない場合は横スクロールできます。{pinnedColumn ? `${pinnedColumn.label}列は左側、` : null}{visibleColumns.find((column) => column.key === "value")?.label ?? "金額"}・並び順・操作の列は右側に、どの科目でも同じ幅・同じ位置で固定しています。</p>
+    <section className="panel category-table-panel"><ScrollRegion className="category-table-scroll" label={`${page.label}の明細表`}><table className="category-detail-table" data-category={page.category} data-property-type={page.propertyType} style={{ width: pinnedWidth + flexibleWidth }}><caption className="sr-only">{page.label}の明細</caption><colgroup><col data-column-width="number" style={{ width: NUMBER_COLUMN_WIDTH }} />{visibleColumns.map((c) => <col key={c.key} data-column-width={c.key} style={{ width: columnWidth(c.key) }} />)}<col data-column-width="edit" style={{ width: EDIT_COLUMN_WIDTH }} /></colgroup><thead><tr><th scope="col" className="number fixed-number">No.</th>{visibleColumns.map((c) => <th key={c.key} scope="col" data-column={c.key} className={`${c.key === pinnedColumn?.key ? "fixed-name" : ""} ${c.alignment ?? "text"}`}>{c.label}</th>)}<th scope="col" className="center category-row-actions-cell">修正</th></tr></thead><tbody {...selection.bodyProps}>{rows.map((p, index) => <tr id={`position-${p.id}`} key={p.id} className={spotlightId === p.id ? "is-spotlight" : undefined} {...selection.rowProps(p.id)}><td className="number fixed-number"><RowSelector selection={selection} rowKey={p.id} number={index + 1} label={rowLabel(p)} /></td>{visibleColumns.map((c) => <td key={c.key} data-column={c.key} className={`${c.key === pinnedColumn?.key ? "fixed-name" : ""} ${c.alignment ?? "text"}`}>{cell(p, c.key)}</td>)}<td className="category-row-actions-cell"><div className="category-row-actions"><button className="icon-button" aria-label={`${rowLabel(p)}を修正`} title="修正" disabled={busy} onClick={() => onEdit(p)}><Pencil /></button></div></td></tr>)}</tbody><DetailSubtotalRow rows={rows} columns={visibleColumns} taxBurden={taxBurden} pinnedKey={pinnedColumn?.key} withActions /></table></ScrollRegion>{rows.length === 0 ? <div className="position-detail-empty"><strong>この科目の明細はまだありません</strong><button className="button primary" onClick={add} disabled={busy}><Plus />{page.label}を追加</button></div> : null}{selectedRow ? <RowSelectionBar selection={selection} label={rowLabel(selectedRow)} canMove={(direction) => Boolean(neighbor(selectedRow, direction))} moveDisabled={saving && !reordering} busy={busy} onEdit={() => onEdit(selectedRow)} onCopy={() => onCopy(selectedRow)} onDelete={() => onDelete(selectedRow)} /> : null}</section>
+    <p className="position-list-note">必要な列は「表示する列」から追加でき、収まらない場合は横スクロールできます。{pinnedColumn ? `${pinnedColumn.label}列は左側、` : null}{visibleColumns.find((column) => column.key === "value")?.label ?? "金額"}と修正の列は右側に、どの科目でも同じ幅・同じ位置で固定しています。</p>
   </>;
 }

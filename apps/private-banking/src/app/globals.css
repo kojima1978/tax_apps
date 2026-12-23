@@ -2199,29 +2199,57 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .category-detail-table th, .category-detail-table td { padding: 8px; font-size: var(--font-body); line-height: 1.4; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table th { font-size: var(--font-note); letter-spacing: 0; }
 .category-detail-table th { position: sticky; top: 0; z-index: 2; background: #f4f6f8; }
-.category-detail-table .fixed-number { position: sticky; left: 0; z-index: 2; width: 44px; min-width: 44px; max-width: 44px; background: white; font-variant-numeric: tabular-nums; }
-.category-detail-table .fixed-name { position: sticky; left: 44px; z-index: 1; background: white; }
+.category-detail-table .fixed-number { position: sticky; left: 0; z-index: 2; width: 64px; min-width: 64px; max-width: 64px; background: white; font-variant-numeric: tabular-nums; }
+.category-detail-table .fixed-name { position: sticky; left: 64px; z-index: 1; background: white; }
 .category-detail-table th.fixed-number { z-index: 4; background: #f4f6f8; }
 .category-detail-table th.fixed-name { z-index: 3; background: #f4f6f8; }
 /* 金額と操作は右側に固定する。列を足しても、横スクロールせずに評価額を読めて行を直せるように。
    狭い画面では固定した列だけで幅を使い切るので、流れるままにする。 */
 @media screen and (min-width: 1000px) {
   .category-detail-table :is(th, td)[data-column="value"], .category-detail-table .category-row-actions-cell { position: sticky; z-index: 1; background: #fff; }
-  .category-detail-table [data-column="value"] { right: 220px; box-shadow: inset 1px 0 0 var(--line); }
-  .category-detail-table .category-row-actions-cell { right: 132px; }
-  .category-detail-table .category-row-actions-cell:last-child { right: 0; }
+  .category-detail-table [data-column="value"] { right: 44px; box-shadow: inset 1px 0 0 var(--line); }
+  .category-detail-table .category-row-actions-cell { right: 0; }
   .category-detail-table thead :is([data-column="value"], .category-row-actions-cell) { z-index: 3; background: #f4f6f8; }
   .category-detail-table tfoot :is(.fixed-number, .fixed-name, [data-column="value"], .category-row-actions-cell) { background: var(--rpt-fill); }
 }
 .category-detail-table tr.is-spotlight td { background: #dcfcf9 !important; }
-/* ↑↓で動かした行の目印。どの行を動かしているかを見失わないよう数秒だけ出す（印刷には出さない）。 */
+/* 行の選択（row-selection.tsx）。選んだ行は色を付け、操作は画面の下に付いてくる帯にまとめる。 */
 @media screen {
-  :is(.category-detail-table, .gift-record-table) tr.is-just-moved > :is(th, td) { background: #dcfcf9 !important; }
+  :is(.category-detail-table, .gift-record-table) tr[data-selected] > :is(th, td) { background: #dcfcf9 !important; }
+  :is(.category-detail-table, .gift-record-table) tr[data-selected] > :first-child { box-shadow: inset 3px 0 #16655d; }
+  /* 動かした行を見える位置へ送るとき、下の帯と上の見出しに隠れない余白をとる。 */
+  :is(.category-detail-table, .gift-record-table) tr[data-selected] { scroll-margin-block: 72px 88px; }
+  .category-table-scroll { scroll-padding-top: 40px; }
+}
+:is(.category-detail-table .fixed-number, .gift-record-table td:first-child):has(> .row-select) { padding: 0; }
+.row-select { min-height: 44px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.row-select input { width: 18px; height: 18px; min-height: 0; flex: none; margin: 0; accent-color: #16655d; cursor: pointer; }
+.row-selection-hint { margin: 2px 0 0; color: var(--slate-600); font-size: var(--font-note); line-height: 1.6; }
+.row-selection-bar { position: sticky; bottom: 0; z-index: 5; padding: 8px 12px; color: var(--slate-950); background: #fff; border: 1px solid #86c9c2; border-radius: 8px; box-shadow: 0 -6px 18px #172b3a26; display: flex; align-items: center; gap: 8px 16px; }
+.row-selection-name { flex: 0 1 auto; min-width: 0; margin: 0; font-size: var(--font-body); line-height: 1.4; overflow-wrap: anywhere; }
+.row-selection-name span { color: var(--slate-600); white-space: nowrap; }
+.row-selection-actions { display: flex; align-items: center; gap: 8px; }
+.row-selection-actions .icon-button { border: 1px solid var(--field-border); }
+.row-selection-actions .button.danger { color: var(--danger); }
+.row-selection-bar button { flex: none; }
+.row-selection-bar button:disabled { opacity: .4; cursor: default; }
+.row-selection-clear { margin-left: auto; }
+/* 帯が出ている間は、知らせを帯の上に出す。 */
+body:has(.row-selection-bar) .toast-region { bottom: 88px; }
+body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
+@media (max-width: 700px) {
+  .row-selection-bar { display: grid; grid-template-columns: minmax(0, 1fr) 44px; padding: 4px 8px 8px; gap: 4px; }
+  .row-selection-actions { grid-column: 1 / -1; grid-row: 2; gap: 6px; }
+  .row-selection-actions .button { flex: 1 1 auto; padding: 0 6px; }
+  .row-selection-long { display: none; }
+  body:has(.row-selection-bar) .toast-region { bottom: 124px; }
+}
+@media screen {
   .detail-column-option.is-just-moved { background: #dcfcf9; }
   .family-card.is-just-moved { border-color: #86c9c2; box-shadow: 0 0 0 3px #dcfcf9; }
 }
 /* 行が動いた分は use-moved-row-follow が送る。ブラウザ任せの位置合わせが重なると二重に動く。 */
-[data-move-scope] { overflow-anchor: none; }
+:is([data-move-scope], [data-row-selection]) { overflow-anchor: none; }
 .category-detail-table td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .category-detail-table .position-detail-name { display: block; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table td.category-row-actions-cell { padding-inline: 0; }
@@ -2865,7 +2893,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .gift-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .gift-section-heading h2 { margin: 0; }
 .gift-section-heading p, .gift-editor-body > p { color: var(--slate-600); line-height: 1.6; }
-.gift-table-scroll { margin-top: 12px; }
+.gift-table-scroll { margin-top: 12px; overflow-x: auto; }
+/* 表と操作の帯はパネルの端まで広げ、列の位置をほかの科目の表と揃える。 */
+.gift-adjustments-section:has(.is-editable) > :is(.gift-screen-table, .row-selection-bar, .gift-delete-confirm) { margin-inline: -20px; }
 .position-summary-insurance-people { display: grid; gap: 3px; white-space: normal; }
 .gift-record-table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-body); }
 .gift-record-table th, .gift-record-table td { padding: 9px; border: 1px solid var(--line); font-size: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; }
@@ -2896,6 +2926,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .gift-editor-error { color: #b42318; white-space: pre-wrap; }
 @media (max-width: 600px) {
   .gift-adjustments-section { padding: 12px; }
+  .gift-adjustments-section:has(.is-editable) > :is(.gift-screen-table, .row-selection-bar, .gift-delete-confirm) { margin-inline: -12px; }
   .gift-editor-body { padding: 12px; }
   .gift-editor-modal form > footer { padding: 12px; flex-wrap: wrap; }
 }
@@ -2928,14 +2959,15 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .report-document :where(table:not(.tax-calc-share-table)) thead th { text-align: center !important; }
 }
 
-/* 受贈者・並び順・操作は、ほかの科目の表（No.＋名称 204px、並び順 88px、操作 132px）と同じ場所に置く。 */
-.gift-record-table .gift-order-column { width: 88px; text-align: center; }
-.gift-record-table .gift-actions-column { width: 132px; text-align: center; }
+/* No.・受贈者・修正は、ほかの科目の表（No. 64px、名称 160px、修正 44px）と同じ場所に置く。 */
+.gift-record-table .gift-number-column { width: 64px; text-align: right; }
+.gift-record-table .gift-edit-column { width: 44px; padding-inline: 0; text-align: center; }
 @media screen {
-  .gift-record-table.is-editable thead th:first-child { width: 204px; }
+  .gift-record-table.is-editable thead th:nth-child(2) { width: 160px; }
+  .gift-record-table.is-editable tbody :is(th, td) { vertical-align: middle; }
   .gift-record-table td:has(> .category-row-actions) { padding-inline: 0; }
 }
-.gift-delete-confirm { padding: 12px; border: 1px solid var(--line); margin: 12px 0; }
+.gift-delete-confirm { position: sticky; bottom: 0; z-index: 5; background: #fff; padding: 12px; border: 1px solid var(--line); margin-block: 12px 0; }
 .gift-delete-confirm .button + .button { margin-left: 8px; }
 
 /* 財産目録・分割案: 印刷時の負債見出しは白地にする。 */

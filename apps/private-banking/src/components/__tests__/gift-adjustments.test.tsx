@@ -104,15 +104,16 @@ it("印刷は年度から人の順に並べ、同年の複数財産を合計で�
 });
 
 
-it("詳細は並び順と編集・削除を分け、まとめて入力と個別編集から保存できる", async () => {
+it("詳細は選んだ行を並び替え、まとめて入力と個別編集から保存できる", async () => {
   const save=vi.fn().mockResolvedValue(null);
   const second={...asset,id:'00000000-0000-4000-8000-000000000002',giftDate:'2024-01-01'};
   const {container}=render(<GiftAdjustmentsSection snapshot={{...snapshot,giftAdjustments:{assets:[asset,second],taxes:[]}}} members={members} onSave={save} detailPage/>);
   const headers=[...container.querySelectorAll('.gift-screen-table thead th')].map(th=>th.textContent);
-  expect(headers.slice(-2)).toEqual(['並び順','操作']);
-  fireEvent.click(screen.getByRole('button',{name:'2行目を上へ移動'}));
+  expect(headers[0]).toBe('No.');expect(headers.at(-1)).toBe('修正');
+  fireEvent.click(screen.getAllByRole('radio')[1]);
+  fireEvent.click(screen.getByRole('button',{name:'上へ移動'}));
   await waitFor(()=>expect(save).toHaveBeenCalledOnce());expect(save.mock.calls[0][0].assets).toEqual([second,asset]);
-  fireEvent.click(screen.getByRole('button',{name:'1行目を編集'}));
+  fireEvent.click(screen.getByRole('button',{name:'1行目を修正'}));
   expect(screen.getAllByLabelText('受贈者')).toHaveLength(1);
   expect(screen.queryByRole('button',{name:'入力行を追加'})).toBeNull();
   fireEvent.change(screen.getByLabelText('贈与額合計（円）'),{target:{value:'200'}});saveButton();
@@ -128,7 +129,7 @@ it("個別追加と確認後の削除は他の年度の明細を保つ", async (
   fireEvent.change(screen.getByLabelText('贈与額合計（円）'),{target:{value:'200'}});
   fireEvent.change(screen.getByLabelText('加算対象額（円）'),{target:{value:'0'}});saveButton();
   await waitFor(()=>expect(save).toHaveBeenCalledOnce());expect(save.mock.calls[0][0].assets).toContainEqual(asset);expect(save.mock.calls[0][0].assets).toHaveLength(2);
-  fireEvent.click(screen.getByRole('button',{name:'1行目を削除'}));expect(save).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('radio'));fireEvent.click(screen.getByRole('button',{name:'削除'}));expect(save).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button',{name:'削除する'}));await waitFor(()=>expect(save).toHaveBeenCalledTimes(2));expect(save.mock.calls[1][0]).toEqual({assets:[],taxes:[]});
 });
 

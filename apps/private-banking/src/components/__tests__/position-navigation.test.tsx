@@ -10,7 +10,7 @@ import { type FamilyMember } from "@/lib/family";
 import { yenNumber, triangleYenNumber } from "@/lib/format";
 import { DETAIL_PAGES } from "@/lib/position-detail-pages";
 
-it.each(DETAIL_PAGES)("$label は名称クリックでは編集せず、変更アイコンからだけ編集する", (page) => {
+it.each(DETAIL_PAGES)("$label は名称クリックでは編集せず、行の修正ボタンから編集する", (page) => {
   navigation.path = `/customers/1/positions/${page.key}`;
   const target = position(81, { category: page.category, side: page.section === "ASSET" ? "ASSET" : "LIABILITY", includedInNetWorth: page.section !== "CONTINGENT", name: "変更対象", assetDetails: page.propertyType ? { propertyType: page.propertyType } : null });
   const onEdit = vi.fn();
@@ -19,9 +19,8 @@ it.each(DETAIL_PAGES)("$label は名称クリックでは編集せず、変更�
   const name = within(table).queryByText("変更対象");
   if (name) fireEvent.click(name);
   expect(onEdit).not.toHaveBeenCalled();
-  expect(within(table).queryByRole("button", { name: "変更対象を修正" })).toBeNull();
-  expect([...table.querySelectorAll(".category-row-actions button")].map((button) => button.getAttribute("aria-label"))).toEqual(["変更対象を前へ移動", "変更対象を後ろへ移動", "変更対象を修正（操作）", "変更対象をコピーして下に追加", "変更対象を削除"]);
-  fireEvent.click(within(table).getByRole("button", { name: "変更対象を修正（操作）" }));
+  expect(within(table).getAllByRole("button")).toHaveLength(1);
+  fireEvent.click(within(table).getByRole("button"));
   expect(onEdit).toHaveBeenCalledTimes(1);
   expect(onEdit).toHaveBeenCalledWith(target);
   expect(navigation.push).not.toHaveBeenCalled();
@@ -569,7 +568,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(table.querySelector("tfoot th")?.textContent).toBe("小計");
     expect(within(table).getAllByRole("columnheader")[0].textContent).toBe("No.");
-    expect(within(table).getByRole("cell", { name: "詳細番号 1" }).textContent).toBe("1");
+    expect(within(table).getByRole("radio", { name: /^No\.1 / }).closest("td")?.textContent).toBe("1");
     expect(within(table).queryByRole("columnheader", { name: "取得者" })).toBeNull();
     expect(within(table).getByRole("columnheader", { name: "受取人・取り分" })).toBeTruthy();
     expect(table.querySelector('tbody [data-column="死亡保険金"]')?.textContent).toContain("50,000,000");
@@ -598,7 +597,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     render(<PositionDetailsView {...props} />);
     const table = screen.getByRole("table", { name: "生命保険の明細" });
     expect(within(table).getByRole("columnheader", { name: "計算根拠" })).toBeTruthy();
-    expect((table.querySelector('col[data-column-width="number"]') as HTMLElement).style.width).toBe("44px");
+    expect((table.querySelector('col[data-column-width="number"]') as HTMLElement).style.width).toBe("64px");
     expect((table.querySelector('col[data-column-width="証券番号"]') as HTMLElement).getAttribute("style")).toContain("260px");
   });
 
@@ -632,7 +631,7 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(table).queryByRole("columnheader", { name: "取得者" })).toBeNull();
     expect(within(table).getByText("入力額 5,000,000円")).toBeTruthy();
     expect(within(table).queryByRole("columnheader", { name: "評価方法" })).toBeNull();
-    expect(within(table).queryByRole("columnheader", { name: "操作・並び順" })).toBeNull();
+    expect(within(table).queryByRole("columnheader", { name: "並び順" })).toBeNull();
     expect(within(table).getByRole("columnheader", { name: "保険会社" }).classList.contains("text")).toBe(true);
     expect(within(table).getByRole("columnheader", { name: "相続税負担額（円）" }).classList.contains("number")).toBe(true);
     expect(within(table).getByText("入力額 5,000,000円").classList.contains("text")).toBe(true);
@@ -733,70 +732,99 @@ it("贈与の参考行は受贈者固定で編集不可とし、取得合計と�
   const giftPerson=gift.querySelectorAll('.position-summary-person-tax')[0];expect(giftPerson.textContent).toBe(triangleYenNumber(60));
 });
 
-describe("明細の並び替えとコピー", () => {
+describe("行を選んで操作する", () => {
   const policies = [2, 3, 4].map((id) => position(id, { category: "INSURANCE", name: `保険${id}` }));
-  const renderPolicies = (onReorder: (section: string, ids: number[]) => Promise<boolean>, onCopy = vi.fn()) => {
+  const renderPolicies = (patch: Partial<Parameters<typeof PositionDetailsView>[0]> = {}) => {
     navigation.path = "/customers/1/positions/insurance";
-    return render(<PositionDetailsView snapshot={{ ...snapshot, positions: policies }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={onCopy} onDelete={vi.fn()} onReorder={onReorder} saving={false} />);
+    return render(<PositionDetailsView snapshot={{ ...snapshot, positions: policies }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} {...patch} />);
   };
   const order = () => [...document.querySelectorAll('tbody tr[id^="position-"]')].map((row) => row.id);
+  const bar = () => screen.queryByRole("group", { name: "選んだ行の操作" });
+  const button = (name: string) => within(bar()!).getByRole("button", { name }) as HTMLButtonElement;
+  const selectRow = (name: string) => fireEvent.click(screen.getByText(name, { selector: "td *" }));
+  afterEach(() => { vi.restoreAllMocks(); });
 
-  it("保存を待たずに行が動き、フォーカスが動かした行に付いて行く。端では反対向きのボタンへ移る", async () => {
+  it("行を押すと選ばれて操作の帯が出る。修正・コピー・削除はその明細を渡し、解除と Escape で帯が消える", () => {
+    const onEdit = vi.fn(); const onCopy = vi.fn(); const onDelete = vi.fn();
+    renderPolicies({ onEdit, onCopy, onDelete });
+    expect(bar()).toBeNull();
+    selectRow("保険3");
+    expect(screen.getByRole("radio", { name: "No.2 保険3を選ぶ" })).toHaveProperty("checked", true);
+    expect(bar()!.textContent).toContain("選択中：No.2 保険3");
+    expect(onEdit).not.toHaveBeenCalled();
+    fireEvent.click(button("修正")); fireEvent.click(button("コピーして下に追加")); fireEvent.click(button("削除"));
+    for (const handler of [onEdit, onCopy, onDelete]) expect(handler).toHaveBeenCalledExactlyOnceWith(policies[1]);
+    fireEvent.click(button("選択を解除"));
+    expect(bar()).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "No.1 保険2を選ぶ" }));
+    expect(bar()!.textContent).toContain("保険2");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(bar()).toBeNull();
+  });
+
+  it("文字をなぞって選択しているときは、選んだ行を変えない", () => {
+    renderPolicies();
+    selectRow("保険2");
+    vi.spyOn(window, "getSelection").mockReturnValue({ isCollapsed: false } as Selection);
+    selectRow("保険4");
+    expect(bar()!.textContent).toContain("保険2");
+  });
+
+  it("行の修正ボタンは、選んでいる行を変えない", () => {
+    const onEdit = vi.fn();
+    renderPolicies({ onEdit });
+    selectRow("保険2");
+    fireEvent.click(screen.getByRole("button", { name: "保険4を修正" }));
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(policies[2]);
+    expect(bar()!.textContent).toContain("保険2");
+  });
+
+  it("保存を待たずに行が動き、選択は動かした行に残る。端では反対向きのボタンへフォーカスが移る", async () => {
     const finish: Array<(ok: boolean) => void> = [];
     const onReorder = vi.fn(() => new Promise<boolean>((resolve) => finish.push(resolve)));
-    renderPolicies(onReorder);
-    fireEvent.click(screen.getByRole("button", { name: "保険2を後ろへ移動" }));
+    renderPolicies({ onReorder });
+    selectRow("保険2");
+    expect(button("上へ移動").disabled).toBe(true);
+    button("下へ移動").focus();
+    fireEvent.click(button("下へ移動"));
     expect(order()).toEqual(["position-3", "position-2", "position-4"]);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "保険2を後ろへ移動" }));
-    expect(document.getElementById("position-2")!.className).toBe("is-just-moved");
+    expect(document.activeElement).toBe(button("下へ移動"));
+    expect(document.getElementById("position-2")!.hasAttribute("data-selected")).toBe(true);
     expect(screen.getByText("保険2を2番目へ移動しました")).toBeTruthy();
     // 保存中に続けて動かした分も捨てず、最後の並びを次に送る。
-    fireEvent.click(document.activeElement!);
+    fireEvent.click(button("下へ移動"));
     expect(order()).toEqual(["position-3", "position-4", "position-2"]);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "保険2を前へ移動" }));
+    expect(document.activeElement).toBe(button("上へ移動"));
     expect(onReorder).toHaveBeenCalledTimes(1);
     finish[0](true);
     await waitFor(() => expect(onReorder).toHaveBeenCalledTimes(2));
     expect(onReorder).toHaveBeenLastCalledWith("ASSET", [3, 4, 2]);
     finish[1](true);
+    await waitFor(() => expect(button("修正").disabled).toBe(false));
   });
 
-  it("ポインターを動かさずに続けて押した分は、同じ行の移動として扱う", async () => {
-    renderPolicies(vi.fn(async () => true));
-    const at = { detail: 1, clientX: 100, clientY: 200 };
-    fireEvent.click(screen.getByRole("button", { name: "保険2を後ろへ移動" }), at);
-    // 同じ場所には、いま入れ替わった保険3のボタンが来ている。
-    fireEvent.click(screen.getByRole("button", { name: "保険3を後ろへ移動" }), at);
-    expect(order()).toEqual(["position-3", "position-4", "position-2"]);
-    fireEvent.click(screen.getByRole("button", { name: "保険3を後ろへ移動" }), { ...at, clientY: 160 });
-    expect(order()).toEqual(["position-4", "position-3", "position-2"]);
-    await waitFor(() => expect(screen.getByRole("button", { name: "保険4を修正（操作）" })).toHaveProperty("disabled", false));
-  });
-
-  it("端まで動かした行を続けて押しても、別の行は動かず、フォーカスも動かした行に残る", async () => {
-    renderPolicies(vi.fn(async () => true));
-    const at = { detail: 1, clientX: 100, clientY: 200 };
-    fireEvent.click(screen.getByRole("button", { name: "保険3を後ろへ移動" }), at);
-    const other = screen.getByRole("button", { name: "保険2を後ろへ移動" });
-    other.focus();
-    fireEvent.click(other, at);
+  it("Alt＋↑↓ で、フォーカスのある行を動かせる", async () => {
+    renderPolicies();
+    fireEvent.keyDown(screen.getByRole("radio", { name: "No.3 保険4を選ぶ" }), { key: "ArrowUp", altKey: true });
     expect(order()).toEqual(["position-2", "position-4", "position-3"]);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "保険3を前へ移動" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "保険4を修正（操作）" })).toHaveProperty("disabled", false));
+    expect(bar()!.textContent).toContain("No.2 保険4");
+    await waitFor(() => expect(button("修正").disabled).toBe(false));
   });
 
-  it("保存できなかったら登録済みの並びへ戻す", async () => {
-    renderPolicies(vi.fn(async () => false));
-    fireEvent.click(screen.getByRole("button", { name: "保険2を後ろへ移動" }));
+  it("保存できなかったら登録済みの並びへ戻し、選択は残す", async () => {
+    renderPolicies({ onReorder: async () => false });
+    selectRow("保険2");
+    fireEvent.click(button("下へ移動"));
     await waitFor(() => expect(order()).toEqual(["position-2", "position-3", "position-4"]));
-    expect(document.querySelector(".is-just-moved")).toBeNull();
+    expect(bar()!.textContent).toContain("No.1 保険2");
+    expect(screen.queryByText(/番目へ移動しました/)).toBeNull();
   });
 
-  it("行のコピーは、その明細を渡す", () => {
-    const onCopy = vi.fn();
-    renderPolicies(vi.fn(async () => true), onCopy);
-    fireEvent.click(screen.getByRole("button", { name: "保険3をコピーして下に追加" }));
-    expect(onCopy).toHaveBeenCalledWith(policies[1]);
+  it("選んだ行が削除で消えたら、帯も消える", () => {
+    const { rerender } = renderPolicies();
+    selectRow("保険3");
+    rerender(<PositionDetailsView snapshot={{ ...snapshot, positions: [policies[0], policies[2]] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+    expect(bar()).toBeNull();
   });
 });
 
@@ -807,8 +835,8 @@ it("固定する列は、どの科目でも同じ並び・同じ幅で、科目�
     render(<PositionDetailsView snapshot={{ ...snapshot, positions: [position(2, { category })] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
     const table = document.querySelector(".category-detail-table")!;
     const cols = [...table.querySelectorAll("col")];
-    expect([cols[0], cols[1], ...cols.slice(-3)].map((col) => col.style.width)).toEqual(["44px", "160px", "130px", "88px", "132px"]);
-    expect(cols.at(-3)!.getAttribute("data-column-width")).toBe("value");
+    expect([cols[0], cols[1], ...cols.slice(-2)].map((col) => col.style.width)).toEqual(["64px", "160px", "130px", "44px"]);
+    expect(cols.at(-2)!.getAttribute("data-column-width")).toBe("value");
     expect(table.querySelector("tbody td:nth-child(2)")!.className).toContain("fixed-name");
     expect(table.querySelector("tfoot td")!.className).toContain("fixed-name");
     cleanup();
