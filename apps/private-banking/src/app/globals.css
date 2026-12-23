@@ -160,9 +160,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .balance-scenario-switch button { min-width: 112px; min-height: 44px; padding: 5px 14px; border: 1px solid transparent; border-radius: 6px; color: var(--slate-600); background: transparent; cursor: pointer; }
 .balance-scenario-switch button span, .balance-scenario-switch button small { display: block; }
 .balance-scenario-switch button span { font-size: 13px; font-weight: 800; }
-.balance-scenario-switch button small { margin-top: 1px; color: var(--slate-500); font-size: var(--font-note); font-weight: 600; }
+.balance-scenario-switch button small { margin-top: 1px; word-break: keep-all; overflow-wrap: anywhere; color: var(--slate-500); font-size: var(--font-note); font-weight: 600; }
 .balance-scenario-switch button[aria-pressed="true"] { border-color: var(--line-strong); color: #16655d; background: #fff; box-shadow: 0 1px 3px #173e3a20; }
 .balance-scenario-switch button[aria-pressed="true"] small { color: #278077; }
+.balance-scenario-switch button small.needs-calculation { color: #b45309; font-weight: 700; }
 .balance-scenario-switch button:focus-visible { outline: 2px solid #16a395; outline-offset: 2px; }
 .insurance-data-note { min-height: 32px; margin: 10px 30px -10px; padding: 7px 10px; border: 1px solid #f1d49a; border-radius: 6px; color: #73510f; background: #fffaf0; font-size: var(--font-note); display: flex; align-items: center; gap: 7px; }
 .insurance-data-note svg { width: 14px; height: 14px; flex: 0 0 auto; }
@@ -625,6 +626,12 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .bulk-entry-table .bulk-calculated-value small { margin-top: 3px; color: #b42318; font-size: var(--font-note); line-height: 1.3; display: block; white-space: normal; }
 .bulk-entry-table .bulk-row-actions { background: #fff; text-align: center; white-space: nowrap; }
 .bulk-entry-table thead .bulk-row-actions { background: #f7f8f9; }
+/* 列の多い科目では、複製・追加・削除が表の右外に隠れてしまうので、登録一覧と同じく右に固定する。 */
+@media screen and (min-width: 1001px) {
+  .bulk-table-scroll:has(> .bulk-entry-table:not(.bulk-property-table)) { scroll-padding-right: 200px; }
+  .bulk-entry-table:not(.bulk-property-table) .bulk-row-actions { position: sticky; right: 0; z-index: 2; border-left: 1px solid var(--line); }
+  .bulk-entry-table:not(.bulk-property-table) thead .bulk-row-actions { z-index: 4; }
+}
 .bulk-row-actions-content { display: flex; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 6px; }
 .bulk-entry-table .bulk-row-actions .icon-button { width: 42px; height: 44px; }
 .bulk-entry-table .bulk-row-actions svg { width: 16px; height: 16px; }
@@ -1184,6 +1191,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .fx-rate-grid label { min-width: 0; color: var(--slate-700); font-size: var(--font-note); font-weight: 800; }
 .fx-rate-grid input { width: 100%; min-height: 42px; margin-top: 6px; padding: 8px 10px; color: var(--slate-950); background: #fff; border: 1px solid var(--field-border); border-radius: 6px; font-size: 13px; }
 .snapshot-settings-grid input[inputmode="decimal"], .fx-rate-grid input { text-align: right; font-variant-numeric: tabular-nums; }
+.position-insert-note { padding: 8px 12px; border: 1px solid #bbf7f1; border-radius: 8px; background: #f0fdfc; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.position-insert-note p { flex: 1 1 260px; margin: 0; color: #16655d; font-size: var(--font-body); line-height: 1.6; overflow-wrap: anywhere; }
 .asset-detail-hint.warning { color: #b45309; font-weight: 700; }
 .asset-detail-hint.legal-heir-ok { color: #16867b; font-weight: 700; }
 /* 死亡保険金・死亡退職金の受取人。1人なら受取人欄だけ、複数人なら分数と按分後の金額を並べる。 */
@@ -2185,7 +2194,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .column-width-label { display: flex; align-items: center; gap: 3px; font-size: var(--font-note); color: var(--slate-600); }
 .column-width-label input { width: 65px; min-height: 36px; padding: 5px; border: 1px solid var(--field-border); border-radius: 5px; }
 .detail-column-option .icon-button { width: 36px; height: 36px; }
-.category-table-scroll { overflow: auto; max-height: 65vh; }
+/* 縦スクロールバーの有無で右側の固定列がずれないよう、いつも細い棒を出しておく（scrollbar-gutter で空けた場所は、固定列の位置の計算に入らずずれる）。列幅は枠の幅（cqw）から決める。 */
+.category-table-scroll { container-type: inline-size; overflow: auto scroll; max-height: 65vh; scrollbar-width: thin; scrollbar-color: #94a3b8 #f4f6f8; }
 .category-detail-table { min-width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .category-detail-table th, .category-detail-table td { padding: 8px; font-size: var(--font-body); line-height: 1.4; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table th { font-size: var(--font-note); letter-spacing: 0; }
@@ -2198,13 +2208,21 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
    狭い画面では固定した列だけで幅を使い切るので、流れるままにする。 */
 @media screen and (min-width: 1000px) {
   .category-detail-table :is(th, td)[data-column="value"], .category-detail-table .category-row-actions-cell { position: sticky; z-index: 1; background: #fff; }
-  .category-detail-table [data-column="value"] { right: 176px; box-shadow: inset 1px 0 0 var(--line); }
-  .category-detail-table .category-row-actions-cell { right: 88px; }
+  .category-detail-table [data-column="value"] { right: 220px; box-shadow: inset 1px 0 0 var(--line); }
+  .category-detail-table .category-row-actions-cell { right: 132px; }
   .category-detail-table .category-row-actions-cell:last-child { right: 0; }
   .category-detail-table thead :is([data-column="value"], .category-row-actions-cell) { z-index: 3; background: #f4f6f8; }
-  .category-detail-table tfoot :is([data-column="value"], .category-row-actions-cell) { background: var(--rpt-fill); }
+  .category-detail-table tfoot :is(.fixed-number, .fixed-name, [data-column="value"], .category-row-actions-cell) { background: var(--rpt-fill); }
 }
 .category-detail-table tr.is-spotlight td { background: #dcfcf9 !important; }
+/* ↑↓で動かした行の目印。どの行を動かしているかを見失わないよう数秒だけ出す（印刷には出さない）。 */
+@media screen {
+  :is(.category-detail-table, .gift-record-table) tr.is-just-moved > :is(th, td) { background: #dcfcf9 !important; }
+  .detail-column-option.is-just-moved { background: #dcfcf9; }
+  .family-card.is-just-moved { border-color: #86c9c2; box-shadow: 0 0 0 3px #dcfcf9; }
+}
+/* 行が動いた分は use-moved-row-follow が送る。ブラウザ任せの位置合わせが重なると二重に動く。 */
+[data-move-scope] { overflow-anchor: none; }
 .category-detail-table td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .category-detail-table .position-detail-name { display: block; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table td.category-row-actions-cell { padding-inline: 0; }
@@ -2911,7 +2929,13 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .report-document :where(table:not(.tax-calc-share-table)) thead th { text-align: center !important; }
 }
 
-.gift-record-table .gift-actions-column { width: 100px; min-width: 100px; text-align: center; }
+/* 受贈者・並び順・操作は、ほかの科目の表（No.＋名称 204px、並び順 88px、操作 132px）と同じ場所に置く。 */
+.gift-record-table .gift-order-column { width: 88px; text-align: center; }
+.gift-record-table .gift-actions-column { width: 132px; text-align: center; }
+@media screen {
+  .gift-record-table.is-editable thead th:first-child { width: 204px; }
+  .gift-record-table td:has(> .category-row-actions) { padding-inline: 0; }
+}
 .gift-delete-confirm { padding: 12px; border: 1px solid var(--line); margin: 12px 0; }
 .gift-delete-confirm .button + .button { margin-left: 8px; }
 

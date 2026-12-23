@@ -148,6 +148,7 @@ export function useFamilyEditor(members: FamilyMember[]) {
   };
 
   const move = (index: number, direction: -1 | 1) => {
+    if (index < 0 || index + direction < 0 || index + direction >= rows.length) return false;
     setRows((current) => {
       const target = index + direction;
       if (target < 0 || target >= current.length) return current;
@@ -155,6 +156,7 @@ export function useFamilyEditor(members: FamilyMember[]) {
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
+    return true;
   };
 
   const remove = (key: string): RemovedFamilyRow | null => {

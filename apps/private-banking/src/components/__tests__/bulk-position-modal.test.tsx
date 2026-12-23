@@ -809,3 +809,18 @@ it("不動産は1件2行で、EnterとShift+Enterが上下の行をまたいで�
   fireEvent.keyDown(cell(1, "地目"), { key: "Enter", shiftKey: true });
   expect(document.activeElement).toBe(cell(1, "番地"));
 });
+
+it("登録済みの行の下に空の行を差し込み、最初の欄へ移る。入力すると途中の並びで保存する", () => {
+  const onSubmit = renderModal([
+    position({ id: 1, institution: "A銀行", originalAmount: 1000, valueJpy: 1000 }),
+    position({ id: 2, institution: "B銀行", originalAmount: 2000, valueJpy: 2000 }),
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "1行目の下に空の行を追加" }));
+  expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^2行目 /);
+  expect(screen.getByLabelText("3行目 金融機関")).toHaveProperty("value", "B銀行");
+  typeIn(2, "金融機関", "途中の銀行");
+  typeIn(2, "残高（円）", "3000");
+  save();
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(onSubmit.mock.calls[0])).toContain('"rows":[{"id":1},{"newIndex":0},{"id":2}]');
+});

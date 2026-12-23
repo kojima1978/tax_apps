@@ -6,6 +6,7 @@ import { DateInput } from "@/components/date-input";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { useModalDialog } from "@/components/use-modal-dialog";
 import { ToastRegion, useToast } from "@/components/use-toast";
+import { useMovedRowFollow } from "@/components/use-moved-row-follow";
 import { type FamilyEditRow, MAX_FAMILY_ROWS, familyDraftsFromRows, useFamilyEditor } from "@/components/use-family-editor";
 import {
   type FamilyMember,
@@ -43,20 +44,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   </div>;
 }
 
-function FamilyCard({ row, index, total, referenceDate, onUpdate, onMove, onRemove }: {
+function FamilyCard({ row, index, total, referenceDate, onUpdate, moveProps, moved, onRemove }: {
   row: FamilyEditRow;
   index: number;
   total: number;
   referenceDate: string;
   onUpdate: (patch: Partial<FamilyEditRow>) => void;
-  onMove: (direction: -1 | 1) => void;
+  /** ↑↓のボタンの属性。動かしたカードにフォーカスとポインターを付いて行かせる。 */
+  moveProps: (direction: -1 | 1) => ReturnType<ReturnType<typeof useMovedRowFollow>["buttonProps"]>;
+  moved: boolean;
   onRemove: () => void;
 }) {
   const id = (field: string) => `family-${row.key}-${field}`;
   const age = ageOnDate(row.birthDate, referenceDate);
   const name = row.name.trim();
 
-  return <article className="family-card" id={id("card")} aria-labelledby={id("title")}>
+  return <article className={`family-card${moved ? " is-just-moved" : ""}`} id={id("card")} aria-labelledby={id("title")}>
     <header className="family-card-header">
       <h3 id={id("title")}>
         <span className="family-card-index">{index + 1}人目</span>
@@ -64,8 +67,8 @@ function FamilyCard({ row, index, total, referenceDate, onUpdate, onMove, onRemo
         <span className="family-card-relation">{relationshipLabels[row.relationship]}</span>
       </h3>
       <div className="family-card-actions">
-        <button type="button" className="row-action" title="上へ移動" aria-label={`${index + 1}人目を上へ`} disabled={index === 0} onClick={() => onMove(-1)}><ArrowUp /></button>
-        <button type="button" className="row-action" title="下へ移動" aria-label={`${index + 1}人目を下へ`} disabled={index === total - 1} onClick={() => onMove(1)}><ArrowDown /></button>
+        <button type="button" className="row-action" title="上へ移動" aria-label={`${index + 1}人目を上へ`} disabled={index === 0} {...moveProps(-1)}><ArrowUp /></button>
+        <button type="button" className="row-action" title="下へ移動" aria-label={`${index + 1}人目を下へ`} disabled={index === total - 1} {...moveProps(1)}><ArrowDown /></button>
         <button type="button" className="row-action danger" title="削除" aria-label={`${index + 1}人目を削除`} onClick={onRemove}><Trash2 /></button>
       </div>
     </header>
@@ -138,6 +141,7 @@ export function FamilyEditorModal({ members, referenceDate, saving, onSave, onCl
   onClose: () => void;
 }) {
   const editor = useFamilyEditor(members);
+  const cardFollow = useMovedRowFollow(editor.rows.map((row) => row.key), (key, direction) => editor.move(editor.rows.findIndex((row) => row.key === key), direction));
   const { toast, showToast, dismissToast } = useToast();
   const [submitError, setSubmitError] = useState("");
   const confirmCalculationRef = useRef<HTMLButtonElement>(null);
@@ -204,7 +208,7 @@ export function FamilyEditorModal({ members, referenceDate, saving, onSave, onCl
           <button type="button" className="button secondary" onClick={editor.cancelCalculation}>やめる</button>
           <button type="button" className="button primary" ref={confirmCalculationRef} onClick={editor.confirmCalculation}>上書きする</button>
         </div> : null}
-        <div className="family-card-list">
+        <div className="family-card-list" data-move-scope>
           {editor.rows.length === 0 ? <p className="family-editor-empty">家族が登録されていません。「家族を追加」から入力してください。</p> : null}
           {editor.rows.map((row, index) => <FamilyCard
             key={row.key}
@@ -213,10 +217,12 @@ export function FamilyEditorModal({ members, referenceDate, saving, onSave, onCl
             total={editor.rows.length}
             referenceDate={referenceDate}
             onUpdate={(patch) => editor.update(row.key, patch)}
-            onMove={(direction) => editor.move(index, direction)}
+            moveProps={(direction) => cardFollow.buttonProps(row.key, direction)}
+            moved={cardFollow.isMoved(row.key)}
             onRemove={() => removeRow(row)}
           />)}
         </div>
+        <p className="sr-only" role="status">{cardFollow.movedPosition ? `${cardFollow.movedPosition}人目へ移動しました` : ""}</p>
         {addButton("family-add-button")}
         <footer>
           {submitError ? <p className="family-editor-error" role="alert">{submitError}</p> : null}

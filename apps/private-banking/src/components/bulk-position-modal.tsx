@@ -51,7 +51,7 @@ type BulkRow = Record<BulkField, string> & { id: number; positionId: number | nu
 type BulkColumn = { key: BulkField; label: string; numeric?: boolean; required?: boolean; conditional?: string; kind?: "category" | "formula" | "landCategory" | "buildingType" | "person" | "date" | "prefecture"; legalHeirMark?: boolean; width?: string; options?: Record<string, string> };
 const bulkRowNumberWidth = 68;
 const bulkValueWidth = 128;
-const bulkActionWidth = 154;
+const bulkActionWidth = 196;
 const propertyActionWidth = 124;
 const propertyColumnWeights = [109, 109, 105, 124, 110, 100, 88, 94, 161];
 
@@ -360,6 +360,7 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   const [rowsByType, setRowsByType] = useState<Record<BulkEntryType, BulkRow[]>>(initialRowsByType);
   const [formError, setFormError] = useState("");
   const [movedRow, setMovedRow] = useState<{ id: number; from: number; to: number } | null>(null);
+  const [addedRowId, setAddedRowId] = useState<number | null>(null);
   const [expandedRecipientRow, setExpandedRecipientRow] = useState<string | null>(null);
   const [prefectureQuery, setPrefectureQuery] = useState("");
   const rows = rowsByType[entryType];
@@ -420,6 +421,10 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
     const nextControl = numberCell?.querySelector<HTMLButtonElement>("button:enabled") ?? numberCell;
     nextControl?.focus({ preventScroll: true });
   }, [dialogRef, movedRow]);
+  useEffect(() => {
+    if (addedRowId === null) return;
+    dialogRef.current?.querySelector<HTMLElement>(`[data-row-id="${addedRowId}"]:enabled`)?.focus();
+  }, [dialogRef, addedRowId]);
   const errorCounts = useMemo(() => Object.fromEntries(
     bulkEntryTypes.map((type) => [type, rowsByType[type].filter((row) => row.error).length]),
   ) as Record<BulkEntryType, number>, [rowsByType]);
@@ -581,8 +586,10 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
   }
 
   function addRow(afterId?: number, source?: BulkRow) {
+    // 足した行の最初の欄へ移る。途中に入ると、どこへ入ったのかを探すことになるため。
+    const nextId = Math.max(0, ...rows.map((row) => row.id)) + 1;
+    setAddedRowId(nextId);
     setRows((currentRows) => {
-      const nextId = Math.max(0, ...currentRows.map((row) => row.id)) + 1;
       const nextRow = source
         ? { ...source, id: nextId, positionId: null, error: "", errorFields: [] }
         : createEmptyRow(nextId, entryType, initialPropertyCategory);
@@ -904,7 +911,8 @@ export function BulkPositionModal({ snapshot, initialPage, carriedOver, people, 
 
           const calculated = <td className="bulk-calculated-value">{isRealEstate ? <span className="bulk-property-field-label">評価額（円）</span> : null}<strong>{hasCurrency && fxRateFor(snapshot.fxRates, row.currency) === null ? "レート未登録" : yen.format(Math.round(calculatedRowValue(row) * (hasCurrency ? fxRateFor(snapshot.fxRates, row.currency) ?? 1 : 1)))}</strong>{hasCurrency && row.currency !== "JPY" ? <small>円換算後</small> : null}{row.error ? <small>{row.error}</small> : null}</td>;
           const actions = <td className="bulk-row-actions" ><div className="bulk-row-actions-content">
-              <button type="button" className="icon-button" aria-label={`${rowIndex + 1}行目を複製`} title="行を複製" onClick={() => addRow(row.id, row)}><Copy /></button>
+              <button type="button" className="icon-button" aria-label={`${rowIndex + 1}行目を複製`} title="複製して下に追加" onClick={() => addRow(row.id, row)}><Copy /></button>
+              <button type="button" className="icon-button" aria-label={`${rowIndex + 1}行目の下に空の行を追加`} title="下に空の行を追加" onClick={() => addRow(row.id)}><Plus /></button>
               {row.positionId === null ? <button type="button" className="icon-button danger" aria-label={`${rowIndex + 1}行目を削除`} title="新規行を削除" onClick={() => removeRow(row.id)}><Trash2 /></button> : null}
               {row.positionId === null ? <span className="bulk-new-badge">未登録</span>
                 : carriedOver?.previous && carriedOver.ids.has(row.positionId) && !savedRowsByType[entryType].includes(row)

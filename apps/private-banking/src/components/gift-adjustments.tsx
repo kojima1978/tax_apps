@@ -8,6 +8,7 @@ import { yenNumber } from "@/lib/format";
 import { CommaNumberInput } from "@/components/form-fields";
 import { ScrollRegion } from "@/components/scroll-region";
 import { useModalDialog } from "@/components/use-modal-dialog";
+import { useMovedRowFollow } from "@/components/use-moved-row-follow";
 import { reorderBulkRows, useBulkRowReorder } from "@/components/use-bulk-row-reorder";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 type Save = (value: GiftAdjustments) => Promise<string | null>;
@@ -49,20 +50,22 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
   const [deleting, setDeleting] = useState<string | null>(null);
   const data = giftAdjustmentsOf(snapshot.giftAdjustments); const groups = groupData(data);
   const names = new Map(members.map((member) => [member.id, member.name]));
+  const rowFollow = useMovedRowFollow(groups.map((group) => group.key), (key, direction) => moveRow(groups.findIndex((group) => group.key === key), direction));
   async function saveRows(rows: Group[]) {
     if (!onSave || saving) return;
     setSaving(true); setError("");
     try {
       const message = await onSave({assets: rows.flatMap(row => row.assets), taxes: rows.flatMap(row => row.tax ? [row.tax] : [])});
-      if (message) setError(message); else setDeleting(null);
-    } catch { setError("保存できませんでした。もう一度お試しください。"); }
+      if (message) { setError(message); rowFollow.forget(); } else setDeleting(null);
+    } catch { setError("保存できませんでした。もう一度お試しください。"); rowFollow.forget(); }
     finally { setSaving(false); }
   }
   function moveRow(index: number, direction: number) {
     const rows = [...groups]; const target = index + direction;
-    if (target < 0 || target >= rows.length) return;
+    if (saving || index < 0 || target < 0 || target >= rows.length) return false;
     [rows[index], rows[target]] = [rows[target], rows[index]];
     void saveRows(rows);
+    return true;
   }
   const editable = Boolean(onSave && detailPage);
   if (!onSave && !data.assets.length && !data.taxes.length) return null;
@@ -72,10 +75,10 @@ export function GiftAdjustmentsSection({ snapshot, members, onSave, detailPage, 
     {navigation}
     <section className="panel gift-adjustments-section" aria-label="生前贈与・贈与税">
       <header className="gift-section-heading"><div><h2>生前贈与・贈与税</h2><p>相続税の加算・控除用。「税金あり」の貸借対照表に加算対象額を反映します。分割対象には含めません。</p></div>{onSave && !detailPage ? <button type="button" className="button secondary gift-edit-action" onClick={() => setEditing("all")}><Pencil />生前贈与・贈与税を登録・編集</button> : null}</header>
-      {groups.length ? <><ScrollRegion className="gift-table-scroll gift-screen-table" label="生前贈与・贈与税の明細"><table className="gift-record-table"><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th>{editable ? <><th className="gift-actions-column">並び順</th><th className="gift-actions-column">操作</th></> : null}</tr></thead><tbody>
-        {groups.map((group, index) => <tr key={group.key}><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{period(group.year, snapshot.fiscalYear)}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td>{editable ? <><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を上へ移動`} disabled={saving || index === 0} onClick={() => moveRow(index,-1)}><ArrowUp /></button><button className="icon-button" aria-label={`${index+1}行目を下へ移動`} disabled={saving || index === groups.length-1} onClick={() => moveRow(index,1)}><ArrowDown /></button></div></td><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を編集`} disabled={saving} onClick={() => setEditing(group.key)}><Pencil /></button><button className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={saving} onClick={() => setDeleting(group.key)}><Trash2 /></button></div></td></> : null}</tr>)}
+      {groups.length ? <><ScrollRegion className="gift-table-scroll gift-screen-table" label="生前贈与・贈与税の明細"><table className={`gift-record-table${editable ? " is-editable" : ""}`}><thead><tr><th>受贈者</th><th>贈与時期</th><th>課税方式</th><th className="number">贈与額合計（円）</th><th className="number">加算対象額（円）</th><th className="number">控除対象贈与税額（円）</th>{editable ? <><th className="gift-order-column">並び順</th><th className="gift-actions-column">操作</th></> : null}</tr></thead><tbody data-move-scope>
+        {groups.map((group, index) => <tr key={group.key} className={rowFollow.isMoved(group.key) ? "is-just-moved" : undefined}><th scope="row">{names.get(group.member) ?? "受贈者を確認"}</th><td>{period(group.year, snapshot.fiscalYear)}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td>{editable ? <><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を上へ移動`} disabled={saving || index === 0} {...rowFollow.buttonProps(group.key, -1)}><ArrowUp /></button><button className="icon-button" aria-label={`${index+1}行目を下へ移動`} disabled={saving || index === groups.length-1} {...rowFollow.buttonProps(group.key, 1)}><ArrowDown /></button></div></td><td><div className="category-row-actions"><button className="icon-button" aria-label={`${index+1}行目を編集`} disabled={saving} onClick={() => setEditing(group.key)}><Pencil /></button><button className="icon-button danger" aria-label={`${index+1}行目を削除`} disabled={saving} onClick={() => setDeleting(group.key)}><Trash2 /></button></div></td></> : null}</tr>)}
         </tbody><tfoot><tr><th scope="row" colSpan={3}>小計</th><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.giftValueJpy, 0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum, row) => sum + row.additionJpy, 0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum, row) => sum + row.taxCreditJpy, 0))}</td>{editable ? <td colSpan={2} /> : null}</tr></tfoot>
-      </table></ScrollRegion><GiftPrintTable data={data} members={members} /></> : <p>贈与は未登録です。</p>}
+      </table></ScrollRegion>{rowFollow.movedPosition && !saving ? <p className="sr-only" role="status">{rowFollow.movedPosition}行目へ移動しました</p> : null}<GiftPrintTable data={data} members={members} /></> : <p>贈与は未登録です。</p>}
       {deleting ? <div role="alert" className="gift-delete-confirm"><p>この受贈者・贈与年の贈与額と贈与税額を削除しますか？</p><button className="button secondary" disabled={saving} onClick={() => setDeleting(null)}>キャンセル</button><button className="button danger" disabled={saving} onClick={() => void saveRows(groups.filter(row => row.key !== deleting))}>削除する</button></div> : null}
       {error ? <p role="alert">{error}</p> : null}
     </section>

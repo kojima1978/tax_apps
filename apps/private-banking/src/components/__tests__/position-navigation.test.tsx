@@ -14,13 +14,13 @@ it.each(DETAIL_PAGES)("$label は名称クリックでは編集せず、変更�
   navigation.path = `/customers/1/positions/${page.key}`;
   const target = position(81, { category: page.category, side: page.section === "ASSET" ? "ASSET" : "LIABILITY", includedInNetWorth: page.section !== "CONTINGENT", name: "変更対象", assetDetails: page.propertyType ? { propertyType: page.propertyType } : null });
   const onEdit = vi.fn();
-  render(<PositionDetailsView snapshot={{ ...snapshot, positions: [target] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={onEdit} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+  render(<PositionDetailsView snapshot={{ ...snapshot, positions: [target] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={onEdit} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
   const table = screen.getByRole("table", { name: `${page.label}の明細` });
   const name = within(table).queryByText("変更対象");
   if (name) fireEvent.click(name);
   expect(onEdit).not.toHaveBeenCalled();
   expect(within(table).queryByRole("button", { name: "変更対象を修正" })).toBeNull();
-  expect([...table.querySelectorAll(".category-row-actions button")].map((button) => button.getAttribute("aria-label"))).toEqual(["変更対象を前へ移動", "変更対象を後ろへ移動", "変更対象を修正（操作）", "変更対象を削除"]);
+  expect([...table.querySelectorAll(".category-row-actions button")].map((button) => button.getAttribute("aria-label"))).toEqual(["変更対象を前へ移動", "変更対象を後ろへ移動", "変更対象を修正（操作）", "変更対象をコピーして下に追加", "変更対象を削除"]);
   fireEvent.click(within(table).getByRole("button", { name: "変更対象を修正（操作）" }));
   expect(onEdit).toHaveBeenCalledTimes(1);
   expect(onEdit).toHaveBeenCalledWith(target);
@@ -47,7 +47,7 @@ afterEach(cleanup);
 it.each(DETAIL_PAGES)("科目ページ $key のまとめて入力ボタン", (page) => {
   navigation.path = `/customers/1/positions/${page.key}`;
   const onBulkManage = vi.fn();
-  render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={onBulkManage} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+  render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={onBulkManage} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
   fireEvent.click(screen.getByRole("button", { name: "まとめて入力" }));
   expect(onBulkManage).toHaveBeenCalledWith(page);
 });
@@ -564,7 +564,7 @@ describe("財産目録・分割案と詳細の連携", () => {
   it("詳細は死亡保険金と現在価値を分け、個別入力を先に表示する", () => {
     navigation.path = "/customers/1/positions/insurance"; navigation.query = "snapshot=7&q=子&position=2";
     const add = vi.fn();
-    render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={add} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} spotlightId={2} />);
+    render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={add} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} spotlightId={2} />);
     const table = screen.getByRole("table", { name: "生命保険の明細" });
     expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
     expect(table.querySelector("tfoot th")?.textContent).toBe("小計");
@@ -583,7 +583,7 @@ describe("財産目録・分割案と詳細の連携", () => {
 
   it("列の表示・幅を保存し、再表示でも復元する", () => {
     navigation.path = "/customers/1/positions/insurance";
-    const props = { snapshot, taxBurden: () => null, onAdd: vi.fn(), onBulkManage: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(), onReorder: async () => true, saving: false };
+    const props = { snapshot, taxBurden: () => null, onAdd: vi.fn(), onBulkManage: vi.fn(), onEdit: vi.fn(), onCopy: vi.fn(), onDelete: vi.fn(), onReorder: async () => true, saving: false };
     render(<PositionDetailsView {...props} />);
     const columnButton = screen.getByRole("button", { name: "表示する列" });
     const panel = screen.getByRole("table", { name: "生命保険の明細" }).closest(".category-table-panel");
@@ -593,19 +593,19 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(screen.queryByRole("checkbox", { name: "取得者を表示" })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "受取人・取り分を表示" })).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "計算根拠を表示" }));
-    fireEvent.change(screen.getByRole("spinbutton", { name: "保険会社の列幅" }), { target: { value: "260" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "証券番号の列幅" }), { target: { value: "260" } });
     cleanup();
     render(<PositionDetailsView {...props} />);
     const table = screen.getByRole("table", { name: "生命保険の明細" });
     expect(within(table).getByRole("columnheader", { name: "計算根拠" })).toBeTruthy();
     expect((table.querySelector('col[data-column-width="number"]') as HTMLElement).style.width).toBe("44px");
-    expect((table.querySelector('col[data-column-width="name"]') as HTMLElement).style.width).toBe("260px");
+    expect((table.querySelector('col[data-column-width="証券番号"]') as HTMLElement).getAttribute("style")).toContain("260px");
   });
 
   it("中分類タブを科目の上に置き、選択中の分類と科目を示す", () => {
     navigation.path = "/customers/1/positions/insurance";
     navigation.query = "snapshot=7&position=2";
-    render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+    render(<PositionDetailsView snapshot={snapshot} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
     const tabs = screen.getByRole("navigation", { name: "中分類" });
     const subjectSelect = screen.getByRole("combobox", { name: "科目別ページ" });
     const subjectNav = screen.getByRole("navigation", { name: "金融資産・保険資産の科目" });
@@ -703,7 +703,7 @@ it("生命保険は受取金と非課税控除後の課税対象を括弧付き�
 it("科目ごとの小計と所属する中分類を画面・印刷に表示する", () => {
   navigation.path = "/customers/1/positions/deposit";
   const data = { ...snapshot, positions: [position(1, { valueJpy: 100 }), position(2, { valueJpy: 200 }), insurance] };
-  const { unmount } = render(<PositionDetailsView snapshot={data} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+  const { unmount } = render(<PositionDetailsView snapshot={data} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
   const table = screen.getByRole("table", { name: "預金・現金の明細" });
   expect(table.querySelector("tfoot [data-column=value]")?.textContent).toBe("300");
   expect(screen.getByText(/中分類：金融資産・保険資産/)).toBeTruthy();
@@ -731,4 +731,86 @@ it("贈与の参考行は受贈者固定で編集不可とし、取得合計と�
   expect(table.querySelectorAll('.position-summary-total-amount')[1].textContent).toBe(triangleYenNumber(200));
   expect(table.querySelector('.position-summary-total-tax')?.textContent).toBe(triangleYenNumber(90));
   const giftPerson=gift.querySelectorAll('.position-summary-person-tax')[0];expect(giftPerson.textContent).toBe(triangleYenNumber(60));
+});
+
+describe("明細の並び替えとコピー", () => {
+  const policies = [2, 3, 4].map((id) => position(id, { category: "INSURANCE", name: `保険${id}` }));
+  const renderPolicies = (onReorder: (section: string, ids: number[]) => Promise<boolean>, onCopy = vi.fn()) => {
+    navigation.path = "/customers/1/positions/insurance";
+    return render(<PositionDetailsView snapshot={{ ...snapshot, positions: policies }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={onCopy} onDelete={vi.fn()} onReorder={onReorder} saving={false} />);
+  };
+  const order = () => [...document.querySelectorAll('tbody tr[id^="position-"]')].map((row) => row.id);
+
+  it("保存を待たずに行が動き、フォーカスが動かした行に付いて行く。端では反対向きのボタンへ移る", async () => {
+    const finish: Array<(ok: boolean) => void> = [];
+    const onReorder = vi.fn(() => new Promise<boolean>((resolve) => finish.push(resolve)));
+    renderPolicies(onReorder);
+    fireEvent.click(screen.getByRole("button", { name: "保険2を後ろへ移動" }));
+    expect(order()).toEqual(["position-3", "position-2", "position-4"]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "保険2を後ろへ移動" }));
+    expect(document.getElementById("position-2")!.className).toBe("is-just-moved");
+    expect(screen.getByText("保険2を2番目へ移動しました")).toBeTruthy();
+    // 保存中に続けて動かした分も捨てず、最後の並びを次に送る。
+    fireEvent.click(document.activeElement!);
+    expect(order()).toEqual(["position-3", "position-4", "position-2"]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "保険2を前へ移動" }));
+    expect(onReorder).toHaveBeenCalledTimes(1);
+    finish[0](true);
+    await waitFor(() => expect(onReorder).toHaveBeenCalledTimes(2));
+    expect(onReorder).toHaveBeenLastCalledWith("ASSET", [3, 4, 2]);
+    finish[1](true);
+  });
+
+  it("ポインターを動かさずに続けて押した分は、同じ行の移動として扱う", async () => {
+    renderPolicies(vi.fn(async () => true));
+    const at = { detail: 1, clientX: 100, clientY: 200 };
+    fireEvent.click(screen.getByRole("button", { name: "保険2を後ろへ移動" }), at);
+    // 同じ場所には、いま入れ替わった保険3のボタンが来ている。
+    fireEvent.click(screen.getByRole("button", { name: "保険3を後ろへ移動" }), at);
+    expect(order()).toEqual(["position-3", "position-4", "position-2"]);
+    fireEvent.click(screen.getByRole("button", { name: "保険3を後ろへ移動" }), { ...at, clientY: 160 });
+    expect(order()).toEqual(["position-4", "position-3", "position-2"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "保険4を修正（操作）" })).toHaveProperty("disabled", false));
+  });
+
+  it("端まで動かした行を続けて押しても、別の行は動かず、フォーカスも動かした行に残る", async () => {
+    renderPolicies(vi.fn(async () => true));
+    const at = { detail: 1, clientX: 100, clientY: 200 };
+    fireEvent.click(screen.getByRole("button", { name: "保険3を後ろへ移動" }), at);
+    const other = screen.getByRole("button", { name: "保険2を後ろへ移動" });
+    other.focus();
+    fireEvent.click(other, at);
+    expect(order()).toEqual(["position-2", "position-4", "position-3"]);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "保険3を前へ移動" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "保険4を修正（操作）" })).toHaveProperty("disabled", false));
+  });
+
+  it("保存できなかったら登録済みの並びへ戻す", async () => {
+    renderPolicies(vi.fn(async () => false));
+    fireEvent.click(screen.getByRole("button", { name: "保険2を後ろへ移動" }));
+    await waitFor(() => expect(order()).toEqual(["position-2", "position-3", "position-4"]));
+    expect(document.querySelector(".is-just-moved")).toBeNull();
+  });
+
+  it("行のコピーは、その明細を渡す", () => {
+    const onCopy = vi.fn();
+    renderPolicies(vi.fn(async () => true), onCopy);
+    fireEvent.click(screen.getByRole("button", { name: "保険3をコピーして下に追加" }));
+    expect(onCopy).toHaveBeenCalledWith(policies[1]);
+  });
+});
+
+it("固定する列は、どの科目でも同じ並び・同じ幅で、科目ごとの設定には影響されない", () => {
+  for (const [key, category] of [["insurance", "INSURANCE"], ["cash-deposits", "DEPOSIT"], ["securities", "SECURITIES"]] as const) {
+    localStorage.setItem(`pb.position-columns.v1.${key}`, JSON.stringify({ version: 5, order: ["value", "name"], visible: ["value", "name", "メモ"], widths: { name: 400, value: 300 } }));
+    navigation.path = `/customers/1/positions/${key}`;
+    render(<PositionDetailsView snapshot={{ ...snapshot, positions: [position(2, { category })] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
+    const table = document.querySelector(".category-detail-table")!;
+    const cols = [...table.querySelectorAll("col")];
+    expect([cols[0], cols[1], ...cols.slice(-3)].map((col) => col.style.width)).toEqual(["44px", "160px", "130px", "88px", "132px"]);
+    expect(cols.at(-3)!.getAttribute("data-column-width")).toBe("value");
+    expect(table.querySelector("tbody td:nth-child(2)")!.className).toContain("fixed-name");
+    expect(table.querySelector("tfoot td")!.className).toContain("fixed-name");
+    cleanup();
+  }
 });

@@ -151,6 +151,8 @@ describe("BalanceScenarioActions", () => {
     taxIncluded={false}
     isCurrent
     taxApiStatus="idle"
+    taxState="none"
+    inheritanceTax={0}
     onSelectScenario={() => {}}
     onCalculateTax={() => {}}
     onOpenForecast={() => {}}
@@ -164,10 +166,29 @@ describe("BalanceScenarioActions", () => {
     expect(within(group).getByText("税金あり").closest("button")?.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("税金なしを選んでいるときは税金の操作ボタンを出さない", () => {
+  it("税金なしを見ているときも、相続税の状態と計算・入力のボタンを出す", () => {
     renderActions({ taxIncluded: false });
+    expect(screen.getByText("相続税は未計算")).toBeTruthy();
+    expect(screen.getByText("相続税を計算")).toBeTruthy();
+    expect(screen.getByText("税金を入力")).toBeTruthy();
+  });
+
+  it("計算済みなら税額を出し、計算ボタンは出さない", () => {
+    renderActions({ taxState: "calculated", inheritanceTax: 12_000_000 });
+    expect(screen.getByText("相続税 1,200万円")).toBeTruthy();
     expect(screen.queryByText("相続税を計算")).toBeNull();
-    expect(screen.queryByText("税金を入力")).toBeNull();
+    expect(screen.queryByText("再計算")).toBeNull();
+    expect(screen.getByText("税金を入力")).toBeTruthy();
+  });
+
+  it("前提が変わったら再計算を、手入力なら手入力の税額と計算を出す", () => {
+    renderActions({ taxState: "stale", inheritanceTax: 12_000_000 });
+    expect(screen.getByText("相続税の再計算が必要")).toBeTruthy();
+    expect(screen.getByText("再計算")).toBeTruthy();
+    cleanup();
+    renderActions({ taxState: "manual", inheritanceTax: 12_000_000 });
+    expect(screen.getByText("相続税 1,200万円（手入力）")).toBeTruthy();
+    expect(screen.getByText("相続税を計算")).toBeTruthy();
   });
 
   it("税金ありの現在年度では税金の操作ボタンを出す", () => {

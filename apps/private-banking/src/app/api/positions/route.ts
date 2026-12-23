@@ -17,6 +17,10 @@ export async function POST(request: Request) {
   if (!Number.isInteger(requestedSnapshotId) || requestedSnapshotId <= 0) {
     return NextResponse.json({ error: "対象年度を指定してください。" }, { status: 400 });
   }
+  const insertAfterId = body.insertAfterId == null ? null : Number(body.insertAfterId);
+  if (insertAfterId !== null && (!Number.isInteger(insertAfterId) || insertAfterId <= 0)) {
+    return NextResponse.json({ error: "追加する位置を確認してください。" }, { status: 400 });
+  }
   const snapshot = await prisma.snapshot.findUnique({ where: { id: requestedSnapshotId } });
   if (!snapshot) return NextResponse.json({ error: "対象年度のB/Sがありません。" }, { status: 404 });
   const household = await prisma.household.findUnique({ where: { id: snapshot.householdId }, select: { id: true, name: true, clientCode: true } });
@@ -40,13 +44,24 @@ export async function POST(request: Request) {
   const valueJpy = Math.round(originalAmount * fxRate);
   const includedInNetWorth = data.category !== "GUARANTEE";
   const position = await prisma.$transaction(async (tx) => {
-    const lastPosition = await tx.position.findFirst({
+    const siblings = await tx.position.findMany({
       where: data.side === "ASSET"
         ? { snapshotId: snapshot.id, side: "ASSET" }
         : { snapshotId: snapshot.id, side: "LIABILITY", includedInNetWorth },
-      orderBy: [{ sortOrder: "desc" }, { id: "desc" }],
-      select: { sortOrder: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true, sortOrder: true },
     });
+    // 差し込む先が同じ区分に無い（登録画面で区分を変えた・別の画面で削除された）ときは末尾へ入れる。
+    const insertIndex = insertAfterId === null ? -1 : siblings.findIndex((sibling) => sibling.id === insertAfterId);
+    let sortOrder = (siblings.at(-1)?.sortOrder ?? -1) + 1;
+    if (insertIndex >= 0) {
+      // 後ろの明細を1つずつ送って空ける。番号の重複や飛びも、ここで並びどおりに振り直す。
+      sortOrder = insertIndex + 1;
+      for (const [index, sibling] of siblings.entries()) {
+        const next = index > insertIndex ? index + 1 : index;
+        if (sibling.sortOrder !== next) await tx.position.update({ where: { id: sibling.id }, data: { sortOrder: next } });
+      }
+    }
     const created = await tx.position.create({
       data: {
         ...positionData,
@@ -59,7 +74,7 @@ export async function POST(request: Request) {
         fxRate: new Prisma.Decimal(fxRate),
         valueJpy: new Prisma.Decimal(valueJpy),
         includedInNetWorth,
-        sortOrder: (lastPosition?.sortOrder ?? -1) + 1,
+        sortOrder,
         allocations: allocations.length > 0 ? { create: allocations.map((allocation) => ({
           ...allocation,
           role: data.side === "ASSET" ? "ACQUIRER" : "DEBT_BEARER",

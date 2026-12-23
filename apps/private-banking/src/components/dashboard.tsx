@@ -29,6 +29,7 @@ import { PositionDetailsPrintView } from "@/components/position-details-print-vi
 import { PropertyPlanReport } from "@/components/property-plan-report";
 import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
 import type { DetailPage } from "@/lib/position-detail-pages";
+import { restoreHiddenId } from "@/lib/position-order";
 import { carriedOverPositions } from "@/lib/position-trend";
 import { type PropertyPlan } from "@/lib/property-plan";
 import { ActivityView } from "@/components/activity-view";
@@ -47,7 +48,7 @@ import { YearSwitcher } from "@/components/year-switcher";
 import { API_BASE } from "@/lib/api";
 import { buildBalanceView, loanBreakdownTotals, successionAssetTotals } from "@/lib/balance-view";
 import { legalHeirNames, type FamilyMemberDraft } from "@/lib/family";
-import { taxCalcLabel, type TaxCalcStatus } from "@/lib/inheritance-tax-calculation";
+import { balanceTaxState, taxCalcLabel, type TaxCalcStatus } from "@/lib/inheritance-tax-calculation";
 import { dateJaWithWareki, unformatNumberInput } from "@/lib/format";
 import {
   type BalanceScenario,
@@ -59,7 +60,9 @@ import {
   type Section,
   type Snapshot,
   fiscalYearLabel,
+  positionSection,
   printSectionForSection,
+  propertyTypeOf,
   sectionLabels,
   totals,
   unprintableSections,
@@ -82,6 +85,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkModalPage, setBulkModalPage] = useState<DetailPage | null>(null);
   const [editingPosition, setEditingPosition] = useState<Position | null>(null);
+  // 「コピーして下に追加」の元の明細。
+  const [copySource, setCopySource] = useState<Position | null>(null);
   // 表ごとの「追加」から開いたときは、その表の区分を選んだ状態でモーダルを開く。
   const [newPositionSection, setNewPositionSection] = useState<PositionSection>("ASSET");
   const [newPositionCategory, setNewPositionCategory] = useState<string | undefined>();
@@ -181,13 +186,21 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
 
   function openNewPosition(section: PositionSection, category?: string, propertyType?: "LAND" | "BUILDING") {
     setEditingPosition(null);
+    setCopySource(null);
     setNewPositionSection(section);
     setNewPositionCategory(category);
     setNewPositionPropertyType(propertyType);
     setModalOpen(true);
   }
 
+  /** 行の内容を写した登録画面を開く。登録した明細はその行のすぐ下に入る。 */
+  function openCopyPosition(position: Position) {
+    openNewPosition(positionSection(position), position.category === "LOAN" ? "LOAN_OTHER" : position.category, propertyTypeOf(position) ?? undefined);
+    setCopySource(position);
+  }
+
   function openEditPosition(position: Position) {
+    setCopySource(null);
     setEditingPosition(position);
     setModalOpen(true);
   }
@@ -195,6 +208,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
   function closePositionModal() {
     setModalOpen(false);
     setEditingPosition(null);
+    setCopySource(null);
   }
 
   async function savePropertyPlan(position: Position, propertyPlan: PropertyPlan) {
@@ -262,16 +276,22 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     delete fields.allocationsJson;
     // 円換算レート未登録など、サーバ側で理由が分かる場合はその文言をそのまま出す。
     const fallback = editingPosition ? "修正できませんでした。入力内容を確認してください。" : "登録できませんでした。入力内容を確認してください。";
-    const { ok } = await mutate(
+    const { ok, result } = await mutate(
       editingPosition ? `/positions/${editingPosition.id}` : "/positions",
       editingPosition ? "PUT" : "POST",
-      { ...fields, snapshotId: workingSnapshot?.id },
+      { ...fields, snapshotId: workingSnapshot?.id, ...(copySource ? { insertAfterId: copySource.id } : {}) },
       fallback,
     );
     if (!ok) return;
     closePositionModal();
     await load();
     showToast(editingPosition ? "明細の変更を保存しました" : "明細を登録しました");
+    // 途中に入った行は末尾を探しても見つからないので、入った場所を示す。
+    if (copySource && typeof result?.id === "number") {
+      const next = new URLSearchParams(searchParams.toString());
+      next.set("position", String(result.id));
+      router.replace(`${pathname.replace(/^\/private-banking/, "")}?${next}`, { scroll: false });
+    }
   }
 
   async function saveBulkPositions(positions: BulkPositionPayload[], rowOrders: BulkPositionRowOrder[]) {
@@ -310,7 +330,11 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     showToast(`${position.name}を削除しました`, { durationMs: 6_000, action: { label: "元に戻す", onClick: positionDelete.undo } });
   }
 
-  async function reorderPositions(snapshotId: number, section: PositionSection, orderedIds: number[]) {
+  async function reorderPositions(snapshotId: number, section: PositionSection, visibleIds: number[]) {
+    // 削除の「元に戻す」を待っている明細は画面に無いがまだ登録されている。元の位置のまま一緒に送る
+    // （抜いて送ると、明細の構成が違うとみなされて並び替えが保存されなかった）。
+    const orderedIds = restoreHiddenId(visibleIds, selectedSnapshot?.id === snapshotId
+      ? selectedSnapshot.positions.filter((position) => positionSection(position) === section).map((position) => position.id) : [], pendingDeleteId);
     const { ok } = await mutate("/positions/reorder", "PUT", { snapshotId, section, orderedIds }, "並び順を保存できませんでした。");
     if (!ok) return false;
     await load();
@@ -404,6 +428,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
     if (!ok) return;
     setForecastModalOpen(false);
     await load();
+    // 入れた金額が見える側へ切り替える（計算したときと同じ）。
+    setBalanceScenario("with-tax");
     showToast("税金・費用を保存しました");
   }
 
@@ -535,6 +561,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
                       taxIncluded={view.taxIncluded}
                       isCurrent={reportSnapshot.isCurrent}
                       taxApiStatus={taxApiStatus}
+                      taxState={balanceTaxState(Boolean(reportSnapshot.inheritanceTaxCalculation), taxStaleness === "fresh", estimatedInheritanceTax)}
+                      inheritanceTax={estimatedInheritanceTax}
                       onSelectScenario={setBalanceScenario}
                       onCalculateTax={() => void calculateInheritanceTaxViaApi()}
                       onOpenForecast={() => setForecastModalOpen(true)}
@@ -546,7 +574,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
           ) : null}
 
           {(section === "position-list" || printIncludes("position-list")) && workingSnapshot ? <div id="print-section-position-list" className={`report-document ${section !== "position-list" ? "print-only-document" : ""} ${printIncludes("position-list") ? "" : "print-excluded-document"}`}><PositionListView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} familyMembers={portfolio.familyMembers} onSaveAllocations={savePositionAllocations} saving={saving} /></div> : null}
-          {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen">{pathname.endsWith("/positions/gifts") ? <GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} onSave={saveGiftAdjustments} detailPage navigation={<PositionDetailNavigation snapshot={workingSnapshot} root={pathname.replace(/\/positions(?:\/[^/]+)?$/, "/positions")} pageKey="gifts" />} /> : <PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={setBulkModalPage} onEdit={openEditPosition} onDelete={deletePosition} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} />}</div> : null}
+          {section === "positions" && workingSnapshot ? <div className="report-document position-details-screen">{pathname.endsWith("/positions/gifts") ? <GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} onSave={saveGiftAdjustments} detailPage navigation={<PositionDetailNavigation snapshot={workingSnapshot} root={pathname.replace(/\/positions(?:\/[^/]+)?$/, "/positions")} pageKey="gifts" />} /> : <PositionDetailsView snapshot={workingSnapshot} taxBurden={positionTaxBurden} carriedOver={carriedOver} onAdd={openNewPosition} onBulkManage={setBulkModalPage} onEdit={openEditPosition} onCopy={openCopyPosition} onDelete={deletePosition} onReorder={(side, orderedIds) => reorderPositions(workingSnapshot.id, side, orderedIds)} saving={saving} spotlightId={spotlightId} />}</div> : null}
           {printIncludes("details") && workingSnapshot ? <div id="print-section-details" className="report-document print-only-document"><PositionDetailsPrintView snapshot={workingSnapshot} taxBurden={positionTaxBurden} /><GiftAdjustmentsSection snapshot={workingSnapshot} members={portfolio.familyMembers} printDetail /></div> : null}
           {(section === "property-plan" || printIncludes("property-plan")) && workingSnapshot ? <div id="print-section-property-plan" className={`report-document ${section !== "property-plan" ? "print-only-document" : ""} ${printIncludes("property-plan") ? "" : "print-excluded-document"}`}><PropertyPlanReport key={workingSnapshot.id} snapshot={workingSnapshot} onChangePlan={section === "property-plan" ? savePropertyPlan : undefined} /></div> : null}
           {section === "profile" ? <div className="report-document print-excluded-document"><PersonView household={portfolio.household} referenceDate={reportSnapshot.asOfDate} saving={saving} saved={clientSaved} onSubmit={saveClient} onRequestDelete={() => { setError(""); setClientDeleteOpen(true); }} /></div> : null}
@@ -559,7 +587,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
       {/* 顧客削除のエラーは削除ダイアログの中に出すので、ここでは重ねて出さない。 */}
       <ToastRegion toast={toast} error={clientDeleteOpen ? undefined : error} onDismissToast={dismissToast} onDismissError={() => setError("")} />
       {menuOpen ? <button className="backdrop" aria-label="メニューを閉じる" onClick={() => setMenuOpen(false)} /> : null}
-      {modalOpen ? <div hidden={fxSettingsModalOpen}><PositionModal currencyCodes={portfolio.currencies} position={editingPosition} positions={workingSnapshot?.positions} defaultSection={newPositionSection} defaultCategory={newPositionCategory} defaultPropertyType={newPositionPropertyType} people={familyPeopleNames} familyMembers={portfolio.familyMembers} legalHeirNames={legalHeirNameSet} fxRates={workingSnapshot?.fxRates ?? {}} onClose={closePositionModal} onSubmit={savePosition} saving={saving} onOpenFxSettings={() => setFxSettingsModalOpen(true)} /></div> : null}
+      {modalOpen ? <div hidden={fxSettingsModalOpen}><PositionModal currencyCodes={portfolio.currencies} position={editingPosition} insertAfter={copySource} positions={workingSnapshot?.positions} defaultSection={newPositionSection} defaultCategory={newPositionCategory} defaultPropertyType={newPositionPropertyType} people={familyPeopleNames} familyMembers={portfolio.familyMembers} legalHeirNames={legalHeirNameSet} fxRates={workingSnapshot?.fxRates ?? {}} onClose={closePositionModal} onSubmit={savePosition} saving={saving} onOpenFxSettings={() => setFxSettingsModalOpen(true)} /></div> : null}
       {bulkModalPage && workingSnapshot ? <div hidden={fxSettingsModalOpen}><BulkPositionModal initialPage={bulkModalPage} currencyCodes={portfolio.currencies} onOpenFxSettings={() => setFxSettingsModalOpen(true)} snapshot={workingSnapshot} carriedOver={carriedOver} people={familyPeopleNames} familyMembers={portfolio.familyMembers} legalHeirNames={legalHeirNameSet} onClose={() => setBulkModalPage(null)} onSubmit={saveBulkPositions} saving={saving} /></div> : null}
       {deletingSnapshot ? <DeleteSnapshotModal snapshot={deletingSnapshot} snapshotCount={portfolio.snapshots.length} onClose={() => setDeletingSnapshot(null)} onSubmit={deleteSnapshot} saving={saving} /> : null}
       {forecastModalOpen && workingSnapshot ? <ForecastModal snapshot={workingSnapshot} onClose={() => setForecastModalOpen(false)} onSubmit={saveForecast} saving={saving} /> : null}

@@ -106,6 +106,14 @@ export function parseInheritanceTaxCalculation(value: unknown): InheritanceTaxCa
 /** 相続税を計算するボタンの状態。success は押した直後の短い表示。 */
 export type TaxCalcStatus = "idle" | "loading" | "success";
 
+/** 貸借対照表の切り替えに出す、その年度の相続税の状態。 */
+export type BalanceTaxState = "none" | "manual" | "stale" | "calculated";
+
+export function balanceTaxState(calculated: boolean, fresh: boolean, estimatedInheritanceTax: number): BalanceTaxState {
+  if (calculated) return fresh ? "calculated" : "stale";
+  return estimatedInheritanceTax > 0 ? "manual" : "none";
+}
+
 /**
  * 相続税を計算するボタンの文言。同じ操作のボタンが3箇所（B/Sパネル・税金タブ・
  * 再計算を促す警告）にあるので、文言はここだけで決める。「API」「連携」のような

@@ -1,7 +1,7 @@
 "use client";
 
 
-import { AlertTriangle, Copy, Info, LoaderCircle, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, Copy, Eraser, Info, LoaderCircle, Pencil, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { BuildingTypeField, CommaNumberInput, LandCategoryField, OwnershipFractionInput } from "@/components/form-fields";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
@@ -287,6 +287,8 @@ const defaultCategoryOf = (section: PositionSection) => section === "ASSET" ? "D
 
 type PositionModalProps = {
   position: Position | null;
+  /** この明細のすぐ下へ追加する。内容を写した状態で開き、空欄からの入力にも切り替えられる。 */
+  insertAfter?: Position | null;
   positions?: Position[];
   defaultSection?: PositionSection;
   defaultCategory?: string;
@@ -302,19 +304,22 @@ type PositionModalProps = {
   currencyCodes?: string[];
 };
 
+/** 旧科目「LOAN」は今の科目「LOAN_OTHER」として写す。 */
+const currentCategoryOf = (source: Position): Position => source.category === "LOAN" ? { ...source, category: "LOAN_OTHER" } : source;
+
 export function PositionModal(props: PositionModalProps) {
-  const [duplicate, setDuplicate] = useState<{ source: Position; revision: number } | null>(null);
+  const [duplicate, setDuplicate] = useState<{ source: Position | null; revision: number } | null>(props.insertAfter ? { source: currentCategoryOf(props.insertAfter), revision: 0 } : null);
   return <PositionModalForm
     key={duplicate?.revision ?? 0}
     {...props}
-    duplicateSource={duplicate?.source}
+    duplicateSource={duplicate?.source ?? undefined}
     onDuplicate={(source) => setDuplicate((previous) => ({ source, revision: (previous?.revision ?? 0) + 1 }))}
   />;
 }
 
-function PositionModalForm({ position: editingPosition, positions = [], duplicateSource, onDuplicate, defaultSection = "ASSET", defaultCategory, defaultPropertyType = "LAND", people, familyMembers = [], legalHeirNames, fxRates, onClose, onSubmit, saving, onOpenFxSettings, currencyCodes = positionCurrencies }: PositionModalProps & {
+function PositionModalForm({ position: editingPosition, insertAfter = null, positions = [], duplicateSource, onDuplicate, defaultSection = "ASSET", defaultCategory, defaultPropertyType = "LAND", people, familyMembers = [], legalHeirNames, fxRates, onClose, onSubmit, saving, onOpenFxSettings, currencyCodes = positionCurrencies }: PositionModalProps & {
   duplicateSource?: Position;
-  onDuplicate: (source: Position) => void;
+  onDuplicate: (source: Position | null) => void;
 }) {
   const position = editingPosition ?? duplicateSource;
   const currencyFieldId = useId();
@@ -400,7 +405,7 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
   // 事業用資産は簿価に調整率を掛けて評価するので、同じ算式でも欄の見出しと算式の説明を「簿価」に変える。
   const unitRateLabel = unitRateBaseLabel(category);
   const isRealEstateCategory = realEstateCategories.includes(category);
-  const previousPosition = isEditing ? null : positions.reduce<Position | null>((latest, candidate) => {
+  const previousPosition = isEditing ? null : insertAfter ?? positions.reduce<Position | null>((latest, candidate) => {
     const candidateCategory = candidate.category === "LOAN" ? "LOAN_OTHER" : candidate.category;
     if (positionSection(candidate) !== section || candidateCategory !== category) return latest;
     if (isRealEstateCategory && propertyTypeOf(candidate) !== propertyType) return latest;
@@ -409,9 +414,13 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
 
   function duplicatePreviousPosition() {
     if (!previousPosition || saving) return;
-    if (hasChanges() && !window.confirm("入力中の内容を、前の明細で置き換えますか？")) return;
-    const source = previousPosition.category === "LOAN" ? { ...previousPosition, category: "LOAN_OTHER" } : previousPosition;
-    onDuplicate(source);
+    if (hasChanges() && !window.confirm(`入力中の内容を、${insertAfter ? "上の行" : "前の明細"}で置き換えますか？`)) return;
+    onDuplicate(currentCategoryOf(previousPosition));
+  }
+
+  function startBlank() {
+    if (saving || (hasChanges() && !window.confirm("入力中の内容を消して、空欄から入力しますか？"))) return;
+    onDuplicate(null);
   }
   // 生命保険契約に関する権利も同じ保険契約なので、名称の代わりに保険会社を使い証券番号の欄を出す。
   const isInsurance = category === "INSURANCE" || category === "INSURANCE_RIGHTS";
@@ -504,8 +513,10 @@ function PositionModalForm({ position: editingPosition, positions = [], duplicat
         {section === "ASSET" ? <label>中分類<select aria-label="中分類" value={group} onChange={(event) => changeGroup(event.target.value as AssetGroupLabel)}>{assetCategoryGroups.map((assetGroup) => <option key={assetGroup.label} value={assetGroup.label}>{assetGroup.label}</option>)}</select><small className="asset-detail-hint">科目の選択肢がこの中分類の中だけに絞られます。</small></label> : null}
         <label>科目<select name="category" value={category} onChange={(event) => changeCategory(event.target.value)} required>{categories.map((key) => <option key={key} value={key}>{categoryLabels[key]}</option>)}</select></label>
         </div>
-        {previousPosition ? <div className="full"><button type="button" className="button secondary" onClick={duplicatePreviousPosition} disabled={saving}><Copy />前の明細を複製</button></div> : null}
-        {duplicateSource ? <p className="asset-detail-hint full" role="status">前の明細を複製しました。内容を確認して登録してください。</p> : null}
+        {insertAfter ? <div className="position-insert-note full"><p role="status">「{insertAfter.name || insertAfter.institution || "選んだ明細"}」のすぐ下に追加します。{duplicateSource ? "内容をコピーしてあるので、違うところだけ直してください。" : "空欄から入力してください。"}</p>
+          {duplicateSource ? <button type="button" className="button secondary" onClick={startBlank} disabled={saving}><Eraser />空欄から入力</button> : <button type="button" className="button secondary" onClick={duplicatePreviousPosition} disabled={saving}><Copy />上の行をコピー</button>}</div> : null}
+        {previousPosition && !insertAfter ? <div className="full"><button type="button" className="button secondary" onClick={duplicatePreviousPosition} disabled={saving}><Copy />前の明細を複製</button></div> : null}
+        {duplicateSource && !insertAfter ? <p className="asset-detail-hint full" role="status">前の明細を複製しました。内容を確認して登録してください。</p> : null}
         <fieldset className="position-identity-fieldset full"><legend>{identityLegend}</legend><div className="position-identity-grid">
         {category === "RETIREMENT_ALLOWANCE" ? <label>勤務先<input name="institution" required value={institution} onChange={(event) => setInstitution(event.target.value)} /></label> : null}
         {isSecurities ? <label>銘柄<input name="name" maxLength={100} defaultValue={position?.category === "SECURITIES" && position.name !== categoryLabels.SECURITIES ? position.name : ""} /></label> : null}

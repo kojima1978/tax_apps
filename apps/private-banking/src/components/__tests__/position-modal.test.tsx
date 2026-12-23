@@ -506,3 +506,19 @@ describe("PositionModal（モーダルの作法）", () => {
     expect(screen.getByText("変更を保存せずに閉じますか？")).toBeTruthy();
   });
 });
+
+it("行の下へ追加するときは内容を写して開き、空欄からの入力にも切り替えられる", () => {
+  const source = {
+    id: 6, side: "ASSET", category: "DEPOSIT", name: "預金・現金", institution: "写す金融機関",
+    currency: "JPY", valuationFormula: "MANUAL", originalAmount: 120000, note: "", assetDetails: { accountType: "定期預金" },
+  } as Position;
+  render(<PositionModal position={null} insertAfter={source} positions={[source, { ...source, id: 9, institution: "最新の金融機関" }]} defaultSection="ASSET" defaultCategory="DEPOSIT"
+    people={[]} legalHeirNames={new Set()} fxRates={{}} onClose={vi.fn()} saving={false} onSubmit={vi.fn()} />);
+  expect(screen.getByRole("textbox", { name: "金融機関" })).toHaveProperty("value", "写す金融機関");
+  expect(screen.getByRole("status").textContent).toContain("「預金・現金」のすぐ下に追加します");
+  expect(screen.queryByRole("button", { name: "前の明細を複製" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "空欄から入力" }));
+  expect(screen.getByRole("textbox", { name: "金融機関" })).toHaveProperty("value", "");
+  fireEvent.click(screen.getByRole("button", { name: "上の行をコピー" }));
+  expect(screen.getByRole("textbox", { name: "金融機関" })).toHaveProperty("value", "写す金融機関");
+});
