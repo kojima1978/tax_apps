@@ -6,7 +6,6 @@ export type RankConfig = {
   primaryType: HeirType;
   representativeType: HeirType;
   primaryLabel: string;
-  representativeLabel: string;
 };
 
 export const RANK1_CONFIG: RankConfig = {
@@ -15,7 +14,6 @@ export const RANK1_CONFIG: RankConfig = {
   primaryType: 'child',
   representativeType: 'grandchild',
   primaryLabel: '子',
-  representativeLabel: '孫',
 };
 
 export const RANK3_CONFIG: RankConfig = {
@@ -24,5 +22,4 @@ export const RANK3_CONFIG: RankConfig = {
   primaryType: 'sibling',
   representativeType: 'nephew_niece',
   primaryLabel: '兄弟姉妹',
-  representativeLabel: '甥姪',
 };

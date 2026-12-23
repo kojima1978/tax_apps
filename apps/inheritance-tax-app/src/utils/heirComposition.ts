@@ -6,6 +6,7 @@ import { getHeirInfo } from './heirUtils';
 export const HEIR_COUNT_MAX = 20;
 
 type HeirListKey = 'rank1Children' | 'rank2Ascendants' | 'rank3Siblings';
+type RepresentableHeirListKey = 'rank1Children' | 'rank3Siblings';
 
 const RANK_DEFAULTS = {
   rank1: { key: 'rank1Children', type: 'child' },
@@ -58,46 +59,62 @@ export function setAscendantCount(
   };
 }
 
-/**
- * 死亡の印を切り替える。印を付けたら代襲相続人を最低1人入れる。
- * 代襲相続人のいない死亡者はそもそも相続人ではないので、人数の側で外してもらう。
- */
+function updateHeir(
+  heirs: Heir[],
+  id: string,
+  update: (heir: Heir) => Heir,
+  includeDescendants: boolean,
+): Heir[] {
+  return heirs.map((heir) => {
+    if (heir.id === id) return update(heir);
+    if (includeDescendants && heir.isDeceased && heir.representatives?.length) {
+      return { ...heir, representatives: updateHeir(heir.representatives, id, update, true) };
+    }
+    return heir;
+  });
+}
+
+/** 死亡の印を付け、代襲者が空なら入力欄を1人分用意する。 */
 export function setHeirDeceased(
   composition: HeirComposition,
-  key: 'rank1Children' | 'rank3Siblings',
+  key: RepresentableHeirListKey,
   id: string,
   isDeceased: boolean,
   representativeType: HeirType,
 ): HeirComposition {
   return {
     ...composition,
-    [key]: composition[key].map(heir => {
-      if (heir.id !== id) return heir;
-      const representatives = heir.representatives ?? [];
-      return {
-        ...heir,
-        isDeceased,
-        representatives: isDeceased && representatives.length === 0
-          ? resizeHeirs([], 1, representativeType)
-          : representatives,
-      };
-    }),
+    [key]: updateHeir(composition[key], id, (heir) => ({
+      ...heir,
+      isDeceased,
+      representatives: isDeceased && !heir.representatives?.length
+        ? resizeHeirs([], 1, representativeType)
+        : heir.representatives,
+    }), key === 'rank1Children'),
   };
 }
 
 /** 代襲相続人（孫・甥姪）の人数を変える */
 export function setRepresentativeCount(
   composition: HeirComposition,
-  key: 'rank1Children' | 'rank3Siblings',
+  key: RepresentableHeirListKey,
   id: string,
   representativeType: HeirType,
   count: number,
 ): HeirComposition {
   return {
     ...composition,
-    [key]: composition[key].map(heir => heir.id === id
-      ? { ...heir, representatives: resizeHeirs(heir.representatives ?? [], count, representativeType) }
-      : heir),
+    [key]: updateHeir(composition[key], id, (heir) => ({
+      ...heir,
+      representatives: resizeHeirs(heir.representatives ?? [], count, representativeType),
+    }), key === 'rank1Children'),
+  };
+}
+
+export function setHalfSibling(composition: HeirComposition, id: string, isHalfSibling: boolean): HeirComposition {
+  return {
+    ...composition,
+    rank3Siblings: updateHeir(composition.rank3Siblings, id, (heir) => ({ ...heir, isHalfSibling }), false),
   };
 }
 
@@ -113,11 +130,12 @@ export function hasNoHeirs(composition: HeirComposition): boolean {
 export function compositionSignature(composition: HeirComposition): string {
   const { hasSpouse, selectedRank } = composition;
   const heirs = selectedRank === 'none' ? [] : composition[RANK_DEFAULTS[selectedRank].key];
-  return JSON.stringify([
-    hasSpouse,
-    selectedRank,
-    heirs.map(heir => [heir.type, heir.isDeceased ? heir.representatives?.length ?? 0 : null]),
-  ]);
+  const signature = (heir: Heir, includeHalfSibling: boolean): unknown => [
+    heir.type,
+    includeHalfSibling && (heir.isHalfSibling ?? false),
+    heir.isDeceased ? (heir.representatives ?? []).map((descendant) => signature(descendant, false)) : null,
+  ];
+  return JSON.stringify([hasSpouse, selectedRank, heirs.map((heir) => signature(heir, selectedRank === 'rank3'))]);
 }
 
 /** 配偶者がいないときは取得割合の設定を使わないので、署名にも入れない */

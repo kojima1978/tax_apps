@@ -62,33 +62,19 @@ export function formatFraction(ratio: number): string {
   if (ratio === 1) return '1';
   if (ratio === 0) return '0';
 
-  const maxDenom = 100;
-  let bestNum = 1;
-  let bestDen = 1;
-  let bestErr = Math.abs(ratio - 1);
+  // 直系卑属の再代襲では、均分を繰り返して分母が大きくなる。
+  const denominator = Math.round(1 / ratio);
+  if (Number.isSafeInteger(denominator) && Math.abs(ratio * denominator - 1) < 1e-10) {
+    return `1/${denominator}`;
+  }
 
-  for (let d = 1; d <= maxDenom; d++) {
+  // 配偶者と兄弟姉妹の代襲では、20枝・枝ごとに20人で分母が最大1600になる。
+  for (let d = 1; d <= 1600; d++) {
     const n = Math.round(ratio * d);
-    if (n > 0) {
-      const err = Math.abs(ratio - n / d);
-      if (err < bestErr) {
-        bestErr = err;
-        bestNum = n;
-        bestDen = d;
-      }
-      if (err < 1e-9) break;
-    }
+    if (n > 0 && Math.abs(ratio - n / d) < 1e-9) return `${n}/${d}`;
   }
 
-  const g = gcd(bestNum, bestDen);
-  return `${bestNum / g}/${bestDen / g}`;
-}
-
-function gcd(a: number, b: number): number {
-  while (b) {
-    [a, b] = [b, a % b];
-  }
-  return a;
+  return `${Number((ratio * 100).toPrecision(6))}%`;
 }
 
 /** 符号付き金額フォーマット（+1,000万円 / △500万円） */

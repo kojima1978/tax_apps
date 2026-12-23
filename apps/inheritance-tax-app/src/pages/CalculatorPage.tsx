@@ -4,14 +4,12 @@ import { HeirSettings } from '../components/HeirSettings';
 import { EstateInput } from '../components/EstateInput';
 import { SpouseAcquisitionSettings } from '../components/calculator/SpouseAcquisitionSettings';
 import { CalculationResult } from '../components/calculator/CalculationResult';
-import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useSimulationInput } from '../contexts/useSimulationInput';
 import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { Heir, HeirComposition, SpouseAcquisitionMode } from '../types';
-import { CALCULATOR_CAUTIONS } from '../constants/cautionMessages';
 import { calculateDetailedInheritanceTax } from '../utils';
 import { compositionSignature, hasNoHeirs, spouseModeSignature } from '../utils/heirComposition';
 
@@ -163,7 +161,7 @@ export const CalculatorPage: React.FC = () => {
       )}
       <PageLayout
       printClassName="calculator-print"
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings
             composition={composition}
@@ -172,25 +170,27 @@ export const CalculatorPage: React.FC = () => {
           />
         </div>
       }
+      leftSection={
+        <div ref={estateRef} className="lg:grid lg:h-full">
+          <EstateInput
+            value={estateValue}
+            onChange={setEstateValue}
+            hasError={hasAttempted && estateValue <= 0}
+          />
+        </div>
+      }
       rightSection={
-        <>
-          <div ref={estateRef}>
-            <EstateInput
-              value={estateValue}
-              onChange={setEstateValue}
-              hasError={hasAttempted && estateValue <= 0}
-            />
-          </div>
+        <div className="lg:grid lg:h-full">
           <SpouseAcquisitionSettings
             value={spouseMode}
             onChange={setSpouseMode}
             hasSpouse={composition.hasSpouse}
           />
-          <CautionBox items={CALCULATOR_CAUTIONS} />
-        </>
+        </div>
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       resultRef={resultRef}
       isResultStale={isResultStale}

@@ -6,7 +6,8 @@ export interface Heir {
   id: string;
   type: HeirType;
   isDeceased?: boolean; // 代襲相続用（子供が亡くなっている場合）
-  representatives?: Heir[]; // 代襲相続人（孫や甥姪）
+  isHalfSibling?: boolean; // 父母の一方のみを同じくする兄弟姉妹
+  representatives?: Heir[]; // 直系卑属の場合は再代襲の枝も持てる
 }
 
 // 相続人構成

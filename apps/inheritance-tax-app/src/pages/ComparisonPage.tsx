@@ -6,16 +6,13 @@ import { SectionHeader } from '../components/SectionHeader';
 import { CurrencyInput } from '../components/CurrencyInput';
 import { ComparisonTable } from '../components/comparison/ComparisonTable';
 import { PrintConditions } from '../components/PrintConditions';
-import { PrintCautions } from '../components/PrintCautions';
 import { PrintHeader } from '../components/PrintHeader';
-import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useSimulationInput } from '../contexts/useSimulationInput';
 import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirComposition, ComparisonRow } from '../types';
-import { COMPARISON_CAUTIONS, COMPARISON_PRINT_CAUTIONS } from '../constants/cautionMessages';
 import { calculateComparisonTable, formatCurrency, formatPrintDate } from '../utils';
 import { compositionSignature } from '../utils/heirComposition';
 import { CARD } from '../components/tableStyles';
@@ -80,7 +77,7 @@ export const ComparisonPage: React.FC = () => {
   return (
     <PageLayout
       printClassName="comparison-print"
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings
             composition={composition}
@@ -89,38 +86,36 @@ export const ComparisonPage: React.FC = () => {
           />
         </div>
       }
-      rightSection={
-        <>
-          <div
-            ref={estateRef}
-            className={`${CARD} ${hasAttempted && estateValue <= 0 ? 'ring-2 ring-red-400' : ''}`}
-          >
-            <SectionHeader icon={Landmark} title="相続財産" />
-            <div className="space-y-4">
-              <CurrencyInput
-                id="estate-value"
-                label="対象者の相続財産額"
-                hint="基礎控除を差し引く前の金額（債務・葬式費用控除後の課税価格）を入力してください"
-                value={estateValue}
-                onChange={setEstateValue}
-                placeholder="例: 20000"
-                hasError={hasAttempted && estateValue <= 0}
-              />
-              <CurrencyInput
-                id="spouse-estate"
-                label="配偶者の固有財産額"
-                hint={spouseOwnEstate <= 0 ? '未入力の場合は0円として計算します（2次相続の税額が小さく出ます）' : undefined}
-                value={spouseOwnEstate}
-                onChange={setSpouseOwnEstate}
-                placeholder="例: 5000"
-              />
-            </div>
+      leftSection={
+        <div
+          ref={estateRef}
+          className={`${CARD} ${hasAttempted && estateValue <= 0 ? 'ring-2 ring-red-400' : ''}`}
+        >
+          <SectionHeader icon={Landmark} title="相続財産" />
+          <div className="space-y-4">
+            <CurrencyInput
+              id="estate-value"
+              label="対象者の相続財産額"
+              hint="基礎控除を差し引く前の金額（債務・葬式費用控除後の課税価格）を入力してください"
+              value={estateValue}
+              onChange={setEstateValue}
+              placeholder="例: 20000"
+              hasError={hasAttempted && estateValue <= 0}
+            />
+            <CurrencyInput
+              id="spouse-estate"
+              label="配偶者の固有財産額"
+              hint={spouseOwnEstate <= 0 ? '未入力の場合は0円として計算します（2次相続の税額が小さく出ます）' : undefined}
+              value={spouseOwnEstate}
+              onChange={setSpouseOwnEstate}
+              placeholder="例: 5000"
+            />
           </div>
-          <CautionBox items={COMPARISON_CAUTIONS} />
-        </>
+        </div>
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       belowButton={
         !composition.hasSpouse && estateValue > 0 ? (
@@ -143,7 +138,6 @@ export const ComparisonPage: React.FC = () => {
             />
             <PrintConditions sections={printSections} composition={result.composition} />
             <ComparisonTable data={result.rows} spouseOwnEstate={result.spouseOwnEstate} />
-            <PrintCautions items={COMPARISON_PRINT_CAUTIONS} />
           </div>
         ) : null
       }

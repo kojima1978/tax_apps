@@ -2,126 +2,125 @@ import type { Heir, HeirComposition, HeirType, SpouseAcquisitionMode, Beneficiar
 import { SPOUSE_DEDUCTION_LIMIT } from '../constants';
 import { formatCurrency } from './formatters';
 
-/**
- * 有効な相続人数を計算（代襲相続を考慮）
- * - 存命の相続人: 1人としてカウント
- * - 死亡かつ代襲相続人あり: 代襲相続人の人数をカウント
- * - 死亡かつ代襲相続人なし: 0人
- */
-function countEffectiveHeirs(heirs: Heir[]): number {
-  return heirs.reduce((acc, heir) => {
-    if (heir.isDeceased && heir.representatives) {
-      return acc + heir.representatives.length;
-    }
-    return acc + (heir.isDeceased ? 0 : 1);
-  }, 0);
+type BranchRank = 'rank1' | 'rank3';
+
+export interface HeirBranch {
+  heir: Heir;
+  generation: number;
+  relationLabel: string;
+  label: string;
+  representatives: HeirBranch[];
+  inherits: boolean;
+}
+
+export function getBranchRelationLabel(rank: BranchRank, generation: number): string {
+  if (rank === 'rank3') return generation === 1 ? '兄弟姉妹' : '甥姪';
+  return ['子', '孫', 'ひ孫', '玄孫'][generation - 1] ?? `第${generation}世代の子孫`;
+}
+
+/** 入力・相続関係図・税額で同じ順番と続柄を使う。 */
+export function getHeirBranches(heirs: Heir[], rank: BranchRank): HeirBranch[] {
+  const countsByGeneration = new Map<number, number>();
+
+  const build = (members: Heir[], generation: number): HeirBranch[] => members.map((heir) => {
+    const index = (countsByGeneration.get(generation) ?? 0) + 1;
+    countsByGeneration.set(generation, index);
+    const relationLabel = getBranchRelationLabel(rank, generation);
+    // 兄弟姉妹の代襲は甥姪まで。直系卑属は死亡した枝をさらにたどる。
+    const representatives = heir.isDeceased && (rank === 'rank1' || generation === 1)
+      ? build(heir.representatives ?? [], generation + 1)
+      : [];
+    return {
+      heir,
+      generation,
+      relationLabel,
+      label: `${relationLabel}${index}`,
+      representatives,
+      inherits: !heir.isDeceased || representatives.some((branch) => branch.inherits),
+    };
+  });
+
+  return build(heirs, 1);
+}
+
+function getEffectiveAscendants(composition: HeirComposition): Heir[] {
+  const living = composition.rank2Ascendants.filter((heir) => !heir.isDeceased);
+  const parents = living.filter((heir) => heir.type === 'parent');
+  return parents.length > 0 ? parents : living.filter((heir) => heir.type === 'grandparent');
 }
 
 /** 有効相続人の個別割合（代襲相続考慮） */
 export interface EffectiveHeirShare {
   id: string;
   type: HeirType;
-  /** othersグループ内での割合（合計 = 1.0） */
+  /** 配偶者以外の相続人の中での割合 */
   ratio: number;
   label: string;
+  relationLabel: string;
+  representativeOf?: string;
+  isSecondOrFurtherRepresentation?: boolean;
 }
 
-/**
- * 代襲相続を考慮した個別割合を返す。
- * 被代襲者の取り分を代襲相続人で均等分割する。
- */
 export function getEffectiveHeirShares(composition: HeirComposition): EffectiveHeirShare[] {
-  let heirs: Heir[];
-  let baseType: HeirType;
-  let repType: HeirType;
-
-  switch (composition.selectedRank) {
-    case 'rank1':
-      heirs = composition.rank1Children;
-      baseType = 'child';
-      repType = 'grandchild';
-      break;
-    case 'rank2': {
-      const count = composition.rank2Ascendants.length;
-      if (count === 0) return [];
-      return composition.rank2Ascendants.map((_, i) => ({
-        id: composition.rank2Ascendants[i].id,
-        type: 'parent' as HeirType,
-        ratio: 1 / count,
-        label: getHeirLabel('parent', i, count),
-      }));
-    }
-    case 'rank3':
-      heirs = composition.rank3Siblings;
-      baseType = 'sibling';
-      repType = 'nephew_niece';
-      break;
-    default:
-      return [];
+  const rank = composition.selectedRank;
+  if (rank === 'none') return [];
+  if (rank === 'rank2') {
+    const ascendants = getEffectiveAscendants(composition);
+    return ascendants.map((heir, index) => ({
+      id: heir.id,
+      type: heir.type,
+      ratio: 1 / ascendants.length,
+      label: getHeirLabel(heir.type, index, ascendants.length),
+      relationLabel: getHeirLabel(heir.type, 0, 1),
+    }));
   }
 
-  const originalCount = heirs.length;
-  if (originalCount === 0) return [];
+  const heirs = rank === 'rank1' ? composition.rank1Children : composition.rank3Siblings;
+  const branches = getHeirBranches(heirs, rank);
 
-  const perOriginal = 1 / originalCount;
-  const raw: { id: string; type: HeirType; ratio: number }[] = [];
+  const distribute = (siblings: HeirBranch[], share: number, path: string[]): EffectiveHeirShare[] => {
+    const inheriting = siblings.filter((branch) => branch.inherits);
+    // 半血の兄弟姉妹は全血の半分。重みは元の兄弟姉妹の枝だけに適用する。
+    const weights = inheriting.map(({ heir }) => rank === 'rank3' && path.length === 0 && !heir.isHalfSibling ? 2 : 1);
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
 
-  for (const heir of heirs) {
-    if (heir.isDeceased && heir.representatives && heir.representatives.length > 0) {
-      const perRep = perOriginal / heir.representatives.length;
-      for (let j = 0; j < heir.representatives.length; j++) {
-        raw.push({ id: heir.representatives[j].id, type: repType, ratio: perRep });
+    return inheriting.flatMap((branch, index) => {
+      const ratio = share * weights[index] / totalWeight;
+      if (branch.heir.isDeceased) {
+        return distribute(branch.representatives, ratio, [...path, branch.label]);
       }
-    } else if (!heir.isDeceased) {
-      raw.push({ id: heir.id, type: baseType, ratio: perOriginal });
-    }
-  }
 
-  // タイプ別にラベル生成
-  const typeCounts: Partial<Record<HeirType, number>> = {};
-  for (const s of raw) typeCounts[s.type] = (typeCounts[s.type] || 0) + 1;
-  const typeIdx: Partial<Record<HeirType, number>> = {};
+      const type = path.length === 0
+        ? (rank === 'rank1' ? 'child' : 'sibling')
+        : (rank === 'rank1' ? 'grandchild' : 'nephew_niece');
+      return [{
+        id: branch.heir.id,
+        type,
+        ratio,
+        label: path.length === 0 && heirs.length === 1 ? branch.relationLabel : branch.label,
+        relationLabel: branch.relationLabel,
+        representativeOf: path.length ? path.join(' → ') : undefined,
+        isSecondOrFurtherRepresentation: path.length > 1,
+      }];
+    });
+  };
 
-  return raw.map(s => {
-    const count = typeCounts[s.type]!;
-    const idx = typeIdx[s.type] || 0;
-    typeIdx[s.type] = idx + 1;
-    return { ...s, label: getHeirLabel(s.type, idx, count) };
-  });
+  return distribute(branches, 1, []);
 }
 
-/**
- * 有効な相続人の情報を取得（基礎控除計算用および税額計算用）
- */
+/** 有効な相続人数を、法定相続分の配分と同じ枝から求める。 */
 export function getHeirInfo(composition: HeirComposition): {
   rank: number;
   totalHeirsCount: number;
   rankHeirsCount: number;
 } {
-  let rank = 0;
-  let rankHeirsCount = 0;
-
-  switch (composition.selectedRank) {
-    case 'rank1': {
-      const count = countEffectiveHeirs(composition.rank1Children);
-      if (count > 0) { rank = 1; rankHeirsCount = count; }
-      break;
-    }
-    case 'rank2': {
-      const count = composition.rank2Ascendants.length;
-      if (count > 0) { rank = 2; rankHeirsCount = count; }
-      break;
-    }
-    case 'rank3': {
-      const count = countEffectiveHeirs(composition.rank3Siblings);
-      if (count > 0) { rank = 3; rankHeirsCount = count; }
-      break;
-    }
-  }
-
-  const totalHeirsCount = (composition.hasSpouse ? 1 : 0) + rankHeirsCount;
-
-  return { rank, totalHeirsCount, rankHeirsCount };
+  const rankHeirsCount = getEffectiveHeirShares(composition).length;
+  const ranks = { none: 0, rank1: 1, rank2: 2, rank3: 3 };
+  return {
+    rank: rankHeirsCount > 0 ? ranks[composition.selectedRank] : 0,
+    totalHeirsCount: (composition.hasSpouse ? 1 : 0) + rankHeirsCount,
+    rankHeirsCount,
+  };
 }
 
 /**
@@ -172,33 +171,9 @@ export function getBeneficiaryOptions(composition: HeirComposition): Beneficiary
     options.push({ id: 'spouse', label: '配偶者' });
   }
 
-  const addHeirs = (heirs: Heir[], baseType: string) => {
-    const effective: { id: string; type: string }[] = [];
-    for (const heir of heirs) {
-      if (heir.isDeceased && heir.representatives) {
-        for (const rep of heir.representatives) {
-          effective.push({ id: rep.id, type: rep.type });
-        }
-      } else if (!heir.isDeceased) {
-        effective.push({ id: heir.id, type: baseType });
-      }
-    }
-    // タイプ別にカウントしてラベル生成
-    const typeCounts: Record<string, number> = {};
-    for (const e of effective) typeCounts[e.type] = (typeCounts[e.type] || 0) + 1;
-    const typeIdx: Record<string, number> = {};
-    for (const e of effective) {
-      const count = typeCounts[e.type];
-      const idx = typeIdx[e.type] || 0;
-      typeIdx[e.type] = idx + 1;
-      options.push({ id: e.id, label: getHeirLabel(e.type, idx, count) });
-    }
-  };
-
-  switch (composition.selectedRank) {
-    case 'rank1': addHeirs(composition.rank1Children, 'child'); break;
-    case 'rank2': addHeirs(composition.rank2Ascendants, 'parent'); break;
-    case 'rank3': addHeirs(composition.rank3Siblings, 'sibling'); break;
+  for (const { id, label, representativeOf, isSecondOrFurtherRepresentation } of getEffectiveHeirShares(composition)) {
+    const kind = isSecondOrFurtherRepresentation ? '再代襲' : '代襲';
+    options.push({ id, label: representativeOf ? `${label}（${representativeOf}の${kind}）` : label });
   }
 
   return options;

@@ -14,7 +14,7 @@ import { CARD } from './tableStyles';
 const RANK_OPTIONS = [
   { value: 'none', label: 'なし', description: '配偶者のみ' },
   { value: 'rank1', label: '子', description: '第1順位' },
-  { value: 'rank2', label: '親・祖父母', description: '第2順位' },
+  { value: 'rank2', label: '親', description: '第2順位' },
   { value: 'rank3', label: '兄弟姉妹', description: '第3順位・2割加算' },
 ] as const;
 
@@ -25,25 +25,29 @@ interface HeirSettingsProps {
 }
 
 export const HeirSettings: React.FC<HeirSettingsProps> = memo(({ composition, onChange, hasError }) => (
-  <div className={`${CARD} no-print ${hasError ? 'ring-2 ring-red-400' : ''}`}>
-    <SectionHeader icon={Users} title="相続人の構成" />
+  <div className="heir-settings no-print">
+    <div className="heir-settings-layout grid gap-4">
+      <div className={`${CARD} min-w-0 ${hasError ? 'ring-2 ring-red-400' : ''}`}>
+        <SectionHeader icon={Users} title="相続人の構成" />
 
-    <SpouseSettings composition={composition} onChange={onChange} />
+        <SpouseSettings composition={composition} onChange={onChange} />
 
-    <RadioGroup<HeirComposition['selectedRank']>
-      name="rank"
-      legend="配偶者以外の相続人"
-      options={RANK_OPTIONS}
-      selected={composition.selectedRank}
-      onSelect={(rank) => onChange(selectHeirRank(composition, rank))}
-      columnsClass="grid-cols-2 sm:grid-cols-4"
-    />
+        <RadioGroup<HeirComposition['selectedRank']>
+          name="rank"
+          legend="配偶者以外の相続人"
+          options={RANK_OPTIONS}
+          selected={composition.selectedRank}
+          onSelect={(rank) => onChange(selectHeirRank(composition, rank))}
+          columnsClass="grid-cols-2"
+        />
 
-    <RankHeirSettings composition={composition} onChange={onChange} config={RANK1_CONFIG} />
-    <Rank2Settings composition={composition} onChange={onChange} />
-    <RankHeirSettings composition={composition} onChange={onChange} config={RANK3_CONFIG} />
+        <RankHeirSettings composition={composition} onChange={onChange} config={RANK1_CONFIG} />
+        <Rank2Settings composition={composition} onChange={onChange} />
+        <RankHeirSettings composition={composition} onChange={onChange} config={RANK3_CONFIG} />
+      </div>
 
-    <HeirRelationshipDiagram composition={composition} />
+      <HeirRelationshipDiagram composition={composition} />
+    </div>
   </div>
 ));
 

@@ -7,12 +7,10 @@ import { InsuranceContractList } from '../components/insurance/InsuranceContract
 import { InsuranceCalculationPremise } from '../components/insurance/InsuranceCalculationPremise';
 import { InsuranceHeirTable } from '../components/insurance/InsuranceHeirTable';
 import { PrintHeader } from '../components/PrintHeader';
-import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useInsuranceSimulation } from '../hooks/useInsuranceSimulation';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
-import { INSURANCE_CAUTIONS } from '../constants/cautionMessages';
 import { hasNoHeirs } from '../utils/heirComposition';
 
 export const InsurancePage: React.FC = () => {
@@ -46,28 +44,29 @@ export const InsurancePage: React.FC = () => {
   return (
     <PageLayout
       printClassName="insurance-print"
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
         </div>
       }
+      leftSection={
+        <div ref={estateRef}>
+          <EstateInput
+            value={estateValue}
+            onChange={setEstateValue}
+            label="遺産総額（保険金を含まない元の財産額）"
+            placeholder="例: 20000"
+            hasError={hasAttempted && estateValue <= 0}
+          />
+        </div>
+      }
       rightSection={
         <>
-          <div ref={estateRef}>
-            <EstateInput
-              value={estateValue}
-              onChange={setEstateValue}
-              label="遺産総額（保険金を含まない元の財産額）"
-              placeholder="例: 20000"
-              hasError={hasAttempted && estateValue <= 0}
-            />
-          </div>
           <SpouseAcquisitionSettings
             value={spouseMode}
             onChange={setSpouseMode}
             hasSpouse={composition.hasSpouse}
           />
-          <CautionBox items={INSURANCE_CAUTIONS} />
         </>
       }
       middleSection={
@@ -91,6 +90,7 @@ export const InsurancePage: React.FC = () => {
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       belowButton={
         !result && estateValue > 0 && noContracts && !hasAttempted ? (

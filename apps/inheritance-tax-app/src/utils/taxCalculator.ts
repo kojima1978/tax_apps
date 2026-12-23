@@ -12,7 +12,7 @@ import {
   SPOUSE_DEDUCTION_LIMIT,
 } from '../constants';
 import { getHeirInfo, getEffectiveHeirShares } from './heirUtils';
-import { getLegalShareRatios, calculateBasicDeduction, calculateLegalShareAmount, calculateTaxForShare } from './taxCore';
+import { appliesInheritanceTaxSurcharge, getLegalShareRatios, calculateBasicDeduction, calculateLegalShareAmount, calculateTaxForShare } from './taxCore';
 
 /**
  * 相続税を計算
@@ -23,83 +23,19 @@ export function calculateInheritanceTax(
   composition: HeirComposition,
   registeredLegalHeirShares?: readonly number[],
 ): TaxCalculationResult {
-  // 1. 相続人情報の取得
-  const { rank, totalHeirsCount, rankHeirsCount } = getHeirInfo(composition);
-
-  // 2. 基礎控除額の計算
-  const basicDeduction = calculateBasicDeduction(totalHeirsCount);
-
-  // 3. 課税遺産総額
-  const taxableAmount = Math.max(0, estateValue - basicDeduction);
-
-  if (taxableAmount === 0 || totalHeirsCount === 0) {
-    return {
-      estateValue,
-      basicDeduction,
-      taxableAmount: 0,
-      totalTax: 0,
-      taxAfterSpouseDeduction: 0,
-      effectiveTaxRate: 0,
-      effectiveTaxRateAfterSpouse: 0,
-    };
-  }
-
-  // 4. 法定相続分の計算
-  const { spouse: spouseShareRatio, others: otherShareRatio } = getLegalShareRatios(composition.hasSpouse, rank);
-
-  // 5. 各相続人の法的相続分に応じた税額計算（相続税の総額）
-  let totalTax = 0;
-
-  // A. 配偶者の税額（法定相続分で取得したと仮定）
-  if (spouseShareRatio > 0) {
-    const spouseAmount = calculateLegalShareAmount(taxableAmount, spouseShareRatio);
-    totalTax += calculateTaxForShare(spouseAmount);
-  }
-
-  // B. 他の相続人の税額（法定相続分で取得したと仮定）
-  // 代襲相続人は被代襲者の取り分を均等分割する
-  if (otherShareRatio > 0 && rankHeirsCount > 0) {
-    const shares = getEffectiveHeirShares(composition);
-    let othersTax = 0;
-    for (const [index, share] of shares.entries()) {
-      const shareAmount = calculateLegalShareAmount(taxableAmount, registeredLegalHeirShares?.[index] ?? otherShareRatio * share.ratio);
-      othersTax += calculateTaxForShare(shareAmount);
-    }
-
-    // 第3順位（兄弟姉妹）の場合は2割加算
-    // ※代襲相続人（甥姪）も2割加算
-    if (rank === 3) {
-      othersTax = Math.floor(othersTax * THIRD_RANK_SURCHARGE_RATE);
-    }
-
-    totalTax += othersTax;
-  }
-
-  // 6. 配偶者控除後の税額計算
-  // 実際の遺産分割割合が不明なため、法定相続分通りに分割したと仮定して計算する
-  // 配偶者の軽減：法定相続分 or 1億6000万円 のいずれか大きい額までは非課税
-  let taxAfterSpouseDeduction = totalTax;
-
-  if (composition.hasSpouse) {
-    // 法定相続分通りの取得を前提とした場合、取得額は常に
-    // max(1億6000万円, 法定相続分) 以下のため、全額が軽減対象となる
-    const spouseAcquisition = Math.floor(taxableAmount * spouseShareRatio);
-    const reductionAmount = Math.floor(totalTax * (spouseAcquisition / taxableAmount));
-    taxAfterSpouseDeduction = Math.max(0, totalTax - reductionAmount);
-  }
-
-  // 7. 相続税負担率
-  const effectiveTaxRate = estateValue > 0 ? (totalTax / estateValue) * 100 : 0;
-  const effectiveTaxRateAfterSpouse = estateValue > 0 ? (taxAfterSpouseDeduction / estateValue) * 100 : 0;
+  const result = calculateDetailedInheritanceTax(estateValue, composition, { mode: 'legal' }, registeredLegalHeirShares);
+  // 早見表の税額は配偶者軽減前。加算は詳細計算と同じく各人の按分税額に適用する。
+  const totalTax = result.totalTax + result.heirBreakdowns.reduce((sum, heir) => sum + heir.surchargeAmount, 0);
+  const taxAfterSpouseDeduction = result.totalFinalTax;
 
   return {
     estateValue,
-    basicDeduction,
-    taxableAmount,
+    basicDeduction: result.basicDeduction,
+    taxableAmount: result.taxableAmount,
     totalTax,
     taxAfterSpouseDeduction,
-    effectiveTaxRate,
-    effectiveTaxRateAfterSpouse,
+    effectiveTaxRate: estateValue > 0 ? totalTax / estateValue * 100 : 0,
+    effectiveTaxRateAfterSpouse: estateValue > 0 ? taxAfterSpouseDeduction / estateValue * 100 : 0,
   };
 }
 
@@ -140,7 +76,6 @@ export function calculateBracketAnalysis(
   }
 
   const { spouse: spouseRatio, others: othersRatio } = getLegalShareRatios(composition.hasSpouse, rank);
-  const surcharge = rank === 3 ? THIRD_RANK_SURCHARGE_RATE : 1;
 
   // 配偶者
   const spouseRate = spouseRatio > 0
@@ -149,19 +84,22 @@ export function calculateBracketAnalysis(
 
   // 他の相続人（代襲相続考慮：個別割合で加重平均）
   let otherRate = 0;
+  let otherRateWithSurcharge = 0;
   if (othersRatio > 0 && rankHeirsCount > 0) {
     const shares = getEffectiveHeirShares(composition);
     for (const share of shares) {
       const shareAmount = Math.floor(taxableAmount * othersRatio * share.ratio);
-      otherRate += getBracketRate(shareAmount) * share.ratio;
+      const rate = getBracketRate(shareAmount) * share.ratio;
+      otherRate += rate;
+      otherRateWithSurcharge += rate * (appliesInheritanceTaxSurcharge(share.type) ? THIRD_RANK_SURCHARGE_RATE : 1);
     }
   }
 
   // 加重平均（全体）
-  const weightedRate = (spouseRate ?? 0) * spouseRatio + otherRate * othersRatio * surcharge;
+  const weightedRate = (spouseRate ?? 0) * spouseRatio + otherRateWithSurcharge * othersRatio;
 
   // 配偶者控除後（配偶者分を除く）
-  const weightedRateAfterSpouse = otherRate * othersRatio * surcharge;
+  const weightedRateAfterSpouse = otherRateWithSurcharge * othersRatio;
 
   return { estateValue, spouseRate, otherRate, weightedRate, weightedRateAfterSpouse };
 }
@@ -290,7 +228,8 @@ export function calculateDetailedInheritanceTax(
       const exact = totalTax * (b.acquisitionAmount / estateValue);
       const floor = Math.floor(exact);
       b.proportionalTax = floor;
-      return { b, frac: exact - floor };
+      // 同じ剰余の比較に、浮動小数点の桁落ちを持ち込まない。
+      return { b, frac: Math.round((exact - floor) * 1e9) };
     });
     let remainder = totalTax - breakdowns.reduce((s, b) => s + b.proportionalTax, 0);
     const order = fracs
@@ -305,12 +244,10 @@ export function calculateDetailedInheritanceTax(
     for (const b of breakdowns) b.proportionalTax = 0;
   }
 
-  // 2割加算（rank3の相続人）
-  if (rank === 3) {
-    for (const idx of otherIndices) {
-      breakdowns[idx].surchargeAmount = Math.floor(
-        breakdowns[idx].proportionalTax * 0.2
-      );
+  // 2割加算は各人の按分税額を基に計算する。
+  for (const breakdown of breakdowns) {
+    if (appliesInheritanceTaxSurcharge(breakdown.type)) {
+      breakdown.surchargeAmount = Math.floor(breakdown.proportionalTax * 0.2);
     }
   }
 

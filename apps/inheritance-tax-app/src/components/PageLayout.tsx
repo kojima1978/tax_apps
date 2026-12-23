@@ -6,11 +6,13 @@ import { StatusCard } from './StatusCard';
 
 interface PageLayoutProps {
   printClassName?: string;
+  topSection?: React.ReactNode;
   leftSection: React.ReactNode;
-  rightSection: React.ReactNode;
+  rightSection?: React.ReactNode;
   middleSection?: React.ReactNode;
   validationErrors?: string[];
   hasAttempted?: boolean;
+  keepCalculateButtonVisible?: boolean;
   onCalculate: () => void;
   belowButton?: React.ReactNode;
   resultRef: React.RefObject<HTMLDivElement | null>;
@@ -21,11 +23,13 @@ interface PageLayoutProps {
 
 export const PageLayout: React.FC<PageLayoutProps> = ({
   printClassName = '',
+  topSection,
   leftSection,
   rightSection,
   middleSection,
   validationErrors = [],
   hasAttempted = false,
+  keepCalculateButtonVisible = false,
   onCalculate,
   belowButton,
   resultRef,
@@ -61,15 +65,18 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       >
       {/* 入力欄で Enter を押しても計算できるよう form でまとめる。検証は画面側の文言で出す */}
       <form onSubmit={handleSubmit} noValidate>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 mb-6 md:mb-8 no-print">
+        {topSection && <div className="mb-4 no-print md:mb-6">{topSection}</div>}
+        <div className={`grid grid-cols-1 gap-4 mb-6 md:gap-6 md:mb-8 no-print ${rightSection ? 'lg:grid-cols-2' : ''}`}>
           <div className="space-y-4 md:space-y-6">{leftSection}</div>
-          <div className="space-y-4 md:space-y-6">{rightSection}</div>
+          {rightSection && <div className="space-y-4 md:space-y-6">{rightSection}</div>}
         </div>
 
         {middleSection}
 
-        <div className="mb-6 md:mb-8 no-print">
+        <div className="no-print flow-root">
           <ValidationErrorPanel show={hasAttempted} errors={validationErrors} />
+        </div>
+        <div className={`mb-6 no-print md:mb-8 ${keepCalculateButtonVisible ? 'sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20' : ''}`}>
           <CalculateButton />
         </div>
       </form>

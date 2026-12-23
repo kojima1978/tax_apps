@@ -7,7 +7,7 @@ import type {
 } from '../types';
 import { SPOUSE_DEDUCTION_LIMIT } from '../constants';
 import { getHeirInfo, getEffectiveHeirShares } from './heirUtils';
-import { getLegalShareRatios, calculateBasicDeduction, calculateTaxForShare } from './taxCore';
+import { appliesInheritanceTaxSurcharge, getLegalShareRatios, calculateBasicDeduction, calculateLegalShareAmount, calculateTaxForShare } from './taxCore';
 
 /**
  * 相続人構成から相続人ラベル一覧を生成
@@ -73,12 +73,12 @@ export function calculateSplitTax(
 
   let totalTax = 0;
   if (spouseRatio > 0) {
-    totalTax += calculateTaxForShare(Math.floor(taxableAmount * spouseRatio));
+    totalTax += calculateTaxForShare(calculateLegalShareAmount(taxableAmount, spouseRatio));
   }
   if (othersRatio > 0) {
     const shares = getEffectiveHeirShares(composition);
     for (const share of shares) {
-      const shareAmount = Math.floor(taxableAmount * othersRatio * share.ratio);
+      const shareAmount = calculateLegalShareAmount(taxableAmount, othersRatio * share.ratio);
       totalTax += calculateTaxForShare(shareAmount);
     }
   }
@@ -95,7 +95,7 @@ export function calculateSplitTax(
     const fracs = acquisitions.map((a, i) => {
       const exact = totalTax * (a / denominator);
       proportionalTaxes[i] = Math.floor(exact);
-      return { i, frac: exact - Math.floor(exact), acq: a };
+      return { i, frac: Math.round((exact - proportionalTaxes[i]) * 1e9), acq: a };
     });
     let remainder = totalTax - proportionalTaxes.reduce((s, t) => s + t, 0);
     for (const f of fracs.filter(f => f.acq > 0).sort((x, y) => (y.frac - x.frac) || (y.acq - x.acq))) {
@@ -105,16 +105,12 @@ export function calculateSplitTax(
     }
   }
 
-  // 2割加算（rank3）
-  const surcharges = acquisitions.map(() => 0);
+  // 2割加算
   const heirLabels = buildHeirLabels(composition);
-  if (rank === 3) {
-    for (let i = 0; i < heirLabels.length; i++) {
-      if (heirLabels[i].type !== 'spouse') {
-        surcharges[i] = Math.floor(proportionalTaxes[i] * 0.2);
-      }
-    }
-  }
+  const surcharges = acquisitions.map((_, index) => {
+    const heir = heirLabels[index];
+    return heir && appliesInheritanceTaxSurcharge(heir.type) ? Math.floor(proportionalTaxes[index] * 0.2) : 0;
+  });
 
   // 配偶者控除
   const spouseDeductions = acquisitions.map(() => 0);

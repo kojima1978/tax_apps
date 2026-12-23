@@ -7,7 +7,6 @@ import { TaxTable } from '../components/TaxTable';
 import { BracketRateTable } from '../components/BracketRateTable';
 import { TaxBracketTable } from '../components/TaxBracketTable';
 import { PrintHeader } from '../components/PrintHeader';
-import { CautionBox } from '../components/CautionBox';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useSimulationInput } from '../contexts/useSimulationInput';
@@ -15,7 +14,6 @@ import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirComposition, TaxCalculationResult } from '../types';
 import type { BracketAnalysisRow } from '../utils';
 import { TABLE_CONFIG, RANK_LABELS } from '../constants';
-import { TABLE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateBracketAnalysis, getHeirInfo } from '../utils';
 import { compositionSignature, hasNoHeirs } from '../utils/heirComposition';
 import { buildTaxTableRows, taxTableValues } from '../utils/taxTableRows';
@@ -91,19 +89,17 @@ export const TablePage: React.FC = () => {
 
   return (
     <PageLayout
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
         </div>
       }
-      rightSection={
-        <>
-          <RangeSettings maxValue={maxValue} onMaxValueChange={setMaxValue} />
-          <CautionBox items={TABLE_CAUTIONS} />
-        </>
+      leftSection={
+        <RangeSettings maxValue={maxValue} onMaxValueChange={setMaxValue} />
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       resultRef={resultRef}
       isResultStale={isResultStale}

@@ -1,15 +1,22 @@
+import Network from 'lucide-react/icons/network';
 import type { HeirComposition } from '../../types';
-import { getHeirInfo } from '../../utils/heirUtils';
+import { getEffectiveHeirShares, getHeirBranches, getHeirInfo, type HeirBranch } from '../../utils/heirUtils';
+import { SectionHeader } from '../SectionHeader';
 import { RANK1_CONFIG, RANK3_CONFIG } from './rankConfig';
 
-const NODE = 'inline-flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 rounded-md border px-2 py-1 leading-5';
+const NODE = 'inline-flex min-h-8 shrink-0 items-center gap-x-2 whitespace-nowrap rounded-md border px-2 py-1 leading-5';
 const HEIR_NODE = `${NODE} border-green-200 bg-white text-green-900`;
+const BRANCH_ROW = 'relative flex items-start pb-2 last:pb-0 before:absolute before:inset-y-0 before:border-gray-400 first:before:top-4 last:before:bottom-auto last:before:h-4 first:last:before:hidden after:absolute after:top-4 after:w-4 after:border-t after:border-gray-400';
+const RIGHT_BRANCH = `${BRANCH_ROW} pl-4 before:left-0 before:border-l after:left-0`;
+const PARENT_BRANCH = `${BRANCH_ROW} justify-end pr-4 before:right-0 before:border-r after:right-0`;
 
 interface RelationshipBranch {
   id: string;
   label: string;
   isDeceased?: boolean;
-  representatives?: string;
+  isHalfSibling?: boolean;
+  inherits?: boolean;
+  representatives?: RelationshipBranch[];
 }
 
 function getBranches(composition: HeirComposition): RelationshipBranch[] {
@@ -17,84 +24,190 @@ function getBranches(composition: HeirComposition): RelationshipBranch[] {
     case 'none':
       return [];
     case 'rank2':
-      return (['parent', 'grandparent'] as const).flatMap((type) => {
-        const count = composition.rank2Ascendants.filter((heir) => heir.type === type).length;
-        if (count === 0) return [];
-        const label = type === 'parent' ? '親' : '祖父母';
-        return [{ id: type, label: `${label} ${count}人` }];
-      });
+      return getEffectiveHeirShares(composition);
     case 'rank1':
     case 'rank3': {
       const config = composition.selectedRank === 'rank1' ? RANK1_CONFIG : RANK3_CONFIG;
-      return composition[config.rankKey].map((heir, index) => {
-        const count = heir.isDeceased ? heir.representatives?.length ?? 0 : 0;
-        return {
-          id: heir.id,
-          label: `${config.primaryLabel}${index + 1}`,
-          isDeceased: heir.isDeceased,
-          representatives: count > 0 ? `${config.representativeLabel} ${count}人` : undefined,
-        };
+      const toRelationshipBranch = ({ heir, label, inherits, representatives }: HeirBranch): RelationshipBranch => ({
+        id: heir.id,
+        label,
+        inherits,
+        isDeceased: heir.isDeceased,
+        isHalfSibling: heir.isHalfSibling,
+        representatives: representatives.map(toRelationshipBranch),
       });
+      return getHeirBranches(composition[config.rankKey], config.selectedRank).map(toRelationshipBranch);
     }
   }
 }
 
-export function HeirRelationshipDiagram({ composition }: { composition: HeirComposition }) {
-  const branches = getBranches(composition);
-  const { totalHeirsCount } = getHeirInfo(composition);
-  const hasBranches = branches.length > 0;
-  const branchesFromCouple = composition.hasSpouse && composition.selectedRank === 'rank1';
+function DecedentAndSpouse({ hasSpouse, spouseAbove = false, branchesFromCouple = false }: {
+  hasSpouse: boolean;
+  spouseAbove?: boolean;
+  branchesFromCouple?: boolean;
+}) {
+  return (
+    <div className={`flex items-stretch ${spouseAbove ? 'flex-col-reverse' : 'flex-col'}`}>
+      <span className={`${NODE} justify-center border-gray-800 bg-gray-800 font-semibold text-white`}>
+        被相続人
+      </span>
+      {hasSpouse && (
+        <>
+          <span aria-hidden="true" className="relative flex h-6 justify-center">
+            <span className="w-1.5 border-x border-gray-500" />
+            {branchesFromCouple && <span className="absolute left-1/2 right-0 top-3 border-t border-gray-400" />}
+          </span>
+          <span className={`${HEIR_NODE} justify-center`}>配偶者</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RelationshipBranchRow({ branch, depth = 0 }: { branch: RelationshipBranch; depth?: number }) {
+  const { label, isDeceased, isHalfSibling, inherits, representatives = [] } = branch;
+  const hasRepresentatives = representatives.length > 0;
 
   return (
-    <section aria-label="相続関係図" className="no-print mt-5 hidden rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm lg:block">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="font-semibold text-gray-900">相続関係図</h3>
-        <span className="text-xs text-gray-600">
+    <li className={RIGHT_BRANCH}>
+      <span className={isDeceased ? `${NODE} border-gray-300 bg-gray-100 text-gray-700` : HEIR_NODE}>
+        {label}
+        {isHalfSibling && <span className="text-xs">父母の一方のみが同じ</span>}
+        {isDeceased && <span className="text-xs">{inherits ? '被代襲者・死亡' : '死亡'}</span>}
+        {!isDeceased && depth > 0 && <span className="text-xs">{depth > 1 ? '再代襲' : '代襲相続'}</span>}
+      </span>
+      {hasRepresentatives && (
+        <>
+          <span aria-hidden="true" className="mt-4 w-4 shrink-0 border-t border-gray-400" />
+          <ul aria-label={`${label}の代襲相続人`}>
+            {representatives.map((representative) => (
+              <RelationshipBranchRow key={representative.id} branch={representative} depth={depth + 1} />
+            ))}
+          </ul>
+        </>
+      )}
+    </li>
+  );
+}
+
+function AscendantDiagram({ branches, hasSpouse, hasParentPair }: {
+  branches: RelationshipBranch[];
+  hasSpouse: boolean;
+  hasParentPair: boolean;
+}) {
+  if (branches.length === 1) {
+    return (
+      <div className="flex w-max items-start">
+        <span className={HEIR_NODE}>{branches[0].label}</span>
+        <span aria-hidden="true" className="mt-4 w-9 border-t border-gray-400" />
+        <DecedentAndSpouse hasSpouse={hasSpouse} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex w-max items-start">
+      {hasParentPair ? (
+        <div className="mr-5 flex flex-col items-center">
+          <span className={HEIR_NODE}>{branches[0].label}</span>
+          <span aria-hidden="true" className="relative flex h-6 w-full justify-center">
+            <span className="w-1.5 border-x border-gray-500" />
+            <span className="absolute -right-5 left-1/2 top-3 border-t border-gray-400" />
+          </span>
+          <span className={HEIR_NODE}>{branches[1].label}</span>
+        </div>
+      ) : (
+        <>
+          <ul aria-label="親・祖父母">
+            {branches.map(({ id, label }) => (
+              <li key={id} className={PARENT_BRANCH}><span className={HEIR_NODE}>{label}</span></li>
+            ))}
+          </ul>
+          <span aria-hidden="true" className="mt-4 w-5 border-t border-gray-400" />
+        </>
+      )}
+      <div className={hasParentPair ? 'mt-7' : undefined}>
+        <DecedentAndSpouse hasSpouse={hasSpouse} />
+      </div>
+    </div>
+  );
+}
+
+function SiblingDiagram({ branches, hasSpouse }: { branches: RelationshipBranch[]; hasSpouse: boolean }) {
+  return (
+    <div className="grid w-max grid-cols-[auto_auto] items-start">
+      <div className="relative col-start-2 w-max pb-2 pl-4 before:absolute before:bottom-0 before:left-0 before:h-6 before:border-l before:border-gray-400 after:absolute after:bottom-6 after:left-0 after:w-4 after:border-t after:border-gray-400">
+        <DecedentAndSpouse hasSpouse={hasSpouse} spouseAbove />
+      </div>
+      <div className="col-start-1 row-start-2 flex items-center">
+        <span className={`${NODE} border-gray-300 bg-gray-100 text-gray-700`}>
+          {branches.some((branch) => branch.isHalfSibling) ? '被相続人の親' : '共通の親'}
+        </span>
+        <span aria-hidden="true" className="w-5 border-t border-gray-400" />
+      </div>
+      <ul aria-label="兄弟姉妹" className="relative col-start-2 row-start-2 before:absolute before:left-0 before:top-0 before:h-4 before:border-l before:border-gray-400">
+        {branches.map((branch) => <RelationshipBranchRow key={branch.id} branch={branch} />)}
+      </ul>
+    </div>
+  );
+}
+
+function RelationshipTree({ composition }: { composition: HeirComposition }) {
+  const branches = getBranches(composition);
+  const { hasSpouse, selectedRank } = composition;
+  if (branches.length === 0) {
+    return <div className="w-max"><DecedentAndSpouse hasSpouse={hasSpouse} /></div>;
+  }
+  if (selectedRank === 'rank2') {
+    const hasParentPair = branches.length === 2
+      && composition.rank2Ascendants.filter(({ type, isDeceased }) => type === 'parent' && !isDeceased).length === 2;
+    return <AscendantDiagram branches={branches} hasSpouse={hasSpouse} hasParentPair={hasParentPair} />;
+  }
+  if (selectedRank === 'rank3') {
+    return <SiblingDiagram branches={branches} hasSpouse={hasSpouse} />;
+  }
+
+  // 子が複数いる場合、見本では左からの線が最初の枝と次の枝の間につながる。
+  const joinBetweenChildren = branches.length > 1 && !branches.some((branch) => branch.isDeceased);
+  const alignFirstChildWithCouple = hasSpouse && !joinBetweenChildren;
+
+  return (
+    <div className="flex w-max items-start">
+      <div className={joinBetweenChildren && !hasSpouse ? 'mt-7' : undefined}>
+        <DecedentAndSpouse hasSpouse={hasSpouse} branchesFromCouple={hasSpouse} />
+      </div>
+      <div className={`relative pl-5 ${alignFirstChildWithCouple ? 'pt-7' : ''}`}>
+        <span
+          aria-hidden="true"
+          className={`absolute left-0 w-5 border-t border-gray-400 ${hasSpouse || joinBetweenChildren ? 'top-11' : 'top-4'}`}
+        />
+        <ul aria-label="子">
+          {branches.map((branch) => <RelationshipBranchRow key={branch.id} branch={branch} />)}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function HeirRelationshipDiagram({ composition }: { composition: HeirComposition }) {
+  const { totalHeirsCount } = getHeirInfo(composition);
+  return (
+    <section aria-label="相続関係図" className="flex min-w-0 flex-col rounded-xl border border-gray-200 bg-white text-sm shadow-sm">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pb-3 pt-4 md:px-6 md:pt-6">
+        <SectionHeader icon={Network} title="相続関係図" className="mb-0" />
+        <span aria-live="polite" className="text-xs tabular-nums text-gray-600">
           {totalHeirsCount > 0 ? `相続人 ${totalHeirsCount}人` : '相続人が設定されていません'}
         </span>
       </div>
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start">
-        <div className="grid justify-items-center">
-          <span className={`${NODE} w-full justify-center whitespace-nowrap border-gray-800 bg-gray-800 font-semibold text-white`}>
-            被相続人
-          </span>
-          {composition.hasSpouse && (
-            <>
-              <span aria-hidden="true" className="relative flex h-6 w-full justify-center">
-                <span className="w-1.5 border-x border-gray-500" />
-                {branchesFromCouple && <span className="absolute left-1/2 right-0 top-3 border-t border-gray-400" />}
-              </span>
-              <span className={`${HEIR_NODE} w-full justify-center whitespace-nowrap`}>配偶者</span>
-            </>
-          )}
+      <div
+        role="group"
+        aria-label="相続関係図の表示範囲"
+        tabIndex={0}
+        className="heir-relationship-canvas flex max-h-72 overflow-auto rounded-b-xl border-t border-gray-200 bg-slate-50 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-green-700 md:p-5"
+      >
+        <div className="m-auto w-max shrink-0">
+          <RelationshipTree composition={composition} />
         </div>
-        {hasBranches && (
-          <div className={`relative pl-5 ${branchesFromCouple ? 'pt-7' : ''}`}>
-            <span
-              aria-hidden="true"
-              className={`absolute left-0 w-5 border-t border-gray-400 ${branchesFromCouple ? 'top-11' : 'top-4'}`}
-            />
-            <ul>
-              {branches.map((branch) => (
-                <li key={branch.id} className="relative flex items-start pb-2 pl-4 last:pb-0 before:absolute before:inset-y-0 before:left-0 before:border-l before:border-gray-400 first:before:top-4 last:before:bottom-auto last:before:h-4 first:last:before:hidden after:absolute after:left-0 after:top-4 after:w-4 after:border-t after:border-gray-400">
-                  <span className={branch.isDeceased ? `${NODE} border-gray-300 bg-gray-100 text-gray-700` : HEIR_NODE}>
-                    {branch.label}
-                    {branch.isDeceased && <span className="text-xs">死亡</span>}
-                  </span>
-                  {branch.representatives && (
-                    <>
-                      <span aria-hidden="true" className="mt-4 w-3 shrink-0 border-t border-gray-400" />
-                      <span className={HEIR_NODE}>
-                        {branch.representatives}
-                        <span className="text-xs">代襲相続</span>
-                      </span>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
     </section>
   );

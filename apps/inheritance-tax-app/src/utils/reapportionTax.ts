@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { SHARE_RATIOS, SPOUSE_DEDUCTION_LIMIT } from '../constants';
 import { getHeirInfo } from './heirUtils';
+import { appliesInheritanceTaxSurcharge } from './taxCore';
 
 /**
  * 相続税の按分を再計算する共通ユーティリティ。
@@ -91,7 +92,7 @@ export function reapportionTax(
       const exact = totalTax * (b.acquisitionAmount / denominator);
       const floor = Math.floor(exact);
       b.proportionalTax = floor;
-      return { b, frac: exact - floor };
+      return { b, frac: Math.round((exact - floor) * 1e9) };
     });
     let remainder = totalTax - breakdowns.reduce((s, b) => s + b.proportionalTax, 0);
     const order = fracs
@@ -106,18 +107,10 @@ export function reapportionTax(
     for (const b of breakdowns) b.proportionalTax = 0;
   }
 
-  // 4. 2割加算（rank3）
+  // 4. 2割加算
   for (const b of breakdowns) {
-    b.surchargeAmount = 0;
-  }
-  if (shouldApplySurcharge) {
-    for (const b of breakdowns) {
-      if (shouldApplySurcharge(b)) b.surchargeAmount = Math.floor(b.proportionalTax * 0.2);
-    }
-  } else if (rank === 3) {
-    for (const idx of otherIndices) {
-      breakdowns[idx].surchargeAmount = Math.floor(breakdowns[idx].proportionalTax * 0.2);
-    }
+    const applies = shouldApplySurcharge ? shouldApplySurcharge(b) : appliesInheritanceTaxSurcharge(b.type);
+    b.surchargeAmount = applies ? Math.floor(b.proportionalTax * 0.2) : 0;
   }
 
   // 5. 配偶者の税額軽減

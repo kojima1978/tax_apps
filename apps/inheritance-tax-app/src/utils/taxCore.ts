@@ -1,4 +1,10 @@
 import { TAX_BRACKETS, BASIC_DEDUCTION, SHARE_RATIOS } from '../constants';
+import type { HeirType } from '../types';
+
+/** 代襲する直系卑属は対象外だが、甥・姪や祖父母は対象。 */
+export function appliesInheritanceTaxSurcharge(type: HeirType): boolean {
+  return type === 'sibling' || type === 'nephew_niece' || type === 'grandparent';
+}
 
 /** 法定相続分の割合を取得 */
 export function getLegalShareRatios(hasSpouse: boolean, rank: number): { spouse: number; others: number } {

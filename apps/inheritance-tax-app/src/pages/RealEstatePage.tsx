@@ -4,12 +4,10 @@ import { HeirSettings } from '../components/HeirSettings';
 import { EstateInput } from '../components/EstateInput';
 import { SpouseAcquisitionSettings } from '../components/calculator/SpouseAcquisitionSettings';
 import { CalculationPremise } from '../components/calculator/CalculationPremise';
-import { CautionBox } from '../components/CautionBox';
 import { PrintHeader } from '../components/PrintHeader';
 import { StatusCard } from '../components/StatusCard';
 import { RealEstateInvestmentForm } from '../components/realEstate/RealEstateInvestmentForm';
 import { RealEstateResult } from '../components/realEstate/RealEstateResult';
-import { REAL_ESTATE_CAUTIONS } from '../constants/cautionMessages';
 import { hasNoHeirs } from '../utils/heirComposition';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useRealEstateSimulation } from '../hooks/useRealEstateSimulation';
@@ -49,28 +47,29 @@ export const RealEstatePage: React.FC = () => {
   return (
     <PageLayout
       printClassName="real-estate-print"
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
         </div>
       }
+      leftSection={
+        <div ref={estateRef}>
+          <EstateInput
+            value={estateValue}
+            onChange={setEstateValue}
+            label="遺産総額（不動産購入前の相続財産額）"
+            placeholder="例: 20000"
+            hasError={hasAttempted && estateValue <= 0}
+          />
+        </div>
+      }
       rightSection={
         <>
-          <div ref={estateRef}>
-            <EstateInput
-              value={estateValue}
-              onChange={setEstateValue}
-              label="遺産総額（不動産購入前の相続財産額）"
-              placeholder="例: 20000"
-              hasError={hasAttempted && estateValue <= 0}
-            />
-          </div>
           <SpouseAcquisitionSettings
             value={spouseMode}
             onChange={setSpouseMode}
             hasSpouse={composition.hasSpouse}
           />
-          <CautionBox items={REAL_ESTATE_CAUTIONS} />
         </>
       }
       middleSection={
@@ -84,6 +83,7 @@ export const RealEstatePage: React.FC = () => {
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       belowButton={
         result === null && estateValue > 0 && investmentInvalid && !hasAttempted ? (

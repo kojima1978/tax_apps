@@ -3,8 +3,6 @@ import type { DetailedTaxCalculationResult } from '../../types';
 import { formatCurrency, formatPercent } from '../../utils';
 import { CARD } from '../tableStyles';
 import { PrintHeader } from '../PrintHeader';
-import { PrintCautions } from '../PrintCautions';
-import { CALCULATOR_PRINT_CAUTIONS } from '../../constants/cautionMessages';
 import { CalculationPremise } from './CalculationPremise';
 import { CalculationSteps } from './CalculationSteps';
 import { CalculationBasisDetails } from './CalculationBasisDetails';
@@ -107,7 +105,6 @@ export const CalculationResult: React.FC<CalculationResultProps> = ({ result }) 
       {/* 税理士向けの詳細根拠（画面のみ・折りたたみ） */}
       <CalculationBasisDetails result={result} />
 
-      <PrintCautions items={CALCULATOR_PRINT_CAUTIONS} />
     </div>
   );
 };

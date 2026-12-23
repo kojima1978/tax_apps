@@ -7,13 +7,11 @@ import { CashGiftRecipientList } from '../components/gift/CashGiftRecipientList'
 import { CalculationPremise } from '../components/calculator/CalculationPremise';
 import { CashGiftHeirTable } from '../components/gift/CashGiftHeirTable';
 import { PrintHeader } from '../components/PrintHeader';
-import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useCashGiftSimulation } from '../hooks/useCashGiftSimulation';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { formatCurrency } from '../utils';
-import { CASH_GIFT_CAUTIONS } from '../constants/cautionMessages';
 import { hasNoHeirs } from '../utils/heirComposition';
 
 export const CashGiftPage: React.FC = () => {
@@ -58,28 +56,29 @@ export const CashGiftPage: React.FC = () => {
   return (
     <PageLayout
       printClassName="cash-gift-print"
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings composition={composition} onChange={setComposition} hasError={hasAttempted && noHeirs} />
         </div>
       }
+      leftSection={
+        <div ref={estateRef}>
+          <EstateInput
+            value={estateValue}
+            onChange={setEstateValue}
+            label="遺産総額（贈与前の相続財産額）"
+            placeholder="例: 20000"
+            hasError={hasAttempted && estateValue <= 0}
+          />
+        </div>
+      }
       rightSection={
         <>
-          <div ref={estateRef}>
-            <EstateInput
-              value={estateValue}
-              onChange={setEstateValue}
-              label="遺産総額（贈与前の相続財産額）"
-              placeholder="例: 20000"
-              hasError={hasAttempted && estateValue <= 0}
-            />
-          </div>
           <SpouseAcquisitionSettings
             value={spouseMode}
             onChange={setSpouseMode}
             hasSpouse={composition.hasSpouse}
           />
-          <CautionBox items={CASH_GIFT_CAUTIONS} />
         </>
       }
       middleSection={
@@ -101,6 +100,7 @@ export const CashGiftPage: React.FC = () => {
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       belowButton={
         <>

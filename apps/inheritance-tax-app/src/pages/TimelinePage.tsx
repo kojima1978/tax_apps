@@ -10,14 +10,12 @@ import { TimelineSummary } from '../components/timeline/TimelineSummary';
 import { TimelineTable } from '../components/timeline/TimelineTable';
 import { PrintConditions } from '../components/PrintConditions';
 import { PrintHeader } from '../components/PrintHeader';
-import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useSimulationInput } from '../contexts/useSimulationInput';
 import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirComposition, TimelineSimulationResult } from '../types';
-import { TIMELINE_CAUTIONS } from '../constants/cautionMessages';
 import { calculateTimelineSimulation } from '../utils/timelineCalculator';
 import { formatCurrency, formatSignedCurrency, formatPrintDate } from '../utils';
 import { compositionSignature } from '../utils/heirComposition';
@@ -107,7 +105,7 @@ export const TimelinePage: React.FC = () => {
   return (
     <PageLayout
       printClassName="timeline-print"
-      leftSection={
+      topSection={
         <div ref={heirRef}>
           <HeirSettings
             composition={composition}
@@ -116,32 +114,33 @@ export const TimelinePage: React.FC = () => {
           />
         </div>
       }
+      leftSection={
+        <div
+          ref={estateRef}
+          className={`${CARD} ${hasAttempted && estateValue <= 0 ? 'ring-2 ring-red-400' : ''}`}
+        >
+          <SectionHeader icon={Landmark} title="相続財産" />
+          <div className="space-y-4">
+            <CurrencyInput
+              id="estate-value"
+              label="対象者の相続財産額"
+              value={estateValue}
+              onChange={setEstateValue}
+              placeholder="例: 20000"
+              hasError={hasAttempted && estateValue <= 0}
+            />
+            <CurrencyInput
+              id="spouse-estate"
+              label="配偶者の固有財産額"
+              value={spouseOwnEstate}
+              onChange={setSpouseOwnEstate}
+              placeholder="例: 5000"
+            />
+          </div>
+        </div>
+      }
       rightSection={
         <>
-          <div
-            ref={estateRef}
-            className={`${CARD} ${hasAttempted && estateValue <= 0 ? 'ring-2 ring-red-400' : ''}`}
-          >
-            <SectionHeader icon={Landmark} title="相続財産" />
-            <div className="space-y-4">
-              <CurrencyInput
-                id="estate-value"
-                label="対象者の相続財産額"
-                value={estateValue}
-                onChange={setEstateValue}
-                placeholder="例: 20000"
-                hasError={hasAttempted && estateValue <= 0}
-              />
-              <CurrencyInput
-                id="spouse-estate"
-                label="配偶者の固有財産額"
-                value={spouseOwnEstate}
-                onChange={setSpouseOwnEstate}
-                placeholder="例: 5000"
-              />
-            </div>
-          </div>
-
           <div
             ref={yearRef}
             className={`${CARD} ${hasAttempted && selectedYears.length === 0 ? 'ring-2 ring-red-400' : ''}`}
@@ -174,11 +173,11 @@ export const TimelinePage: React.FC = () => {
             </div>
           </div>
 
-          <CautionBox items={TIMELINE_CAUTIONS} />
         </>
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       belowButton={
         !composition.hasSpouse && estateValue > 0 ? (

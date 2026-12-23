@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import ArrowRight from 'lucide-react/icons/arrow-right';
 import type { RealEstateSimulationResult } from '../../types';
-import { REAL_ESTATE_CAUTIONS } from '../../constants/cautionMessages';
 import { formatCurrency } from '../../utils/formatters';
 import { CARD, TD, TH } from '../tableStyles';
 
@@ -116,9 +115,6 @@ export const RealEstateResult = memo(({ result }: RealEstateResultProps) => {
         </div>
       </section>
 
-      <div className="print-cautions print-only-block">
-        <p><span className="print-cautions-label">ご注意:</span>{REAL_ESTATE_CAUTIONS.join('／')}</p>
-      </div>
     </div>
   );
 });

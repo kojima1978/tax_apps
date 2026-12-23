@@ -6,14 +6,12 @@ import { AcquisitionInputs } from '../components/split/AcquisitionInputs';
 import { SimulationSettings } from '../components/split/SimulationSettings';
 import { SplitResultTable } from '../components/split/SplitResultTable';
 import { PrintHeader } from '../components/PrintHeader';
-import { CautionBox } from '../components/CautionBox';
 import { StatusCard } from '../components/StatusCard';
 import { useScrollToResult } from '../hooks/useScrollToResult';
 import { useFormValidation } from '../hooks/useFormValidation';
 import { useSimulationInput } from '../contexts/useSimulationInput';
 import { useCalculatedResult } from '../hooks/useCalculatedResult';
 import type { HeirAcquisition, HeirComposition, HeirType, SplitSimulationResult } from '../types';
-import { SPLIT_CAUTIONS } from '../constants/cautionMessages';
 import { buildHeirLabels, calculateLegalAcquisitions, generateSplitSimulation } from '../utils';
 import { compositionSignature, hasNoHeirs } from '../utils/heirComposition';
 
@@ -79,22 +77,24 @@ export const SplitPage: React.FC = () => {
   return (
     <PageLayout
       printClassName="split-print"
-      leftSection={
-        <div ref={heirRef} className="space-y-4 md:space-y-6">
+      topSection={
+        <div ref={heirRef}>
           <HeirSettings
             composition={composition}
             onChange={handleCompositionChange}
             hasError={hasAttempted && noHeirs}
           />
-          {acquisitions.length > 0 && (
-            <SimulationSettings
-              acquisitions={acquisitions}
-              onChange={setAcquisitions}
-              rowCount={rowCount}
-              onRowCountChange={setRowCount}
-            />
-          )}
         </div>
+      }
+      leftSection={
+        acquisitions.length > 0 && (
+          <SimulationSettings
+            acquisitions={acquisitions}
+            onChange={setAcquisitions}
+            rowCount={rowCount}
+            onRowCountChange={setRowCount}
+          />
+        )
       }
       rightSection={
         <>
@@ -116,11 +116,11 @@ export const SplitPage: React.FC = () => {
               />
             </div>
           )}
-          <CautionBox items={SPLIT_CAUTIONS} />
         </>
       }
       validationErrors={validationErrors}
       hasAttempted={hasAttempted}
+      keepCalculateButtonVisible
       onCalculate={handleCalculate}
       resultRef={resultRef}
       isResultStale={isResultStale}
