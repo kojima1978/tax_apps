@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import LandRegistrationDateInput from '@/components/shared/LandRegistrationDateInput';
+import { isLandSale } from '@/lib/real-estate-tax';
 import LandInput from '@/components/acquisition-tax/LandInput';
 import BuildingInput from '@/components/acquisition-tax/BuildingInput';
 import RealEstatePageLayout from '@/components/shared/RealEstatePageLayout';
@@ -6,7 +8,7 @@ import AcquisitionTaxReference from '@/components/acquisition-tax/TaxReference';
 import RegistrationTaxReference from '@/components/registration-tax/TaxReference';
 import TokushimaNewBuildingEstimator from '@/components/shared/TokushimaNewBuildingEstimator';
 import {
-    areaRow, buildingDateRow, compactRows, flagRow, shareRow, usageRow, yenRow, yesNoRow,
+    areaRow, buildingDateRow, compactRows, flagRow, landRegistrationDateRow, shareRow, usageRow, yenRow, yesNoRow,
 } from '@/lib/print-conditions';
 import { acquisitionResultGroups, registrationResultGroups, shareNoteText } from '@/lib/real-estate-result';
 import { formatInputValue, formatYen } from '@/lib/utils';
@@ -90,6 +92,7 @@ export default function RealEstateSummaryPage() {
                 yenRow('宅地 固定資産税評価額', form.resLandValuation),
                 areaRow('宅地 土地面積', form.resLandArea),
                 yenRow('その他 固定資産税評価額', form.otherLandValuation),
+                landRegistrationDateRow(form.landTransactionType, form.landRegistrationDate),
                 shareRow(form.landShareNumerator, form.landShareDenominator),
             ]) : [],
         },
@@ -128,6 +131,7 @@ export default function RealEstateSummaryPage() {
     ], [
         form.includeLand, form.resLandValuation, form.resLandArea, form.otherLandValuation,
         form.landShareNumerator, form.landShareDenominator,
+        form.landTransactionType, form.landRegistrationDate,
         form.includeBuilding, form.buildingValuation, form.buildingArea,
         form.buildingTransactionType, form.newBuildingUse, form.newBuildingStructure,
         form.selYear, form.selMonth, form.selDay,
@@ -188,7 +192,11 @@ export default function RealEstateSummaryPage() {
                         shareDenominator={form.landShareDenominator}
                         onShareNumeratorChange={form.setLandShareNumerator}
                         onShareDenominatorChange={form.setLandShareDenominator}
-                    />
+                    >
+                        {isLandSale(form.landTransactionType) && form.includeLand && (
+                            <LandRegistrationDateInput value={form.landRegistrationDate} onChange={form.setLandRegistrationDate} />
+                        )}
+                    </LandInput>
                     <BuildingInput
                         disabled={!form.includeBuilding}
                         onEnable={() => form.setIncludeBuilding(true)}

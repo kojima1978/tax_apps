@@ -3,8 +3,10 @@ import RealEstatePageLayout from '@/components/shared/RealEstatePageLayout';
 import DisabledSectionNotice from '@/components/shared/DisabledSectionNotice';
 import FormattedNumberInput from '@/components/shared/FormattedNumberInput';
 import TaxReference from '@/components/registration-tax/TaxReference';
+import LandRegistrationDateInput from '@/components/shared/LandRegistrationDateInput';
+import { isLandSale } from '@/lib/real-estate-tax';
 import ShareInput from '@/components/shared/ShareInput';
-import { compactRows, shareRow, usageRow, yesNoRow, yenRow } from '@/lib/print-conditions';
+import { compactRows, landRegistrationDateRow, shareRow, usageRow, yesNoRow, yenRow } from '@/lib/print-conditions';
 import { registrationResultItems, shareNoteText } from '@/lib/real-estate-result';
 import { useRegistrationTaxForm } from '@/hooks/useRegistrationTaxForm';
 
@@ -34,6 +36,7 @@ export default function RegistrationTaxPage() {
             title: '土地',
             rows: form.includeLand ? compactRows([
                 yenRow('固定資産税評価額', form.landValuation),
+                landRegistrationDateRow(form.transactionType, form.landRegistrationDate),
                 shareRow(form.landShareNumerator, form.landShareDenominator),
             ]) : [],
         },
@@ -49,6 +52,7 @@ export default function RegistrationTaxPage() {
         },
     ], [
         form.includeLand, form.landValuation, form.landShareNumerator, form.landShareDenominator,
+        form.transactionType, form.landRegistrationDate,
         form.includeBuilding, form.buildingValuation, form.isResidential, form.hasHousingCertificate,
         form.buildingShareNumerator, form.buildingShareDenominator,
     ]);
@@ -80,6 +84,9 @@ export default function RegistrationTaxPage() {
                             onChange={(e) => form.handleFormattedInput(e, form.setLandValuation)}
                             disabled={!form.includeLand}
                         />
+                        {isLandSale(form.transactionType) && form.includeLand && (
+                            <LandRegistrationDateInput value={form.landRegistrationDate} onChange={form.setLandRegistrationDate} />
+                        )}
                         <ShareInput
                             numerator={form.landShareNumerator}
                             denominator={form.landShareDenominator}

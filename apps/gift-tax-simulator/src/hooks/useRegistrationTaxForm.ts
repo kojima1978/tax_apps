@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
     calculateRealEstateTax,
+    landRegistrationDateError,
     type TaxResults,
 } from '@/lib/real-estate-tax';
 import { formatInputValue, parseFormattedNumber, parseShare } from '@/lib/utils';
@@ -21,6 +22,7 @@ export const useRegistrationTaxForm = () => {
 
     // 土地（評価額のみ）
     const [landValuation, setLandValuation] = useState('');
+    const [landRegistrationDate, setLandRegistrationDate] = useState('');
 
     // 建物
     const [buildingValuation, setBuildingValuation] = useState('');
@@ -37,7 +39,7 @@ export const useRegistrationTaxForm = () => {
     useEffect(() => {
         base.markResultStale();
     }, [
-        landValuation, buildingValuation,
+        landValuation, buildingValuation, landRegistrationDate,
         isResidential, hasHousingCertificate,
         landShareNumerator, landShareDenominator,
         buildingShareNumerator, buildingShareDenominator,
@@ -63,6 +65,7 @@ export const useRegistrationTaxForm = () => {
     const applyLand = useCallback((data: RealEstateInputs) => {
         const total = parseFormattedNumber(data.landValuation) + parseFormattedNumber(data.otherLandValuation ?? '');
         applyIfPresent(setLandValuation, total > 0 ? formatInputValue(total) : '');
+        setLandRegistrationDate('');
         applyIfPresent(setLandShareNumerator, data.landShareNumerator);
         applyIfPresent(setLandShareDenominator, data.landShareDenominator);
     }, []);
@@ -80,6 +83,7 @@ export const useRegistrationTaxForm = () => {
     const resetForm = useCallback(() => {
         base.resetBase();
         setLandValuation('');
+        setLandRegistrationDate('');
         setBuildingValuation('');
         setIsResidential(true);
         setHasHousingCertificate(true);
@@ -105,7 +109,15 @@ export const useRegistrationTaxForm = () => {
             return;
         }
 
+        const dateError = landRegistrationDateError(transactionType, includeLand && landVal > 0, landRegistrationDate);
+        if (dateError) {
+            setErrorMsg(dateError);
+            setResults(null);
+            return;
+        }
+
         const result = calculateRealEstateTax({
+            landRegistrationDate,
             includeLand,
             includeBuilding,
             landValuation: landVal,
@@ -130,7 +142,7 @@ export const useRegistrationTaxForm = () => {
         setResults({ ...result, total: result.totalReg });
     }, [
         includeLand, includeBuilding, landValuation, buildingValuation,
-        transactionType, isResidential, hasHousingCertificate,
+        transactionType, isResidential, hasHousingCertificate, landRegistrationDate,
         landShareNumerator, landShareDenominator,
         buildingShareNumerator, buildingShareDenominator,
     ]);
@@ -143,6 +155,7 @@ export const useRegistrationTaxForm = () => {
         base.setIncludeLand(true);
         base.setIncludeBuilding(true);
         setLandValuation(REAL_ESTATE_SAMPLE.landValuation);
+        setLandRegistrationDate('');
         setBuildingValuation(REAL_ESTATE_SAMPLE.buildingValuation);
         setIsResidential(true);
         setHasHousingCertificate(true);
@@ -155,6 +168,7 @@ export const useRegistrationTaxForm = () => {
     return {
         ...base,
         landValuation, setLandValuation,
+        landRegistrationDate, setLandRegistrationDate,
         buildingValuation, setBuildingValuation,
         isResidential, setIsResidential,
         hasHousingCertificate, setHasHousingCertificate,

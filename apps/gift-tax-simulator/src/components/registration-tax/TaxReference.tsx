@@ -1,7 +1,7 @@
 import TaxReferenceSection from '@/components/shared/TaxReferenceSection';
 
 const LAND_RATES = [
-    { type: '売買', rate: '1,000分の20（2%）', note: '※R8.3.31まで軽減1,000分の15（期限切れ）' },
+    { type: '売買', rate: '1,000分の20（2%）', note: '※令和11年3月31日まで軽減1,000分の15（1.5%・措法72条1項）' },
     { type: '相続・法人合併・共有物分割', rate: '1,000分の4（0.4%）', note: '－' },
     { type: 'その他（贈与・交換・収用等）', rate: '1,000分の20（2%）', note: '－' },
 ];
@@ -123,7 +123,7 @@ const TaxReference = () => (
             </div>
         </section>
 
-        <p className="tax-ref-src">出典: https://www.nta.go.jp/taxes/shiraberu/taxanswer/inshi/7191.htm（令和7年4月1日現在法令等）</p>
+        <p className="tax-ref-src">出典: https://www.nta.go.jp/taxes/shiraberu/taxanswer/inshi/7191.htm（令和8年4月1日現在法令等）</p>
     </TaxReferenceSection>
 );
 

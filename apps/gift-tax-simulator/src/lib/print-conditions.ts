@@ -1,4 +1,4 @@
-import { TRANSACTION_OPTIONS, getWareki, type TransactionType } from './real-estate-tax';
+import { TRANSACTION_OPTIONS, getWareki, isLandSale, type TransactionType } from './real-estate-tax';
 import { formatInputValue, parseFormattedNumber, parseDecimalNumber } from './utils';
 
 /**
@@ -56,6 +56,9 @@ export const buildingDateRow = (year: string, month: string, day: string): Maybe
     const monthDay = month && day ? `${Number(month)}月${Number(day)}日` : '';
     return { label: '建築年月日', value: `${y}年${monthDay}（${getWareki(y)}）` };
 };
+
+export const landRegistrationDateRow = (type: TransactionType, date: string): MaybeRow =>
+    isLandSale(type) && date ? { label: '土地登記予定日', value: date } : null;
 
 export const transactionRow = (
     transactionType: TransactionType,

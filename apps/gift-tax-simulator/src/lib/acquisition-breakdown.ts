@@ -44,6 +44,7 @@ export const calculateAcquisitionBreakdown = (input: AcquisitionBreakdownInput):
 
     // 宅地（1/2特例・住宅用地の軽減あり）
     const resResult = (includeLand && resLandValuation > 0) ? calculateRealEstateTax({
+        acquisitionOnly: true,
         includeLand: true,
         includeBuilding: false,
         landValuation: resLandValuation,
@@ -61,6 +62,7 @@ export const calculateAcquisitionBreakdown = (input: AcquisitionBreakdownInput):
 
     // その他（宅地以外）
     const otherResult = (includeLand && otherLandValuation > 0) ? calculateRealEstateTax({
+        acquisitionOnly: true,
         includeLand: true,
         includeBuilding: false,
         landValuation: otherLandValuation,
@@ -78,6 +80,7 @@ export const calculateAcquisitionBreakdown = (input: AcquisitionBreakdownInput):
 
     // 建物
     const bldgResult = (includeBuilding && buildingValuation > 0) ? calculateRealEstateTax({
+        acquisitionOnly: true,
         includeLand: false,
         includeBuilding: true,
         landValuation: 0,

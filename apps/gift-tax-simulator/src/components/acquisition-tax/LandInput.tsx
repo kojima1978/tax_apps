@@ -16,6 +16,7 @@ type LandInputProps = {
     shareDenominator: string;
     onShareNumeratorChange: (v: string) => void;
     onShareDenominatorChange: (v: string) => void;
+    children?: React.ReactNode;
 };
 
 const LandInput = ({
@@ -31,6 +32,7 @@ const LandInput = ({
     shareDenominator,
     onShareNumeratorChange,
     onShareDenominatorChange,
+    children,
 }: LandInputProps) => (
     <div className={`re-column ${disabled ? 'disabled' : ''}`}>
         <h3 className="re-column-title">土地の情報</h3>
@@ -69,6 +71,7 @@ const LandInput = ({
             />
         </div>
 
+        {children}
         <ShareInput
             numerator={shareNumerator}
             denominator={shareDenominator}
