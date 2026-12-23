@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { Upload, X, AlertTriangle, FileUp, Download } from 'lucide-react';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import { importCsv } from '@/lib/api';
 import { exportFileName } from '@/lib/export-filename';
 import type { CsvImportResult, AppState } from '@/types';
@@ -18,6 +19,10 @@ export default function CsvImportDialog({ caseId, onClose, onImported }: Props) 
   const [result, setResult] = useState<CsvImportResult | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // 取り込んでいる間は閉じない（結果を見ないまま一覧だけ変わるのを防ぐ）
+  const handleClose = () => { if (!isImporting) onClose(); };
+  useModalDialog(dialogRef, handleClose);
 
   const handleDownloadTemplate = () => {
     const headers = [
@@ -104,14 +109,21 @@ export default function CsvImportDialog({ caseId, onClose, onImported }: Props) 
   };
 
   return (
-    <div className="form-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="form-container csv-import-dialog">
+    <div className="form-overlay" onClick={(e) => e.target === e.currentTarget && handleClose()}>
+      <div
+        ref={dialogRef}
+        className="form-container csv-import-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="csv-import-title"
+        tabIndex={-1}
+      >
         <div className="modal-header">
           <div className="title-with-icon">
             <Upload size={20} />
-            <h3>CSV 取込</h3>
+            <h3 id="csv-import-title">CSV 取込</h3>
           </div>
-          <button className="close-btn" onClick={onClose}><X size={20} /></button>
+          <button type="button" className="close-btn" onClick={handleClose} disabled={isImporting} aria-label="閉じる"><X size={20} /></button>
         </div>
 
         <div
@@ -119,7 +131,15 @@ export default function CsvImportDialog({ caseId, onClose, onImported }: Props) 
           onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
+          role="button"
+          tabIndex={0}
+          aria-label={file ? `選択中: ${file.name}。別のCSVファイルを選ぶ` : 'CSVファイルを選ぶ'}
           onClick={() => fileRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            fileRef.current?.click();
+          }}
         >
           <input
             ref={fileRef}
@@ -195,7 +215,7 @@ export default function CsvImportDialog({ caseId, onClose, onImported }: Props) 
           >
             {isImporting ? '取り込み中...' : '取り込む'}
           </button>
-          <button type="button" onClick={onClose}>キャンセル</button>
+          <button type="button" className="cancel-btn" onClick={handleClose} disabled={isImporting}>キャンセル</button>
         </div>
       </div>
     </div>

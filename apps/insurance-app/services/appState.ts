@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '@/lib/db';
+import { todayInJapan } from '@/utils/dateUtils';
 import { getSampleFamilyMembers, getSampleAgency, getSamplePolicies } from '@/lib/sampleData';
 import { isIncomeProtectionPolicyType, normalizePolicyType, SURRENDER_PROJECTION_MODES } from '@/types';
 import type { AppState, FamilyMember, Policy, Agency, BeneficiaryAllocation, EvaluationOverride, SurrenderValuePoint, ValuationSettings } from '@/types';
@@ -578,7 +579,7 @@ export function clearData(caseId: string): AppState {
     db.prepare('DELETE FROM family_members WHERE case_id = ?').run(caseId);
 
     const defaultMemberId = uuidv4();
-    db.prepare('INSERT INTO family_members (id, case_id, name, name_kana, relationship, birth_date, gender, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(defaultMemberId, caseId, '', '', '本人', new Date().toISOString().split('T')[0], 'male', 0, ts, ts);
+    db.prepare('INSERT INTO family_members (id, case_id, name, name_kana, relationship, birth_date, gender, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(defaultMemberId, caseId, '', '', '本人', todayInJapan(), 'male', 0, ts, ts);
 
     const existingAgency = db.prepare('SELECT id FROM agencies WHERE case_id = ?').get(caseId) as { id: string } | undefined;
     if (!existingAgency) {

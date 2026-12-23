@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { CheckCircle, AlertTriangle, XCircle, X } from 'lucide-react';
 
 export type ToastType = 'success' | 'error' | 'warning';
@@ -23,18 +23,21 @@ const iconMap = {
 };
 
 function ToastItem({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => void }) {
+  // 親が再描画されても残り時間を数え直さない
+  const onDismissRef = useRef(onDismiss);
+  useEffect(() => { onDismissRef.current = onDismiss; });
   useEffect(() => {
-    const t = setTimeout(onDismiss, toast.type === 'error' ? 5000 : 3000);
+    const t = setTimeout(() => onDismissRef.current(), toast.type === 'success' ? 3000 : 6000);
     return () => clearTimeout(t);
-  }, [toast.type, onDismiss]);
+  }, [toast.type]);
 
   const Icon = iconMap[toast.type];
 
   return (
-    <div className={`toast-item toast-${toast.type}`}>
+    <div className={`toast-item toast-${toast.type}`} role={toast.type === 'success' ? 'status' : 'alert'}>
       <Icon size={16} />
       <span>{toast.text}</span>
-      <button className="toast-close" onClick={onDismiss}><X size={14} /></button>
+      <button type="button" className="toast-close" aria-label="通知を閉じる" onClick={onDismiss}><X size={14} /></button>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { Plus, Trash2, Search, UserPlus, ArrowUpDown, ArrowUp, ArrowDown, Building2, Home, Upload, DatabaseBackup, ChevronDown, ChevronRight, Download, FileJson, CircleHelp } from 'lucide-react';
 import AgencyMasterModal from '@/components/AgencyMasterModal';
+import NewCaseDialog from '@/components/NewCaseDialog';
 import {
   fetchCases,
   createCase,
@@ -57,6 +58,7 @@ export default function CaseListPage({ onSelect }: Props) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('updated');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [showAgencyMaster, setShowAgencyMaster] = useState(false);
@@ -90,13 +92,9 @@ export default function CaseListPage({ onSelect }: Props) {
     return () => { cancelled = true; };
   }, []);
 
-  const handleCreate = async () => {
-    try {
-      const newCase = await createCase();
-      onSelect(newCase.id);
-    } catch {
-      setError('案件の作成に失敗しました');
-    }
+  const handleCreate = async (input: { name: string; nameKana: string }) => {
+    const newCase = await createCase(input);
+    onSelect(newCase.id);
   };
 
   const restoreJsonFile = useCallback(async (file: File | null) => {
@@ -362,7 +360,7 @@ export default function CaseListPage({ onSelect }: Props) {
           <Link href={helpHrefForCase(null)} target="_blank" rel="noopener" className="case-agency-btn">
             <CircleHelp size={18} aria-hidden="true" /> 使い方
           </Link>
-          <button className="case-create-btn" onClick={handleCreate}>
+          <button className="case-create-btn" onClick={() => setIsCreateOpen(true)}>
             <Plus size={18} /> 新規お客様
           </button>
         </div>
@@ -371,7 +369,7 @@ export default function CaseListPage({ onSelect }: Props) {
       {error && (
         <div className="error-banner">
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="error-close-btn">&times;</button>
+          <button onClick={() => setError(null)} className="error-close-btn" aria-label="エラーを閉じる">&times;</button>
         </div>
       )}
       {notice && (
@@ -409,7 +407,7 @@ export default function CaseListPage({ onSelect }: Props) {
           <div className="case-empty-icon"><UserPlus size={48} /></div>
           <p className="case-empty-title">お客様が登録されていません</p>
           <p className="case-empty-sub">「新規お客様」ボタンから最初のお客様を登録しましょう</p>
-          <button className="case-create-btn" onClick={handleCreate}>
+          <button className="case-create-btn" onClick={() => setIsCreateOpen(true)}>
             <Plus size={18} /> 最初のお客様を登録
           </button>
           <button
@@ -518,6 +516,7 @@ export default function CaseListPage({ onSelect }: Props) {
           </table>
         </div>
       )}
+      {isCreateOpen && <NewCaseDialog onCreate={handleCreate} onClose={() => setIsCreateOpen(false)} />}
       {showAgencyMaster && <AgencyMasterModal onClose={() => setShowAgencyMaster(false)} />}
     </div>
   );

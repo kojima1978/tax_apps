@@ -11,8 +11,17 @@ import {
   Legend,
 } from 'recharts';
 import ChartContainer from './ChartContainer';
-import { isIncomeProtectionPolicyType, type Policy } from '@/types';
+import type { Policy } from '@/types';
 import type { ChartTooltipProps } from '@/utils/chartTypes';
+import {
+  AXIS_LINE,
+  AXIS_TICK,
+  GRID,
+  buildAgeTicks,
+  buildCoverageAgePoints,
+  formatAgeLabel,
+  formatAxisTick,
+} from '@/utils/chartAxis';
 import {
   COVERAGE_CHART_COLORS,
   buildCoverageColorMap,
@@ -24,47 +33,6 @@ interface CoverageChartProps {
   policies: Policy[];
   currentAge: number;
 }
-
-const formatAxisTick = (value: number | string) =>
-  Number(value).toLocaleString('ja-JP', { maximumFractionDigits: 0 });
-
-const formatAgeLabel = (value: number | string) => {
-  const age = Number(value);
-  if (!Number.isFinite(age)) return `${value}歳`;
-  if (Number.isInteger(age)) return `${age}歳`;
-  return `${Math.ceil(age)}歳直前`;
-};
-
-const buildAgeTicks = (startAge: number, endAge: number, interval = 5) => {
-  const ticks = [startAge];
-  const firstTick = Math.ceil(startAge / interval) * interval;
-  for (let age = firstTick; age < endAge; age += interval) {
-    if (age !== startAge) ticks.push(age);
-  }
-  if (!ticks.includes(endAge)) ticks.push(endAge);
-  return ticks;
-};
-
-const getCoverageAreaType = (policy: Policy): 'linear' =>
-  isIncomeProtectionPolicyType(policy.policyType) ? 'linear' : 'linear';
-
-const buildCoverageAgePoints = (policies: Policy[], currentAge: number, endAge: number) => {
-  const points = new Set<number>();
-  for (let age = currentAge; age <= endAge; age++) points.add(age);
-
-  policies.forEach(policy => {
-    if (
-      !isIncomeProtectionPolicyType(policy.policyType) &&
-      policy.policyEndAge !== 999 &&
-      policy.policyEndAge > currentAge &&
-      policy.policyEndAge <= endAge
-    ) {
-      points.add(Number((policy.policyEndAge - 0.001).toFixed(3)));
-    }
-  });
-
-  return [...points].sort((a, b) => a - b);
-};
 
 const CoverageTooltip = ({ active, label, payload }: ChartTooltipProps) => {
   if (!active || !payload?.length) return null;
@@ -134,7 +102,7 @@ const CoverageChart: React.FC<CoverageChartProps> = ({ policies, currentAge }) =
           <p>現在から将来の死亡保障額。収入保障は三角形、定期保険など一定額の保障は四角形で積み上げ表示します。</p>
         </div>
       </div>
-      <ChartContainer height={320}>
+      <ChartContainer height={284}>
         {(width, height) => (
           <AreaChart
             key={chartOrderKey}
@@ -143,22 +111,22 @@ const CoverageChart: React.FC<CoverageChartProps> = ({ policies, currentAge }) =
             data={data}
             margin={{ top: 8, right: 24, left: 30, bottom: 12 }}
           >
-            <CartesianGrid stroke="#e2e8f0" strokeDasharray="4 6" vertical={false} />
+            <CartesianGrid {...GRID} />
             <XAxis
               dataKey="age"
               type="number"
               domain={[currentAge, endAge]}
               ticks={ageTicks}
-              tick={{ fontSize: 12, fill: '#64748b' }}
+              tick={AXIS_TICK}
               tickLine={false}
-              axisLine={{ stroke: '#cbd5e1' }}
+              axisLine={AXIS_LINE}
             />
             <YAxis
-              label={{ value: '保障額（万円）', angle: -90, position: 'insideLeft', offset: -18, fill: '#64748b' }}
+              label={{ value: '保障額（万円）', angle: -90, position: 'insideLeft', offset: -18, ...AXIS_TICK }}
               tickFormatter={formatAxisTick}
-              tick={{ fontSize: 12, fill: '#64748b' }}
+              tick={AXIS_TICK}
               tickLine={false}
-              axisLine={{ stroke: '#cbd5e1' }}
+              axisLine={AXIS_LINE}
               width={72}
             />
             <Tooltip
@@ -183,7 +151,7 @@ const CoverageChart: React.FC<CoverageChartProps> = ({ policies, currentAge }) =
               return (
                 <Area
                   key={policy.id}
-                  type={getCoverageAreaType(policy)}
+                  type="linear"
                   dataKey={policy.id}
                   name={`${policy.companyName} / ${policy.policyType}`}
                   stackId="1"

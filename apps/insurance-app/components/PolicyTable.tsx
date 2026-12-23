@@ -3,8 +3,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { isIncomeProtectionPolicyType } from '@/types';
 import type { Policy, FamilyMember, ValuationSettings } from '@/types';
-import { Edit2, GripVertical, Trash, Search, X } from 'lucide-react';
-import { getActiveMonthlyPremium, getIncomeProtectionDeathBenefitTotal, getMonthlyPremium, getPensionPayoutSummary, isExpired, isLikelyIncomeProtectionGrossAmount, isPaidUp } from '@/utils/analysisUtils';
+import { ArrowDown, ArrowUp, Edit2, FileSearch, GripVertical, Trash, Search, X } from 'lucide-react';
+import { getIncomeProtectionDeathBenefitTotal, getMonthlyPremium, getPensionPayoutSummary, isLikelyIncomeProtectionGrossAmount, isPaidUp } from '@/utils/analysisUtils';
+import { calculatePolicyTotals, getPolicyCurrentAge, isPolicyExpired } from '@/utils/policyTotals';
 import { formatWholeManYen } from '@/utils/currencyUtils';
 import { getBeneficiaryAllocations } from '@/utils/beneficiaryUtils';
 
@@ -29,6 +30,8 @@ interface PolicyTableProps {
   onDelete: (id: string) => void;
   onEdit: (policy: Policy) => void;
   onAddNew: () => void;
+  /** 個別分析を印刷・表示できるときだけ渡す */
+  onOpenAnalysis?: (policyId: string) => void;
   onReorder: (draggedId: string, targetId: string, position: DropPosition) => void;
 }
 
@@ -40,6 +43,7 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
   onDelete,
   onEdit,
   onAddNew,
+  onOpenAnalysis,
   onReorder,
 }) => {
   const [draggedPolicyId, setDraggedPolicyId] = useState<string | null>(null);
@@ -73,14 +77,20 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
       .join('、');
   }, [getMemberName]);
 
-  const currentMonthlyBurden = policies.reduce((sum, p) => sum + getActiveMonthlyPremium(p, currentAge), 0);
+  // 上のカードと同じ計算。終わった証券は入れない
+  const totals = useMemo(
+    () => calculatePolicyTotals(policies, familyMembers, currentAge),
+    [policies, familyMembers, currentAge],
+  );
+  const isPaidUpNow = (policy: Policy) => {
+    const age = getPolicyCurrentAge(policy, familyMembers, currentAge);
+    return Boolean(policy.premiumPaymentCompleted) || (age !== null && isPaidUp(policy, age));
+  };
   const isIncomeProtection = (policy: Policy) => isIncomeProtectionPolicyType(policy.policyType);
   const getIncomeProtectionTotal = (policy: Policy) => {
     const insured = familyMembers.find(member => member.id === policy.insuredId);
     return getIncomeProtectionDeathBenefitTotal(policy, insured?.birthDate ?? '');
   };
-  const totalDeathBenefit = policies.reduce((sum, p) => sum + (isIncomeProtection(p) ? getIncomeProtectionTotal(p) ?? 0 : p.deathBenefitDisease), 0);
-  const totalHospDay = policies.reduce((sum, p) => sum + p.hospDayDisease, 0);
   // 合計行を1行に収めるため、但し書きは表の下の脚注に出す（合計行に入れると幅が足りず折り返す）
   const monthlyBurdenTotalNote = currentAge === null
     ? '現在月額負担計は月払・年払のみが対象です（一時払は除外）。払込終了の判定には被保険者の生年月日が必要です。'
@@ -138,6 +148,11 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
   const getPaymentEndLabel = (policy: Policy) =>
     policy.paymentEndAge === 999 ? '終身払い' : `${policy.paymentEndAge}歳まで`;
 
+  // 狭い列では「／」「・」の後ろでだけ折り返す
+  const renderMetaParts = (text: string) => text.split(/(?<=[／・])/).map((part, index) => (
+    <span key={index} className="premium-meta-part">{part}</span>
+  ));
+
   const getPremiumMeta = (policy: Policy) => {
     if (policy.paymentFrequency === 'single') {
       if (policy.paymentCurrency === 'JPY' && policy.actualPremiumPaidJpy) {
@@ -158,7 +173,7 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
     const pension = getPensionPayoutSummary(policy);
     const paymentLabel = policy.paymentFrequency === 'single'
       ? '一時払済'
-      : policy.premiumPaymentCompleted || (currentAge !== null && isPaidUp(policy, currentAge))
+      : isPaidUpNow(policy)
         ? '払込済'
         : getPaymentEndLabel(policy);
     if (pension.periodYears <= 0) return `${paymentLabel}／受取年数を確認`;
@@ -174,12 +189,9 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
     ];
     if (
       policy.paymentFrequency !== 'single'
-      && (policy.premiumPaymentCompleted || (currentAge !== null && isPaidUp(policy, currentAge)))
+      && isPaidUpNow(policy)
     ) {
       badges.push({ label: '払込済', className: 'is-paid-up' });
-    }
-    if (currentAge !== null && isExpired(policy, currentAge)) {
-      badges.push({ label: '保障終了', className: 'is-expired' });
     }
     return badges;
   };
@@ -234,6 +246,22 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
     setDropTarget(null);
   };
 
+  /** ドラッグできないとき（キーボード・スマホ）の並び替え。見えている隣の行と入れ替える。 */
+  const movePolicy = (policyId: string, direction: -1 | 1) => {
+    const index = filteredPolicies.findIndex(policy => policy.id === policyId);
+    const neighbor = filteredPolicies[index + direction];
+    if (neighbor) onReorder(policyId, neighbor.id, direction === -1 ? 'before' : 'after');
+  };
+
+  const handleDragHandleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, policyId: string) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    movePolicy(policyId, event.key === 'ArrowUp' ? -1 : 1);
+    // 行が動くとフォーカスが外れることがあるので戻す（続けて押せるように）
+    window.requestAnimationFrame(() => handle.focus());
+  };
+
   const handleDragEnd = () => {
     setDraggedPolicyId(null);
     setDropTarget(null);
@@ -249,18 +277,19 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
               <Search size={14} />
               <input
                 type="text"
+                aria-label="証券を検索"
                 placeholder="会社名・種類・番号で検索..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
               />
               {searchQuery && (
-                <button className="policy-search-clear" onClick={() => setSearchQuery('')}>
+                <button type="button" className="policy-search-clear" aria-label="検索をクリア" onClick={() => setSearchQuery('')}>
                   <X size={14} />
                 </button>
               )}
             </div>
           )}
-          <button onClick={onAddNew} className="add-button">+ 新しい保険証券を登録</button>
+          <button type="button" onClick={onAddNew} className="add-button">+ 新しい保険証券を登録</button>
         </div>
       </div>
       {hasUsdPolicies && valuationSettings.usdJpyRate > 0 && (
@@ -285,13 +314,24 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
           </tr>
         </thead>
         <tbody>
-          {filteredPolicies.map((policy) => {
+          {filteredPolicies.length === 0 && (
+            <tr className="policy-empty-row">
+              <td colSpan={8}>
+                {policies.length === 0
+                  ? 'まだ証券が登録されていません。「新しい保険証券を登録」から追加してください。'
+                  : `「${searchQuery.trim()}」に一致する証券はありません。`}
+              </td>
+            </tr>
+          )}
+          {filteredPolicies.map((policy, visibleIndex) => {
             const originalIndex = policies.indexOf(policy);
             const pensionPremiumMeta = getPensionPremiumMeta(policy);
             const isPension = policy.policyType === '個人年金保険';
             const beneficiaryEntries = getBeneficiaryEntries(policy);
             // 受取人が1人で100%なら割合は自明。省いた分を氏名の表示幅に回す
             const showBeneficiaryShare = beneficiaryEntries.length > 1 || beneficiaryEntries.some(e => e.percentage !== 100);
+            const policyLabel = `${policy.companyName} ${policy.policyType}`;
+            const expired = isPolicyExpired(policy, familyMembers, currentAge);
             const statusBadges = getStatusBadges(policy);
             const [paymentFrequencyBadge, ...otherStatusBadges] = statusBadges;
             return (
@@ -299,6 +339,7 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
               key={policy.id}
               className={[
                 'policy-row',
+                expired ? 'is-expired-row' : '',
                 draggedPolicyId === policy.id ? 'is-dragging' : '',
                 dropTarget?.id === policy.id ? `is-drag-over-${dropTarget.position}` : '',
               ].filter(Boolean).join(' ')}
@@ -314,8 +355,9 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
                   type="button"
                   className="drag-handle"
                   draggable
-                  aria-label={`${policy.companyName} ${policy.policyType}を並び替え`}
-                  title="ドラッグして並び替え"
+                  aria-label={`${policyLabel}を並び替え（↑↓キーでも動かせます）`}
+                  title="ドラッグ、または↑↓キーで並び替え"
+                  onKeyDown={(event) => handleDragHandleKeyDown(event, policy.id)}
                   onDragStart={(event) => handleDragStart(event, policy.id)}
                   onDragEnd={handleDragEnd}
                 >
@@ -324,6 +366,7 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
               </td>
               <td className="policy-info-cell" data-label="証券">
                 <strong className="policy-title">{policy.policyType}</strong>
+                {expired && <span className="policy-status-badge is-expired">保障終了</span>}
                 <span className="policy-company">{policy.companyName}</span>
                 <small className="policy-number">証券番号: {policy.policyNumber || '未登録'}</small>
               </td>
@@ -367,11 +410,11 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
                   {isPension ? (
                     pensionPremiumMeta && (
                       <div className="premium-meta pension-meta" title={pensionPremiumMeta}>
-                        {pensionPremiumMeta}
+                        {renderMetaParts(pensionPremiumMeta)}
                       </div>
                     )
                   ) : (
-                    <div className="premium-meta">{getPremiumMeta(policy)}</div>
+                    <div className="premium-meta">{renderMetaParts(getPremiumMeta(policy))}</div>
                   )}
                   {!isPension && otherStatusBadges.length > 0 && (
                     <div className="policy-status-badges">
@@ -388,8 +431,19 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
                 </div>
               </td>
               <td className="actions-cell" data-label="操作">
-                <button onClick={() => onEdit(policy)} className="edit-icon-btn" title="編集" aria-label={`${policy.policyType}を編集`}><Edit2 size={16} aria-hidden="true" /></button>
-                <button onClick={() => onDelete(policy.id)} className="delete-icon-btn" title="削除" aria-label={`${policy.policyType}を削除`}><Trash size={16} aria-hidden="true" /></button>
+                <div className="row-actions">
+                  {filteredPolicies.length > 1 && (
+                    <>
+                      <button type="button" className="row-move-btn" onClick={() => movePolicy(policy.id, -1)} disabled={visibleIndex === 0} aria-label={`${policyLabel}を上へ`}><ArrowUp size={16} aria-hidden="true" /></button>
+                      <button type="button" className="row-move-btn" onClick={() => movePolicy(policy.id, 1)} disabled={visibleIndex === filteredPolicies.length - 1} aria-label={`${policyLabel}を下へ`}><ArrowDown size={16} aria-hidden="true" /></button>
+                    </>
+                  )}
+                  {onOpenAnalysis && (
+                    <button type="button" onClick={() => onOpenAnalysis(policy.id)} className="edit-icon-btn" title="個別分析を見る" aria-label={`${policyLabel}の個別分析を見る`}><FileSearch size={16} aria-hidden="true" /></button>
+                  )}
+                  <button type="button" onClick={() => onEdit(policy)} className="edit-icon-btn" title="編集" aria-label={`${policyLabel}を編集`}><Edit2 size={16} aria-hidden="true" /></button>
+                  <button type="button" onClick={() => onDelete(policy.id)} className="delete-icon-btn" title="削除" aria-label={`${policyLabel}を削除`}><Trash size={16} aria-hidden="true" /></button>
+                </div>
               </td>
             </tr>
           );
@@ -400,18 +454,21 @@ const PolicyTable: React.FC<PolicyTableProps> = ({
             <td className="order-cell"></td>
             <td className="drag-cell"></td>
             <td className="total-caption">合計</td>
-            <td className="policy-amount-cell" style={{ fontWeight: 700 }}>{formatDeathBenefitYen(totalDeathBenefit)}</td>
-            <td className="policy-amount-cell" style={{ fontWeight: 700 }}>{totalHospDay > 0 ? formatYen(totalHospDay) : '-'}</td>
+            <td className="policy-amount-cell" style={{ fontWeight: 700 }}>{currentAge === null ? '-' : formatDeathBenefitYen(totals.deathBenefit)}</td>
+            <td className="policy-amount-cell" style={{ fontWeight: 700 }}>{totals.hospitalDaily > 0 ? formatYen(totals.hospitalDaily) : '-'}</td>
             <td className="total-burden-label">現在月額負担計</td>
             <td className="policy-amount-cell total-burden-value" style={{ fontWeight: 700 }}>
               <span className="print-only total-burden-print-label">現在月額負担計</span>
-              <span>{currentMonthlyBurden > 0 ? formatMonthlyYen(currentMonthlyBurden) : '-'}</span>
+              <span>{totals.monthlyPremium > 0 ? formatMonthlyYen(totals.monthlyPremium) : '-'}</span>
             </td>
             <td className="actions-cell"></td>
           </tr>
         </tfoot>
       </table>
-      <p className="policy-table-note">※ {monthlyBurdenTotalNote}</p>
+      <p className="policy-table-note">※ {monthlyBurdenTotalNote}
+        {totals.expiredCount > 0 && `保障が終了した証券（${totals.expiredCount}件）は合計に含めていません。`}
+        {searchQuery.trim() && <span className="no-print">検索中も合計は全{policies.length}件の合計です。</span>}
+      </p>
     </div>
   );
 };

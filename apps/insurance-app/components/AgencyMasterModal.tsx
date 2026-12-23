@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { confirmDiscard, useModalDialog } from '@/hooks/useModalDialog';
 import type { AgencyMaster } from '@/types';
 import {
   fetchAgencyMasters,
@@ -25,6 +26,20 @@ const AgencyMasterModal: React.FC<AgencyMasterModalProps> = ({ onClose }) => {
   const [newForm, setNewForm] = useState<Omit<AgencyMaster, 'id'>>(EMPTY_FORM);
   const [showNewForm, setShowNewForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const editingMaster = masters.find(master => master.id === editingId);
+  const hasChanges = (showNewForm && Object.values(newForm).some(Boolean))
+    || Boolean(editingMaster && (
+      editForm.name !== editingMaster.name
+      || editForm.representative !== editingMaster.representative
+      || editForm.phone !== editingMaster.phone
+      || (editForm.logoDataUrl ?? '') !== (editingMaster.logoDataUrl ?? '')
+    ));
+  const handleClose = () => {
+    if (confirmDiscard(hasChanges)) onClose();
+  };
+  useModalDialog(dialogRef, handleClose);
 
   useEffect(() => {
     fetchAgencyMasters()
@@ -70,8 +85,8 @@ const AgencyMasterModal: React.FC<AgencyMasterModalProps> = ({ onClose }) => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('この代理店マスターを削除しますか？')) return;
+  const handleDelete = async ({ id, name }: AgencyMaster) => {
+    if (!window.confirm(`代理店マスター「${name}」を削除しますか？\n元に戻せません。`)) return;
     try {
       await apiDelete(id);
       setMasters(masters.filter(m => m.id !== id));
@@ -85,19 +100,19 @@ const AgencyMasterModal: React.FC<AgencyMasterModalProps> = ({ onClose }) => {
 
   return (
     <div className="form-overlay">
-      <div className="form-container agency-master-modal">
+      <div ref={dialogRef} tabIndex={-1} className="form-container agency-master-modal" role="dialog" aria-modal="true" aria-labelledby="agency-master-title">
         <div className="modal-header">
           <div className="title-with-icon">
             <Building2 className="icon" />
-            <h3>代理店マスター管理</h3>
+            <h3 id="agency-master-title">代理店マスター管理</h3>
           </div>
-          <button className="close-btn" onClick={onClose}><X size={20} /></button>
+          <button type="button" className="close-btn" onClick={handleClose} aria-label="閉じる"><X size={20} /></button>
         </div>
 
         {error && (
           <div className="error-banner" style={{ margin: '0 0 1rem' }}>
             <span>{error}</span>
-            <button onClick={() => setError(null)} className="error-close-btn">&times;</button>
+            <button onClick={() => setError(null)} className="error-close-btn" aria-label="エラーを閉じる">&times;</button>
           </div>
         )}
 
@@ -165,7 +180,7 @@ const AgencyMasterModal: React.FC<AgencyMasterModalProps> = ({ onClose }) => {
                             <td>
                               <div className="am-actions">
                                 <button type="button" className="am-icon-btn" onClick={() => handleStartEdit(master)} title="編集"><Pencil size={14} /></button>
-                                <button type="button" className="am-icon-btn am-icon-danger" onClick={() => handleDelete(master.id)} title="削除"><Trash2 size={14} /></button>
+                                <button type="button" className="am-icon-btn am-icon-danger" onClick={() => handleDelete(master)} title="削除"><Trash2 size={14} /></button>
                               </div>
                             </td>
                           </>

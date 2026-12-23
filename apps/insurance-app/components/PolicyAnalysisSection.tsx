@@ -5,9 +5,13 @@ import BeneficiaryCoverageSection from '@/components/BeneficiaryCoverageSection'
 import InsuranceTypeOverview from '@/components/InsuranceTypeOverview';
 import PolicyAnalysisCard from '@/components/PolicyAnalysisCard';
 import PrintPageNumber from '@/components/PrintPageNumber';
+import { getPolicyCurrentAge } from '@/utils/policyTotals';
 import { policyPrintPageKey } from '@/utils/printPages';
 import type { PrintPageKey } from '@/utils/printPages';
 import { sectionPanelClassName, type CaseSectionKey } from '@/utils/caseSections';
+
+/** 個別分析カードの位置。証券一覧と目次からここへ飛ぶ */
+export const analysisCardId = (policyId: string) => `policy-analysis-${policyId}`;
 
 interface PolicyAnalysisSectionProps {
   caseId: string;
@@ -34,23 +38,6 @@ const PolicyAnalysisSection: React.FC<PolicyAnalysisSectionProps> = ({
   if (policies.length === 0) return null;
 
   const hasBeneficiaryPage = policies.some(policy => policy.deathBenefitDisease > 0);
-  const calculateAge = (birthDate: string): number | null => {
-    if (!birthDate) return null;
-    const today = new Date();
-    const birth = new Date(birthDate);
-    if (Number.isNaN(birth.getTime())) return null;
-
-    let age = today.getFullYear() - birth.getFullYear();
-    const monthDiff = today.getMonth() - birth.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-      age--;
-    }
-    return age >= 0 ? age : null;
-  };
-  const getPolicyCurrentAge = (policy: Policy) => {
-    const insured = familyMembers.find(member => member.id === policy.insuredId);
-    return calculateAge(insured?.birthDate ?? '') ?? currentAge;
-  };
   const isPrintSelected = (key: PrintPageKey) => printPageKeys.includes(key);
   const selectedPolicyKeys = policies
     .map(policy => policyPrintPageKey(policy.id))
@@ -81,7 +68,7 @@ const PolicyAnalysisSection: React.FC<PolicyAnalysisSectionProps> = ({
         activeSection,
         `type-overview-print-page print-page${isPrintSelected('overview') ? '' : ' print-excluded'}`,
       )}>
-        <InsuranceTypeOverview caseId={caseId} policies={policies} currentAge={currentAge} />
+        <InsuranceTypeOverview caseId={caseId} policies={policies} familyMembers={familyMembers} currentAge={currentAge} />
         <PrintPageNumber pageKey="overview" />
       </div>
 
@@ -95,6 +82,21 @@ const PolicyAnalysisSection: React.FC<PolicyAnalysisSectionProps> = ({
           個々の保険の分析
         </h3>
 
+        {policies.length > 1 && (
+          <nav className="analysis-index no-print" aria-label="証券ごとの分析の目次">
+            {policies.map((policy, index) => (
+              <button
+                key={policy.id}
+                type="button"
+                onClick={() => document.getElementById(analysisCardId(policy.id))?.scrollIntoView()}
+              >
+                <span className="analysis-index-number">{index + 1}</span>
+                {policy.companyName} {policy.policyType}
+              </button>
+            ))}
+          </nav>
+        )}
+
         <div className="analysis-cards-list">
           {policies.map(policy => {
             const pageKey = policyPrintPageKey(policy.id);
@@ -102,6 +104,7 @@ const PolicyAnalysisSection: React.FC<PolicyAnalysisSectionProps> = ({
             return (
               <div
                 key={policy.id}
+                id={analysisCardId(policy.id)}
                 className={[
                   'analysis-card-page',
                   'print-page',
@@ -111,7 +114,7 @@ const PolicyAnalysisSection: React.FC<PolicyAnalysisSectionProps> = ({
               >
                 <PolicyAnalysisCard
                   policy={policy}
-                  currentAge={getPolicyCurrentAge(policy)}
+                  currentAge={getPolicyCurrentAge(policy, familyMembers, currentAge) ?? currentAge}
                   familyMembers={familyMembers}
                   onUpdateNote={onUpdateNote}
                   onUpdateEvaluations={onUpdateEvaluations}

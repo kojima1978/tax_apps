@@ -51,7 +51,7 @@ export const buildPrintPageKeys = ({
 /** 目次に出す固定ページの見出し。表紙と目次自身は目次に載せない */
 const TOC_TITLES: Record<'summary' | 'charts' | 'beneficiary' | 'overview', string> = {
   summary: '保険証券分析・診断ダッシュボード',
-  charts: '死亡保障推移 / 将来の月額保険料負担推移',
+  charts: '死亡保障推移 / 月額保険料負担の推移',
   beneficiary: '受取人ごとの死亡保障推移',
   overview: '保険種類の総合説明',
 };

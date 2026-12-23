@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import type { Policy, PolicyType } from '@/types';
+import type { FamilyMember, Policy, PolicyType } from '@/types';
 import {
   Landmark,
   TrendingDown,
@@ -25,11 +25,10 @@ import {
 import {
   INSURANCE_TYPE_INFO,
   analyzePortfolio,
-  getActiveMonthlyPremium,
-  getCurrentDeathBenefit,
   type PortfolioInsight,
 } from '@/utils/analysisUtils';
 import { formatWholeManYen } from '@/utils/currencyUtils';
+import { calculatePolicyTotals, getPolicyCurrentAge } from '@/utils/policyTotals';
 import {
   fetchInsuranceTypeDescriptions,
   updateInsuranceTypeDescription,
@@ -47,6 +46,7 @@ interface EditableInsight extends PortfolioInsight {
 interface InsuranceTypeOverviewProps {
   caseId: string;
   policies: Policy[];
+  familyMembers: FamilyMember[];
   currentAge: number;
 }
 
@@ -75,10 +75,10 @@ const insightTypeLabels: Record<PortfolioInsight['type'], string> = {
 let nextId = 1;
 const genId = () => `insight-${nextId++}`;
 
-const mapAutoInsights = (policies: Policy[], currentAge: number): EditableInsight[] =>
-  analyzePortfolio(policies, currentAge).map(a => ({ ...a, id: genId(), isCustom: false }));
+const buildAutoInsights = (policies: Policy[], familyMembers: FamilyMember[], currentAge: number): EditableInsight[] =>
+  analyzePortfolio(policies, policy => getPolicyCurrentAge(policy, familyMembers, currentAge) ?? currentAge).map(a => ({ ...a, id: genId(), isCustom: false }));
 
-const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, policies, currentAge }) => {
+const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, policies, familyMembers, currentAge }) => {
   const grouped = policies.reduce<Record<PolicyType, Policy[]>>((acc, p) => {
     if (!acc[p.policyType]) acc[p.policyType] = [];
     acc[p.policyType].push(p);
@@ -148,20 +148,20 @@ const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, p
           text: i.text,
           isCustom: i.isCustom,
         }));
-        const mapped = [...mapAutoInsights(policies, currentAge), ...customInsights];
+        const mapped = [...buildAutoInsights(policies, familyMembers, currentAge), ...customInsights];
         setEditableInsights(mapped);
         persistInsights(mapped);
       } else {
-        const mapped = mapAutoInsights(policies, currentAge);
+        const mapped = buildAutoInsights(policies, familyMembers, currentAge);
         setEditableInsights(mapped);
         if (policies.length > 0) persistInsights(mapped);
       }
       insightsLoadedRef.current = true;
     }).catch(() => {
-      setEditableInsights(mapAutoInsights(policies, currentAge));
+      setEditableInsights(buildAutoInsights(policies, familyMembers, currentAge));
       insightsLoadedRef.current = true;
     });
-  }, [caseId, policies, currentAge, persistInsights]);
+  }, [caseId, policies, familyMembers, currentAge, persistInsights]);
 
   useEffect(() => {
     if (editingId && editInputRef.current) {
@@ -208,7 +208,7 @@ const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, p
 
   const handleReset = async () => {
     await resetPortfolioInsights(caseId).catch(() => {});
-    const mapped = mapAutoInsights(policies, currentAge);
+    const mapped = buildAutoInsights(policies, familyMembers, currentAge);
     setEditableInsights(mapped);
     persistInsights(mapped);
     setEditingId(null);
@@ -216,100 +216,6 @@ const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, p
 
   return (
     <div className="type-overview-section">
-      <h3 className="analysis-section-title">
-        <BookOpen size={20} />
-        保険種類の総合説明
-      </h3>
-
-      <div className="type-overview-grid">
-        {policyTypesInAnalysisOrder
-          .map(type => [type, grouped[type]] as const)
-          .filter((entry): entry is readonly [PolicyType, Policy[]] => Boolean(entry[1]?.length))
-          .map(([type, typePolicies]) => {
-          const info = INSURANCE_TYPE_INFO[type];
-          const Icon = iconMap[info.iconName];
-          const totalMonthly = typePolicies.reduce((sum, p) => sum + getActiveMonthlyPremium(p, currentAge), 0);
-          const totalDeathBenefit = typePolicies.reduce((sum, p) => sum + getCurrentDeathBenefit(p, currentAge), 0);
-          const totalHosp = typePolicies.reduce((sum, p) => sum + p.hospDayDisease, 0);
-          const desc = getDescription(type);
-          const isEditingThis = editingType === type;
-
-          return (
-            <div key={type} className="type-overview-card" style={{ borderTopColor: info.borderColor }}>
-              <div className="toc-header">
-                <div className="toc-title">
-                  {Icon && <Icon size={20} />}
-                  <span>{type}</span>
-                </div>
-                <div className="toc-header-right">
-                  <span className="toc-count" style={{ background: info.bgColor, color: info.color }}>
-                    {typePolicies.length}件
-                  </span>
-                  {!isEditingThis && (
-                    <button className="toc-edit-btn no-print" onClick={() => handleStartEditType(type)} title="説明を編集">
-                      <Pencil size={13} />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {isEditingThis ? (
-                <div className="toc-edit-form">
-                  <label className="toc-edit-label">説明</label>
-                  <textarea
-                    className="toc-edit-textarea"
-                    value={editDesc.longDescription}
-                    onChange={e => setEditDesc(prev => ({ ...prev, longDescription: e.target.value }))}
-                    rows={3}
-                  />
-                  <label className="toc-edit-label">目的</label>
-                  <input
-                    className="toc-edit-input"
-                    value={editDesc.purpose}
-                    onChange={e => setEditDesc(prev => ({ ...prev, purpose: e.target.value }))}
-                  />
-                  <div className="toc-edit-actions">
-                    <button className="toc-edit-save" onClick={handleSaveType} disabled={savingType}>
-                      <Check size={14} /> {savingType ? '保存中...' : '保存'}
-                    </button>
-                    <button className="toc-edit-cancel" onClick={() => setEditingType(null)}>
-                      <X size={14} /> キャンセル
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <p className="toc-description">{desc.longDescription}</p>
-                  <div className="toc-purpose">
-                    <span className="toc-purpose-label">目的</span>
-                    <span>{desc.purpose}</span>
-                  </div>
-                </>
-              )}
-
-              <div className="toc-stats">
-                {totalDeathBenefit > 0 && (
-                  <div className="toc-stat">
-                    <span className="toc-stat-label">合計保障額</span>
-                    <span className="toc-stat-value">{formatWholeManYen(totalDeathBenefit)}</span>
-                  </div>
-                )}
-                {totalHosp > 0 && (
-                  <div className="toc-stat">
-                    <span className="toc-stat-label">入院日額合計</span>
-                    <span className="toc-stat-value">{totalHosp.toLocaleString()}円</span>
-                  </div>
-                )}
-                <div className="toc-stat">
-                  <span className="toc-stat-label">月額保険料</span>
-                  <span className="toc-stat-value">{Math.round(totalMonthly).toLocaleString()}円</span>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
       <div className="portfolio-insights">
         <div className="insights-header">
           <h4>ポートフォリオ診断</h4>
@@ -381,6 +287,98 @@ const InsuranceTypeOverview: React.FC<InsuranceTypeOverviewProps> = ({ caseId, p
             <div className="insight-empty">診断項目がありません。「追加」ボタンで手動追加できます。</div>
           )}
         </div>
+      </div>
+
+      <h3 className="analysis-section-title">
+        <BookOpen size={20} />
+        保険種類の総合説明
+      </h3>
+
+      <div className="type-overview-grid">
+        {policyTypesInAnalysisOrder
+          .map(type => [type, grouped[type]] as const)
+          .filter((entry): entry is readonly [PolicyType, Policy[]] => Boolean(entry[1]?.length))
+          .map(([type, typePolicies]) => {
+          const info = INSURANCE_TYPE_INFO[type];
+          const Icon = iconMap[info.iconName];
+          const totals = calculatePolicyTotals(typePolicies, familyMembers, currentAge);
+          const desc = getDescription(type);
+          const isEditingThis = editingType === type;
+
+          return (
+            <div key={type} className="type-overview-card" style={{ borderTopColor: info.borderColor }}>
+              <div className="toc-header">
+                <div className="toc-title">
+                  {Icon && <Icon size={20} />}
+                  <span>{type}</span>
+                </div>
+                <div className="toc-header-right">
+                  <span className="toc-count" style={{ background: info.bgColor, color: info.color }}>
+                    {typePolicies.length}件
+                  </span>
+                  {!isEditingThis && (
+                    <button className="toc-edit-btn no-print" onClick={() => handleStartEditType(type)} title="説明を編集">
+                      <Pencil size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {isEditingThis ? (
+                <div className="toc-edit-form">
+                  <label className="toc-edit-label">説明</label>
+                  <textarea
+                    className="toc-edit-textarea"
+                    value={editDesc.longDescription}
+                    onChange={e => setEditDesc(prev => ({ ...prev, longDescription: e.target.value }))}
+                    rows={3}
+                  />
+                  <label className="toc-edit-label">目的</label>
+                  <input
+                    className="toc-edit-input"
+                    value={editDesc.purpose}
+                    onChange={e => setEditDesc(prev => ({ ...prev, purpose: e.target.value }))}
+                  />
+                  <div className="toc-edit-actions">
+                    <button className="toc-edit-save" onClick={handleSaveType} disabled={savingType}>
+                      <Check size={14} /> {savingType ? '保存中...' : '保存'}
+                    </button>
+                    <button className="toc-edit-cancel" onClick={() => setEditingType(null)}>
+                      <X size={14} /> キャンセル
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="toc-description">{desc.longDescription}</p>
+                  <div className="toc-purpose">
+                    <span className="toc-purpose-label">目的</span>
+                    <span>{desc.purpose}</span>
+                  </div>
+                </>
+              )}
+
+              <div className="toc-stats">
+                {totals.deathBenefit > 0 && (
+                  <div className="toc-stat">
+                    <span className="toc-stat-label">合計保障額</span>
+                    <span className="toc-stat-value">{formatWholeManYen(totals.deathBenefit)}</span>
+                  </div>
+                )}
+                {totals.hospitalDaily > 0 && (
+                  <div className="toc-stat">
+                    <span className="toc-stat-label">入院日額合計</span>
+                    <span className="toc-stat-value">{totals.hospitalDaily.toLocaleString()}円</span>
+                  </div>
+                )}
+                <div className="toc-stat">
+                  <span className="toc-stat-label">月額保険料</span>
+                  <span className="toc-stat-value">{Math.round(totals.monthlyPremium).toLocaleString()}円</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

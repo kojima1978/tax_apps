@@ -30,7 +30,8 @@ interface PolicyAnalysisCardProps {
 }
 
 const PolicyAnalysisCard: React.FC<PolicyAnalysisCardProps> = ({ policy, currentAge, familyMembers, onUpdateNote, onUpdateEvaluations }) => {
-  const analysis = analyzePolicy(policy, currentAge);
+  const insuredBirthDate = familyMembers.find(member => member.id === policy.insuredId)?.birthDate ?? '';
+  const analysis = analyzePolicy(policy, currentAge, insuredBirthDate);
   const typeInfo = INSURANCE_TYPE_INFO[policy.policyType];
   const isIncomeProtection = isIncomeProtectionPolicyType(policy.policyType);
 
@@ -90,7 +91,6 @@ const PolicyAnalysisCard: React.FC<PolicyAnalysisCardProps> = ({ policy, current
   const pensionSummary = policy.policyType === '個人年金保険' && policy.maturityBenefit > 0
     ? getPensionPayoutSummary(policy)
     : null;
-  const insuredBirthDate = familyMembers.find(member => member.id === policy.insuredId)?.birthDate ?? '';
   const incomeProtectionCurrentTotal = isIncomeProtection
     ? getIncomeProtectionDeathBenefitTotal(policy, insuredBirthDate)
     : null;

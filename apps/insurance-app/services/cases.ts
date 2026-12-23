@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getDb } from '@/lib/db';
+import { todayInJapan } from '@/utils/dateUtils';
 
 interface CaseSummary {
   id: string;
@@ -48,7 +49,12 @@ export function updateCaseTitle(caseId: string, title: string): void {
   db.prepare('UPDATE cases SET title = ?, updated_at = ? WHERE id = ?').run(title, new Date().toISOString(), caseId);
 }
 
-export function createCase(): CaseSummary {
+export interface NewCaseInput {
+  name: string;
+  nameKana?: string;
+}
+
+export function createCase({ name, nameKana = '' }: NewCaseInput = { name: '' }): CaseSummary {
   const db = getDb();
   const caseId = uuidv4();
   const ts = new Date().toISOString();
@@ -58,7 +64,7 @@ export function createCase(): CaseSummary {
     db.prepare('INSERT INTO cases (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)').run(caseId, '新規お客様', ts, ts);
 
     db.prepare('INSERT INTO family_members (id, case_id, name, name_kana, relationship, birth_date, gender, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      memberId, caseId, '', '', '本人', new Date().toISOString().split('T')[0], 'male', 0, ts, ts,
+      memberId, caseId, name, nameKana, '本人', todayInJapan(), 'male', 0, ts, ts,
     );
 
     db.prepare('INSERT INTO agencies (id, case_id, name, representative, phone, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
@@ -71,8 +77,8 @@ export function createCase(): CaseSummary {
   return {
     id: caseId,
     title: '新規お客様',
-    primaryMemberName: '',
-    primaryMemberNameKana: '',
+    primaryMemberName: name,
+    primaryMemberNameKana: nameKana,
     memberCount: 1,
     policyCount: 0,
     updatedAt: ts,

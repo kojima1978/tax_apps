@@ -12,12 +12,16 @@ import { CommaInput, CommaInputRaw } from './CommaInput';
 import SurrenderValueEditor from './SurrenderValueEditor';
 import { applyValuationRateToPolicy, derivePaymentExchangeRate } from '@/utils/currencyUtils';
 import { getCumulativePremiumsAtAge, type PremiumSchedule } from '@/utils/analysisUtils';
-import { getBeneficiaryAllocations, normalizeBeneficiaryAllocations } from '@/utils/beneficiaryUtils';
+import { appendBeneficiary, getBeneficiaryAllocations, normalizeBeneficiaryAllocations } from '@/utils/beneficiaryUtils';
+import { calcAgeAt, formatWarekiDate, todayInJapan } from '@/utils/dateUtils';
+import { confirmDiscard, useModalDialog } from '@/hooks/useModalDialog';
 
 interface PolicyFormProps {
   isOpen: boolean;
   onClose: () => void;
   onAdd: (policy: Policy) => void;
+  /** 入力の途中かどうか。タブを閉じる・戻る前の確認に使う */
+  onDirtyChange?: (dirty: boolean) => void;
   onAddFamilyMember?: (member: FamilyMember) => void;
   familyMembers: FamilyMember[];
   existingPolicies?: Policy[];
@@ -67,20 +71,6 @@ const SURRENDER_VALUE_TYPES: PolicyType[] = [...MATURITY_BENEFIT_TYPES, '医療�
 const BENEFICIARY_TYPES: PolicyType[] = [...DEATH_BENEFIT_TYPES];
 const FINITE_END_AGE_TYPES: PolicyType[] = ['定期保険', '収入保障保険', '養老保険'];
 const WHOLE_LIFE_COVERAGE_TYPES: PolicyType[] = ['終身保険', '変額終身保険'];
-
-// 生年月日と基準日から満年齢を計算（不明な場合は null）
-const calcAgeAt = (birthDate: string, targetDate: string): number | null => {
-  if (!birthDate || !targetDate) return null;
-  const birth = new Date(birthDate);
-  const target = new Date(targetDate);
-  if (isNaN(birth.getTime()) || isNaN(target.getTime())) return null;
-  let age = target.getFullYear() - birth.getFullYear();
-  const monthDiff = target.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && target.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age >= 0 ? age : null;
-};
 
 const calcAgeAtFiscalYearStart = (birthDate: string, fiscalYear: number): number | null => {
   if (!Number.isInteger(fiscalYear) || fiscalYear < 1900 || fiscalYear > 2200) return null;
@@ -133,7 +123,7 @@ const getDefaultFamilyMemberId = (members: FamilyMember[]) =>
 
 const buildDefaultFormData = (members: FamilyMember[]): Partial<Policy> => {
   const insuredId = getDefaultFamilyMemberId(members);
-  const contractDate = new Date().toISOString().split('T')[0];
+  const contractDate = todayInJapan();
   const insured = members.find(m => m.id === insuredId);
   return {
     companyName: '',
@@ -225,12 +215,14 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
   isOpen,
   onClose,
   onAdd,
+  onDirtyChange,
   onAddFamilyMember,
   familyMembers,
   existingPolicies = [],
   editingPolicy,
   valuationSettings,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pasteTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [showPasteArea, setShowPasteArea] = useState(false);
@@ -341,6 +333,8 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
   // 開いた瞬間・編集対象が変わった瞬間にフォームを初期化する（レンダー中の派生state更新）
   const formSessionKey = isOpen ? (editingPolicy?.id ?? '__new__') : null;
   const [initializedFormKey, setInitializedFormKey] = useState<string | null>(null);
+  // 開いた時点の内容。これと違えば「入力の途中」
+  const [initialFormJson, setInitialFormJson] = useState('');
 
   if (formSessionKey !== initializedFormKey) {
     setInitializedFormKey(formSessionKey);
@@ -349,13 +343,16 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
       const normalized = source.currency === 'USD'
         ? applyValuationRateToPolicy(source as Policy, valuationSettings.usdJpyRate)
         : source;
-      setFormData({
+      const initialFormData: Partial<Policy> = {
         ...normalized,
         beneficiaryAllocations: getBeneficiaryAllocations(normalized as Policy),
         ...(source.currency === 'USD' && source.paymentFrequency === 'single' && !source.paymentCurrency
           ? { paymentCurrency: editingPolicy ? 'USD' : 'JPY' }
           : {}),
-      });
+      };
+      setFormData(initialFormData);
+      setInitialFormJson(JSON.stringify(initialFormData));
+      setPromptDraft(policyPrompt);
       setShowPasteArea(false);
       setShowPromptEditor(false);
       setPasteText('');
@@ -370,6 +367,34 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
   }
 
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  const isDirty = isOpen && (
+    JSON.stringify(formData) !== initialFormJson
+    || pasteText.trim() !== ''
+    || importDrafts.length > 0
+    || pendingImportMembers.length > 0
+    || unresolvedNames.length > 0
+    || promptDraft !== policyPrompt
+  );
+  useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
+
+  // 入力エラーで反映できなかったときは、最初のエラー欄まで動かす（入力中のエラー解除では動かさない）
+  const [rejectedSubmits, setRejectedSubmits] = useState(0);
+  useEffect(() => {
+    if (rejectedSubmits === 0) return;
+    const field = dialogRef.current?.querySelector<HTMLElement>('.has-error, .field-error');
+    field?.scrollIntoView({ block: 'center' });
+    field?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+  }, [rejectedSubmits]);
+
+  const closeForm = () => {
+    setFormErrors({});
+    onClose();
+  };
+  const handleClose = () => {
+    if (confirmDiscard(isDirty)) closeForm();
+  };
+  useModalDialog(dialogRef, handleClose, { isOpen });
 
   const normalizeRawPolicyJson = (rawJson: ImportRecord): ImportRecord => {
     const keyMap: Record<string, string> = {
@@ -1103,6 +1128,9 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
     });
   };
 
+  // 入力中の行はそのまま持つ（割合を消した瞬間に行ごと消えないよう、整えるのは反映するとき）
+  const formAllocations = formData.beneficiaryAllocations ?? [];
+
   const setBeneficiaryAllocations = (allocations: BeneficiaryAllocation[]) => {
     setFormData(prev => ({
       ...prev,
@@ -1117,31 +1145,21 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
     field: keyof BeneficiaryAllocation,
     value: string | number,
   ) => {
-    const allocations = getBeneficiaryAllocations(formData as Policy).map((allocation, allocationIndex) => (
+    const allocations = formAllocations.map((allocation, allocationIndex) => (
       allocationIndex === index ? { ...allocation, [field]: value } : allocation
     ));
     setBeneficiaryAllocations(allocations);
   };
 
   const addBeneficiaryAllocation = () => {
-    const current = getBeneficiaryAllocations(formData as Policy);
-    const usedIds = new Set(current.map(allocation => allocation.beneficiaryId));
+    const usedIds = new Set(formAllocations.map(allocation => allocation.beneficiaryId));
     const nextMember = familyMembers.find(member => !usedIds.has(member.id));
     if (!nextMember) return;
-    const count = current.length + 1;
-    const basePercentage = Math.floor((100 / count) * 100) / 100;
-    const allocations = [
-      ...current.map(allocation => ({ ...allocation, percentage: basePercentage })),
-      {
-        beneficiaryId: nextMember.id,
-        percentage: Number((100 - basePercentage * current.length).toFixed(2)),
-      },
-    ];
-    setBeneficiaryAllocations(allocations);
+    setBeneficiaryAllocations(appendBeneficiary(formAllocations, nextMember.id));
   };
 
   const removeBeneficiaryAllocation = (index: number) => {
-    const remaining = getBeneficiaryAllocations(formData as Policy).filter((_, allocationIndex) => allocationIndex !== index);
+    const remaining = formAllocations.filter((_, allocationIndex) => allocationIndex !== index);
     if (remaining.length === 1) remaining[0] = { ...remaining[0], percentage: 100 };
     setBeneficiaryAllocations(remaining);
   };
@@ -1352,7 +1370,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
   // 被保険者の現在年齢（クイック追加のボタン用）
   const insuredCurrentAge = useMemo(() => {
     const member = allVisibleMembers.find(m => m.id === formData.insuredId);
-    return calcAgeAt(member?.birthDate || '', new Date().toISOString().split('T')[0]);
+    return calcAgeAt(member?.birthDate || '', todayInJapan());
   }, [allVisibleMembers, formData.insuredId]);
 
   // 返戻率の基準に使う払込累計。分析カード・グラフ・損益分岐と同じ計算を共有する
@@ -1416,11 +1434,6 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
     setCalcTotal(total);
   };
 
-  const handleClose = () => {
-    setFormErrors({});
-    onClose();
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const errors: Record<string, string> = {};
@@ -1429,9 +1442,9 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
     if (!isContractDateOptional && !formData.contractDate) errors.contractDate = '契約日は必須です';
     if (!formData.insuredId) errors.insuredId = '被保険者を選択してください';
     else if (!memberIds.has(formData.insuredId)) errors.insuredId = '被保険者が家族情報に存在しません';
-    const beneficiaryAllocations = getBeneficiaryAllocations(formData as Policy);
+    const beneficiaryAllocations = hasBeneficiaryField ? formAllocations : [];
     if (beneficiaryAllocations.some(allocation => !memberIds.has(allocation.beneficiaryId))) {
-      errors.beneficiaryAllocations = '受取人が家族情報に存在しません';
+      errors.beneficiaryAllocations = '受取人を選択してください';
     }
     if (new Set(beneficiaryAllocations.map(allocation => allocation.beneficiaryId)).size !== beneficiaryAllocations.length) {
       errors.beneficiaryAllocations = '同じ受取人を複数行に設定できません';
@@ -1504,6 +1517,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
+      setRejectedSubmits(count => count + 1);
       return;
     }
 
@@ -1590,17 +1604,24 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
       finalPolicy.surrenderValues = finalPolicy.surrenderValues?.map(({ age, amount }) => ({ age, amount }));
     }
     onAdd(finalPolicy);
-    handleClose();
+    closeForm();
   };
 
   if (!isOpen) return null;
 
   return (
     <div className="form-overlay">
-      <div className="form-container wide-form">
+      <div
+        ref={dialogRef}
+        className="form-container wide-form"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="policy-form-title"
+        tabIndex={-1}
+      >
         <div className="modal-header">
           <div className="title-with-icon">
-            <h3>{editingPolicy ? '保険証券の編集' : '保険証券の詳細登録'}</h3>
+            <h3 id="policy-form-title">{editingPolicy ? '保険証券の編集' : '保険証券の登録'}</h3>
           </div>
           <div className="header-actions">
             <button type="button" className="json-import-btn-outline" onClick={handlePasteAreaToggle}>
@@ -1623,7 +1644,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
               style={{ display: 'none' }}
               onChange={handleJsonImport}
             />
-            <button type="button" className="close-btn" onClick={handleClose}><X size={20} /></button>
+            <button type="button" className="close-btn" onClick={handleClose} aria-label="閉じる"><X size={20} /></button>
           </div>
         </div>
 
@@ -1738,6 +1759,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
                             className="resolve-input"
                             aria-label={`${item.originalName}の生年月日`}
                           />
+                          <small className="wareki-hint">{formatWarekiDate(item.birthDate)}</small>
                         </td>
                         <td>
                           <select
@@ -1864,14 +1886,14 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
                     type="button"
                     className="beneficiary-add-button"
                     onClick={addBeneficiaryAllocation}
-                    disabled={getBeneficiaryAllocations(formData as Policy).length >= familyMembers.length}
+                    disabled={formAllocations.length >= familyMembers.length}
                   >
                     <Plus size={13} aria-hidden="true" />
                     受取人を追加
                   </button>
                 </div>
                 <div className="beneficiary-allocation-list">
-                  {getBeneficiaryAllocations(formData as Policy).map((allocation, index, allocations) => (
+                  {formAllocations.map((allocation, index, allocations) => (
                     <div className="beneficiary-allocation-row" key={`${allocation.beneficiaryId}-${index}`}>
                       <select
                         aria-label={`受取人 ${index + 1}`}
@@ -1897,7 +1919,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
                           step="0.01"
                           inputMode="decimal"
                           aria-label={`受取割合 ${index + 1}`}
-                          value={allocation.percentage}
+                          value={allocation.percentage || ''}
                           onChange={event => updateBeneficiaryAllocation(index, 'percentage', Number(event.target.value))}
                         />
                         <span>%</span>
@@ -1916,7 +1938,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
                 <div className="beneficiary-allocation-total">
                   合計
                   <strong>
-                    {getBeneficiaryAllocations(formData as Policy)
+                    {formAllocations
                       .reduce((sum, allocation) => sum + allocation.percentage, 0)
                       .toLocaleString('ja-JP')}%
                   </strong>
@@ -1928,6 +1950,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
             <div className={`form-group ${formErrors.contractDate ? 'has-error' : ''}`}>
               <label>契約日 {!isContractDateOptional && <span className="required-mark">*</span>}</label>
               <input type="date" value={formData.contractDate} onChange={e => setFieldWithContractAge('contractDate', e.target.value)} />
+              <small className="wareki-hint">{formatWarekiDate(formData.contractDate || '')}</small>
               {isContractDateOptional && <span className="field-hint">任意入力（未入力時は契約年齢を分析に使用します）</span>}
               {formErrors.contractDate && <span className="field-error">{formErrors.contractDate}</span>}
             </div>
@@ -2184,6 +2207,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
                     value={formData.premiumPaymentDate || ''}
                     onChange={e => setField('premiumPaymentDate', e.target.value)}
                   />
+                  <small className="wareki-hint">{formatWarekiDate(formData.premiumPaymentDate || '')}</small>
                   {isWholeLifeCoverage && <span className="field-hint">任意入力</span>}
                   {formErrors.premiumPaymentDate && <span className="field-error">{formErrors.premiumPaymentDate}</span>}
                 </div>
@@ -2272,8 +2296,9 @@ const PolicyForm: React.FC<PolicyFormProps> = ({
           </section>
 
           <div className="form-actions full-width">
-            <button type="submit" className="save-btn">{editingPolicy ? '変更を保存' : '保存して一覧に追加'}</button>
+            <button type="submit" className="save-btn">{editingPolicy ? '一覧に反映' : '一覧に追加'}</button>
             <button type="button" onClick={handleClose} className="cancel-btn">キャンセル</button>
+            <p className="form-actions-note">反映しただけではまだ保存されません。画面上の「変更を保存」で確定します。</p>
           </div>
         </form>
       </div>

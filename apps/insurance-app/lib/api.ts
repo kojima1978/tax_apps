@@ -1,6 +1,7 @@
 import type { AppState, AgencyMaster, CsvImportResult } from '@/types';
 import { getSampleAgency, getSampleFamilyMembers, getSamplePolicies } from '@/lib/sampleData';
 import { DEFAULT_POLICY_PROMPT } from '@/lib/policyPrompt';
+import { todayInJapan } from '@/utils/dateUtils';
 import { allAppStatesFileName, appStateFileName } from '@/lib/export-filename';
 import {
   BULK_JSON_EXPORT_TYPE,
@@ -96,10 +97,6 @@ function newId(prefix = 'id'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function today(): string {
-  return new Date().toISOString().split('T')[0];
-}
-
 function now(): string {
   return new Date().toISOString();
 }
@@ -145,7 +142,7 @@ function makeBlankState(): AppState {
       name: '',
       nameKana: '',
       relationship: '本人',
-      birthDate: today(),
+      birthDate: todayInJapan(),
       gender: 'male',
     }],
     agency: { name: '', representative: '', phone: '' },
@@ -242,17 +239,22 @@ export function fetchCases(): Promise<CaseSummary[]> {
   return request<CaseSummary[]>('/insurance/api/cases/');
 }
 
-export function createCase(): Promise<CaseSummary> {
+export function createCase(input: { name: string; nameKana: string } = { name: '', nameKana: '' }): Promise<CaseSummary> {
   if (JSON_STORAGE_MODE) {
     const cases = ensureJsonCases();
     const id = newId('case');
-    const state = makeBlankState();
+    const blank = makeBlankState();
+    const state = { ...blank, familyMembers: blank.familyMembers.map(member => ({ ...member, ...input })) };
     writeJson(stateKey(id), state);
     const newCase = summarizeCase(id, '新規お客様', state);
     saveJsonCases([newCase, ...cases]);
     return Promise.resolve(newCase);
   }
-  return request<CaseSummary>('/insurance/api/cases/', { method: 'POST' });
+  return request<CaseSummary>('/insurance/api/cases/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
 }
 
 export function deleteCase(id: string): Promise<{ ok: boolean }> {

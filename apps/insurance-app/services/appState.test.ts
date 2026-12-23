@@ -25,6 +25,17 @@ afterAll(() => {
   rmSync(workDir, { recursive: true, force: true });
 });
 
+describe('createCase', () => {
+  it('聞いた氏名とフリガナで本人を作り、一覧にもその名前で出る', () => {
+    const { id } = svc.createCase({ name: '山田　太郎', nameKana: 'ヤマダ　タロウ' });
+    const { familyMembers } = svc.getAppState(id)!;
+
+    expect(familyMembers).toHaveLength(1);
+    expect(familyMembers[0]).toMatchObject({ name: '山田　太郎', nameKana: 'ヤマダ　タロウ', relationship: '本人' });
+    expect(svc.listCases().find(c => c.id === id)?.primaryMemberName).toBe('山田　太郎');
+  });
+});
+
 describe('resetToSample', () => {
   it('サンプルの家族4人・契約9件を入れ、契約の参照先がすべて実在する', () => {
     const { id } = svc.createCase();

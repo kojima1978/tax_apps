@@ -1,6 +1,7 @@
 import { isIncomeProtectionPolicyType } from '@/types';
 import type { Policy, PolicyType, SurrenderValuePoint } from '@/types';
 import { formatWholeManYen } from '@/utils/currencyUtils';
+import { todayInJapan } from '@/utils/dateUtils';
 
 export interface EvaluationResult {
   rating: 'good' | 'caution' | 'warning';
@@ -422,8 +423,18 @@ export function isLikelyIncomeProtectionGrossAmount(policy: Policy): boolean {
   return isIncomeProtectionPolicyType(policy.policyType) && policy.deathBenefitDisease >= 1000000;
 }
 
+/**
+ * 契約日を過ぎているのに契約年齢が今の年齢より上（入力の誤り）だと、保障が始まっていない
+ * 扱いになって現在の合計から落ちる。始まっているかは契約日で決め、今の年齢から有効とみなす。
+ */
+export function withStartedContractAge(policy: Policy, currentAge: number): Policy {
+  if (policy.contractAge <= currentAge) return policy;
+  if (!policy.contractDate || policy.contractDate > todayInJapan()) return policy;
+  return { ...policy, contractAge: currentAge };
+}
+
 export function getCurrentDeathBenefit(policy: Policy, currentAge: number): number {
-  return getDeathBenefitAtAge(policy, currentAge);
+  return getDeathBenefitAtAge(withStartedContractAge(policy, currentAge), currentAge);
 }
 
 export function getRemainingCoverageYears(policy: Policy, currentAge: number): number | 'lifetime' {
@@ -478,7 +489,7 @@ function evaluatePaymentStatus(policy: Policy, currentAge: number): EvaluationRe
   return { rating: 'caution', label: '払込状況', text: `払込終了まであと${remaining}年（${policy.paymentEndAge}歳まで）` };
 }
 
-function evaluateCoverageAdequacy(policy: Policy, currentAge: number): EvaluationResult | null {
+function evaluateCoverageAdequacy(policy: Policy, currentAge: number, current: number): EvaluationResult | null {
   if (isExpired(policy, currentAge)) return null;
 
   if (policy.policyType === '医療保険') {
@@ -520,7 +531,6 @@ function evaluateCoverageAdequacy(policy: Policy, currentAge: number): Evaluatio
         text: '死亡保険金月額に総額が入っている可能性があります。証券の月額給付額を確認してください',
       };
     }
-    const current = getCurrentDeathBenefit(policy, currentAge);
     if (current < 5000000) {
       return { rating: 'warning', label: '保障充足度', text: `現在の受取総額は${formatWholeManYen(current)}に逓減しています` };
     }
@@ -530,7 +540,7 @@ function evaluateCoverageAdequacy(policy: Policy, currentAge: number): Evaluatio
   return null;
 }
 
-function generateConsultantNote(policy: Policy, currentAge: number): string {
+function generateConsultantNote(policy: Policy, currentAge: number, current: number): string {
   const expired = isExpired(policy, currentAge);
   if (expired) {
     return `この${policy.policyType}は保障期間が終了しています。同種の保障が必要な場合は、新たな加入を検討してください。`;
@@ -544,7 +554,6 @@ function generateConsultantNote(policy: Policy, currentAge: number): string {
       if (isLikelyIncomeProtectionGrossAmount(policy)) {
         return '収入保障保険は死亡保険金月額をもとに受取総額を計算します。現在の入力額は月額としては大きいため、総額が入っていないか証券の月額給付額を確認してください。';
       }
-      const current = getCurrentDeathBenefit(policy, currentAge);
       let note = `収入保障保険は死亡保険金月額${formatWholeManYen(policy.deathBenefitDisease)}が保険期間満了まで支払われ、経過年数とともに受取総額が逓減する合理的な設計です。現在の受取総額は約${formatWholeManYen(current)}です。`;
       if (remainCov !== 'lifetime' && remainCov <= 10) {
         note += `保障期間終了（${policy.policyEndAge}歳）後の遺族保障について別途検討が必要です。`;
@@ -619,32 +628,36 @@ function generateConsultantNote(policy: Policy, currentAge: number): string {
   }
 }
 
-export function analyzePolicy(policy: Policy, currentAge: number): PolicyAnalysis {
+/** 収入保障の受取総額は被保険者の生年月日から月数で数える（金額の欄と、評価・メモの文で同じ数字を出すため）。 */
+export function analyzePolicy(policy: Policy, currentAge: number, insuredBirthDate: string): PolicyAnalysis {
+  const currentDeathBenefit = getIncomeProtectionDeathBenefitTotal(policy, insuredBirthDate)
+    ?? getCurrentDeathBenefit(policy, currentAge);
   const evaluations: EvaluationResult[] = [
     evaluateCoverageDuration(policy, currentAge),
     evaluatePaymentStatus(policy, currentAge),
   ];
-  const adequacy = evaluateCoverageAdequacy(policy, currentAge);
+  const adequacy = evaluateCoverageAdequacy(policy, currentAge, currentDeathBenefit);
   if (adequacy) evaluations.push(adequacy);
 
   return {
     totalPremiumsPaid: calculateTotalPremiumsPaid(policy, currentAge),
     projectedTotalPremiums: calculateProjectedTotalPremiums(policy),
     remainingPremiums: calculateRemainingPremiums(policy, currentAge),
-    currentDeathBenefit: getCurrentDeathBenefit(policy, currentAge),
+    currentDeathBenefit,
     remainingCoverageYears: getRemainingCoverageYears(policy, currentAge),
     remainingPaymentYears: getRemainingPaymentYears(policy, currentAge),
     isPaidUp: isPaidUp(policy, currentAge),
     isExpired: isExpired(policy, currentAge),
     evaluations,
-    consultantNote: generateConsultantNote(policy, currentAge),
+    consultantNote: generateConsultantNote(policy, currentAge, currentDeathBenefit),
   };
 }
 
-export function analyzePortfolio(policies: Policy[], currentAge: number): PortfolioInsight[] {
+/** `getAge` は証券ごとの現在の年齢（被保険者の年齢）を返す。 */
+export function analyzePortfolio(policies: Policy[], getAge: (policy: Policy) => number): PortfolioInsight[] {
   const insights: PortfolioInsight[] = [];
   const types = new Set(policies.map(p => p.policyType));
-  const activePolicies = policies.filter(p => !isExpired(p, currentAge));
+  const activePolicies = policies.filter(p => !isExpired(p, getAge(p)));
 
   if (!types.has('医療保険') || !activePolicies.some(p => p.policyType === '医療保険')) {
     insights.push({ type: 'gap', text: '有効な医療保険がありません。入院時の自己負担に備える保障の検討をお勧めします。' });
@@ -664,7 +677,7 @@ export function analyzePortfolio(policies: Policy[], currentAge: number): Portfo
 
   const incomeProtection = activePolicies.filter(p => isIncomeProtectionPolicyType(p.policyType));
   incomeProtection.forEach(p => {
-    const remaining = getRemainingCoverageYears(p, currentAge);
+    const remaining = getRemainingCoverageYears(p, getAge(p));
     if (remaining !== 'lifetime' && remaining <= 10) {
       insights.push({ type: 'recommendation', text: `${p.policyType}（${p.companyName}）の保障期間が残り${remaining}年です。期間終了後の遺族保障について検討してください。` });
     }

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { CheckSquare, FileText, Printer, Square, X } from 'lucide-react';
+import { useModalDialog } from '@/hooks/useModalDialog';
 import type { Policy } from '@/types';
 import type { PrintPageKey } from '@/utils/printPages';
 
@@ -38,48 +39,7 @@ const PrintSelectionModal: React.FC<PrintSelectionModalProps> = ({
   const fixedKeys = availablePageKeys.filter(key => !key.startsWith('policy:'));
   const policyKeys = availablePageKeys.filter(key => key.startsWith('policy:'));
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusableSelector = [
-      'button:not([disabled])',
-      'input:not([disabled])',
-      '[href]',
-      '[tabindex]:not([tabindex="-1"])',
-    ].join(',');
-
-    dialog?.querySelector<HTMLElement>('.print-selection-bulk-toggle')?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (event.key !== 'Tab' || !dialog) return;
-      const focusableElements = Array.from(
-        dialog.querySelectorAll<HTMLElement>(focusableSelector),
-      ).filter(element => !element.hasAttribute('disabled'));
-      if (focusableElements.length === 0) return;
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-      if (event.shiftKey && document.activeElement === firstElement) {
-        event.preventDefault();
-        lastElement.focus();
-      } else if (!event.shiftKey && document.activeElement === lastElement) {
-        event.preventDefault();
-        firstElement.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      previouslyFocused?.focus();
-    };
-  }, [onClose]);
+  useModalDialog(dialogRef, onClose, { initialFocus: '.print-selection-bulk-toggle' });
 
   const toggleKey = (key: PrintPageKey) => {
     setSelectedKeys(current => {

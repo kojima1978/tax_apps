@@ -27,7 +27,6 @@ const PrintTocPage: React.FC<PrintTocPageProps> = ({ policies, customerName }) =
         <div className="toc-head">
           <div className="toc-head-title">
             <span className="toc-title">目次</span>
-            <span className="toc-title-sub">Contents</span>
           </div>
           {customerName && <div className="toc-customer">{customerName} 様</div>}
         </div>

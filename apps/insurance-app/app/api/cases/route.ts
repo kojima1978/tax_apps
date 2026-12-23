@@ -13,9 +13,15 @@ export function GET() {
   }
 }
 
-export function POST() {
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null) as { name?: unknown; nameKana?: unknown } | null;
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const nameKana = typeof body?.nameKana === 'string' ? body.nameKana.trim() : '';
+  if (!name) {
+    return NextResponse.json({ error: 'お客様の氏名を入力してください' }, { status: 400 });
+  }
   try {
-    const newCase = createCase();
+    const newCase = createCase({ name, nameKana });
     return NextResponse.json(newCase, { status: 201 });
   } catch (err) {
     console.error('[POST /api/cases]', err);

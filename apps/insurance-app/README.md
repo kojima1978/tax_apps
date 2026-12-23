@@ -65,7 +65,13 @@ vitest も tsc も無いので、dev ステージの使い捨てサービス `in
 
 | テスト | 対象 |
 |:--|:--|
-| `services/appState.test.ts` | サンプルデータの入れ直し（家族4人・契約9件、参照先の実在、二重に増えない、ほかのケースに触らない）とケースの削除 |
+| `utils/dateUtils.test.ts` | 日本時間の「今日」・満年齢・和暦 |
+| `utils/policyTotals.test.ts` | 保障終了の判定（被保険者の年齢）と合計、グラフ用の年齢の読み替え、診断 |
+| `utils/policyValidation.test.ts` | 保存前の確認（どの証券の何が足りないか） |
+| `utils/caseLocation.test.ts` | 開いているお客様と画面の URL |
+| `utils/chartAxis.test.ts` | グラフの年齢の軸 |
+| `utils/beneficiaryUtils.test.ts` | 受取人を足したときの割合 |
+| `services/appState.test.ts` | 新規お客様の氏名、サンプルデータの入れ直し（家族4人・契約9件、参照先の実在、二重に増えない、ほかのケースに触らない）とケースの削除 |
 | `services/beneficiaryAllocations.test.ts` | 受取割合を `policy_beneficiaries` で持つことと、旧版の JSON 列からの移行 |
 | `services/policyAmounts.test.ts` | 金額の列を契約通貨へ畳む移行、円換算は読み出しで作る、解約返戻金も契約通貨で持つ |
 | `lib/jsonBackup.test.ts` | JSON 一括バックアップの書き出しと読み戻し |

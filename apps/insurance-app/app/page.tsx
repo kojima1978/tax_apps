@@ -6,7 +6,7 @@ import CoverageChart from '@/components/CoverageChart';
 import CostChart from '@/components/CostChart';
 import PolicyTable from '@/components/PolicyTable';
 import PolicyForm from '@/components/PolicyForm';
-import PolicyAnalysisSection from '@/components/PolicyAnalysisSection';
+import PolicyAnalysisSection, { analysisCardId } from '@/components/PolicyAnalysisSection';
 import PrintCoverPage from '@/components/PrintCoverPage';
 import PrintTocPage from '@/components/PrintTocPage';
 import PrintPageNumber from '@/components/PrintPageNumber';
@@ -21,10 +21,12 @@ import { PrintPagesProvider } from '@/components/PrintPageContext';
 import { buildPrintPageKeys, type PrintPageKey } from '@/utils/printPages';
 import { CASE_SECTIONS, sectionPanelClassName, type CaseSectionKey } from '@/utils/caseSections';
 import { helpHrefForCase } from '@/utils/helpNavigation';
-import { DISPLAY_POLICY_TYPES, isIncomeProtectionPolicyType } from '@/types';
 import type { Policy, FamilyMember, Agency, AppState, EvaluationOverride, ValuationSettings } from '@/types';
 import { applyValuationRateToPolicy, EMPTY_VALUATION_SETTINGS, inferValuationSettings } from '@/utils/currencyUtils';
-import { getBeneficiaryAllocations } from '@/utils/beneficiaryUtils';
+import { buildCaseSearch, parseCaseLocation, type CaseLocation } from '@/utils/caseLocation';
+import { calcCurrentAge, formatWarekiDate } from '@/utils/dateUtils';
+import { describePolicy, findSaveIssues } from '@/utils/policyValidation';
+import { alignPoliciesToHolderAge } from '@/utils/policyTotals';
 import {
   fetchAppState,
   saveAppState as apiSave,
@@ -39,74 +41,6 @@ import {
 } from '@/lib/api';
 
 import { AlertTriangle, CheckCircle2, Clock3, Printer, Trash2, FileUp, UserCog, Save, Upload, Download, Menu, ChevronDown, DatabaseBackup, XCircle } from 'lucide-react';
-
-const VALID_POLICY_TYPES = DISPLAY_POLICY_TYPES;
-const VALID_FREQUENCIES = ['monthly', 'annual', 'single'] as const;
-const DEATH_BENEFIT_TYPES = ['終身保険', '定期保険', '収入保障保険', '変額終身保険', '養老保険'] as const;
-const MEDICAL_BENEFIT_TYPES = ['医療保険', 'がん保険'] as const;
-const FINITE_END_AGE_TYPES = ['定期保険', '収入保障保険', '養老保険'] as const;
-
-function validateBeforeSave(
-  familyMembers: FamilyMember[],
-  policies: Policy[],
-  agency: Agency,
-  valuationSettings: ValuationSettings,
-): string | null {
-  if (familyMembers.length === 0) return '家族情報が1件もありません';
-  for (const m of familyMembers) {
-    if (!m.id) return '家族情報にIDが不足しています';
-    if (!m.relationship) return '続柄が未入力の家族がいます';
-    if (!['male', 'female'].includes(m.gender)) return '性別が不正な家族がいます';
-  }
-  if (typeof agency.name !== 'string' || typeof agency.representative !== 'string' || typeof agency.phone !== 'string') {
-    return '代理店情報が不正です';
-  }
-  const familyMemberIds = new Set(familyMembers.map(member => member.id));
-  for (const p of policies) {
-    if (!p.companyName) return `保険会社が未入力の証券があります`;
-    if (!VALID_POLICY_TYPES.includes(p.policyType)) return `保険種類「${p.policyType}」が不正です`;
-    const contractDateOptional = p.policyType === '個人年金保険'
-      || p.policyType === '終身保険'
-      || p.policyType === '変額終身保険';
-    if (!contractDateOptional && !p.contractDate) return '契約日が未入力の証券があります';
-    if (!p.insuredId) return '被保険者が未設定の証券があります';
-    if (!VALID_FREQUENCIES.includes(p.paymentFrequency)) return `払方「${p.paymentFrequency}」が不正です`;
-    if (p.currency === 'USD' && valuationSettings.usdJpyRate <= 0) {
-      return 'ドル建て商品があるため、基本情報に現在評価用USD/JPYレートを入力してください';
-    }
-    if (p.policyType === '個人年金保険') {
-      if (!p.paymentEndAge || p.paymentEndAge === 999) return '個人年金保険は年金受取開始年齢が必要です';
-      if (!p.pensionRecipientId) return '個人年金保険は年金受取人が必要です';
-      if (p.pensionStartMode === 'fiscalYear' && (!p.pensionStartFiscalYear || p.pensionStartFiscalYear < 1900 || p.pensionStartFiscalYear > 2200)) {
-        return '個人年金保険は年金受取開始年度が必要です';
-      }
-      if (!p.pensionPayoutYears || p.pensionPayoutYears <= 0 || p.pensionPayoutYears > 100) {
-        return '個人年金保険は1〜100年の年金受取年数が必要です';
-      }
-      if (!p.maturityBenefit || p.maturityBenefit <= 0) return '個人年金保険は年金原資（受取総額）が必要です';
-    } else {
-      if ((DEATH_BENEFIT_TYPES as readonly string[]).includes(p.policyType)) {
-        const allocations = getBeneficiaryAllocations(p);
-        if (allocations.length === 0) return `${p.policyType}は保険金受取人が必要です`;
-        if (allocations.some(allocation => !familyMemberIds.has(allocation.beneficiaryId))) {
-          return `${p.policyType}の保険金受取人が家族情報に存在しません`;
-        }
-        if (Math.abs(allocations.reduce((sum, allocation) => sum + allocation.percentage, 0) - 100) > 0.001) {
-          return `${p.policyType}は受取割合の合計を100%にしてください`;
-        }
-        if (!p.deathBenefitDisease || p.deathBenefitDisease <= 0) {
-          return `${p.policyType}は${isIncomeProtectionPolicyType(p.policyType) ? '死亡保険金月額' : '死亡保障額'}が必要です`;
-        }
-      }
-      if ((MEDICAL_BENEFIT_TYPES as readonly string[]).includes(p.policyType) && (p.hospDayDisease || 0) <= 0 && (p.diagnosisBenefit || 0) <= 0) {
-        return `${p.policyType}は入院日額または診断一時金が必要です`;
-      }
-      if (p.policyType === '養老保険' && (!p.maturityBenefit || p.maturityBenefit <= 0)) return '養老保険は満期保険金が必要です';
-      if ((FINITE_END_AGE_TYPES as readonly string[]).includes(p.policyType) && p.policyEndAge === 999) return `${p.policyType}は保険期間の終了年齢が必要です`;
-    }
-  }
-  return null;
-}
 
 function getErrorMessage(err: unknown, fallback: string): string {
   if (err && typeof err === 'object') {
@@ -153,6 +87,10 @@ export default function Page() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // 保存を試みて止まったあとは、直し終わるまで残りの箇所を出し続ける
+  const [showSaveIssues, setShowSaveIssues] = useState(false);
+  const [isPolicyFormDirty, setIsPolicyFormDirty] = useState(false);
+  const [analysisTargetId, setAnalysisTargetId] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -183,6 +121,7 @@ export default function Page() {
     setValuationSettings(nextValuationSettings);
     setHasUnsavedChanges(false);
     setSaveError(null);
+    setShowSaveIssues(false);
     setLastSavedAt(formatLastSavedAt(state.updatedAt) ?? new Date().toLocaleString('ja-JP', {
       month: 'numeric',
       day: 'numeric',
@@ -206,43 +145,106 @@ export default function Page() {
     }
   }, [applyState, addToast]);
 
-  const handleSelectCase = useCallback((caseId: string) => {
-    setActiveCaseId(caseId);
-    setActiveSection('summary');
-    // 読み込めない案件(消された・URL の id が古い)で空の画面に留まらないよう一覧へ戻す
-    void loadFromApi(caseId).then(ok => { if (!ok) setActiveCaseId(null); });
-  }, [loadFromApi]);
+  const writeLocation = useCallback((location: CaseLocation, mode: 'push' | 'replace') => {
+    const url = `${window.location.pathname}${buildCaseSearch(location)}`;
+    if (mode === 'push') window.history.pushState(null, '', url);
+    else window.history.replaceState(null, '', url);
+  }, []);
 
-  // 別のタブで開いた「使い方」から戻ってきたとき(/?case=...)は、その案件をそのまま開く。
-  // 開いたら ?case= は消す(リロードや履歴で意図せず案件へ入らないように)
-  const caseParamHandled = useRef(false);
-  useEffect(() => {
-    if (caseParamHandled.current) return;
-    caseParamHandled.current = true;
-    const caseId = new URLSearchParams(window.location.search).get('case');
-    if (!caseId) return;
-    window.history.replaceState(null, '', window.location.pathname);
-    handleSelectCase(caseId);
-  }, [handleSelectCase]);
-
-  const handleBackToList = () => {
-    if (hasUnsavedChanges) {
-      if (!window.confirm('未保存の変更があります。お客様一覧に戻りますか？')) return;
-    }
+  const closeCase = useCallback(() => {
     setActiveCaseId(null);
     setHasUnsavedChanges(false);
     setSaveError(null);
+    setShowSaveIssues(false);
     setError(null);
     setMenuOpen(false);
+    setIsPolicyFormOpen(false);
+    setIsPolicyFormDirty(false);
+    setEditingPolicy(null);
+    setCustomerSettingsSection(null);
+    setCsvImportOpen(false);
+    setPrintSelectionOpen(false);
+  }, []);
+
+  const openCase = useCallback((caseId: string, section: CaseSectionKey) => {
+    setActiveCaseId(caseId);
+    setActiveSection(section);
+    // 読み込めない案件(消された・URL の id が古い)で空の画面に留まらないよう一覧へ戻す
+    void loadFromApi(caseId).then(ok => {
+      if (ok) return;
+      closeCase();
+      writeLocation({ caseId: null, section: 'summary' }, 'replace');
+    });
+  }, [closeCase, loadFromApi, writeLocation]);
+
+  const handleSelectCase = useCallback((caseId: string) => {
+    writeLocation({ caseId, section: 'summary' }, 'push');
+    openCase(caseId, 'summary');
+  }, [openCase, writeLocation]);
+
+  const showSection = useCallback((section: CaseSectionKey, mode: 'push' | 'replace') => {
+    setActiveSection(section);
+    writeLocation({ caseId: activeCaseId, section }, mode);
+    window.scrollTo(0, 0);
+  }, [activeCaseId, writeLocation]);
+
+  const handleSelectSection = useCallback((section: CaseSectionKey) => showSection(section, 'replace'), [showSection]);
+
+  // 証券一覧から飛んだときだけは、ブラウザの「戻る」で一覧へ戻れるように履歴へ積む
+  const handleOpenAnalysis = (policyId: string) => {
+    showSection('analysis', 'push');
+    setAnalysisTargetId(policyId);
+  };
+
+  useEffect(() => {
+    if (!analysisTargetId) return;
+    document.getElementById(analysisCardId(analysisTargetId))?.scrollIntoView();
+    setAnalysisTargetId(null);
+  }, [analysisTargetId]);
+
+  // 再読込や「使い方」からの戻り(/?case=...&section=...)では、同じお客様・同じ画面を開く
+  const initialLocationHandled = useRef(false);
+  useEffect(() => {
+    if (initialLocationHandled.current) return;
+    initialLocationHandled.current = true;
+    const { caseId, section } = parseCaseLocation(window.location.search);
+    if (caseId) openCase(caseId, section);
+  }, [openCase]);
+
+  const hasPendingInput = hasUnsavedChanges || isPolicyFormDirty;
+
+  useEffect(() => {
+    const handler = () => {
+      const { caseId, section } = parseCaseLocation(window.location.search);
+      if (caseId === activeCaseId) {
+        setActiveSection(section);
+        return;
+      }
+      if (activeCaseId && hasPendingInput && !window.confirm('未保存の変更があります。破棄して移動しますか？')) {
+        writeLocation({ caseId: activeCaseId, section: activeSection }, 'push');
+        return;
+      }
+      closeCase();
+      if (caseId) openCase(caseId, section);
+    };
+    window.addEventListener('popstate', handler);
+    return () => window.removeEventListener('popstate', handler);
+  }, [activeCaseId, activeSection, closeCase, hasPendingInput, openCase, writeLocation]);
+
+  const handleBackToList = () => {
+    if (hasPendingInput && !window.confirm('未保存の変更があります。破棄してお客様一覧に戻りますか？')) return;
+    closeCase();
+    writeLocation({ caseId: null, section: 'summary' }, 'push');
   };
 
   const loadSampleData = async () => {
     if (!activeCaseId) return;
-    if (!window.confirm('サンプルデータを読み込みますか？現在のデータは上書きされます。')) return;
+    if (!window.confirm(`${customerLabel}のご家族・証券・代理店情報を、すべてサンプルデータに置き換えます。\n元に戻せません。よろしいですか？`)) return;
     setIsLoading(true);
     try {
       const state = await resetAppState(activeCaseId);
       applyState(state);
+      addToast('success', 'サンプルデータに置き換えました');
     } catch (err) {
       addToast('error', getErrorMessage(err, 'サンプル読込に失敗しました'));
     }
@@ -251,14 +253,14 @@ export default function Page() {
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (hasUnsavedChanges) {
+      if (hasPendingInput) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [hasUnsavedChanges]);
+  }, [hasPendingInput]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -267,8 +269,17 @@ export default function Page() {
         setMenuOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuRef.current?.querySelector<HTMLButtonElement>('.dropdown-trigger')?.focus();
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
 
   useEffect(() => {
@@ -308,23 +319,8 @@ export default function Page() {
     addToast('success', 'バックアップをダウンロードしています');
   };
 
-  const calculateAge = (birthDate: string) => {
-    if (!birthDate) return null;
-
-    const today = new Date();
-    const birth = new Date(birthDate);
-    if (Number.isNaN(birth.getTime())) return null;
-
-    let age = today.getFullYear() - birth.getFullYear();
-    const m = today.getMonth() - birth.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
-      age--;
-    }
-    if (age < 0) return null;
-    return age;
-  };
-
   const self = familyMembers.find(m => m.relationship === "本人") || familyMembers[0];
+  const customerLabel = self?.name ? `${self.name} 様` : 'このお客様';
 
   useEffect(() => {
     const context = activeCaseId
@@ -332,9 +328,9 @@ export default function Page() {
       : 'お客様一覧';
     document.title = `保険証券分析・診断｜${context}`;
   }, [activeCaseId, self?.name]);
-  const displayAge = self ? calculateAge(self.birthDate) : null;
+  const displayAge = self ? calcCurrentAge(self.birthDate) : null;
   const hasKnownCurrentAge = displayAge !== null;
-  const birthDateLabel = self?.birthDate || '生年月日未入力';
+  const birthDateLabel = self?.birthDate ? `${formatWarekiDate(self.birthDate) || self.birthDate}生` : '生年月日未入力';
   const ageLabel = displayAge === null ? '年齢未入力' : `${displayAge}歳`;
 
   const handleAddOrUpdatePolicy = (policy: Policy) => {
@@ -345,6 +341,7 @@ export default function Page() {
       setPolicies([...policies, policy]);
     }
     markUnsaved();
+    addToast('success', '証券一覧に反映しました。「変更を保存」を押すと確定します');
   };
 
   const handleAddFamilyMemberFromPolicy = useCallback((member: FamilyMember) => {
@@ -358,7 +355,9 @@ export default function Page() {
   }, [markUnsaved]);
 
   const handleDeletePolicy = (id: string) => {
-    if (window.confirm("この保険証券を削除しますか？")) {
+    const policy = policies.find(p => p.id === id);
+    if (!policy) return;
+    if (window.confirm(`次の証券を一覧から削除しますか？\n\n${describePolicy(policy)}\n\n「変更を保存」を押すと確定します。`)) {
       setPolicies(policies.filter(p => p.id !== id));
       markUnsaved();
     }
@@ -405,23 +404,30 @@ export default function Page() {
 
   const handleClear = async () => {
     if (!activeCaseId) return;
-    if (!window.confirm("すべての入力データを削除して初期状態に戻しますか？")) return;
+    if (!window.confirm(`${customerLabel}のご家族・証券・代理店情報を、すべて消去します。\n元に戻せません。よろしいですか？`)) return;
     setIsLoading(true);
     try {
       const state = await clearAppState(activeCaseId);
       applyState(state);
+      addToast('success', 'データを消去しました');
     } catch (err) {
       addToast('error', getErrorMessage(err, 'データ消去に失敗しました'));
     }
     setIsLoading(false);
   };
 
+  const allSaveIssues = useMemo(
+    () => findSaveIssues(familyMembers, policies, agency, valuationSettings),
+    [familyMembers, policies, agency, valuationSettings],
+  );
+  const saveIssues = showSaveIssues ? allSaveIssues : [];
+
   const handleSave = async () => {
     if (!activeCaseId) return;
-    const validationError = validateBeforeSave(familyMembers, policies, agency, valuationSettings);
-    if (validationError) {
-      setSaveError(validationError);
-      addToast('warning', validationError);
+    if (allSaveIssues.length > 0) {
+      setShowSaveIssues(true);
+      addToast('warning', `直すところが${allSaveIssues.length}件あるため、保存していません`);
+      window.scrollTo(0, 0);
       return;
     }
     setIsSaving(true);
@@ -471,11 +477,11 @@ export default function Page() {
     const normalizedPolicies = policies.map(policy =>
       applyValuationRateToPolicy(policy, updatedValuationSettings.usdJpyRate)
     );
-    const validationError = validateBeforeSave(updatedFamily, normalizedPolicies, updatedAgency, updatedValuationSettings);
-    if (validationError) {
-      setSaveError(validationError);
-      addToast('warning', validationError);
-      throw new Error(validationError);
+    const issues = findSaveIssues(updatedFamily, normalizedPolicies, updatedAgency, updatedValuationSettings);
+    if (issues.length > 0) {
+      // 証券側の不足は、この画面を閉じたあとに一覧の上の案内から直せるようにしておく
+      if (issues.some(issue => issue.policyId)) setShowSaveIssues(true);
+      throw new Error(`保存していません。${issues[0].message}${issues.length > 1 ? `（ほか${issues.length - 1}件）` : ''}`);
     }
 
     setIsSaving(true);
@@ -505,6 +511,11 @@ export default function Page() {
   };
 
   // 出力できるページ = 表示できるセクション。印刷ページ番号もサイドバーの項目も同じ条件から導出する
+  // グラフの横軸は本人の年齢。配偶者などの証券は年齢差ぶんずらして載せる
+  const chartPolicies = useMemo(
+    () => displayAge === null ? policies : alignPoliciesToHolderAge(policies, familyMembers, displayAge),
+    [displayAge, familyMembers, policies],
+  );
   const hasPrintableCharts = displayAge !== null;
   const hasPrintableAnalysis = displayAge !== null && policies.length > 0;
   const hasBeneficiaryPage = hasPrintableAnalysis && policies.some(p => p.deathBenefitDisease > 0);
@@ -549,12 +560,12 @@ export default function Page() {
   const currentSection: CaseSectionKey = sectionAvailability[activeSection] ? activeSection : 'summary';
 
   const saveStatus = isSaving
-    ? { kind: 'saving', icon: Clock3, label: '保存中...', detail: 'SQLiteへ反映しています' }
-    : saveError
-      ? { kind: 'error', icon: XCircle, label: '保存できていません', detail: saveError }
+    ? { kind: 'saving', icon: Clock3, label: '保存中...', detail: '書き込んでいます' }
+    : saveError || saveIssues.length > 0
+      ? { kind: 'error', icon: XCircle, label: '保存できていません', detail: saveError ?? `直すところが${saveIssues.length}件あります` }
       : hasUnsavedChanges
-        ? { kind: 'unsaved', icon: AlertTriangle, label: '未保存:', detail: '保存ボタンでSQLiteへ反映' }
-        : { kind: 'saved', icon: CheckCircle2, label: '保存済み', detail: lastSavedAt ? `${lastSavedAt} 更新` : 'SQLiteに反映済み' };
+        ? { kind: 'unsaved', icon: AlertTriangle, label: '未保存', detail: '「変更を保存」で確定します' }
+        : { kind: 'saved', icon: CheckCircle2, label: '保存済み', detail: lastSavedAt ? `${lastSavedAt} 更新` : '変更はありません' };
   const SaveStatusIcon = saveStatus.icon;
 
   return (
@@ -592,6 +603,7 @@ export default function Page() {
             agency={agency}
             valuationSettings={valuationSettings}
             hasUsdPolicies={policies.some(policy => policy.currency === 'USD')}
+            policies={policies}
             onSave={(updatedFamily, updatedAgency, updatedValuationSettings) =>
               handleSaveModal(customerSettingsSection, updatedFamily, updatedAgency, updatedValuationSettings)}
             onClose={() => setCustomerSettingsSection(null)}
@@ -618,7 +630,7 @@ export default function Page() {
               title="世帯・家族情報を編集"
               aria-label={`${self?.name || 'お客様'}様の世帯・家族情報を編集`}
             >
-              <span className="customer-name-tag">{self?.name} 様</span>
+              <span className="customer-name-tag">{self?.name ? `${self.name} 様` : '氏名未入力'}</span>
               <span className="customer-meta-tag">({birthDateLabel} | {ageLabel} | 世帯人数: {familyMembers.length}名)</span>
               <UserCog size={16} className="customer-edit-icon" aria-hidden="true" />
             </button>
@@ -646,9 +658,6 @@ export default function Page() {
               </button>
               {menuOpen && (
                 <div className="dropdown-menu">
-                  <button onClick={() => { setMenuOpen(false); loadSampleData(); }}>
-                    <FileUp size={16} /> サンプル読込
-                  </button>
                   {!jsonStorageMode && (
                     <button onClick={() => { setMenuOpen(false); setCsvImportOpen(true); }}>
                       <Upload size={16} /> CSV取込
@@ -666,6 +675,9 @@ export default function Page() {
                     </>
                   )}
                   <hr />
+                  <button className="dropdown-danger" onClick={() => { setMenuOpen(false); loadSampleData(); }}>
+                    <FileUp size={16} /> サンプル読込
+                  </button>
                   <button className="dropdown-danger" onClick={() => { setMenuOpen(false); handleClear(); }}>
                     <Trash2 size={16} /> データ消去
                   </button>
@@ -696,7 +708,7 @@ export default function Page() {
         <CaseSidebar
           sections={availableSections}
           activeKey={currentSection}
-          onSelect={setActiveSection}
+          onSelect={handleSelectSection}
           counts={{ summary: policies.length, analysis: policies.length }}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed(v => !v)}
@@ -711,7 +723,29 @@ export default function Page() {
           {error && (
             <div className="error-banner">
               <span>{error}</span>
-              <button onClick={() => setError(null)} className="error-close-btn">&times;</button>
+              <button type="button" onClick={() => setError(null)} className="error-close-btn" aria-label="エラーを閉じる">&times;</button>
+            </div>
+          )}
+
+          {saveIssues.length > 0 && (
+            <div className="save-issues no-print" role="region" aria-label="保存する前に直すところ">
+              <strong>保存する前に、次の{saveIssues.length}件を直してください</strong>
+              <ul>
+                {saveIssues.map(({ message, policyId }) => {
+                  const policy = policies.find(item => item.id === policyId);
+                  return (
+                    <li key={`${policyId ?? ''}:${message}`}>
+                      <span>{message}</span>
+                      <button
+                        type="button"
+                        onClick={() => policy ? handleEditStart(policy) : setCustomerSettingsSection(message.includes('レート') ? 'valuation' : 'family')}
+                      >
+                        {policy ? 'この証券を開く' : '基本情報を開く'}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
 
@@ -745,6 +779,7 @@ export default function Page() {
                 onEdit={handleEditStart}
                 onAddNew={() => setIsPolicyFormOpen(true)}
                 onReorder={handleReorderPolicy}
+                onOpenAnalysis={hasPrintableAnalysis ? handleOpenAnalysis : undefined}
               />
 
               <PrintPageNumber pageKey="summary" />
@@ -757,10 +792,10 @@ export default function Page() {
                 `charts-container print-page${printPageKeys.includes('charts') ? '' : ' print-excluded'}`,
               )}>
                 <div className="chart-item">
-                  <CoverageChart policies={policies} currentAge={displayAge} />
+                  <CoverageChart policies={chartPolicies} currentAge={displayAge} />
                 </div>
                 <div className="chart-item">
-                  <CostChart policies={policies} currentAge={displayAge} />
+                  <CostChart policies={chartPolicies} currentAge={displayAge} />
                 </div>
                 <PrintPageNumber pageKey="charts" />
               </div>
@@ -783,6 +818,7 @@ export default function Page() {
               isOpen={isPolicyFormOpen}
               onClose={() => { setIsPolicyFormOpen(false); setEditingPolicy(null); }}
               onAdd={handleAddOrUpdatePolicy}
+              onDirtyChange={setIsPolicyFormDirty}
               onAddFamilyMember={handleAddFamilyMemberFromPolicy}
               familyMembers={familyMembers}
               existingPolicies={policies}

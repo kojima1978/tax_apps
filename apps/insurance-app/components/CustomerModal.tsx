@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import type { FamilyMember, Agency, AgencyMaster, ValuationSettings } from '@/types';
+import type { FamilyMember, Agency, AgencyMaster, Policy, ValuationSettings } from '@/types';
+import { confirmDiscard, useModalDialog } from '@/hooks/useModalDialog';
+import { getBeneficiaryAllocations } from '@/utils/beneficiaryUtils';
+import { formatWarekiDate } from '@/utils/dateUtils';
 import {
   createAgencyMaster,
   fetchAgencyMasters,
@@ -19,6 +22,7 @@ interface CustomerModalProps {
   agency: Agency;
   valuationSettings: ValuationSettings;
   hasUsdPolicies: boolean;
+  policies: Policy[];
   onSave: (updatedFamily: FamilyMember[], updatedAgency: Agency, updatedValuationSettings: ValuationSettings) => Promise<void> | void;
   onClose: () => void;
 }
@@ -39,6 +43,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
   agency,
   valuationSettings,
   hasUsdPolicies,
+  policies,
   onSave,
   onClose,
 }) => {
@@ -53,6 +58,14 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const composingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const [initialSnapshot] = useState(() => JSON.stringify([familyMembers, agency, valuationSettings]));
+  const handleClose = () => {
+    if (isSubmitting) return;
+    const hasChanges = JSON.stringify([tempMembers, tempAgency, tempValuationSettings]) !== initialSnapshot;
+    if (confirmDiscard(hasChanges)) onClose();
+  };
+  useModalDialog(dialogRef, handleClose);
   const relationshipSuggestions = useMemo(
     () => mergeRelationshipSuggestions(tempMembers.map(member => member.relationship)),
     [tempMembers],
@@ -104,6 +117,19 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
 
   const handleRemoveMember = (id: string) => {
     if (tempMembers.length <= 1) return;
+    const member = tempMembers.find(m => m.id === id);
+    const label = member?.name || member?.relationship || 'このご家族';
+    const usedCount = policies.filter(policy =>
+      policy.insuredId === id
+      || policy.pensionRecipientId === id
+      || getBeneficiaryAllocations(policy).some(allocation => allocation.beneficiaryId === id)).length;
+    if (usedCount > 0) {
+      setSubmitError(`${label}は証券${usedCount}件の被保険者または受取人なので削除できません。先に証券の設定を変更してください`);
+      return;
+    }
+    const isUntouched = !member?.name && !member?.nameKana && !member?.birthDate;
+    if (!isUntouched && !window.confirm(`${label}をご家族から外しますか？`)) return;
+    setSubmitError(null);
     setTempMembers(tempMembers.filter(m => m.id !== id));
   };
 
@@ -250,13 +276,13 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
 
   return (
     <div className="form-overlay">
-      <div className={`form-container ${section === 'family' ? 'wide-form' : 'settings-form'}`}>
+      <div ref={dialogRef} tabIndex={-1} className={`form-container ${section === 'family' ? 'wide-form' : 'settings-form'}`} role="dialog" aria-modal="true" aria-labelledby="customer-modal-title">
         <div className="modal-header">
           <div className="title-with-icon">
             <SectionIcon className="icon" />
-            <h3>{sectionConfig.title}</h3>
+            <h3 id="customer-modal-title">{sectionConfig.title}</h3>
           </div>
-          <button type="button" className="close-btn" onClick={onClose} aria-label="閉じる"><X size={20} /></button>
+          <button type="button" className="close-btn" onClick={handleClose} aria-label="閉じる"><X size={20} /></button>
         </div>
 
         <form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
@@ -268,7 +294,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
               <div className="family-list">
                 {tempMembers.map((member, index) => (
                   <div key={member.id} className="family-member-row">
-                    <div className="form-group small"><label className="label-with-hint">続柄 <span>候補選択・直接入力</span></label>
+                    <div className="form-group small"><label>続柄</label>
                       <input type="text" list="customer-relationship-suggestions" value={member.relationship} placeholder={index === 0 ? "例: 本人" : "例: 長男、妻など"}
                         onChange={e => updateMember(member.id, 'relationship', e.target.value)} required />
                     </div>
@@ -283,6 +309,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
                     </div>
                     <div className="form-group"><label>生年月日（任意）</label>
                       <input type="date" value={member.birthDate} onChange={e => updateMember(member.id, 'birthDate', e.target.value)} />
+                      <small className="wareki-hint">{formatWarekiDate(member.birthDate)}</small>
                     </div>
                     <div className="form-group small"><label>性別</label>
                       <select value={member.gender} onChange={e => updateMember(member.id, 'gender', e.target.value)}>
@@ -329,6 +356,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
                       fxRateDate: e.target.value,
                     }))}
                   />
+                  <small className="wareki-hint">{formatWarekiDate(tempValuationSettings.fxRateDate)}</small>
                 </div>
               </div>
             </>
@@ -414,7 +442,7 @@ const CustomerModal: React.FC<CustomerModalProps> = ({
             <button type="submit" className="save-btn" style={{ flex: 1 }} disabled={isSubmitting}>
               {isSubmitting ? '保存中...' : `${sectionConfig.title}を保存`}
             </button>
-            <button type="button" className="cancel-btn" onClick={onClose} style={{ flex: 1 }}>キャンセル</button>
+            <button type="button" className="cancel-btn" onClick={handleClose} style={{ flex: 1 }}>キャンセル</button>
           </div>
         </form>
       </div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Agency } from '@/types';
+import { formatWarekiDate, todayInJapan } from '@/utils/dateUtils';
 import PrintPageNumber from '@/components/PrintPageNumber';
 
 interface PrintCoverPageProps {
@@ -9,9 +10,7 @@ interface PrintCoverPageProps {
 }
 
 const PrintCoverPage: React.FC<PrintCoverPageProps> = ({ customerName, agency, selected = true }) => {
-  const today = new Date();
-  const reiwaYear = today.getFullYear() - 2018;
-  const dateStr = `令和${reiwaYear}年${today.getMonth() + 1}月${today.getDate()}日`;
+  const dateStr = formatWarekiDate(todayInJapan());
   // ロゴ未登録、または「印刷時に表示する」が外れている場合は表紙に出さない
   const showLogo = Boolean(agency.logoDataUrl) && agency.printLogo !== false;
 
@@ -30,7 +29,6 @@ const PrintCoverPage: React.FC<PrintCoverPageProps> = ({ customerName, agency, s
 
       <div className="cover-center">
         <div className="cover-title-main">保険証券分析表</div>
-        <div className="cover-title-sub">Insurance Policy Analysis Report</div>
       </div>
 
       <div className="cover-footer">

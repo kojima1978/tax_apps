@@ -11,14 +11,24 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { Users, AlertTriangle } from 'lucide-react';
-import { isIncomeProtectionPolicyType, type Policy, type FamilyMember } from '@/types';
+import type { Policy, FamilyMember } from '@/types';
 import type { ChartTooltipProps } from '@/utils/chartTypes';
+import {
+  AXIS_LINE,
+  AXIS_TICK,
+  GRID,
+  buildAgeTicks,
+  buildCoverageAgePoints,
+  formatAgeLabel,
+  formatAxisTick,
+} from '@/utils/chartAxis';
 import {
   COVERAGE_CHART_COLORS,
   buildCoverageColorMap,
   getCoverageChartPolicies,
   getDeathBenefitAtAge,
 } from '@/utils/analysisUtils';
+import { alignPoliciesToHolderAge, sumCurrentDeathBenefitShares } from '@/utils/policyTotals';
 import { allocatePercentage, getBeneficiaryAllocations } from '@/utils/beneficiaryUtils';
 
 interface BeneficiaryCoverageSectionProps {
@@ -39,47 +49,6 @@ interface AllocatedPolicy {
   percentage: number;
   dataKey: string;
 }
-
-const formatAxisTick = (value: number | string) =>
-  Number(value).toLocaleString('ja-JP', { maximumFractionDigits: 0 });
-
-const formatAgeLabel = (value: number | string) => {
-  const age = Number(value);
-  if (!Number.isFinite(age)) return `${value}歳`;
-  if (Number.isInteger(age)) return `${age}歳`;
-  return `${Math.ceil(age)}歳直前`;
-};
-
-const buildAgeTicks = (startAge: number, endAge: number, interval = 5) => {
-  const ticks = [startAge];
-  const firstTick = Math.ceil(startAge / interval) * interval;
-  for (let age = firstTick; age < endAge; age += interval) {
-    if (age !== startAge) ticks.push(age);
-  }
-  if (!ticks.includes(endAge)) ticks.push(endAge);
-  return ticks;
-};
-
-const getCoverageAreaType = (policy: Policy): 'linear' =>
-  isIncomeProtectionPolicyType(policy.policyType) ? 'linear' : 'linear';
-
-const buildCoverageAgePoints = (policies: Policy[], currentAge: number, endAge: number) => {
-  const points = new Set<number>();
-  for (let age = currentAge; age <= endAge; age++) points.add(age);
-
-  policies.forEach(policy => {
-    if (
-      !isIncomeProtectionPolicyType(policy.policyType) &&
-      policy.policyEndAge !== 999 &&
-      policy.policyEndAge > currentAge &&
-      policy.policyEndAge <= endAge
-    ) {
-      points.add(Number((policy.policyEndAge - 0.001).toFixed(3)));
-    }
-  });
-
-  return [...points].sort((a, b) => a - b);
-};
 
 const BeneficiaryTooltip = ({ active, label, payload }: ChartTooltipProps) => {
   if (!active || !payload?.length) return null;
@@ -111,7 +80,11 @@ const BeneficiaryCoverageSection: React.FC<BeneficiaryCoverageSectionProps> = ({
 }) => {
   const endAge = 90;
   // 全体グラフと同じ順序・色割当を使い、グラフ間の対応を揃える
-  const chartPolicies = useMemo(() => getCoverageChartPolicies(policies), [policies]);
+  // 横軸は本人の年齢なので、証券の年齢もそろえてから描く
+  const chartPolicies = useMemo(
+    () => getCoverageChartPolicies(alignPoliciesToHolderAge(policies, familyMembers, currentAge)),
+    [policies, familyMembers, currentAge],
+  );
   const policyColors = useMemo(() => buildCoverageColorMap(chartPolicies), [chartPolicies]);
   const ageTicks = useMemo(() => buildAgeTicks(currentAge, endAge), [currentAge, endAge]);
 
@@ -192,12 +165,11 @@ const BeneficiaryCoverageSection: React.FC<BeneficiaryCoverageSectionProps> = ({
       <div className="bcs-grid">
         {groups.map(group => {
           const data = buildGroupData(group.policies);
-          const currentTotal = group.policies.reduce(
-            (sum, item) => sum + allocatePercentage(
-              getDeathBenefitAtAge(item.policy, currentAge),
-              item.percentage,
-            ),
-            0,
+          const currentTotal = sumCurrentDeathBenefitShares(
+            group.policies.map(({ policy, percentage }) => ({ policyId: policy.id, percentage })),
+            policies,
+            familyMembers,
+            currentAge,
           );
 
           return (
@@ -220,20 +192,20 @@ const BeneficiaryCoverageSection: React.FC<BeneficiaryCoverageSectionProps> = ({
                   data={data}
                   margin={{ top: 4, right: 8, left: -4, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="4 6" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid {...GRID} />
                   <XAxis
                     dataKey="age"
                     type="number"
                     domain={[currentAge, endAge]}
                     ticks={ageTicks}
-                    tick={{ fontSize: 10, fill: '#64748b' }}
+                    tick={AXIS_TICK}
                     tickLine={false}
-                    axisLine={{ stroke: '#cbd5e1' }}
+                    axisLine={AXIS_LINE}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: '#64748b' }}
+                    tick={AXIS_TICK}
                     tickLine={false}
-                    axisLine={{ stroke: '#cbd5e1' }}
+                    axisLine={AXIS_LINE}
                     tickFormatter={formatAxisTick}
                     width={52}
                   />
@@ -246,7 +218,7 @@ const BeneficiaryCoverageSection: React.FC<BeneficiaryCoverageSectionProps> = ({
                     return (
                       <Area
                         key={dataKey}
-                        type={getCoverageAreaType(policy)}
+                        type="linear"
                         dataKey={dataKey}
                         name={`${policy.companyName} / ${policy.policyType}（${percentage.toLocaleString('ja-JP')}%）`}
                         stackId="1"
