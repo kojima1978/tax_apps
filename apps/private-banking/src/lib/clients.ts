@@ -41,6 +41,26 @@ export const CLIENT_QUALITY_LABELS: Record<ClientQualityIssueCode, string> = {
   "tax-recalculation-required": "相続税の再計算が必要",
 };
 
+/** 顧客一覧の印に入れる短い名前。1行に「ほかN件」と並べて収まる長さにする。 */
+export const CLIENT_QUALITY_SHORT_LABELS: Record<ClientQualityIssueCode, string> = {
+  "assets-missing": "資産明細なし",
+  "family-missing": "親族未登録",
+  "tax-recalculation-required": "相続税の再計算",
+  "tax-not-calculated": "相続税未計算",
+  "birth-date-missing": "生年月日未登録",
+  "staff-missing": "担当者未設定",
+};
+
+// 上の並びを「先に直すもの」の順として使う。担当者は、誰にも付けていない運用では
+// 全員に並ぶだけなので（showsUnassignedStaff と同じ理由）、ほかに何も無いときだけ先頭に来る。
+const QUALITY_ORDER = Object.keys(CLIENT_QUALITY_SHORT_LABELS) as ClientQualityIssueCode[];
+
+/** 確認事項を先に直すものから並べる（重要な不備 → 要確認）。一覧の印は先頭の1件を名指しする。 */
+export function sortQualityIssues(issues: ClientQualityIssue[]) {
+  return [...issues].sort((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical")
+    || QUALITY_ORDER.indexOf(a.code) - QUALITY_ORDER.indexOf(b.code));
+}
+
 /** 顧客の検索対象になる項目。表示側のハイライトもこの順で扱う。 */
 export const CLIENT_SEARCH_FIELDS = ["name", "nameKana", "clientCode", "assignedStaff", "relatedCompany"] as const;
 

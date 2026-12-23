@@ -572,10 +572,10 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(table).getByRole("cell", { name: "詳細番号 1" }).textContent).toBe("1");
     expect(within(table).queryByRole("columnheader", { name: "取得者" })).toBeNull();
     expect(within(table).getByRole("columnheader", { name: "受取人・取り分" })).toBeTruthy();
-    expect(table.querySelector('[data-column="死亡保険金"]')?.textContent).toContain("50,000,000");
-    expect(table.querySelector('[data-column="死亡保険金"]')?.textContent).not.toContain("￥");
-    expect(table.querySelector('[data-column="value"]')?.textContent).toContain("5,000,000");
-    expect(table.querySelector('[data-column="value"]')?.textContent).not.toContain("￥");
+    expect(table.querySelector('tbody [data-column="死亡保険金"]')?.textContent).toContain("50,000,000");
+    expect(table.querySelector('tbody [data-column="死亡保険金"]')?.textContent).not.toContain("￥");
+    expect(table.querySelector('tbody [data-column="value"]')?.textContent).toContain("5,000,000");
+    expect(table.querySelector('tbody [data-column="value"]')?.textContent).not.toContain("￥");
     expect(screen.queryByRole("link", { name: "財産目録・分割案へ" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "生命保険を追加" }));
     expect(add).toHaveBeenCalledWith("ASSET", "INSURANCE", undefined);

@@ -34,15 +34,15 @@ function show(value = calculation) {
 }
 
 describe("概算計算の金額と説明", () => {
-  it("万円未満を切り捨てて表示し、端数調整行は表示しない", () => {
+  it("万円未満を四捨五入し、1億円以上は億を付けて表示し、端数調整行は表示しない", () => {
     show();
     const rows = [...document.querySelectorAll(".tax-calc-money-row")];
-    expect(rows.find(row => row.textContent?.includes("金融資産・保険資産"))?.querySelector("strong")?.textContent).toBe("10,000万円");
+    expect(rows.find(row => row.textContent?.includes("金融資産・保険資産"))?.querySelector("strong")?.textContent).toBe("1億円");
     expect(rows.at(-1)?.querySelector("strong")?.textContent).toBe("612万円");
     expect(screen.queryByText(/概算用の端数切捨て/)).toBeNull();
     expect(screen.queryByText(/旧計算の丸め調整/)).toBeNull();
-    expect(screen.getByText("単位：万円（1万円未満切捨て）")).toBeTruthy();
-    expect(screen.getByText(/表示端数の切捨て/)).toBeTruthy();
+    expect(screen.getByText("1万円未満は四捨五入")).toBeTruthy();
+    expect(screen.getByText(/表示の四捨五入により/)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(/共通の限度面積は反映していません/)).toBeNull();
     expect(screen.queryByText(/ルール基準日/)).toBeNull();
@@ -81,9 +81,9 @@ describe("概算計算の金額と説明", () => {
     const rows = within(table).getAllByRole("row").map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent?.replace("　様", "")));
     expect(rows).toEqual([
       ["相続人", "法定相続分", "法定相続分に応ずる取得金額", "税率", "控除額", "税額"],
-      ["配偶者", "1/2", "2,544", "15%", "50", "331"],
-      ["架空 一郎", "1/4", "1,272", "15%", "50", "140"],
-      ["架空 次郎", "1/4", "1,272", "15%", "50", "139"],
+      ["配偶者", "1/2", "2,544", "15%", "50", "332"],
+      ["架空 一郎", "1/4", "1,272", "15%", "50", "141"],
+      ["架空 次郎", "1/4", "1,272", "15%", "50", "140"],
       ["合計", "", "5,088", "", "", "612"],
     ]);
     expect(table.querySelector("caption")?.textContent).toBe("単位：万円");

@@ -117,7 +117,8 @@ describe("顧客一覧の表示", () => {
       ] }, clients[1],
     ]));
     render(<ClientList />);
-    const opener = await screen.findByRole("button", { name: "テスト顧客Aの確認事項を表示（2件）" });
+    const opener = await screen.findByRole("button", { name: "テスト顧客Aの確認事項を表示（相続税の再計算が必要ほか1件）" });
+    expect(opener.textContent).toBe("相続税の再計算ほか1件");
     expect(opener.closest("a")).toBeNull();
     expect(screen.queryByRole("button", { name: /テスト顧客Bの確認事項/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "データ品質" })).toBeNull();
@@ -137,11 +138,13 @@ describe("顧客一覧の表示", () => {
     expect(searchBox().value).toBe("顧客A");
   });
 
-  it("モバイルのその他メニューからもデータ品質ボタンを除く", async () => {
+  it("使う頻度の低いバックアップ・データ復元・共通設定は「その他」にだけ置く", async () => {
     render(<ClientList />);
-    fireEvent.click(await screen.findByRole("button", { name: "その他" }));
+    const trigger = await screen.findByRole("button", { name: "その他" });
+    expect(screen.queryByRole("link", { name: "バックアップ" })).toBeNull();
+    fireEvent.click(trigger);
     expect(screen.queryByRole("menuitem", { name: "データ品質" })).toBeNull();
-    expect(screen.getByRole("menuitem", { name: "バックアップ" })).toBeTruthy();
+    for (const name of ["共通設定", "バックアップ", "データ復元"]) expect(screen.getByRole("menuitem", { name })).toBeTruthy();
   });
 
   it("顧客追加モーダルはEscapeで閉じ、追加ボタンへフォーカスを戻す", async () => {
@@ -160,8 +163,8 @@ describe("顧客一覧の表示", () => {
     render(<ClientList />);
     fireEvent.click(await screen.findByRole("button", { name: "テスト顧客Aの操作" }));
     const menu = screen.getByRole("menu", { name: "テスト顧客Aの操作" });
-    // 並びはサイドバー（dashboard.tsx の SECTIONS）と同じ順。
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["本人情報", "貸借対照表", "財産目録・分割案", "資産・負債の登録・編集", "顧客を削除"]);
+    // 並びはサイドバー（sectionLabels）と同じ順。
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["本人情報", "資産・負債の登録・編集", "財産目録・分割案", "貸借対照表", "顧客を削除"]);
     expect(within(menu).getByRole("menuitem", { name: "本人情報" }).getAttribute("href")).toBe("/customers/1/profile");
     expect(document.activeElement).toBe(within(menu).getByRole("menuitem", { name: "本人情報" }));
   });

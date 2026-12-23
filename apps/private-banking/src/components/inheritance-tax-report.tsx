@@ -8,19 +8,18 @@ import { smallLotSharedLimitNote } from "@/lib/small-lot-valuation";
 import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
 import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
 
-// 概算の読みやすさを優先し、表示は万円未満を切り捨てる。0円と正の端数は区別する。
-/** 万円未満を切り捨てた数字だけ（単位は呼び出し側が添える）。1万円に満たない端数だけのときはそう書く。 */
-function displayManYen(value: number) {
-  const absolute = Math.abs(value);
-  const sign = value < 0 ? "△" : "";
-  if (absolute > 0 && absolute < 10_000) return `${sign}1万円未満`;
-  return `${sign}${yenNumber.format(Math.floor(absolute / 10_000))}`;
+// 金額の丸めと「億」の書き方は貸借対照表と同じ compactYen に揃える（同じ資産合計が画面ごとに1万円ずれて見えないように）。
+// 計算そのものの端数処理は変えていない。0円と正の端数は区別する。
+/** 0円ではないが1万円に満たない金額の書き方。それ以外は null。 */
+function underOneManYen(value: number) {
+  return value !== 0 && Math.abs(value) < 10_000 ? `${value < 0 ? "△" : ""}1万円未満` : null;
 }
 
-function displayMoney(value: number) {
-  const text = displayManYen(value);
-  return text.endsWith("未満") ? text : `${text}万円`;
-}
+/** 表の中の金額。単位（万円）は表の見出しに書くので数字だけ。 */
+const displayManYen = (value: number) => underOneManYen(value)
+  ?? `${value < 0 ? "△" : ""}${yenNumber.format(Math.round(Math.abs(value) / 10_000))}`;
+
+const displayMoney = (value: number) => underOneManYen(value) ?? compactYen(value);
 
 function MoneyRow({
   label,
@@ -124,7 +123,7 @@ export function InheritanceTaxReport({
 
     <div className="tax-calc-columns">
       <article className="tax-calc-statement">
-        <h2><Calculator />概算計算<small className="tax-calc-unit">単位：万円（1万円未満切捨て）</small></h2>
+        <h2><Calculator />概算計算<small className="tax-calc-unit">1万円未満は四捨五入</small></h2>
         {smallLotReduction > 0 ? <p className="tax-calc-display-note" role="note"><strong>小規模宅地等の特例：明細ごとの減額を合計した概算です。</strong>{smallLotSharedLimitNote}共通の限度面積を超えると、相続税が過少に表示される場合があります。</p> : null}
         <div className="tax-calc-money-list">
           <MoneyRow label="金融資産・保険資産" value={calculation.source.financialAssetsJpy} />
@@ -148,7 +147,7 @@ export function InheritanceTaxReport({
           <MoneyRow label="課税遺産総額" value={calculation.taxableEstateJpy} operator="＝" emphasis="subtotal" />
           <MoneyRow label="相続税の総額（加算・控除前）" value={calculation.totalTaxBeforeDeductionsJpy} rate={calculation.effectiveTaxRateBeforeDeductions} operator="＝" emphasis="total" />
         </div>
-        <p className="tax-calc-display-note">表示端数の切捨てにより、内訳と合計が一致しない場合があります。</p>
+        <p className="tax-calc-display-note">表示の四捨五入により、内訳と合計が一致しない場合があります。</p>
       </article>
 
       <article className="tax-calc-basis">

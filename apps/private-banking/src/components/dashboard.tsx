@@ -4,8 +4,8 @@ import { GiftAdjustmentsSection } from "@/components/gift-adjustments";
 import type { GiftAdjustments } from "@/lib/gift-adjustments";
 
 import {
-  Activity, Calculator, ChevronLeft, ChevronRight, CircleUserRound, DatabaseBackup, History, LayoutDashboard, Link2,
-  LoaderCircle, Menu, Settings, PanelLeftClose, PanelLeftOpen, Printer, ShieldCheck, UsersRound, WalletCards, X,
+  Calculator,
+  ChevronLeft, ChevronRight, Link2, LoaderCircle, Menu, Settings, PanelLeftClose, PanelLeftOpen, Printer, ShieldCheck, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -34,6 +34,7 @@ import { type PropertyPlan } from "@/lib/property-plan";
 import { ActivityView } from "@/components/activity-view";
 import { PRINT_SECTION_META, PrintFrontMatter } from "@/components/print-front-matter";
 import { PersonFamilyPrintView } from "@/components/print-person-family";
+import { SECTION_ICONS } from "@/components/section-icons";
 import { SecondaryInheritanceSimulator } from "@/components/secondary-inheritance-simulator";
 import { TaxQuickTablePrintView } from "@/components/print-tax-quick-table";
 import { useTaxQuickTable } from "@/components/use-tax-quick-table";
@@ -67,11 +68,7 @@ import { inheritanceTaxStaleness } from "@/lib/inheritance-tax-integration";
 import { secondaryInheritanceState } from "@/lib/secondary-inheritance";
 
 /** サイドバーのメニュー。key はそのまま URL の `/customers/<id>/<key>` になる。 */
-const SECTION_ICONS = {
-  profile: CircleUserRound, family: UsersRound, tax: Calculator, balance: LayoutDashboard, "position-list": WalletCards,
-  positions: WalletCards, "property-plan": LayoutDashboard, history: History, activity: Activity, backup: DatabaseBackup,
-} satisfies Record<Section, typeof LayoutDashboard>;
-// 名前と並びは lib の sectionLabels（タブ名と共通）。
+// 名前と並びは lib の sectionLabels（タブ名と共通）、絵は section-icons（顧客一覧の「⋯」と共通）。
 const SECTIONS = (Object.keys(sectionLabels) as Section[]).map((key) => ({ key, label: sectionLabels[key], icon: SECTION_ICONS[key] }));
 
 /** 行を光らせておく長さ。送られた先を目で拾えれば十分なので短くする。 */
@@ -555,7 +552,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
           {section === "profile" ? <div className="report-document print-excluded-document"><PersonView household={portfolio.household} referenceDate={reportSnapshot.asOfDate} saving={saving} saved={clientSaved} onSubmit={saveClient} onRequestDelete={() => { setError(""); setClientDeleteOpen(true); }} /></div> : null}
           {section === "family" ? <div className="report-document print-excluded-document"><FamilyView members={portfolio.familyMembers} referenceDate={reportSnapshot.asOfDate} saving={saving} onSave={saveFamilyMembers} /></div> : null}
           {(section === "history" || printIncludes("history")) ? <div id="print-section-history" className={`report-document ${section !== "history" ? "print-only-document" : ""} ${printIncludes("history") ? "" : "print-excluded-document"}`}><HistoryView key={portfolio.snapshots.map((snapshot) => snapshot.id).join("-")} snapshots={portfolio.snapshots} onCreate={() => setYearCreationSourceId(current.id)} onEditSnapshot={editSnapshot} onDeleteSnapshot={setDeletingSnapshot} saving={saving} /></div> : null}
-          {section === "activity" ? <div className="report-document print-excluded-document"><ActivityView householdId={portfolio.household.id} /></div> : null}
+          {section === "activity" ? <div className="report-document print-excluded-document"><ActivityView householdId={portfolio.household.id} householdName={portfolio.household.name} /></div> : null}
           {section === "backup" ? <div className="report-document print-excluded-document"><BackupView scope="household" portfolio={portfolio} /></div> : null}
         </main>
       </div>

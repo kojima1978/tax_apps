@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Building2, ChevronRight, CircleHelp, CircleUserRound, DatabaseBackup, LayoutDashboard, LoaderCircle, Menu, Search, Settings, Trash2, Upload, UserCog, UserPlus, WalletCards, X } from "lucide-react";
+import { AlertTriangle, Building2, ChevronRight, CircleHelp, DatabaseBackup, LoaderCircle, Menu, Search, Settings, Trash2, Upload, UserCog, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,11 +12,12 @@ import { ClientDeleteModal } from "@/components/client-delete-modal";
 import { DateInput } from "@/components/date-input";
 import { AppBrand, PortalLink } from "@/components/portal-link";
 import { API_BASE } from "@/lib/api";
-import { CLIENT_SORT_DEFAULT, CLIENT_SORT_MODES, type ClientSortMode, ClientSummary, clientStaffOptions, filterClients, searchTerms, sharedFiscalYear, showsUnassignedStaff, sortClients } from "@/lib/clients";
+import { CLIENT_QUALITY_SHORT_LABELS, CLIENT_SORT_DEFAULT, CLIENT_SORT_MODES, type ClientSortMode, ClientSummary, clientStaffOptions, filterClients, searchTerms, sharedFiscalYear, showsUnassignedStaff, sortClients, sortQualityIssues } from "@/lib/clients";
 import { PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
 import { defaultAsOfDate } from "@/lib/snapshot-date";
 import { sectionLabels, type Portfolio } from "@/lib/portfolio-view";
 import { compactYen } from "@/lib/format";
+import { SECTION_ICONS } from "@/components/section-icons";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { useModalDialog } from "@/components/use-modal-dialog";
 
@@ -24,17 +25,22 @@ import { useModalDialog } from "@/components/use-modal-dialog";
 export const CLIENT_HOME_SECTION = "balance";
 
 /**
- * 顧客一覧の上に並べる、顧客をまたぐ画面への口。広い画面ではボタン、狭い画面では「その他」の中に同じ並びで出す。
+ * 顧客一覧の上に並べる、顧客をまたぐ画面への口。よく開く画面は広い画面でボタンに出し、
+ * たまにしか使わない設定・控えは「その他」へまとめる。狭い画面では全部「その他」に入る。
  * 担当者の台帳はここだけから開く（顧客の欄では選ぶだけにして、名前の揺れを1箇所で止める）。
  */
 const TOOLBAR_LINKS = [
-  { key: "staff", label: "担当者", icon: UserCog, href: "/staff" },
-  { key: "settings", label: "共通設定", icon: Settings, href: "/settings" },
   { key: "properties", label: "不動産一覧", icon: Building2, href: "/properties" },
-  { key: "backup", label: "バックアップ", icon: DatabaseBackup, href: "/backup" },
-  { key: "restore", label: "データ復元", icon: Upload, href: "/restore" },
+  { key: "staff", label: "担当者", icon: UserCog, href: "/staff" },
   { key: "help", label: "使い方", icon: CircleHelp, href: "/help" },
 ] satisfies (ActionMenuItem & { href: string })[];
+const TOOLBAR_MENU_LINKS: ActionMenuItem[] = [
+  // 広い画面ではボタンで出ているので、メニューの中では隠す。
+  ...TOOLBAR_LINKS.map((link) => ({ ...link, className: "client-toolbar-narrow-only" })),
+  { key: "settings", label: "共通設定", icon: Settings, href: "/settings" },
+  { key: "backup", label: "バックアップ", icon: DatabaseBackup, href: "/backup" },
+  { key: "restore", label: "データ復元", icon: Upload, href: "/restore" },
+];
 
 export const clientHref = (householdId: number) => `/customers/${householdId}/${CLIENT_HOME_SECTION}`;
 const qualityIssuesFor = (client: ClientSummary) => client.qualityIssues ?? [];
@@ -244,7 +250,7 @@ export function ClientList() {
             value={query}
             onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
             onKeyDown={handleSearchKeys}
-            placeholder="顧客名・カナ・顧客コード・担当者・関連法人で検索"
+            placeholder="名前・コード・担当者・法人で検索"
           />
         </label>
         <button type="button" className="button primary" onClick={() => { setError(""); setCreating(true); }}><UserPlus />顧客を追加</button>
@@ -252,10 +258,10 @@ export function ClientList() {
         <ActionMenu
           id="client-toolbar-menu"
           label="その他の操作"
-          className="client-toolbar-mobile-menu"
+          className="client-toolbar-menu"
           triggerClassName="button secondary"
           trigger={<><Menu />その他</>}
-          items={TOOLBAR_LINKS}
+          items={TOOLBAR_MENU_LINKS}
         />
       </div>
       {/* 削除の通知が role="status" を使うので、件数は aria-live だけで読み上げる。 */}
@@ -328,14 +334,7 @@ export function ClientList() {
           <ChevronRight />
           </Link></div>
           <div role="gridcell" className="client-list-quality-cell">
-            {qualityIssuesFor(client).length > 0 ? <button
-              type="button"
-              className={`client-quality-badge client-quality-button ${qualityIssuesFor(client).some((issue) => issue.severity === "critical") ? "critical" : "warning"}`}
-              aria-label={`${client.name}の確認事項を表示（${qualityIssuesFor(client).length}件）`}
-              aria-haspopup="dialog"
-              onClick={() => setQualityClient(client)}
-            ><AlertTriangle aria-hidden="true" />要確認 {qualityIssuesFor(client).length}件</button>
-              : <span className="client-quality-badge complete">確認済み</span>}
+            <ClientQualityBadge client={client} onOpen={() => setQualityClient(client)} />
           </div>
           <div role="gridcell"><ClientRowActions client={client} busy={deleteLoadingId !== null} loading={deleteLoadingId === client.id} onDelete={() => { void requestDelete(client); }} /></div>
         </div>; })}
@@ -358,9 +357,22 @@ export function ClientList() {
   </div>;
 }
 
+/** 確認状況の印。件数だけだと開くまで中身が分からないので、先に直すものを1件名指しする。 */
+function ClientQualityBadge({ client, onOpen }: { client: ClientSummary; onOpen: () => void }) {
+  const [first, ...rest] = sortQualityIssues(qualityIssuesFor(client));
+  if (!first) return <span className="client-quality-badge complete">確認済み</span>;
+  return <button
+    type="button"
+    className={`client-quality-badge client-quality-button ${first.severity}`}
+    aria-label={`${client.name}の確認事項を表示（${first.label}${rest.length > 0 ? `ほか${rest.length}件` : ""}）`}
+    aria-haspopup="dialog"
+    onClick={onOpen}
+  ><AlertTriangle aria-hidden="true" /><span>{CLIENT_QUALITY_SHORT_LABELS[first.code]}</span>{rest.length > 0 ? <small>ほか{rest.length}件</small> : null}</button>;
+}
+
 function ClientQualityModal({ client, onClose }: { client: ClientSummary; onClose: () => void }) {
   const { dialogRef, onKeyDown } = useModalDialog<HTMLDivElement>({ onEscape: onClose });
-  const issues = [...qualityIssuesFor(client)].sort((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical"));
+  const issues = sortQualityIssues(qualityIssuesFor(client));
   return <div className="modal-layer" role="presentation" onKeyDown={onKeyDown}>
     <div ref={dialogRef} tabIndex={-1} className="modal client-quality-modal" role="dialog" aria-modal="true" aria-labelledby="client-quality-title" aria-describedby="client-quality-help">
       <header><div><h2 id="client-quality-title">{client.name}の確認事項</h2><p>{client.clientCode}{client.latestFiscalYear ? `・${client.latestFiscalYear}年度` : ""}</p></div><button type="button" className="icon-button" aria-label="閉じる" onClick={onClose}><X /></button></header>
@@ -382,16 +394,11 @@ function ClientQualityModal({ client, onClose }: { client: ClientSummary; onClos
  * 並びと名前は顧客を開いた後のサイドバー（dashboard.tsx の SECTIONS）に揃える ──
  * 同じ行き先が2通りの順で並んでいると、どちらの画面でも読み直すことになる。
  */
-const CLIENT_MENU_LINKS = [
-  { section: "profile", label: "本人情報", icon: CircleUserRound },
-  { section: "balance", label: "貸借対照表", icon: LayoutDashboard },
-  { section: "position-list", label: "財産目録・分割案", icon: WalletCards },
-  { section: "positions", label: sectionLabels.positions, icon: WalletCards },
-] as const;
+const CLIENT_MENU_SECTIONS = ["profile", "positions", "position-list", "balance"] as const;
 
 function ClientRowActions({ client, busy, loading, onDelete }: { client: ClientSummary; busy: boolean; loading: boolean; onDelete: () => void }) {
   const items: ActionMenuItem[] = [
-    ...CLIENT_MENU_LINKS.map(({ section, label, icon }) => ({ key: section, label, icon, href: `/customers/${client.id}/${section}` })),
+    ...CLIENT_MENU_SECTIONS.map((section) => ({ key: section, label: sectionLabels[section], icon: SECTION_ICONS[section], href: `/customers/${client.id}/${section}` })),
     { key: "delete", label: "顧客を削除", icon: Trash2, danger: true, onSelect: onDelete },
   ];
   return <ActionMenu id={`client-menu-${client.id}`} label={`${client.name}の操作`} items={items} busy={busy} loading={loading} className="client-row-actions" />;

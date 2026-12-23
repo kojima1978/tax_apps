@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import type { ActivityAction, ActivityEntityType } from "./activity-labels";
 
 type ActivityDb = PrismaClient | Prisma.TransactionClient;
 
@@ -6,8 +7,8 @@ export type ActivityInput = {
   householdId: number | null;
   householdName: string;
   clientCode: string;
-  action: "CREATE" | "UPDATE" | "DELETE" | "CALCULATE" | "RESTORE";
-  entityType: "CLIENT" | "SNAPSHOT" | "POSITION" | "FAMILY" | "TAX" | "BACKUP" | "GIFT";
+  action: ActivityAction;
+  entityType: ActivityEntityType;
   entityId?: string | number | null;
   summary: string;
   details?: Prisma.InputJsonValue;
@@ -23,7 +24,3 @@ export function writeActivityLog(db: ActivityDb, input: ActivityInput) {
     },
   });
 }
-
-export const activityActionLabel: Record<string, string> = {
-  CREATE: "登録", UPDATE: "更新", DELETE: "削除", CALCULATE: "計算", RESTORE: "復元",
-};

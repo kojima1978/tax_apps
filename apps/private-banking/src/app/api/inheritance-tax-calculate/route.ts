@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       },
     });
     if (!update.count) return false;
-    await writeActivityLog(tx, { householdId: portfolio.household.id, householdName: portfolio.household.name, clientCode: portfolio.household.clientCode, action: "CALCULATE", entityType: "TAX", entityId: integration.snapshotId, summary: `相続税概算を再計算（${calculation.data.totalInheritanceTaxJpy.toLocaleString("ja-JP")}円）` });
+    await writeActivityLog(tx, { householdId: portfolio.household.id, householdName: portfolio.household.name, clientCode: portfolio.household.clientCode, action: "CALCULATE", entityType: "TAX", entityId: integration.snapshotId, summary: `相続税概算を再計算（加算・控除後の税額 ${calculation.data.totalInheritanceTaxJpy.toLocaleString("ja-JP")}円）` });
     return true;
   });
   if (!saved) return NextResponse.json({ error: "計算中に年度の情報が変更されました。最新の内容で再計算してください。" }, { status: 409 });

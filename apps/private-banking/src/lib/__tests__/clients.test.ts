@@ -12,6 +12,7 @@ import {
   sharedFiscalYear,
   showsUnassignedStaff,
   sortClients,
+  sortQualityIssues,
 } from "@/lib/clients";
 
 const client = (overrides: Partial<ClientSummary> = {}): ClientSummary => ({
@@ -267,5 +268,17 @@ describe("clientStaffOptions", () => {
       { id: 1, name: "架空 一郎" },
       { id: 2, name: "架空 次郎" },
     ]);
+  });
+});
+
+describe("sortQualityIssues", () => {
+  it("重要な不備を先に、担当者未設定を最後に並べ、元の配列は変えない", () => {
+    const issues = [
+      { code: "staff-missing", label: "担当者未設定", severity: "warning", href: "profile" },
+      { code: "birth-date-missing", label: "生年月日未登録", severity: "warning", href: "profile" },
+      { code: "tax-recalculation-required", label: "相続税の再計算が必要", severity: "critical", href: "tax" },
+    ] as Parameters<typeof sortQualityIssues>[0];
+    expect(sortQualityIssues(issues).map((issue) => issue.code)).toEqual(["tax-recalculation-required", "birth-date-missing", "staff-missing"]);
+    expect(issues[0].code).toBe("staff-missing");
   });
 });

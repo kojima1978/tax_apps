@@ -15,8 +15,9 @@
   --slate-200: #dde1e6;
   --slate-100: #eff1f4;
   --slate-50: #f6f7f8;
-  /* 画面の文字の大きさ。補足・見出しセルの下限が note、表のセル・金額などの中身が body（印刷は @media print で別に持つ） */
-  --font-note: 11px;
+  /* 文字の大きさ。補足・見出しセルの下限が note、表のセル・金額などの中身が body。
+     画面は 12px を下限にする。印刷は紙の割り付け（1枚に収まる行数）を 11px で決めてあるので、下の @media print で戻す。 */
+  --font-note: 12px;
   --font-body: 12px;
   /* 背景色とは分け、画面・印刷で罫線の濃さを調整する。 */
   --line: #8a96a8;
@@ -28,6 +29,7 @@
   --sidebar: 236px;
   --sidebar-collapsed: 68px;
 }
+@media print { :root { --font-note: 11px; } }
 
 * { box-sizing: border-box; }
 html { color-scheme: light; }
@@ -1610,10 +1612,12 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 /* 追加ボタンは文字を検索バーより一回り小さくし、縮んで重ならないよう固定幅にする（高さは検索バーと同じ 44px）。 */
 .client-home-toolbar .button { flex: 0 0 auto; min-height: 44px; padding: 0 13px; font-size: var(--font-body); }
 .client-home-toolbar .button svg { width: 13px; height: 13px; }
-.client-toolbar-mobile-menu { display: none; }
-/* 顧客一覧はボタンが7つ並び、1100px を切るあたりで検索欄が潰れてボタンが右へはみ出す。
-   その幅からは検索欄を1行に取り、ボタンは次の行へ折り返す（700px 以下は「その他」へまとめる）。 */
-@media (max-width: 1100px) {
+.client-toolbar-menu .action-menu-list { min-width: 200px; }
+/* 広い画面ではボタンで出ている行き先なので、「その他」の中では出さない（700px 以下で出す）。 */
+.action-menu-list .client-toolbar-narrow-only { display: none; }
+/* 1000px を切るあたりで検索欄が潰れるので、その幅からは検索欄を1行に取り、
+   ボタンは次の行へ折り返す（700px 以下はボタンも「その他」へまとめる）。 */
+@media (max-width: 1000px) {
   .client-list-toolbar { flex-wrap: wrap; }
   .client-list-toolbar > .client-search { flex-basis: 100%; }
 }
@@ -1636,9 +1640,11 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .client-quality-badge.complete { color: #16655d; background: #dcfcf9; }
 .client-quality-badge.warning { color: #854d0e; background: #fef9c3; }
 .client-quality-badge.critical { color: #991b1b; background: #fee2e2; }
-.client-list-quality-cell { flex: 0 0 104px; padding-right: 6px; text-align: center; }
-.client-quality-button { min-height: 30px; width: 98px; align-items: center; gap: 4px; border: 1px solid currentColor; cursor: pointer; transition: background-color .2s; }
+.client-list-quality-cell { flex: 0 0 178px; padding-right: 6px; text-align: center; }
+/* 先に直すもの1件の名前＋「ほかN件」。名前は左にそろえ、縦に読み比べられるようにする。 */
+.client-quality-button { min-height: 30px; width: 172px; justify-content: flex-start; align-items: center; gap: 4px; border: 1px solid currentColor; cursor: pointer; transition: background-color .2s; }
 .client-quality-button svg { width: 12px; height: 12px; flex: 0 0 auto; }
+.client-quality-button small { margin-left: auto; font-size: inherit; font-weight: 600; }
 .client-quality-button:hover { filter: brightness(.96); }
 .client-quality-button:focus-visible, .client-quality-issue:focus-visible { outline: 3px solid #16655d; outline-offset: 2px; }
 .client-quality-modal { width: min(560px, calc(100vw - 32px)); }
@@ -1870,6 +1876,10 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .form-grid textarea { width: 100%; margin-top: 7px; padding: 9px 11px; border: 1px solid var(--field-border); border-radius: 6px; font: inherit; resize: vertical; }
 /* タッチ操作の端末では、マウス向けに詰めて並べた一覧（ナビ・顧客一覧の行・品質の札・行の「…」・確認事項の札）も
    幅によらず実寸で 44px にする。狭い画面の節（下の max-width: 700px）が後に来るので、そちらの 52px などが優先される。 */
+/* 列は幅を縮めないので、画面が狭いと確認状況の札が純資産に重なる。要る順に残して、後ろの列から外す。 */
+@media (max-width: 1040px) { .client-list-kana, .client-list-company { display: none; } .client-list-financial { margin-left: auto; } }
+@media (max-width: 920px) { .client-list-updated { display: none; } }
+@media (max-width: 800px) { .client-list-staff { display: none; } }
 @media screen and (pointer: coarse) {
   .nav-button, .side-link { min-height: 44px; }
   .client-home-main .client-list-item { min-height: 44px; }
@@ -1879,12 +1889,11 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 @media (max-width: 700px) {
   .client-home-toolbar { flex-wrap: wrap; }
   .client-search { flex-basis: 100%; }
-  .client-home-toolbar > .button.primary, .client-home-toolbar > .client-toolbar-mobile-menu { width: calc(50% - 7px); }
-  .client-toolbar-mobile-menu .action-menu-trigger { min-height: 44px; }
+  .client-home-toolbar > .button.primary, .client-home-toolbar > .client-toolbar-menu { width: calc(50% - 7px); }
   .client-home-toolbar .client-toolbar-secondary { display: none; }
-  .client-toolbar-mobile-menu { display: block; }
-  .client-toolbar-mobile-menu .action-menu-trigger { width: 100%; justify-content: center; }
-  .client-toolbar-mobile-menu .action-menu-list { min-width: 220px; }
+  .action-menu-list .client-toolbar-narrow-only { display: flex; }
+  .client-toolbar-menu .action-menu-trigger { width: 100%; justify-content: center; }
+  .client-toolbar-menu .action-menu-list { min-width: 220px; }
   .client-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .client-list-tools { align-items: stretch; }
   .client-list-tools .position-table-tools { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1920,12 +1929,14 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   }
   .client-list-code { width: auto; grid-column: 1; grid-row: 1; }
   .client-list-name { width: auto; min-width: 0; grid-column: 2; grid-row: 1; font-size: 13px; }
-  .client-list-financial { width: auto; min-width: 0; grid-column: 1 / 3; grid-row: 2; align-items: flex-start; }
+  .client-list-financial { width: auto; min-width: 0; margin-left: 0; grid-column: 1 / 3; grid-row: 2; align-items: flex-start; }
   .client-list-financial small { display: none; }
   .client-list-item > svg { grid-column: 3; grid-row: 1 / 3; align-self: center; }
   .client-quality-badge { min-width: auto; }
-  .client-list-quality-cell { flex-basis: 96px; padding-right: 4px; }
-  .client-quality-button { width: 92px; min-height: 44px; padding-inline: 4px; }
+  .client-list-quality-cell { flex-basis: 108px; padding-right: 4px; }
+  .client-quality-button { width: 104px; min-height: 44px; padding-inline: 6px; flex-wrap: wrap; align-content: center; justify-content: center; gap: 0 4px; line-height: 1.3; }
+  .client-quality-button svg { display: none; }
+  .client-quality-button small { width: 100%; margin-left: 0; }
   .client-quality-content { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
@@ -1981,7 +1992,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .position-summary-money-lines span { overflow: hidden; color: var(--slate-600); font-size: var(--font-note); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .position-summary-money-lines strong { color: var(--navy-950); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .position-summary-benefit-amount { display: inline-grid; gap: 2px; text-align: right; }
-.position-summary-benefit-amount small { color: var(--slate-600); font-size: .9em; white-space: nowrap; }
+.position-summary-benefit-amount small { color: var(--slate-600); font-size: var(--font-note); white-space: nowrap; }
+@media print { .position-summary-benefit-amount small { font-size: .9em; } }
 .position-summary-value-amount strong { color: var(--navy-950); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .position-summary-tax-amount strong { color: var(--navy-950); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .position-summary-person-amount { color: var(--navy-950); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2182,7 +2194,17 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .category-detail-table .fixed-name { position: sticky; left: 44px; z-index: 1; background: white; }
 .category-detail-table th.fixed-number { z-index: 4; background: #f4f6f8; }
 .category-detail-table th.fixed-name { z-index: 3; background: #f4f6f8; }
-.category-detail-table tr.is-spotlight td { background: #dcfcf9; }
+/* 金額と操作は右側に固定する。列を足しても、横スクロールせずに評価額を読めて行を直せるように。
+   狭い画面では固定した列だけで幅を使い切るので、流れるままにする。 */
+@media screen and (min-width: 1000px) {
+  .category-detail-table :is(th, td)[data-column="value"], .category-detail-table .category-row-actions-cell { position: sticky; z-index: 1; background: #fff; }
+  .category-detail-table [data-column="value"] { right: 176px; box-shadow: inset 1px 0 0 var(--line); }
+  .category-detail-table .category-row-actions-cell { right: 88px; }
+  .category-detail-table .category-row-actions-cell:last-child { right: 0; }
+  .category-detail-table thead :is([data-column="value"], .category-row-actions-cell) { z-index: 3; background: #f4f6f8; }
+  .category-detail-table tfoot :is([data-column="value"], .category-row-actions-cell) { background: var(--rpt-fill); }
+}
+.category-detail-table tr.is-spotlight td { background: #dcfcf9 !important; }
 .category-detail-table td.number { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .category-detail-table .position-detail-name { display: block; white-space: normal; overflow-wrap: anywhere; }
 .category-detail-table td.category-row-actions-cell { padding-inline: 0; }
@@ -2216,18 +2238,47 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-list-search { min-width: 0 !important; grid-column: 1 / -1; }
   .position-list-filters input, .position-list-filters select { font-size: 16px; min-height: 44px; }
   .position-summary-table .position-summary-sticky-number { min-width: 40px; width: 40px; max-width: 40px; }
-  .position-summary-table .position-summary-sticky-section { left: 40px; min-width: 58px; width: 58px; }
-  .position-summary-table .position-summary-sticky-subject { left: 98px; min-width: 180px; width: 180px; max-width: 180px; }
-  .position-summary-table .position-summary-sticky-money { left: 278px; min-width: 132px; width: 132px; }
+  .position-summary-table .position-summary-sticky-section { min-width: 58px; width: 58px; }
+  .position-summary-table .position-summary-sticky-subject { left: 40px; min-width: 150px; width: 150px; max-width: 150px; }
+  .position-summary-table .position-summary-sticky-money { min-width: 132px; width: 132px; }
   .position-summary-open { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
   .position-detail-card { padding: 14px; }
   .position-detail-card > header { flex-wrap: wrap; }
   .position-detail-fields > div { grid-template-columns: 110px minmax(0, 1fr); }
 }
+/* 財産目録・分割案の画面だけの詰め。横に流すときに残すのは No. と名称だけにする ──
+   中分類と金額まで固定すると固定列だけで 520px を使い、相続人が3人を超えると見える範囲が残らない。 */
+@media screen {
+  .position-summary-table .position-summary-sticky-section, .position-summary-table .position-summary-sticky-money { position: static; box-shadow: none; }
+  .position-summary-table .position-summary-sticky-subject { box-shadow: 1px 0 0 var(--line); }
+}
+/* 余白はセルでなく中のリンク・ボタンが持つ。受取人が決まっていて押せない行だけセルの余白が二重になり、
+   数字が 11px 内側へずれていたので、数字のセルはどれも余白 0 にそろえる。 */
+@media screen {
+  .position-summary-table td.number:has(> .position-summary-cell-link) { padding: 0; }
+}
 @media screen and (min-width: 601px) {
-  .position-summary-table .position-summary-sticky-section { min-width: 96px; width: 96px; max-width: 96px; }
-  .position-summary-table .position-summary-sticky-subject { left: 140px; }
-  .position-summary-table .position-summary-sticky-money { left: 370px; }
+  .position-summary-table :is(th, td) { padding-inline: 8px; }
+  .position-summary-table :is(.position-summary-cell-link, .position-summary-allocation-button) { padding-inline: 8px; }
+  .position-summary-table .position-summary-sticky-section { min-width: 80px; width: 80px; max-width: 80px; padding-inline: 4px; }
+  .position-summary-table .position-summary-sticky-section .position-summary-cell-link { padding-inline: 0; }
+  .position-summary-table .position-summary-sticky-subject { left: 44px; min-width: 196px; width: 196px; max-width: 196px; }
+  .position-summary-table .position-summary-sticky-money { min-width: 118px; width: 118px; }
+  .position-summary-table.allocation-inline-table .position-summary-sticky-money { min-width: 168px; width: 168px; }
+  .position-summary-table .position-summary-info { min-width: 160px; max-width: 200px; }
+  .position-summary-table .position-summary-info > .position-summary-cell-link, .position-summary-table .position-summary-sticky-subject > .position-summary-cell-link { padding-inline: 0; }
+  .position-summary-table .position-summary-heir { min-width: 104px; width: 104px; }
+  .position-summary-table .position-summary-unallocated { min-width: 92px; width: 92px; }
+  .position-summary-table :is(.position-summary-person-amount, .position-summary-person-tax, .position-summary-total-amount, .position-summary-total-tax) { min-width: 92px; }
+}
+/* マウスでは1件（2段）の高さを詰め、一度に見える件数を増やす。指で触る端末は 44px のまま。 */
+@media screen and (min-width: 601px) and (pointer: fine) {
+  /* 割り振りの入力中は入力欄が高さを決めるので、一覧だけを詰める。 */
+  .position-summary-table:not(.allocation-inline-table) :is(.position-summary-primary-row, .position-summary-secondary-row) > :is(th, td) { height: 28px; padding-block: 0; line-height: 1.4; }
+  .position-summary-table:not(.allocation-inline-table) .position-summary-primary-row > :is(th, td) { height: 40px; }
+  .position-summary-primary-row :is(.position-summary-cell-link, .position-summary-allocation-button) { min-height: 40px; padding-block: 3px; }
+  .position-summary-secondary-row :is(.position-summary-cell-link, .position-summary-allocation-button) { min-height: 28px; padding-block: 3px; }
+  .position-summary-primary-row > [rowspan].position-summary-allocation-target > .position-summary-allocation-button { min-height: 68px; }
 }
 @media print {
   .position-details-print { display: block; }
@@ -2924,6 +2975,12 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .bs-valuation-note { grid-column: 2; grid-row: 1; margin: 0; text-align: right; overflow-wrap: anywhere; }
 .bs-detail-link-note { display: none; }
 @media screen {
+  /* 面積比が小さい区画（dense）は詰めた行で組むが、区画の高さに余りがあるときは行間へ配る。
+     足りないときは下限の1行まで縮むので、小さい区画の見え方と印の判定（紙の寸法で決める）は変わらない。 */
+  .bs-account.grouped-account.dense-account { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; }
+  .dense-account .bs-account-heading { flex: 0 1 26px; min-height: 12px; align-items: center; }
+  .dense-account .bs-subtotals { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .bs-account.dense-account .bs-subtotals > div, .dense-account:has(.bs-subtotals > div:nth-child(4)) .bs-subtotals > div { flex: 0 1 21px; min-height: 12px; align-items: center; }
   .bs-page-number { margin-left: auto; padding-left: 12px; color: var(--slate-600); font-size: var(--font-note); white-space: nowrap; }
   .classified-bs { height: 600px; }
   .bs-detail-page { margin-top: 20px; padding: 22px; border-top: 1px solid var(--line); }
