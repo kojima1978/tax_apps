@@ -4,6 +4,7 @@ import type { HeirComposition } from '../types';
 import { selectHeirRank } from '../utils/heirComposition';
 import { SectionHeader } from './SectionHeader';
 import { RadioGroup } from './RadioGroup';
+import { HeirRelationshipDiagram } from './heirs/HeirRelationshipDiagram';
 import { SpouseSettings } from './heirs/SpouseSettings';
 import { Rank2Settings } from './heirs/Rank2Settings';
 import { RankHeirSettings } from './heirs/RankHeirSettings';
@@ -41,6 +42,8 @@ export const HeirSettings: React.FC<HeirSettingsProps> = memo(({ composition, on
     <RankHeirSettings composition={composition} onChange={onChange} config={RANK1_CONFIG} />
     <Rank2Settings composition={composition} onChange={onChange} />
     <RankHeirSettings composition={composition} onChange={onChange} config={RANK3_CONFIG} />
+
+    <HeirRelationshipDiagram composition={composition} />
   </div>
 ));
 
