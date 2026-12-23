@@ -2220,6 +2220,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   /* 動かした行を見える位置へ送るとき、上に貼り付く操作欄と見出しに隠れない余白をとる。 */
   :is(.category-detail-table, .gift-record-table) tr[data-selected] { scroll-margin-block: 72px 16px; }
   .category-table-scroll { scroll-padding-top: 44px; }
+  /* 数字が修正の鉛筆に近づきすぎないようにする。 */
+  .category-detail-table [data-column="value"] { padding-right: 24px; }
 }
 :is(.category-detail-table .fixed-number, .gift-record-table :is(th, td):first-child):has(> .row-select) { padding: 0; }
 .row-select { min-height: 44px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px; cursor: pointer; font-variant-numeric: tabular-nums; }

@@ -874,7 +874,7 @@ it("固定する列は、どの科目でも同じ並び・同じ幅で、科目�
     render(<PositionDetailsView snapshot={{ ...snapshot, positions: [position(2, { category })] }} taxBurden={() => null} onAdd={vi.fn()} onBulkManage={vi.fn()} onEdit={vi.fn()} onCopy={vi.fn()} onDelete={vi.fn()} onReorder={async () => true} saving={false} />);
     const table = document.querySelector(".category-detail-table")!;
     const cols = [...table.querySelectorAll("col")];
-    expect([cols[0], cols[1], ...cols.slice(-2)].map((col) => col.style.width)).toEqual(["64px", "160px", "130px", "64px"]);
+    expect([cols[0], cols[1], ...cols.slice(-2)].map((col) => col.style.width)).toEqual(["64px", "160px", "160px", "64px"]);
     expect(cols.at(-2)!.getAttribute("data-column-width")).toBe("value");
     expect(table.querySelector("tbody td:nth-child(2)")!.className).toContain("fixed-name");
     expect(table.querySelector("tfoot td")!.className).toContain("fixed-name");

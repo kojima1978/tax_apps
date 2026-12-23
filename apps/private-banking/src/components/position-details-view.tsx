@@ -35,7 +35,7 @@ type Props = {
 const NUMBER_COLUMN_WIDTH = 64;
 const EDIT_COLUMN_WIDTH = 64;
 const PINNED_NAME_WIDTH = 160;
-const PINNED_VALUE_WIDTH = 130;
+const PINNED_VALUE_WIDTH = 160;
 
 type NavigationProps = { snapshot: Snapshot; root: string; pageKey: string };
 
