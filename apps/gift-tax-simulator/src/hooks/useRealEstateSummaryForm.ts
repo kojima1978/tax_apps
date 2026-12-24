@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emptyInheritanceParcel, parseInheritanceParcels, inheritanceParcelError, parseInheritanceShare, validInheritanceShare, type InheritanceParcelDraft } from '@/lib/inheritance-registration';
 import { calculateRealEstateTax, landRegistrationDateError, type TaxResults, type TransactionType } from '@/lib/real-estate-tax';
 import { calculateAcquisitionBreakdown, type AcquisitionResults } from '@/lib/acquisition-breakdown';
 import { parseFormattedNumber, parseShare } from '@/lib/utils';
@@ -26,8 +27,8 @@ export type RealEstateSummaryResults = {
 export const useRealEstateSummaryForm = () => {
     const base = useRealEstateFormBase<RealEstateSummaryResults>();
     const { includeLand, includeBuilding, setErrorMsg, setResults } = base;
-    const [landTransactionType, setLandTransactionType] = useState<TransactionType>('gift');
-    const [buildingTransactionType, setBuildingTransactionType] = useState<TransactionType>('gift');
+    const [landTransactionType, setLandTransactionTypeState] = useState<TransactionType>('gift');
+    const [buildingTransactionType, setBuildingTransactionTypeState] = useState<TransactionType>('gift');
     const [newBuildingUse, setNewBuildingUse] = useState<TokushimaBuildingUse>('residence');
     const [newBuildingStructure, setNewBuildingStructure] = useState<TokushimaBuildingStructure>('wood');
     const inputs = useRealEstateInputs();
@@ -35,9 +36,29 @@ export const useRealEstateSummaryForm = () => {
     // 登録免許税だけが使う条件
     const [hasHousingCertificate, setHasHousingCertificate] = useState(true);
     const [landRegistrationDate, setLandRegistrationDate] = useState('');
+    const [inheritanceParcels, setInheritanceParcels] = useState<InheritanceParcelDraft[]>([emptyInheritanceParcel()]);
+    const [inheritanceSameApplication, setInheritanceSameApplication] = useState(false);
 
+    const setLandTransactionType = (type: TransactionType) => {
+        setLandTransactionTypeState(type);
+        setLandRegistrationDate('');
+        setInheritanceSameApplication(false);
+        base.markResultStale();
+    };
+    const setBuildingTransactionType = (type: TransactionType) => {
+        setBuildingTransactionTypeState(type);
+        setInheritanceSameApplication(false);
+        base.markResultStale();
+    };
+    const inheritedLand = includeLand && landTransactionType === 'inheritance';
     const [conditions, setConditions] = useAcquisitionConditions();
     const acqInput = buildAcquisitionInput(inputs, conditions, includeLand, includeBuilding, landTransactionType, buildingTransactionType);
+    // 相続土地の取得税は全筆非課税。別の土地評価額を合成せず、取得税の土地計算から除外する。
+    if (landTransactionType === 'inheritance') {
+        acqInput.includeLand = false;
+        acqInput.resLandValuation = 0;
+        acqInput.otherLandValuation = 0;
+    }
     if (buildingTransactionType === 'new_build') acqInput.buildingValuation = parseFormattedNumber(conditions.newBuildingAcquisitionValuation);
     const deduction = deductionPreview(acqInput);
 
@@ -45,11 +66,14 @@ export const useRealEstateSummaryForm = () => {
     const importInputs = useRealEstateInputSync('real-estate-summary', inputs, {
         hasHousingCertificate,
         setHasHousingCertificate,
-    });
+    }, landTransactionType === 'inheritance');
 
     const importFrom: typeof importInputs = (page, field) => {
         setConditions(EMPTY_ACQUISITION_CONDITIONS);
-        if (field === 'land') setLandRegistrationDate('');
+        if (field === 'land') {
+            if (landTransactionType === 'inheritance') return;
+            setLandRegistrationDate('');
+        }
         importInputs(page, field);
     };
 
@@ -63,30 +87,32 @@ export const useRealEstateSummaryForm = () => {
         inputs.buildingShareNumerator, inputs.buildingShareDenominator,
         inputs.selYear, inputs.selMonth, inputs.selDay,
         hasHousingCertificate, landRegistrationDate,
-        landTransactionType, buildingTransactionType,
+        landTransactionType, buildingTransactionType, inheritanceParcels, inheritanceSameApplication,
         conditions, base.markResultStale,
     ]);
 
     const resetForm = useCallback(() => {
         base.resetBase();
         inputs.resetInputs();
-        setLandTransactionType('gift');
-        setBuildingTransactionType('gift');
+        setLandTransactionTypeState('gift');
+        setBuildingTransactionTypeState('gift');
         setNewBuildingUse('residence');
         setNewBuildingStructure('wood');
         setHasHousingCertificate(true);
         setLandRegistrationDate('');
+        setInheritanceParcels([emptyInheritanceParcel()]);
+        setInheritanceSameApplication(false);
         setConditions(EMPTY_ACQUISITION_CONDITIONS);
     }, [base.resetBase, inputs.resetInputs]);
 
     const calculateTax = useCallback(() => {
         setErrorMsg('');
-        const resVal = parseFormattedNumber(inputs.resLandValuation);
-        const otherVal = parseFormattedNumber(inputs.otherLandValuation);
+        const resVal = inheritedLand ? 0 : parseFormattedNumber(inputs.resLandValuation);
+        const otherVal = inheritedLand ? 0 : parseFormattedNumber(inputs.otherLandValuation);
         const bldgVal = parseFormattedNumber(inputs.buildingValuation);
 
         const validation = validateRealEstateInput(
-            includeLand && (resVal > 0 || otherVal > 0),
+            inheritedLand || (includeLand && (resVal > 0 || otherVal > 0)),
             includeBuilding && bldgVal > 0,
             [resVal, otherVal, bldgVal],
         );
@@ -96,7 +122,7 @@ export const useRealEstateSummaryForm = () => {
             return;
         }
 
-        const dateError = landRegistrationDateError(landTransactionType, includeLand && (resVal > 0 || otherVal > 0), landRegistrationDate);
+        const dateError = landRegistrationDateError(landTransactionType, inheritedLand || (includeLand && (resVal > 0 || otherVal > 0)), landRegistrationDate);
         if (dateError) {
             setErrorMsg(dateError);
             setResults(null);
@@ -106,6 +132,16 @@ export const useRealEstateSummaryForm = () => {
         if (includeBuilding && buildingTransactionType === 'new_build' && (bldgVal <= 0 || acqInput.buildingValuation <= 0)) {
             setErrorMsg('新築建物の登録免許税用評価額と県税評価額（不動産取得税用）を両方入力してください。'); setResults(null); return;
         }
+        const parcels = parseInheritanceParcels(inheritanceParcels);
+        if (inheritedLand) {
+            const parcelError = inheritanceParcelError(parcels);
+            if (parcelError) { setErrorMsg(parcelError); setResults(null); return; }
+        }
+        const sameApplication = inheritedLand && includeBuilding && buildingTransactionType === 'inheritance' && inheritanceSameApplication;
+        const strictBuildingShare = parseInheritanceShare(inputs.buildingShareNumerator, inputs.buildingShareDenominator);
+        if (includeBuilding && buildingTransactionType === 'inheritance' && (!validInheritanceShare(strictBuildingShare) || bldgVal <= 0)) {
+            setErrorMsg('相続する建物の評価額と取得持分を入力してください。'); setResults(null); return;
+        }
         const acqError = validateAcquisitionInput(acqInput);
         if (acqError) { setErrorMsg(acqError); setResults(null); return; }
 
@@ -113,10 +149,13 @@ export const useRealEstateSummaryForm = () => {
         const buildingShare = parseShare(inputs.buildingShareNumerator, inputs.buildingShareDenominator);
 
         const acquisition = calculateAcquisitionBreakdown(acqInput);
+        if (inheritedLand) acquisition.process.landAcq.push('相続により土地全筆非課税（0円）');
 
-        // 登録免許税は宅地とその他を区別しないので、土地は合算して1回で計算する
+        // 売買・贈与の土地は合算、相続土地は一筆ごとに免税判定して課税土地のみ合算。
         const registration = calculateRealEstateTax({
             landRegistrationDate,
+            inheritanceLandParcels: inheritedLand ? parcels : undefined,
+            inheritanceSameApplication: sameApplication,
             includeLand,
             includeBuilding,
             landValuation: resVal + otherVal,
@@ -127,7 +166,7 @@ export const useRealEstateSummaryForm = () => {
             isResidential: inputs.isResidential,
             hasHousingCertificate,
             landShare,
-            buildingShare,
+            buildingShare: includeBuilding && buildingTransactionType === 'inheritance' ? strictBuildingShare : buildingShare,
         });
 
         const total = acquisition.total + registration.totalReg;
@@ -148,14 +187,14 @@ export const useRealEstateSummaryForm = () => {
         conditions, inputs.selYear, inputs.selMonth, inputs.selDay,
         inputs.landShareNumerator, inputs.landShareDenominator,
         inputs.buildingShareNumerator, inputs.buildingShareDenominator,
-        hasHousingCertificate, landRegistrationDate,
+        hasHousingCertificate, landRegistrationDate, inheritanceParcels, inheritanceSameApplication, inheritedLand,
     ]);
 
     const fillSample = useSampleFill(calculateTax);
 
     const handleSample = useCallback(() => fillSample(() => {
-        setLandTransactionType('gift');
-        setBuildingTransactionType('gift');
+        setLandTransactionTypeState('gift');
+        setBuildingTransactionTypeState('gift');
         setNewBuildingUse('residence');
         setNewBuildingStructure('wood');
         base.setIncludeLand(true);
@@ -164,6 +203,8 @@ export const useRealEstateSummaryForm = () => {
         setConditions(SAMPLE_ACQUISITION_CONDITIONS);
         setHasHousingCertificate(true);
         setLandRegistrationDate('');
+        setInheritanceParcels([emptyInheritanceParcel()]);
+        setInheritanceSameApplication(false);
     }), [
         fillSample,
         base.setIncludeLand, base.setIncludeBuilding,
@@ -179,6 +220,7 @@ export const useRealEstateSummaryForm = () => {
         newBuildingStructure, setNewBuildingStructure,
         hasHousingCertificate, setHasHousingCertificate,
         landRegistrationDate, setLandRegistrationDate,
+        inheritedLand, inheritanceParcels, setInheritanceParcels, inheritanceSameApplication, setInheritanceSameApplication,
         ...deduction, conditions, setConditions,
         calculateTax,
         resetForm,

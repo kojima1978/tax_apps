@@ -43,7 +43,7 @@ describe('土地売買の登録免許税（措法72条1項）', () => {
     it('新築に伴う土地売買も対象。相続・贈与・建物税率には影響させない', () => {
         const landRegistrationDate = '2029-03-31';
         expect(calculateRealEstateTax({ ...base, transactionType: 'new_build', landRegistrationDate }).landReg).toBe(150_000);
-        expect(calculateRealEstateTax({ ...base, transactionType: 'inheritance' }).landReg).toBe(40_000);
+        expect(calculateRealEstateTax({ ...base, transactionType: 'inheritance', landRegistrationDate, inheritanceLandParcels: [{ valuation: base.landValuation, share: { n: 1, d: 1 } }] }).landReg).toBe(40_000);
         expect(calculateRealEstateTax({ ...base, transactionType: 'gift' }).landReg).toBe(200_000);
         expect(landRegistrationDateError('gift', true, '')).toBeNull();
         expect(landRegistrationDateRow('gift', landRegistrationDate)).toBeNull();

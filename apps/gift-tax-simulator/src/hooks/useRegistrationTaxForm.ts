@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { emptyInheritanceParcel, parseInheritanceParcels, inheritanceParcelError, parseInheritanceShare, validInheritanceShare, type InheritanceParcelDraft } from '@/lib/inheritance-registration';
 import {
     calculateRealEstateTax,
     landRegistrationDateError,
@@ -23,6 +24,15 @@ export const useRegistrationTaxForm = () => {
     // 土地（評価額のみ）
     const [landValuation, setLandValuation] = useState('');
     const [landRegistrationDate, setLandRegistrationDate] = useState('');
+    const [inheritanceParcels, setInheritanceParcels] = useState<InheritanceParcelDraft[]>([emptyInheritanceParcel()]);
+    const [inheritanceSameApplication, setInheritanceSameApplication] = useState(false);
+
+    const inheritedLand = includeLand && transactionType === 'inheritance';
+    const setTransactionType = (type: typeof transactionType) => {
+        base.setTransactionType(type);
+        setLandRegistrationDate('');
+        setInheritanceSameApplication(false);
+    };
 
     // 建物
     const [buildingValuation, setBuildingValuation] = useState('');
@@ -39,7 +49,7 @@ export const useRegistrationTaxForm = () => {
     useEffect(() => {
         base.markResultStale();
     }, [
-        landValuation, buildingValuation, landRegistrationDate,
+        landValuation, buildingValuation, landRegistrationDate, inheritanceParcels, inheritanceSameApplication,
         isResidential, hasHousingCertificate,
         landShareNumerator, landShareDenominator,
         buildingShareNumerator, buildingShareDenominator,
@@ -49,7 +59,7 @@ export const useRegistrationTaxForm = () => {
     // 入力条件をlocalStorageに保存（面積・建築年月日はこのページに無いので持たない）
     useEffect(() => {
         saveRealEstateInputs('registration-tax', {
-            landValuation,
+            landValuation: transactionType === 'inheritance' ? '' : landValuation,
             buildingValuation,
             isResidential,
             hasHousingCertificate,
@@ -58,7 +68,7 @@ export const useRegistrationTaxForm = () => {
             buildingShareNumerator,
             buildingShareDenominator,
         });
-    }, [landValuation, buildingValuation, isResidential, hasHousingCertificate,
+    }, [transactionType, landValuation, buildingValuation, isResidential, hasHousingCertificate,
         landShareNumerator, landShareDenominator, buildingShareNumerator, buildingShareDenominator]);
 
     // 宅地とその他を区別しないので、引用元が分けて持っていれば合算して受け取る
@@ -84,6 +94,8 @@ export const useRegistrationTaxForm = () => {
         base.resetBase();
         setLandValuation('');
         setLandRegistrationDate('');
+        setInheritanceParcels([emptyInheritanceParcel()]);
+        setInheritanceSameApplication(false);
         setBuildingValuation('');
         setIsResidential(true);
         setHasHousingCertificate(true);
@@ -95,11 +107,11 @@ export const useRegistrationTaxForm = () => {
 
     const calculateTax = useCallback(() => {
         setErrorMsg('');
-        const landVal = parseFormattedNumber(landValuation);
+        const landVal = inheritedLand ? 0 : parseFormattedNumber(landValuation);
         const bldgVal = parseFormattedNumber(buildingValuation);
 
         const validation = validateRealEstateInput(
-            includeLand && landVal > 0,
+            inheritedLand || (includeLand && landVal > 0),
             includeBuilding && bldgVal > 0,
             [landVal, bldgVal],
         );
@@ -109,15 +121,27 @@ export const useRegistrationTaxForm = () => {
             return;
         }
 
-        const dateError = landRegistrationDateError(transactionType, includeLand && landVal > 0, landRegistrationDate);
+        const dateError = landRegistrationDateError(transactionType, inheritedLand || (includeLand && landVal > 0), landRegistrationDate);
         if (dateError) {
             setErrorMsg(dateError);
             setResults(null);
             return;
         }
 
+        const parcels = parseInheritanceParcels(inheritanceParcels);
+        if (inheritedLand) {
+            const parcelError = inheritanceParcelError(parcels);
+            if (parcelError) { setErrorMsg(parcelError); setResults(null); return; }
+        }
+        const sameApplication = inheritedLand && includeBuilding && inheritanceSameApplication;
+        const strictBuildingShare = parseInheritanceShare(buildingShareNumerator, buildingShareDenominator);
+        if (includeBuilding && transactionType === 'inheritance' && (!validInheritanceShare(strictBuildingShare) || bldgVal <= 0)) {
+            setErrorMsg('相続する建物の評価額と取得持分を入力してください。'); setResults(null); return;
+        }
         const result = calculateRealEstateTax({
             landRegistrationDate,
+            inheritanceLandParcels: inheritedLand ? parcels : undefined,
+            inheritanceSameApplication: sameApplication,
             includeLand,
             includeBuilding,
             landValuation: landVal,
@@ -126,7 +150,7 @@ export const useRegistrationTaxForm = () => {
             isResidential,
             hasHousingCertificate,
             landShare: parseShare(landShareNumerator, landShareDenominator),
-            buildingShare: parseShare(buildingShareNumerator, buildingShareDenominator),
+            buildingShare: includeBuilding && transactionType === 'inheritance' ? strictBuildingShare : parseShare(buildingShareNumerator, buildingShareDenominator),
         });
 
         const resultError = validateResult(result.totalReg);
@@ -138,7 +162,7 @@ export const useRegistrationTaxForm = () => {
         setResults({ ...result, total: result.totalReg });
     }, [
         includeLand, includeBuilding, landValuation, buildingValuation,
-        transactionType, isResidential, hasHousingCertificate, landRegistrationDate,
+        transactionType, isResidential, hasHousingCertificate, landRegistrationDate, inheritanceParcels, inheritanceSameApplication, inheritedLand,
         landShareNumerator, landShareDenominator,
         buildingShareNumerator, buildingShareDenominator,
     ]);
@@ -152,6 +176,8 @@ export const useRegistrationTaxForm = () => {
         base.setIncludeBuilding(true);
         setLandValuation(REAL_ESTATE_SAMPLE.landValuation);
         setLandRegistrationDate('');
+        setInheritanceParcels([emptyInheritanceParcel()]);
+        setInheritanceSameApplication(false);
         setBuildingValuation(REAL_ESTATE_SAMPLE.buildingValuation);
         setIsResidential(true);
         setHasHousingCertificate(true);
@@ -162,9 +188,10 @@ export const useRegistrationTaxForm = () => {
     }), [fillSample, base.setTransactionType, base.setIncludeLand, base.setIncludeBuilding]);
 
     return {
-        ...base,
+        ...base, setTransactionType,
         landValuation, setLandValuation,
         landRegistrationDate, setLandRegistrationDate,
+        inheritedLand, inheritanceParcels, setInheritanceParcels, inheritanceSameApplication, setInheritanceSameApplication,
         buildingValuation, setBuildingValuation,
         isResidential, setIsResidential,
         hasHousingCertificate, setHasHousingCertificate,

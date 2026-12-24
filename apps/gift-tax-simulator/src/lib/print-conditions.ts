@@ -1,4 +1,4 @@
-import { TRANSACTION_OPTIONS, getWareki, isLandSale, type TransactionType } from './real-estate-tax';
+import { TRANSACTION_OPTIONS, getWareki, needsLandRegistrationDate, type TransactionType } from './real-estate-tax';
 import { formatInputValue, parseFormattedNumber, parseDecimalNumber } from './utils';
 
 /**
@@ -58,7 +58,7 @@ export const buildingDateRow = (year: string, month: string, day: string): Maybe
 };
 
 export const landRegistrationDateRow = (type: TransactionType, date: string): MaybeRow =>
-    isLandSale(type) && date ? { label: '土地登記予定日', value: date } : null;
+    needsLandRegistrationDate(type) && date ? { label: '土地登記予定日', value: date } : null;
 
 export const transactionRow = (
     transactionType: TransactionType,
@@ -74,3 +74,10 @@ export const targetRow = (includeLand: boolean, includeBuilding: boolean): Condi
         label: '計算対象',
         value: [includeLand && '土地', includeBuilding && '建物'].filter(Boolean).join('・'),
     });
+
+/** 相続土地の評価額と取得持分は計算過程に一筆ずつ記載する。 */
+export const inheritanceLandRows = (date: string, count: number, bothInherited: boolean, sameApplication: boolean): ConditionRow[] => compactRows([
+    landRegistrationDateRow('inheritance', date),
+    { label: '相続土地', value: count + '筆（詳細は計算過程）' },
+    { label: '申請単位', value: bothInherited ? sameApplication ? '土地・建物同一申請' : '土地・建物別申請' : '土地1申請' },
+]);

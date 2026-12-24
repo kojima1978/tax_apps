@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { AcquisitionLandConditions, AcquisitionBuildingConditions } from '@/components/acquisition-tax/AcquisitionConditions';
 import { acquisitionTaxCaution } from '@/lib/acquisition-tax-caution';
 import LandRegistrationDateInput from '@/components/shared/LandRegistrationDateInput';
+import InheritanceLandInput from '@/components/shared/InheritanceLandInput';
 import { isLandSale } from '@/lib/real-estate-tax';
 import LandInput from '@/components/acquisition-tax/LandInput';
 import BuildingInput from '@/components/acquisition-tax/BuildingInput';
@@ -10,7 +11,7 @@ import AcquisitionTaxReference from '@/components/acquisition-tax/TaxReference';
 import RegistrationTaxReference from '@/components/registration-tax/TaxReference';
 import TokushimaNewBuildingEstimator from '@/components/shared/TokushimaNewBuildingEstimator';
 import {
-    areaRow, buildingDateRow, compactRows, flagRow, landRegistrationDateRow, shareRow, usageRow, yenRow, yesNoRow,
+    areaRow, buildingDateRow, compactRows, flagRow, inheritanceLandRows, landRegistrationDateRow, shareRow, usageRow, yenRow, yesNoRow,
 } from '@/lib/print-conditions';
 import { acquisitionResultGroups, registrationResultGroups, shareNoteText } from '@/lib/real-estate-result';
 import { formatInputValue, formatYen } from '@/lib/utils';
@@ -41,10 +42,10 @@ export default function RealEstateSummaryPage() {
     ]);
 
     const shareNote = useMemo(() => shareNoteText(
-        form.landShareNumerator, form.landShareDenominator,
+        form.inheritedLand ? '1' : form.landShareNumerator, form.inheritedLand ? '1' : form.landShareDenominator,
         form.buildingShareNumerator, form.buildingShareDenominator,
     ), [
-        form.landShareNumerator, form.landShareDenominator,
+        form.inheritedLand, form.landShareNumerator, form.landShareDenominator,
         form.buildingShareNumerator, form.buildingShareDenominator,
     ]);
 
@@ -55,6 +56,7 @@ export default function RealEstateSummaryPage() {
             groups: acquisitionResultGroups(form.results.acquisition, {
                 includeLand: form.includeLand,
                 includeBuilding: form.includeBuilding,
+                inheritanceLand: form.inheritedLand,
                 hasResLand: !!form.resLandValuation,
                 hasOtherLand: !!form.otherLandValuation,
             }),
@@ -75,7 +77,7 @@ export default function RealEstateSummaryPage() {
         },
     ] : [], [
         form.results, form.includeLand, form.includeBuilding,
-        form.resLandValuation, form.otherLandValuation, shareNote,
+        form.resLandValuation, form.otherLandValuation, form.inheritedLand, shareNote,
     ]);
 
     // 2税の総額。この画面の本題なので枠の下に1行で置く
@@ -90,7 +92,7 @@ export default function RealEstateSummaryPage() {
     const printConditionGroups = useMemo(() => [
         {
             title: '土地',
-            rows: form.includeLand ? compactRows([
+            rows: form.includeLand ? form.inheritedLand ? inheritanceLandRows(form.landRegistrationDate, form.inheritanceParcels.length, form.includeBuilding && form.buildingTransactionType === 'inheritance', form.inheritanceSameApplication) : compactRows([
                 form.landTransactionType !== 'inheritance' && form.conditions.landAcquisitionDate ? { label: '土地取得日', value: form.conditions.landAcquisitionDate } : null,
                 form.landTransactionType !== 'inheritance' ? { label: '住宅用地減額', value: form.conditions.landReliefTarget === 'none' ? 'なし・未確認' : form.conditions.landReliefTarget === 'residential' ? '宅地等（確認済）' : 'その他（確認済）' } : null,
                 form.conditions.landReliefTarget === 'other' ? areaRow('その他 土地面積', form.conditions.otherLandArea) : null,
@@ -141,7 +143,7 @@ export default function RealEstateSummaryPage() {
     ], [
         form.conditions, form.includeLand, form.resLandValuation, form.resLandArea, form.otherLandValuation,
         form.landShareNumerator, form.landShareDenominator,
-        form.landTransactionType, form.landRegistrationDate,
+        form.landTransactionType, form.landRegistrationDate, form.inheritedLand, form.inheritanceParcels, form.inheritanceSameApplication,
         form.includeBuilding, form.buildingValuation, form.buildingArea,
         form.buildingTransactionType, form.newBuildingUse, form.newBuildingStructure,
         form.selYear, form.selMonth, form.selDay,
@@ -165,7 +167,7 @@ export default function RealEstateSummaryPage() {
         if (inheritedTargets) {
             notices.push(
                 <p key="inh" className="notice-primary">
-                    ※ {inheritedTargets}は相続による取得のため、不動産取得税は非課税です（登録免許税はかかります）。
+                    ※ {inheritedTargets}は相続による取得のため、不動産取得税は非課税です（登録免許税は免税要件を別に判定）。
                 </p>,
             );
         }
@@ -189,11 +191,18 @@ export default function RealEstateSummaryPage() {
             inputNotice={inputNotice}
             importConfig={{
                 sources: ['acquisition-tax', 'registration-tax'],
+                fields: form.landTransactionType === 'inheritance' ? ['building'] : undefined,
                 onImport: form.importFrom,
             }}
             inputColumns={
                 <>
-                    <LandInput
+                    {form.landTransactionType === 'inheritance' ? <InheritanceLandInput
+                        enabled={form.includeLand} onEnable={() => form.setIncludeLand(true)}
+                        rows={form.inheritanceParcels} setRows={form.setInheritanceParcels}
+                        date={form.landRegistrationDate} setDate={form.setLandRegistrationDate}
+                        bothInherited={form.includeBuilding && form.buildingTransactionType === 'inheritance'} sameApplication={form.inheritanceSameApplication}
+                        setSameApplication={form.setInheritanceSameApplication}
+                    /> : <LandInput
                         disabled={!form.includeLand}
                         onEnable={() => form.setIncludeLand(true)}
                         resValuation={form.resLandValuation}
@@ -213,7 +222,7 @@ export default function RealEstateSummaryPage() {
                         {isLandSale(form.landTransactionType) && form.includeLand && (
                             <LandRegistrationDateInput value={form.landRegistrationDate} onChange={form.setLandRegistrationDate} />
                         )}
-                    </LandInput>
+                    </LandInput>}
                     <BuildingInput
                         disabled={!form.includeBuilding}
                         onEnable={() => form.setIncludeBuilding(true)}
@@ -286,7 +295,7 @@ export default function RealEstateSummaryPage() {
             errorMsg={form.errorMsg}
             resultSections={resultSections}
             resultFooter={resultFooter}
-            disclaimer={acquisitionCaution ?? "※この計算は概算です。実際の税額は、自治体の条例や端数処理のルールにより異なる場合があります。"}
+            disclaimer={[acquisitionCaution, form.inheritedLand ? '※相続土地は1申請分。中間相続人の免税等は別途確認。令和8年12月時点の成立法。' : null].filter(Boolean).join(' ') || "※この計算は概算です。実際の税額は、自治体の条例や端数処理のルールにより異なる場合があります。"}
             isStale={form.isStale}
             showDetails={form.showDetails}
             setShowDetails={form.setShowDetails}

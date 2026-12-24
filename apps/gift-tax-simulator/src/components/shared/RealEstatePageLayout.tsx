@@ -20,6 +20,7 @@ import ErrorMessage from './ErrorMessage';
 type ImportConfig = {
     /** 引用元ページ。実際に入力が残っているものだけボタンが出る */
     sources: PageKey[];
+    fields?: ImportField[];
     onImport: (page: PageKey, field: ImportField) => void;
 };
 
@@ -154,7 +155,7 @@ const RealEstatePageLayout = ({
 
                 {importConfig && (
                     <div className="import-bar-group no-print">
-                        {importConfig.sources.flatMap((page) => IMPORT_FIELDS.map((field) => (
+                        {importConfig.sources.flatMap((page) => (importConfig.fields ?? IMPORT_FIELDS).map((field) => (
                             <ImportButton
                                 key={`${page}-${field}`}
                                 sourcePage={page}

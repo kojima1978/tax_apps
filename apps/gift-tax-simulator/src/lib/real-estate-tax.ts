@@ -2,6 +2,7 @@
 // 登録免許税と共有型・建築時期別控除額表（取得税本体は acquisition-breakdown.ts）
 
 import { floorTo, formatYen } from './utils';
+import { calculateInheritanceRegistration, isSupportedInheritanceRegistrationDate, type InheritanceLandParcel } from './inheritance-registration';
 
 export type TransactionType = 'purchase' | 'new_build' | 'inheritance' | 'gift';
 
@@ -10,15 +11,17 @@ export const LAND_SALE_REGISTRATION_MIN_DATE = '2023-04-01';
 export const LAND_SALE_REGISTRATION_RELIEF_END = '2029-03-31';
 export const isLandSale = (type: TransactionType): boolean => type === 'purchase' || type === 'new_build';
 
-export const isSupportedLandRegistrationDate = (date: string): boolean => {
+export const needsLandRegistrationDate = (type: TransactionType): boolean => isLandSale(type) || type === 'inheritance';
+export const isSupportedLandRegistrationDate = (date: string, type: TransactionType = 'purchase'): boolean => {
+    if (type === 'inheritance') return isSupportedInheritanceRegistrationDate(date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < LAND_SALE_REGISTRATION_MIN_DATE) return false;
     const parsed = new Date(date + 'T00:00:00Z');
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 };
 
 export const landRegistrationDateError = (type: TransactionType, hasLand: boolean, date: string): string | null =>
-    hasLand && isLandSale(type) && !isSupportedLandRegistrationDate(date)
-        ? '土地売買の登記予定日（2023年4月1日以降）を正しく入力してください。'
+    hasLand && needsLandRegistrationDate(type) && !isSupportedLandRegistrationDate(date, type)
+        ? type === 'inheritance' ? '相続する土地の登記予定日（2022年4月1日以降）を正しく入力してください。' : '土地売買の登記予定日（2023年4月1日以降）を正しく入力してください。'
         : null;
 
 export const landSaleRegistrationRate = (date: string): { rate: number; note: string } => {
@@ -60,8 +63,12 @@ export interface RealEstateTaxInput {
     /** 土地・建物で登記原因が異なる場合に指定。未指定時は transactionType を共用する。 */
     landTransactionType?: TransactionType;
     buildingTransactionType?: TransactionType;
-    /** 土地売買の登記予定日（取得日・建築日とは別）。 */
+    /** 土地売買・相続の登記予定日（取得日・建築日とは別）。 */
     landRegistrationDate?: string;
+    /** 相続の土地は1筆ごとに確認。集計済み評価額から免税を推測しない。 */
+    inheritanceLandParcels?: InheritanceLandParcel[];
+    /** 同一申請の土地・建物（双方が相続） */
+    inheritanceSameApplication?: boolean;
     isResidential: boolean;
     hasHousingCertificate: boolean;
     landShare?: { n: number; d: number };
@@ -183,7 +190,22 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
     };
 
     // --- 土地の計算 ---
-    if (includeLand && landValuation > 0) {
+    const sameInheritanceApplication = includeLand && includeBuilding && landTransactionType === 'inheritance'
+        && buildingTransactionType === 'inheritance' && !!input.inheritanceSameApplication;
+    if (includeLand && landTransactionType === 'inheritance') {
+        const date = input.landRegistrationDate ?? '';
+        const dateError = landRegistrationDateError(landTransactionType, true, date);
+        if (dateError) throw new Error(dateError);
+        if (!input.inheritanceLandParcels) throw new Error('相続する土地は1筆ずつ入力してください。');
+        const inherited = calculateInheritanceRegistration(input.inheritanceLandParcels, date,
+            sameInheritanceApplication ? { valuation: buildingValuation, share: { n: bN, d: bD } } : undefined);
+        result.landReg = inherited.landTax;
+        result.process.landReg = inherited.landLines;
+        if (sameInheritanceApplication) {
+            result.bldgReg = inherited.buildingTax!;
+            result.process.bldgReg = inherited.buildingLines!;
+        }
+    } else if (includeLand && landValuation > 0) {
         // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
         const landValWithShare = hasLandShare ? Math.floor(landValuation * lN / lD) : landValuation;
         const landRegBase = floorTo(landValWithShare, 1000);
@@ -195,9 +217,6 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
             landRegRate = sale.rate;
             landRegRateNote = sale.note;
             result.process.landReg.push(`土地登記予定日: ${input.landRegistrationDate}`);
-        } else if (landTransactionType === 'inheritance') {
-            landRegRate = 0.004;
-            landRegRateNote = '相続';
         } else if (landTransactionType === 'gift') {
             landRegRate = 0.02;
             landRegRateNote = '贈与';
@@ -220,7 +239,7 @@ export const calculateRealEstateTax = (input: RealEstateTaxInput): TaxResults =>
     }
 
     // --- 建物の計算 ---
-    if (includeBuilding && buildingValuation > 0) {
+    if (includeBuilding && buildingValuation > 0 && !sameInheritanceApplication) {
         // 登録免許税（課税標準 = 評価額 × 持ち分、1,000円未満切捨）
         const bldgValWithShare = hasBldgShare ? Math.floor(buildingValuation * bN / bD) : buildingValuation;
         const bldgRegBase = floorTo(bldgValWithShare, 1000);

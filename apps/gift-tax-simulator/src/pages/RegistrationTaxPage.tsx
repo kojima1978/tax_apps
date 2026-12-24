@@ -4,9 +4,10 @@ import DisabledSectionNotice from '@/components/shared/DisabledSectionNotice';
 import FormattedNumberInput from '@/components/shared/FormattedNumberInput';
 import TaxReference from '@/components/registration-tax/TaxReference';
 import LandRegistrationDateInput from '@/components/shared/LandRegistrationDateInput';
+import InheritanceLandInput from '@/components/shared/InheritanceLandInput';
 import { isLandSale } from '@/lib/real-estate-tax';
 import ShareInput from '@/components/shared/ShareInput';
-import { compactRows, landRegistrationDateRow, shareRow, usageRow, yesNoRow, yenRow } from '@/lib/print-conditions';
+import { compactRows, inheritanceLandRows, landRegistrationDateRow, shareRow, usageRow, yesNoRow, yenRow } from '@/lib/print-conditions';
 import { registrationResultItems, shareNoteText } from '@/lib/real-estate-result';
 import { useRegistrationTaxForm } from '@/hooks/useRegistrationTaxForm';
 
@@ -14,10 +15,10 @@ export default function RegistrationTaxPage() {
     const form = useRegistrationTaxForm();
 
     const shareNote = useMemo(() => shareNoteText(
-        form.landShareNumerator, form.landShareDenominator,
+        form.inheritedLand ? '1' : form.landShareNumerator, form.inheritedLand ? '1' : form.landShareDenominator,
         form.buildingShareNumerator, form.buildingShareDenominator,
     ), [
-        form.landShareNumerator, form.landShareDenominator,
+        form.inheritedLand, form.landShareNumerator, form.landShareDenominator,
         form.buildingShareNumerator, form.buildingShareDenominator,
     ]);
 
@@ -34,7 +35,7 @@ export default function RegistrationTaxPage() {
     const printConditionGroups = useMemo(() => [
         {
             title: '土地',
-            rows: form.includeLand ? compactRows([
+            rows: form.includeLand ? form.inheritedLand ? inheritanceLandRows(form.landRegistrationDate, form.inheritanceParcels.length, form.includeBuilding, form.inheritanceSameApplication) : compactRows([
                 yenRow('固定資産税評価額', form.landValuation),
                 landRegistrationDateRow(form.transactionType, form.landRegistrationDate),
                 shareRow(form.landShareNumerator, form.landShareDenominator),
@@ -52,7 +53,7 @@ export default function RegistrationTaxPage() {
         },
     ], [
         form.includeLand, form.landValuation, form.landShareNumerator, form.landShareDenominator,
-        form.transactionType, form.landRegistrationDate,
+        form.transactionType, form.landRegistrationDate, form.inheritedLand, form.inheritanceParcels, form.inheritanceSameApplication,
         form.includeBuilding, form.buildingValuation, form.isResidential, form.hasHousingCertificate,
         form.buildingShareNumerator, form.buildingShareDenominator,
     ]);
@@ -67,12 +68,19 @@ export default function RegistrationTaxPage() {
             setIncludeBuilding={form.setIncludeBuilding}
             importConfig={{
                 sources: ['acquisition-tax', 'real-estate-summary'],
+                fields: form.transactionType === 'inheritance' ? ['building'] : undefined,
                 onImport: form.importFrom,
             }}
             inputColumns={
                 <>
                     {/* 土地: 評価額 + 持ち分 */}
-                    <div className={`re-column ${!form.includeLand ? 'disabled' : ''}`}>
+                    {form.transactionType === 'inheritance' ? <InheritanceLandInput
+                        enabled={form.includeLand} onEnable={() => form.setIncludeLand(true)}
+                        rows={form.inheritanceParcels} setRows={form.setInheritanceParcels}
+                        date={form.landRegistrationDate} setDate={form.setLandRegistrationDate}
+                        bothInherited={form.includeBuilding} sameApplication={form.inheritanceSameApplication}
+                        setSameApplication={form.setInheritanceSameApplication}
+                    /> : <div className={`re-column ${!form.includeLand ? 'disabled' : ''}`}>
                         <h3 className="re-column-title">土地の情報</h3>
                         {!form.includeLand && (
                             <DisabledSectionNotice target="土地" onEnable={() => form.setIncludeLand(true)} />
@@ -94,7 +102,7 @@ export default function RegistrationTaxPage() {
                             onDenominatorChange={form.setLandShareDenominator}
                             disabled={!form.includeLand}
                         />
-                    </div>
+                    </div>}
 
                     {/* 建物: 評価額 + 居住用 + 住宅用家屋証明 + 持ち分 */}
                     <div className={`re-column ${!form.includeBuilding ? 'disabled' : ''}`}>
@@ -149,7 +157,7 @@ export default function RegistrationTaxPage() {
             onReset={form.resetForm}
             errorMsg={form.errorMsg}
             resultSections={resultSections}
-            disclaimer="※この計算は概算です。実際の税額は、端数処理のルールにより異なる場合があります。"
+            disclaimer={form.inheritedLand ? "※相続土地は一筆ごとの免税判定。1申請分の試算です。中間相続人の免税等は別途確認。令和8年12月時点の成立法。" : "※この計算は概算です。実際の税額は、端数処理のルールにより異なる場合があります。"}
             isStale={form.isStale}
             showDetails={form.showDetails}
             setShowDetails={form.setShowDetails}

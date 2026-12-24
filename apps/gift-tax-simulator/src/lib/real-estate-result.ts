@@ -28,17 +28,18 @@ type AcquisitionGroupOptions = {
     includeBuilding: boolean;
     hasResLand: boolean;
     hasOtherLand: boolean;
+    inheritanceLand?: boolean;
 };
 
 /** 不動産取得税は土地を「宅地」「その他」に割って見せる */
 export const acquisitionResultGroups = (
     results: AcquisitionResults,
-    { includeLand, includeBuilding, hasResLand, hasOtherLand }: AcquisitionGroupOptions,
+    { includeLand, includeBuilding, hasResLand, hasOtherLand, inheritanceLand }: AcquisitionGroupOptions,
 ): ResultGroup[] => [
     {
         title: '土地',
         show: includeLand,
-        items: [
+        items: inheritanceLand ? [{ label: '相続（非課税）', value: 0, show: true }] : [
             { label: '宅地等', value: results.resLandAcq, show: hasResLand },
             { label: 'その他（宅地等以外）', value: results.otherLandAcq, show: hasOtherLand },
         ],

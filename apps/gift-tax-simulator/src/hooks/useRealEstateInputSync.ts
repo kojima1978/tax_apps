@@ -25,11 +25,12 @@ export const useRealEstateInputSync = (
     page: PageKey,
     inputs: Inputs,
     housing?: HousingCertificate,
+    omitLand = false,
 ) => {
     useEffect(() => {
         saveRealEstateInputs(page, {
-            landValuation: inputs.resLandValuation,
-            otherLandValuation: inputs.otherLandValuation,
+            landValuation: omitLand ? '' : inputs.resLandValuation,
+            otherLandValuation: omitLand ? '' : inputs.otherLandValuation,
             landArea: inputs.resLandArea,
             landShareNumerator: inputs.landShareNumerator,
             landShareDenominator: inputs.landShareDenominator,
@@ -45,7 +46,7 @@ export const useRealEstateInputSync = (
             buildingShareDenominator: inputs.buildingShareDenominator,
         });
     }, [
-        page,
+        page, omitLand,
         inputs.resLandValuation, inputs.otherLandValuation, inputs.resLandArea,
         inputs.landShareNumerator, inputs.landShareDenominator,
         inputs.buildingValuation, inputs.buildingArea,
