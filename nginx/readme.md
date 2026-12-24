@@ -73,7 +73,7 @@ nginx/
 
 #### JS/CSS を求めてきた相手に HTML を返さない
 
-basePath 付き Next.js の3アプリ（inheritance-case-management / insurance / private-banking）の `_next/static` では、
+basePath 付き Next.js の4アプリ（inheritance-case-management / insurance / private-banking / will-drafting）の `_next/static` では、
 `error_page 404 = @next_static_missing;` と `error_page 500 502 503 504 = @next_static_unavailable;`
 で**エラーページの HTML を返さない**ようにしている（名前付きロケーションで落とす）。
 
@@ -105,6 +105,8 @@ HTML をやめてもチャンクは読めず画面は壊れる（＝ `hadRuntime
 | `/itcm/api-v1/` | `itcm-frontend:3020` | 旧 API パス。`/itcm/api/` へ書き換えて転送 |
 | `/insurance/` | `insurance-app:3030` | 保険管理 (Next.js) |
 | `/insurance/api/` | `insurance-app:3030` | 保険管理 API（120s） |
+| `/will-drafting/` | `will-drafting:3032` | 遺言書作成補助 (Next.js) |
+| `/will-drafting/api/` | `will-drafting:3032` | 遺言書作成補助 API（120s） |
 | `/private-banking/` | `private-banking-app:3025` | ファミリーB/S管理 (Next.js) |
 | `/private-banking/api/` | `private-banking-app:3025` | ファミリーB/S管理 API（120s） |
 | `/inheritance-tax-app/` | `inheritance-tax-app:3004` | 相続税計算 (Vite) |

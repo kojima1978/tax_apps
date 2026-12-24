@@ -28,6 +28,7 @@
 | [医療法人株式評価](apps/medical-stock-valuation/README.md) | `/medical/` | http://localhost/medical/ | 3010 | Next.js + SQLite | 医療法人の出資持分の評価額を試算 |
 | 銀行分析 | `/bank-analyzer/` | http://localhost/bank-analyzer/ | 3007 | Vite + React + Hono + Prisma + PostgreSQL | 預金移動分析 |
 | 保険管理 | `/insurance/` | http://localhost/insurance/ | 3030 | Next.js (standalone) + SQLite | 保険契約の管理 |
+| [遺言書作成補助](apps/will-drafting/README.md) | `/will-drafting/` | http://localhost/will-drafting/ | 3032 | Next.js (standalone) + SQLite | 遺言書の文案・財産目録・遺留分の確認 |
 | 社員台帳 | `/staff-directory/` | http://localhost/staff-directory/ | 3031 | Vite + React + Express + SQLite | 社員・部署・事務所の情報（各アプリが台帳IDで参照） |
 | ファミリーB/S | `/private-banking/` | http://localhost/private-banking/ | 3025/3026 | Next.js + Prisma + PostgreSQL | 資産承継のファミリーB/S |
 
@@ -52,6 +53,7 @@ tax_apps/
 │   ├── inheritance-tax-docs/          # 必要書類管理 (Vite + Express + SQLite)
 │   ├── inheritance-tax-form/          # 相続税の申告書 全24様式 (Vite)
 │   ├── insurance-app/                 # 保険管理 (Next.js + SQLite)
+│   ├── will-drafting/                 # 遺言書作成補助 (Next.js + SQLite)
 │   ├── capital-gains-calc/            # 譲渡所得税計算 (Vite)
 │   ├── staff-directory/               # 社員台帳 (Vite + Express + SQLite)
 │   ├── depreciation-calc/             # 減価償却計算 (Vite)
@@ -455,7 +457,7 @@ Windows の bind mount ではコンテナ内にファイル変更の通知が届
 | Vite 系6アプリ（`docker/Dockerfile.vite-static` を使うもの: gift-tax-simulator / retirement-tax-calc / capital-gains-calc / depreciation-calc / asset-valuation / inheritance-tax-form） | ポーリング設定済み。自動で反映 |
 | bank-analyzer / stock-valuation-form / inheritance-tax-app / inheritance-tax-docs | ポーリング設定済み。自動で反映 |
 | private-banking / inheritance-case-management | bind mount せず `manage.sh watch <app>` で同期（止めている間の変更は `build`） |
-| insurance-app（開発モードのとき） | `manage.sh restart <app>` で取り込む |
+| insurance-app・will-drafting（開発モードのとき） | `manage.sh restart <app>` で取り込む |
 
 > 本番モードで動いているアプリはソースをマウントしないので、どれも `manage.sh build <app>` で取り込みます。
 

@@ -597,7 +597,7 @@ docker/scripts/manage.sh preflight
 画面の確認は AI がまず行い、最後に人が見る:
 
 ```bash
-for p in / /inheritance-case-management/ /bank-analyzer/ /private-banking/ /stock-valuation-form/ /insurance-app/ /inheritance-tax-docs/ /staff-directory/; do
+for p in / /inheritance-case-management/ /bank-analyzer/ /private-banking/ /stock-valuation-form/ /insurance-app/ /inheritance-tax-docs/ /staff-directory/ /will-drafting/; do
   printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost$p")" "$p"
 done
 ```

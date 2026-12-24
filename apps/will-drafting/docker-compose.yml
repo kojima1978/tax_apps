@@ -1,0 +1,118 @@
+# ============================================
+# 遺言書作成補助 - Docker Compose
+# ============================================
+# Usage:
+#   開発:     docker compose up -d
+#   再ビルド: docker compose up -d --build
+#   ログ:     docker compose logs -f
+#   停止:     docker compose down
+# ============================================
+
+x-common-env: &common-env
+  TZ: Asia/Tokyo
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-autoheal-labels: &autoheal-labels
+  tax-apps.autoheal: "true"
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  start_period: 120s
+
+# コンテナ内で setuid ビット経由の特権取得を塞ぐ。アプリ側にその必要は無い。
+# bank-analyzer とゲートウェイには元から入っていた設定で、他が欠けていたのは
+# 判断の結果ではなく単なる付け忘れ。
+x-security-opts: &security-opts
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  # ===========================================
+  # 遺言書作成補助
+  # Port: 3032
+  # ===========================================
+  will-drafting:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        APP_PORT: "3032"
+    container_name: will-drafting
+    networks:
+      - tax-apps-network
+    ports:
+      - "127.0.0.1:3032:3032"
+    volumes:
+      - ./app:/app/app:ro
+      - ./src:/app/src:ro
+      - ./public:/app/public:ro
+      - will_drafting_data:/app/data
+    environment:
+      <<: *common-env
+      NODE_ENV: development
+      NODE_OPTIONS: "--max-old-space-size=1024"
+      DATABASE_PATH: "/app/data/will-drafting.sqlite"
+    init: true
+    restart: unless-stopped
+    logging: *default-logging
+    labels: *autoheal-labels
+    <<: *security-opts
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:3032/will-drafting/api/health/ || exit 1"]
+      <<: *healthcheck-defaults
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+        reservations:
+          memory: 256M
+
+  # ===========================================
+  # テスト用の使い捨てサービス（manage.sh test が run --rm で起動する）
+  #
+  # 本番モードで動かすので、稼働中のコンテナには vitest も tsc も無い。
+  # dev ステージを別のイメージとして作り、ボリュームは付けない
+  # （テストは一時ディレクトリの SQLite を使い、本物の DB には触らない）。
+  # image: を明示するのは、本体と同じ自動命名のタグを共有させないため
+  # （共有すると次の apply / recover が本番コンテナを dev イメージで作り直す）。
+  # ===========================================
+  will-drafting-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        APP_PORT: "3032"
+    image: will-drafting-test
+    profiles: ["test"]
+    environment:
+      <<: *common-env
+      NODE_ENV: development
+      NODE_OPTIONS: "--max-old-space-size=1024"
+    init: true
+    restart: "no"
+    logging: *default-logging
+    <<: *security-opts
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+        reservations:
+          memory: 256M
+
+networks:
+  tax-apps-network:
+    external: true
+
+volumes:
+  will_drafting_data:
+    name: will-drafting-data

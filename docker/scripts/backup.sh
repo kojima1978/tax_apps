@@ -93,6 +93,7 @@ SQLITE_TARGETS=(
   "Insurance App SQLite:insurance-app:/app/data/insurance.sqlite:insurance-app-data:insurance-app-data:insurance-app"
   "Inheritance Tax Docs SQLite:inheritance-tax-docs:/app/data/resources.sqlite:inheritance-tax-docs-data:inheritance-tax-docs-data:inheritance-tax-docs"
   "Power of Attorney SQLite:power-of-attorney:/app/data/power-of-attorney.sqlite:power-of-attorney-data:power-of-attorney-data:power-of-attorney"
+  "Will Drafting SQLite:will-drafting:/app/data/will-drafting.sqlite:will-drafting-data:will-drafting-data:will-drafting"
   "Staff Directory SQLite:staff-directory:/app/data/staff.sqlite:staff-directory-data:staff-directory-data:staff-directory"
 )
 

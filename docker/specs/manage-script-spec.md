@@ -104,7 +104,8 @@ WSL の bash (`C:\Windows\System32\bash.exe`) ではなく、Git for Windows の
 | 12 | `apps/stock-valuation-form` | 株式評価明細書 (PostgreSQL + Hono + Vite) | 3014 / DB 3016 |
 | 13 | `apps/capital-gains-calc` | 譲渡所得税計算 (Vite) | 3019 |
 | 14 | `apps/inheritance-tax-form` | 相続税の申告書 (Vite) | 3021 |
-| 15 | `docker/gateway` | Nginx ゲートウェイ + ポータル (Next.js) | 80 / 3000 |
+| 15 | `apps/will-drafting` | 遺言書作成補助 (SQLite + Next.js) | 3032 |
+| 16 | `docker/gateway` | Nginx ゲートウェイ + ポータル (Next.js) | 80 / 3000 |
 
 > **注**: ポータル (`apps/portal/`) は gateway の `docker-compose.yml` の中のサービス（`portal-app`）として定義されていて、独自の compose を持たない。
 
@@ -182,6 +183,7 @@ WSL の bash (`C:\Windows\System32\bash.exe`) ではなく、Git for Windows の
 |:----|:---------|:-----------|
 | insurance-app | `/app/data/insurance.sqlite` | `insurance-app-data` |
 | inheritance-tax-docs | `/app/data/resources.sqlite` | `inheritance-tax-docs-data` |
+| will-drafting | `/app/data/will-drafting.sqlite` | `will-drafting-data` |
 
 ### 4.3 バインドマウント（`BIND_TARGETS`）
 

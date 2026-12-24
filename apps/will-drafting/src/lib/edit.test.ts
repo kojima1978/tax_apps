@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { determineHeirs } from './heirs';
+import { requiredDocuments } from './documents';
+import { droppedByWhole, moveRow, personUses, removeAsset, removePerson, setAssetMode, setWholeMode, toggleAssetShare } from './edit';
+import { layoutFamily, NODE } from './family-tree';
+import { LINES_PER_PAGE, paginateInventory, rowsOf } from './inventory-pages';
+import { asset, exampleCase, relative as named } from './sample';
+import { emptyCaseBody, findBrokenReference, type CaseBody, type Person, type Relation } from './schema';
+
+const relative = (id: string, relation: Relation, extra: Partial<Person> = {}) => named(id, relation, id, extra);
+
+const base = (): CaseBody => ({ ...emptyCaseBody(), persons: [relative('a', 'child'), relative('b', 'child'), relative('c', 'child')], assets: [asset('x', 'deposit', 1), asset('y', 'deposit', 1)] });
+const portions = (body: CaseBody) => body.dispositions[0]?.shares.map(({ personId, n, d }) => `${personId} ${n}/${d}`);
+
+describe('割当', () => {
+  it('押すと全部、2人目で等分、もう一度押すと外れる', () => {
+    const one = toggleAssetShare(base(), 'x', 'a', 'd');
+    expect(portions(one)).toEqual(['a 1/1']);
+    const two = toggleAssetShare(one, 'x', 'b', 'z');
+    expect(portions(two)).toEqual(['a 1/2', 'b 1/2']);
+    expect(portions(toggleAssetShare(two, 'x', 'a', 'z'))).toEqual(['b 1/1']);
+    expect(toggleAssetShare(one, 'x', 'a', 'z').dispositions).toEqual([]);
+  });
+  it('売って分けるは、人を選ぶ前でも残る', () => {
+    const body = setAssetMode(base(), 'x', 'liquidate', 'd');
+    expect(body.dispositions).toHaveLength(1);
+    expect(setAssetMode(body, 'x', 'individual', 'z').dispositions).toEqual([]);
+  });
+  it('全財産にすると個別は外れ、受け取る人は1人になる', () => {
+    let body = toggleAssetShare(base(), 'x', 'a', 'd');
+    body = setWholeMode(body, 'residue', 'w');
+    body.dispositions[1].shares = [{ personId: 'a', n: 1, d: 2, fallback: { kind: 'none', persons: [] } }, { personId: 'b', n: 1, d: 2, fallback: { kind: 'none', persons: [] } }];
+    expect(droppedByWhole(body, 'all')).toBe(1);
+    expect(droppedByWhole(body, 'residue')).toBe(0);
+    const all = setWholeMode(body, 'all', 'z');
+    expect([all.dispositions.length, portions(all)]).toEqual([1, ['a 1/1']]);
+    expect(findBrokenReference(all)).toBeNull();
+    expect(setWholeMode(body, null, 'z').dispositions).toHaveLength(1);
+  });
+});
+
+describe('消す・並べる', () => {
+  it('使われている人は消えない', () => {
+    const body = toggleAssetShare(base(), 'x', 'a', 'd');
+    expect(personUses(body, 'a')).toEqual(['分け方']);
+    expect(removePerson(body, 'a')).toBe(body);
+    expect(removePerson(body, 'b').persons).toHaveLength(2);
+  });
+  it('財産を消しても、つながりが切れない', () => {
+    const body = exampleCase();
+    body.provisions.residence.buildingAssetId = body.assets[0].id;
+    for (const { id } of body.assets) expect(findBrokenReference(removeAsset(body, id))).toBeNull();
+  });
+  it('端より先へは動かない', () => {
+    const { persons } = base();
+    expect(moveRow(persons, 'b', -1).map((person) => person.id)).toEqual(['b', 'a', 'c']);
+    expect(moveRow(persons, 'a', -1)).toBe(persons);
+  });
+});
+
+describe('相続関係図', () => {
+  const people = [
+    relative('sp', 'spouse'), relative('c1', 'child'), relative('c2', 'child'), relative('g1', 'descendant', { parentPersonId: 'c1' }), relative('g2', 'descendant', { parentPersonId: 'c1' }),
+    relative('gg', 'descendant', { parentPersonId: 'g2' }), relative('lost', 'descendant'), relative('f', 'parent', { parentPersonId: 'gf' }), relative('m', 'parent'), relative('gf', 'grandparent'),
+    relative('s1', 'sibling'), relative('s2', 'sibling'), relative('n1', 'nephew', { parentPersonId: 's1' }), relative('n2', 'nephew', { parentPersonId: 's1' }), relative('n3', 'nephew', { parentPersonId: 's2' }),
+  ];
+  it.each([['全員', people], ['配偶者だけ', people.slice(0, 1)], ['だれもいない', []], ['父母と子', people.filter((person) => ['f', 'm', 'c1'].includes(person.id)).map((person) => ({ ...person, parentPersonId: null }))]])('%s: 全員が重ならずに図の中へ入る', (_name, persons) => {
+    const tree = layoutFamily({ persons });
+    expect(tree.nodes).toHaveLength(persons.length + 1);
+    for (const node of tree.nodes) {
+      expect(node.x >= 0 && node.y >= 0 && node.x + NODE.width <= tree.width && node.y + NODE.height <= tree.height).toBe(true);
+      expect(tree.nodes.filter((other) => other !== node && other.y === node.y && Math.abs(other.x - node.x) < NODE.width)).toEqual([]);
+    }
+    expect(tree.lines.flatMap((line) => line.points).flat().every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe('財産目録のページ割り', () => {
+  it('1ページに収まる財産は途中で切らず、番号は通しになる', () => {
+    const assets = Array.from({ length: 12 }, (_, index) => asset(`p${index}`, 'land', 1));
+    const pages = paginateInventory(assets);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.flat().map((entry) => entry.number)).toEqual(assets.map((_, index) => index + 1));
+    for (const page of pages) expect(page.flatMap((entry) => entry.lines).reduce((total, line) => total + rowsOf(line), 0)).toBeLessThanOrEqual(LINES_PER_PAGE);
+  });
+  it('1ページに収まらない財産は、続きとして次のページへ送る', () => {
+    const pages = paginateInventory([asset('long', 'other', 1, { content: Array.from({ length: 60 }, (_, index) => `行${index}`).join('\n') })]);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages[1][0].continued).toBe(true);
+  });
+});
+
+it('必要書類は、入力から要るものだけを出す', () => {
+  const empty = emptyCaseBody();
+  expect(requiredDocuments(empty, determineHeirs(empty))).toHaveLength(2);
+  const body = exampleCase();
+  expect(requiredDocuments(body, determineHeirs(body)).join()).toContain('不動産の登記事項証明書');
+});

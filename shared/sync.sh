@@ -24,6 +24,7 @@ TARGETS=(
   staff-directory:power-of-attorney:test
   staff-directory:retirement-tax-calc:test
   staff-directory:stock-valuation-form:test
+  staff-directory:will-drafting:test
   # 担当者を選ぶ欄の決まり（自分・最近選んだ人・並べ方・写しの連携の状態）だけを使う。
   # 見た目の部品（Tailwind の .tsx）も一緒に写るが、PB は import しないので画面には入らない。
   # テストは写さない（PB の vitest は __tests__ の下しか見ない。原本のテストは他のアプリで回る）
@@ -50,11 +51,13 @@ TARGETS=(
   staff-retirement:power-of-attorney:
   staff-retirement:retirement-tax-calc:
   staff-retirement:stock-valuation-form:
+  staff-retirement:will-drafting:
   # 氏名・フリガナの空白の揃え（姓と名の間は全角スペース1つ）。保存する側が全員同じ規則を通す
   person-name:inheritance-case-management/web:test
   person-name:private-banking:
   person-name:power-of-attorney::server/shared
   person-name:staff-directory::server/shared
+  person-name:will-drafting:test
   # 銀行分析: 口座の名義人（相続人の氏名）。同じ人が表記の揺れで別の相続人に分かれないように
   person-name:bank-analyzer::server/shared
   # アプリ内の「使い方」画面（本文の型・崩れの検査・画面・CSS）。本文は各アプリの help-content.ts

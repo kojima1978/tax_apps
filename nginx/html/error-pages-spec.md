@@ -84,7 +84,7 @@ Exceptions:
 - API locations have `proxy_intercept_errors off`, so an error response **from the upstream**
   (its JSON body) passes through unchanged. Errors nginx itself generates are still replaced:
   a rate-limited API call gets `429.html`, and an API whose container is down gets `50x.html`.
-- `_next/static` for itcm / insurance / private-banking routes errors to the named locations
+- `_next/static` for itcm / insurance / private-banking / will-drafting routes errors to the named locations
   `@next_static_missing` / `@next_static_unavailable`, which return a one-line JS comment
   instead of HTML (see `../readme.md`, 「JS/CSS を求めてきた相手に HTML を返さない」).
 - Statuses not listed above (400, 405, 413, ...) get nginx's default body.

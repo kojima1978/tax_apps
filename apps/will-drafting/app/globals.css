@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/* 色を指定していない枠線の既定。base 層なので border-* の指定がそのまま勝つ */
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: #e2e8f0; }
+  html { scroll-padding-top: 150px; }
+  body {
+    background: #f8fafc; color: #0f172a; font-size: 14px;
+    font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+  }
+  button, summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  :where(a, button, summary, input, select, textarea):focus-visible { outline: 2px solid #0f766e; outline-offset: 1px; }
+}
+
+@layer components {
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 0 12px;
+    border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; font-weight: 500; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: #f1f5f9; }
+  .btn-main { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .btn-main:hover:not(:disabled) { background: #115e59; }
+  .btn-small { min-height: 28px; padding: 0 8px; font-size: 13px; }
+  .btn-danger { color: #b91c1c; }
+  .input { height: 36px; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; max-width: 100%; }
+  textarea.input { height: auto; padding: 6px 8px; line-height: 1.6; }
+  .label { display: block; margin-bottom: 2px; font-size: 12px; color: #475569; }
+  .hint { font-size: 12px; color: #64748b; }
+  .notice { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  .error { border: 1px solid #fca5a5; background: #fef2f2; color: #991b1b; border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  .grid-table { border-collapse: collapse; }
+  .grid-table :where(th, td) { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: middle; }
+  .grid-table thead th { background: #f1f5f9; font-size: 12px; font-weight: 600; color: #334155; white-space: nowrap; }
+  .grid-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  dialog.modal { margin: auto; border: 0; border-radius: 10px; padding: 20px; width: min(var(--modal-width, 560px), calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+  dialog.modal::backdrop { background: rgb(15 23 42 / .4); }
+}
+
+/* ---- 印刷物（画面の見本も同じ体裁） ---- */
+.sheet { width: 178mm; background: #fff; color: #000; font-size: 10.5pt; line-height: 1.65; font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'MS Mincho', serif; }
+.sheet h1 { font-size: 15pt; text-align: center; font-weight: 600; letter-spacing: .2em; margin-bottom: 4mm; }
+.sheet h2 { font-size: 11pt; font-weight: 600; margin: 4mm 0 1.5mm; border-bottom: 1px solid #000; break-after: avoid; }
+.sheet table { width: 100%; border-collapse: collapse; font-size: 9.5pt; line-height: 1.45; }
+.sheet :where(th, td) { border: 1px solid #000; padding: 1mm 1.5mm; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.sheet th { background: #f1f1f1; font-weight: 600; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.sheet .num { text-align: right; white-space: nowrap; }
+.sheet tr, .sheet .clause-lead { break-inside: avoid; }
+.sheet .draft-note { border: 1.5px solid #000; padding: 2mm 3mm; margin-bottom: 5mm; font-size: 10pt; }
+/* 画面用の部品（遺留分の表など）を紙面に置いたときは、色を黒へ寄せる */
+.sheet .hint, .sheet .notice, .sheet .num { color: #000; }
+.sheet .hint { font-size: 9pt; }
+.sheet .notice { border-color: #000; background: none; font-size: 9.5pt; }
+.sheet .grid-table thead th { background: #f1f1f1; color: #000; border-color: #000; }
+.sheet-frame { padding: 15mm 16mm; background: #fff; border: 1px solid #cbd5e1; width: 210mm; }
+.inventory-page { width: 169mm; height: 260mm; display: flex; flex-direction: column; background: #fff; color: #000; font-size: 11pt; line-height: 6mm; font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'MS Mincho', serif; }
+.inventory-page + .inventory-page { margin-top: 12mm; }
+.inventory-page h1 { font-size: 14pt; line-height: 10mm; text-align: center; letter-spacing: .3em; margin-bottom: 2mm; }
+.inventory-page table { width: 100%; border-collapse: collapse; }
+.inventory-page td { border: 1px solid #000; padding: 0 2mm; vertical-align: top; overflow-wrap: anywhere; }
+
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .sheet-frame { padding: 0; border: 0; width: auto; }
+  .sheet-scroll { overflow: visible !important; }
+  .inventory-page { break-after: page; margin: 0 !important; }
+  .inventory-page:last-child { break-after: auto; }
+}

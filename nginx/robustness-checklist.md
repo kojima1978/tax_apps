@@ -98,7 +98,7 @@ curl -s -o /dev/null -w 'code=%{http_code}\n' -H 'Host: evil.example' http://loc
 | Scenario | 期待する挙動 |
 | --- | --- |
 | Upstream app stopped | ゲートウェイは落ちず、502 で独自の 50x ページ（`html/50x.html` = 3519B） |
-| Next の `_next/static` が読めない | itcm / insurance / private-banking だけは HTML を返さず、JS のコメント1行（404 は `chunk not found`、500/502/503/504 は 503 の `upstream unavailable`）。`Cache-Control: no-store` |
+| Next の `_next/static` が読めない | itcm / insurance / private-banking / will-drafting だけは HTML を返さず、JS のコメント1行（404 は `chunk not found`、500/502/503/504 は 503 の `upstream unavailable`）。`Cache-Control: no-store` |
 | API upstream error | 上流の JSON がそのまま通り、HTML に差し替えられない |
 | Too many requests | 429 + `Retry-After: 30` + `html/429.html`（3428B） |
 | Too many connections | 同じく 429（`limit_conn_status 429`。既定の 503 ではない） |
@@ -198,7 +198,7 @@ location が無い唯一のバックエンド持ちアプリだった）。フ�
 | 〃 inheritance-tax-docs API | `nginx/default.conf` | `50M`（既定と同値だが明示） |
 | Default proxy timeout | `nginx/includes/proxy_params.conf` | connect `10s`, read/send `60s` |
 | Bank analysis timeout | `nginx/default.conf` | read/send `300s` |
-| 〃 insurance / private-banking / inheritance-tax-docs API | `nginx/default.conf` | read `120s` |
+| 〃 insurance / private-banking / inheritance-tax-docs / will-drafting API | `nginx/default.conf` | read `120s` |
 | 〃 Vite 一括 location | `nginx/default.conf` | read `86400`（dev の HMR WebSocket を切らないため） |
 | Static cache storage | `nginx/nginx.conf` | `/var/cache/nginx/static-cache`, max `32m`, inactive `30d`（専用 tmpfs 32m） |
 | Client body temp | `nginx/nginx.conf` | `/var/cache/nginx/client-body`（専用 tmpfs 64m） |

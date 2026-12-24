@@ -18,6 +18,7 @@ export interface Application {
 export const applications: Application[] = [
   { title: '必要書類管理', description: '所得税・贈与税・相続税などの必要書類を一元管理', url: '/inheritance-tax-docs/', icon: FileText, category: '必要書類' },
   { title: '委任状', description: '委任状・復代理委任状・使者証明書の作成と印刷', url: '/power-of-attorney/', icon: ScrollText, category: '必要書類' },
+  { title: '遺言書作成補助', description: '遺言書の文案・財産目録・遺留分の確認', url: '/will-drafting/', icon: ScrollText, category: '必要書類' },
   { title: '相続税計算', description: '相続税の概算計算', url: '/inheritance-tax-app/', icon: Calculator, category: '計算・評価' },
   { title: '贈与税計算', description: '贈与税計算・早見表・不動産取得税', url: '/gift-tax-simulator/', icon: Gift, category: '計算・評価' },
   { title: '退職金税額計算', description: '退職金の所得税・住民税を計算', url: '/retirement-tax-calc/', icon: CreditCard, category: '計算・評価' },
