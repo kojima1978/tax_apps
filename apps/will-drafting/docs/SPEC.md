@@ -53,10 +53,10 @@
 
 | 区分 | 採用 |
 |---|---|
-| Web | Next.js + React + TypeScript（private-banking と同じ構成） |
-| DB | PostgreSQL 16 + Prisma。照合順序は `C` で初期化する |
+| Web | Next.js + React + TypeScript（insurance-app と同じ構成） |
+| DB | SQLite（better-sqlite3）。2026-12-24 決定。Prisma は使わない。ファイルは名前付きボリューム `will-drafting-data` の `/app/data/will-drafting.sqlite` |
 | 入力検証 | Zod |
-| ポート | Web 3032。DB はホストへ公開しない |
+| ポート | Web 3032 |
 | basePath | `/will-drafting` |
 | ネットワーク | `tax-apps-network` |
 
@@ -538,7 +538,12 @@
 - 遺留分・相続分・確認一覧は保存せず、毎回計算する。印刷の控えにだけ結果を残す
 - 財産は1つの `Disposition` にしか入れない（DB の一意制約で守る）
 - 人を消すとき、割当・執行者などで使われていれば消さずに知らせる
-- `details` と `data` は読み書きの両方で Zod を通す
+- `details` と `data` は TEXT 列に JSON で入れ、読み書きの両方で Zod を通す
+- 金額は円の INTEGER、割合は分子と分母の INTEGER、日付は `YYYY-MM-DD` の TEXT、真偽は 0／1 の INTEGER（`CHECK` で守る）
+- 案件の保存（`updatedAt` の照合から書き込みまで）は1つのトランザクションで行う。途中で失敗したら何も残さない
+- 開くときに `journal_mode = WAL`・`busy_timeout = 5000`・`foreign_keys = ON` を設定する
+- 表の形は `PRAGMA user_version` で版を管理し、起動時に古い版から順に移行する。移行に失敗したら起動を止める
+- 一覧の並びはフリガナで決める。漢字の並びは読みの順にならない
 
 ### 9.1 段階2に向けた備え
 
@@ -556,7 +561,7 @@ private-banking の `Position`・`FamilyMember`・`PositionAllocation` と対応
 
 | メソッド・パス | 内容 |
 |---|---|
-| `GET /health` | DB へ接続できなければ 503 |
+| `GET /health` | DB を読めない、または DB のファイルかフォルダに書けなければ 503 |
 | `GET /cases`、`POST /cases` | 一覧、新規 |
 | `GET /cases/{id}`、`PUT /cases/{id}` | 案件を丸ごと読む・保存する。`expectedUpdatedAt` が違えば 409 |
 | `POST /cases/{id}/copy` | 複製 |
@@ -589,7 +594,7 @@ private-banking の `Position`・`FamilyMember`・`PositionAllocation` と対応
 | `nginx/includes/upstreams.conf`・`nginx/default.conf` | ポート 3032 とパス |
 | `apps/portal/app/lib/applications.ts`・`RestorePanel.tsx` | ポータルのカード、復元画面の名前 |
 | `docker/scripts/manage.sh` | アプリの一覧、ボリューム、`TEST_TARGETS` |
-| `docker/scripts/backup.sh` | `PG_TARGETS` |
+| `docker/scripts/backup.sh` | `SQLITE_TARGETS`（WAL の分も含めて写し取り、復元で件数を照合する既存の仕組みに載せる） |
 | `.github/workflows/ci.yml` | テスト |
 | `shared/sync.sh` | `person-name`、`staff-directory` |
 | `apps/staff-directory/src/linkedApps.ts` | 台帳を使うアプリの一覧 |
@@ -607,7 +612,7 @@ private-banking の `Position`・`FamilyMember`・`PositionAllocation` と対応
 | 文案 | 定型文ごとに1件以上。条番号の参照、まとめ方、空の項目で `{ }` が残らないこと |
 | 確認一覧 | 6.1・6.2 の各行が、出る場合と出ない場合 |
 | 手直し | 入力を変えても上書きされず、知らせが出ること |
-| 保存 | 409、開いただけでは保存しないこと、JSON の書き出しと復元で同じになること |
+| 保存 | 409、途中で失敗したとき何も残らないこと、古い版の DB からの移行、開いただけでは保存しないこと、JSON の書き出しと復元で同じになること |
 | 印刷 | 画面と PDF で、余白・ページ番号・はみ出し。財産目録に「下書き」が出ないこと |
 
 ---
@@ -618,7 +623,7 @@ private-banking の `Position`・`FamilyMember`・`PositionAllocation` と対応
 |---|---|---|
 | 1 | 誰が文案の内容に責任を持つか、報酬をどう受け取るか | 提携の弁護士・司法書士・行政書士が確定する形にし、事務所は検討資料までとする |
 | 2 | 定型文の確認を頼む人 | [定型文確認表.pdf](定型文確認表.pdf) を渡して確認を受ける（7.4 の全文と、4.3 の遺留分などの質問） |
-| 3 | DB のスキーマ | 9章の形で進める |
+| 3 | DB の表の形 | 9章の形で進める（DB を SQLite にすることは決定済み） |
 | 4 | アプリの名前 | 「遺言書作成補助」 |
 
 1 と 2 が決まるまで実データは入れない。3 と 4 が決まれば実装に着手できる。
