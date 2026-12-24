@@ -111,3 +111,33 @@ it('新しすぎる版の DB は開かない', () => {
   db.pragma('user_version = 99');
   expect(() => migrate(db)).toThrow();
 });
+
+describe('使わなかった列（sourceId・lineageKey）', () => {
+  const columnsOf = (target: Database.Database, table: string) => (target.pragma(`table_info(${table})`) as { name: string }[]).map((column) => column.name);
+
+  it('版1の DB は、案件を残したまま列だけが消える', () => {
+    const old = new Database(':memory:');
+    old.pragma('foreign_keys = ON');
+    migrate(old, 1);
+    expect(columnsOf(old, 'Person')).toContain('sourceId');
+    old.exec(`INSERT INTO WillCase VALUES ('c', '甲野　太郎', '', '', '', '', '', '', '', 'undecided', '', 'consulting', 0, 0, 0, 0, '[]', '', '', NULL);
+      INSERT INTO Person VALUES ('c', 'p', 0, 'relative', '甲野　花子', '', 'spouse', '', NULL, '', '', '', 0, '', 0, '', 0, 0, 'null', 'null', '', '');
+      INSERT INTO Asset VALUES ('c', 'a', 0, 'land', '{}', 30000000, '', '', 'メモ', '', '');`);
+    migrate(old);
+    for (const table of ['Person', 'Asset']) expect(columnsOf(old, table)).not.toEqual(expect.arrayContaining(['sourceId']));
+    for (const table of ['Person', 'Asset']) expect(columnsOf(old, table)).not.toEqual(expect.arrayContaining(['lineageKey']));
+    expect(old.prepare('SELECT name FROM Person').get()).toEqual({ name: '甲野　花子' });
+    expect(old.prepare('SELECT value, memo FROM Asset').get()).toEqual({ value: 30000000, memo: 'メモ' });
+    expect(old.pragma('foreign_key_check')).toEqual([]);
+    old.close();
+  });
+
+  it('2項目が入った古い控えも復元できる', () => {
+    const { id } = createCase(db, exampleCase());
+    const before = readCase(db, id).body;
+    const backup = JSON.parse(JSON.stringify(createBackup(db)));
+    for (const row of [...backup.cases[0].body.persons, ...backup.cases[0].body.assets]) Object.assign(row, { sourceId: '', lineageKey: '' });
+    restoreBackup(db, backup);
+    expect(readCase(db, id).body).toEqual(before);
+  });
+});

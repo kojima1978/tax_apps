@@ -26,7 +26,7 @@ export function AssetsTab() {
   const setDebt = (id: string, patch: Partial<Debt>) => edit((current) => ({ ...current, debts: replaceById(current.debts, id, patch) }));
   const setGift = (id: string, patch: Partial<Gift>) => edit((current) => ({ ...current, gifts: replaceById(current.gifts, id, patch) }));
   const addAsset = (type: Asset['type']) => {
-    const asset: Asset = { id: newId(), type, details: {}, value: null, valuedOn: '', valueBasis: '', memo: '', sourceId: '', lineageKey: '' };
+    const asset: Asset = { id: newId(), type, details: {}, value: null, valuedOn: '', valueBasis: '', memo: '' };
     edit((current) => ({ ...current, assets: [...current.assets, asset] }));
     cards.openNew(anchorOf(asset));
   };

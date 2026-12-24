@@ -77,12 +77,15 @@ const MIGRATIONS = [
   ) STRICT;
   CREATE INDEX PrintRecord_case ON PrintRecord(caseId, printedAt);
   `,
+  // 取込用に作ったまま使わなかった列を消す。中身は常に空文字だった
+  ['Person', 'Asset'].flatMap((table) => ['sourceId', 'lineageKey'].map((column) => `ALTER TABLE ${table} DROP COLUMN ${column};`)).join('\n'),
 ];
 
-export function migrate(db: Database.Database): void {
+/** until はテスト用。その版で止める */
+export function migrate(db: Database.Database, until = MIGRATIONS.length): void {
   const current = db.pragma('user_version', { simple: true }) as number;
   if (current > MIGRATIONS.length) throw new Error(`DB の版 ${current} は、このアプリが知っている版 ${MIGRATIONS.length} より新しい`);
-  for (let version = current; version < MIGRATIONS.length; version += 1) {
+  for (let version = current; version < until; version += 1) {
     db.transaction(() => {
       db.exec(MIGRATIONS[version]);
       db.pragma(`user_version = ${version + 1}`);

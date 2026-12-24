@@ -50,8 +50,6 @@ export const personSchema = z.object({
   /** 自動で判定できない家族のときだけ使う手入力の割合 */
   manualShare: z.object({ n: part, d: denominator }).nullable(),
   manualReserve: z.object({ n: part, d: denominator }).nullable(),
-  sourceId: text(100),
-  lineageKey: text(100),
 });
 export type Person = z.infer<typeof personSchema>;
 
@@ -70,8 +68,6 @@ export const assetSchema = z.object({
   valuedOn: date,
   valueBasis: text(100),
   memo: text(1000),
-  sourceId: text(100),
-  lineageKey: text(100),
 });
 export type Asset = z.infer<typeof assetSchema>;
 
@@ -318,7 +314,7 @@ export const emptyCaseBody = (): CaseBody => ({
 export const emptyPerson = (newId: string, kind: Person['kind'], relation: Relation | null = null): Person => ({
   id: newId, kind, name: '', kana: '', relation, relationLabel: '', parentPersonId: null,
   birthDate: '', address: '', occupation: '', deceased: false, deathDate: '', adopted: false, adoptedOn: '',
-  halfBlood: false, excluded: false, manualShare: null, manualReserve: null, sourceId: '', lineageKey: '',
+  halfBlood: false, excluded: false, manualShare: null, manualReserve: null,
 });
 
 export const emptyActor = (personId: string | null = null): Actor => ({

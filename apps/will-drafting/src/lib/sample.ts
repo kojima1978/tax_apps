@@ -6,7 +6,7 @@ export const relative = (id: string, relation: Relation, name: string, extra: Pa
   ...emptyPerson(id, 'relative', relation), name, ...extra,
 });
 export const asset = (id: string, type: AssetType, value: number | null, details: Asset['details'] = {}): Asset => ({
-  id, type, details, value, valuedOn: '', valueBasis: '', memo: '', sourceId: '', lineageKey: '',
+  id, type, details, value, valuedOn: '', valueBasis: '', memo: '',
 });
 export const portion = (personId: string, n = 1, d = 1): Portion => ({ personId, n, d });
 export const share = (personId: string, n = 1, d = 1, fallback: Share['fallback'] = { kind: 'none', persons: [] }): Share => ({ personId, n, d, fallback });

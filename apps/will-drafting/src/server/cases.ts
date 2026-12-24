@@ -15,9 +15,9 @@ type Row = Record<string, unknown>;
 const TABLES = {
   Person: {
     id: 'text', kind: 'text', name: 'text', kana: 'text', relation: 'text', relationLabel: 'text', parentPersonId: 'text', birthDate: 'text', address: 'text', occupation: 'text',
-    deceased: 'flag', deathDate: 'text', adopted: 'flag', adoptedOn: 'text', halfBlood: 'flag', excluded: 'flag', manualShare: 'json', manualReserve: 'json', sourceId: 'text', lineageKey: 'text',
+    deceased: 'flag', deathDate: 'text', adopted: 'flag', adoptedOn: 'text', halfBlood: 'flag', excluded: 'flag', manualShare: 'json', manualReserve: 'json',
   },
-  Asset: { id: 'text', type: 'text', details: 'json', value: 'text', valuedOn: 'text', valueBasis: 'text', memo: 'text', sourceId: 'text', lineageKey: 'text' },
+  Asset: { id: 'text', type: 'text', details: 'json', value: 'text', valuedOn: 'text', valueBasis: 'text', memo: 'text' },
   Debt: { id: 'text', name: 'text', creditor: 'text', balance: 'text' },
   Gift: { id: 'text', personId: 'text', date: 'text', description: 'text', amount: 'text', includeInBase: 'text', specialBenefit: 'flag' },
   Disposition: { id: 'text', mode: 'text' },
