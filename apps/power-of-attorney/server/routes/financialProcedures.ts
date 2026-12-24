@@ -5,7 +5,7 @@ import {
   INSTITUTION_TYPES, PROCEDURE_FIELDS, PROCEDURE_TYPES, REGIONS, emptyInstitution, emptyProcedure,
   type Institution, type InstitutionInput, type Procedure, type ProcedureRef, type ProcedureType,
 } from '../../src/constants/financialProcedures.js';
-import { findInstitutionError } from '../../src/utils/powerOfAttorney/institutionForm.js';
+import { findInstitutionError, isUrlOrEmpty } from '../../src/utils/powerOfAttorney/institutionForm.js';
 import { getDb, writeAuditLog } from '../db.js';
 import { INSTITUTION_SEEDS } from '../financialInstitutionSeeds.js';
 
@@ -193,6 +193,33 @@ export function createFinancialProceduresRouter(): Router {
       return;
     }
     save(req, res, id);
+  });
+  router.get('/:id/example-links', (req, res) => {
+    res.json(getDb().prepare(`
+      SELECT l.id, p.procedure_type AS procedureType, l.url
+      FROM financial_procedure_example_links AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
+      WHERE p.institution_id = ? ORDER BY l.id
+    `).all(req.params.id));
+  });
+  router.post('/:id/example-links', (req, res) => {
+    const type = PROCEDURE_TYPES.find(({ id }) => id === req.body?.procedureType);
+    let link: string;
+    try { link = text(req.body?.url, 2000); }
+    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
+    if (!type || !link) { res.status(400).json({ error: '手続きとURLを入力してください。' }); return; }
+    if (!isUrlOrEmpty(link)) { res.status(400).json({ error: 'URLは http:// または https:// から始まる形で入力してください。' }); return; }
+    const db = getDb();
+    const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, type.id);
+    if (!procedureId) { res.status(404).json({ error: '金融機関が見つかりません。' }); return; }
+    const saved = db.prepare('INSERT INTO financial_procedure_example_links (procedure_id, url) VALUES (?, ?) ON CONFLICT(procedure_id, url) DO NOTHING').run(procedureId, link);
+    if (!saved.changes) { res.status(409).json({ error: 'このリンクは登録済みです。' }); return; }
+    res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link });
+  });
+  router.delete('/:id/example-links/:linkId', (req, res) => {
+    const result = getDb().prepare(`
+      DELETE FROM financial_procedure_example_links WHERE procedure_id IN (SELECT id FROM financial_procedures WHERE institution_id = ?) AND id = ?
+    `).run(req.params.id, req.params.linkId);
+    res.sendStatus(result.changes ? 204 : 404);
   });
   router.get('/:id/pdfs', (req, res) => {
     res.json(getDb().prepare(`

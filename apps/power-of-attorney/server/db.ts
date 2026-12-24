@@ -18,6 +18,14 @@ export function getDb(): Database.Database {
   try {
     initSchema(db);
     migrateOfficeSchema(db);
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS financial_procedure_example_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        procedure_id INTEGER NOT NULL REFERENCES financial_procedures(id),
+        url TEXT NOT NULL,
+        UNIQUE(procedure_id, url)
+      );
+    `);
     db.transaction(() => {
       const columns = db!.pragma('table_info(financial_procedure_pdfs)') as { name: string }[];
       if (!columns.some(({ name }) => name === 'category')) {

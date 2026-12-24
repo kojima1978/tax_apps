@@ -86,6 +86,15 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   expect(uploaded.status).toBe(201);
   const sample = await uploaded.json() as { id: number; category: string; mimeType: string };
   expect(sample).toMatchObject({ category: 'example', mimeType: 'image/jpeg' });
+  const linked = await fetch(base + path + '/example-links', json('POST', { procedureType: 'transactions', url: 'https://example.invalid/sample.pdf' }));
+  expect(linked.status).toBe(201);
+  const link = await linked.json() as { id: number };
+  expect(await (await fetch(base + path + '/example-links')).json()).toEqual([
+    { id: link.id, procedureType: 'transactions', url: 'https://example.invalid/sample.pdf' },
+  ]);
+  expect((await fetch(base + path + '/example-links', json('POST', { procedureType: 'transactions', url: 'javascript:noop' }))).status).toBe(400);
+  expect((await fetch(base + `/financial/999/example-links/${link.id}`, { method: 'DELETE' })).status).toBe(404);
+  expect((await fetch(base + path + `/example-links/${link.id}`, { method: 'DELETE' })).status).toBe(204);
   const image = await fetch(base + path + '/pdfs/' + sample.id);
   expect(image.headers.get('Content-Type')).toBe('image/jpeg');
   expect(await (await fetch(base + path + '/pdfs')).json()).toEqual(expect.arrayContaining([

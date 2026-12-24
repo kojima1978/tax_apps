@@ -7,7 +7,7 @@ export type InstitutionError = { field: InstitutionField; procedureType?: Proced
 const URL_ERROR = 'URLは http:// または https:// から始まる形で入力してください。';
 const DATE_ERROR = '日付を正しく入力してください。';
 
-function isUrlOrEmpty(value: string): boolean {
+export function isUrlOrEmpty(value: string): boolean {
   if (!value) return true;
   const parsed = URL.canParse(value) ? new URL(value) : null;
   return !!parsed && ['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password;

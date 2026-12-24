@@ -19,6 +19,7 @@ const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center j
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
 type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string };
+type ExampleLink = { id: number; procedureType: ProcedureType; url: string };
 
 async function request<T>(path = '', init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, init);
@@ -58,6 +59,8 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [detailsOpen, setDetailsOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
+  const [exampleLinks, setExampleLinks] = useState<ExampleLink[]>([]);
+  const [exampleUrl, setExampleUrl] = useState('');
   const [preview, setPreview] = useState<Pdf>();
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState('');
@@ -92,17 +95,22 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   useEffect(() => {
     const controller = new AbortController();
     setPdfs([]);
+    setExampleLinks([]);
     setPreview(undefined);
     setPdfError('');
     setPdfNotice('');
     if (currentId === undefined) return;
     setPdfLoading(true);
-    request<Pdf[]>(`/${currentId}/pdfs`, { signal: controller.signal })
-      .then(setPdfs)
+    Promise.all([
+      request<Pdf[]>(`/${currentId}/pdfs`, { signal: controller.signal }),
+      request<ExampleLink[]>(`/${currentId}/example-links`, { signal: controller.signal }),
+    ])
+      .then(([files, links]) => { setPdfs(files); setExampleLinks(links); })
       .catch((err: Error) => { if (!controller.signal.aborted) setPdfError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
+  useEffect(() => { setExampleUrl(''); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -209,6 +217,35 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   };
 
   const pdfUrl = (pdf: Pdf) => `${API}/${currentId}/pdfs/${pdf.id}`;
+  const addExampleLink = async (event: FormEvent) => {
+    event.preventDefault();
+    if (currentId === undefined || busy || !exampleUrl.trim()) return;
+    setBusy(true);
+    setPdfError('');
+    setPdfNotice('');
+    try {
+      const saved = await request<ExampleLink>(`/${currentId}/example-links`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ procedureType: type, url: exampleUrl }),
+      });
+      setExampleLinks((links) => [...links, saved]);
+      setExampleUrl('');
+      setPdfNotice('記入例のリンクを登録しました。');
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setBusy(false); }
+  };
+  const deleteExampleLink = async (link: ExampleLink) => {
+    if (busy || !window.confirm('この記入例のリンクを削除しますか？')) return;
+    setBusy(true);
+    setPdfError('');
+    setPdfNotice('');
+    try {
+      await request(`/${currentId}/example-links/${link.id}`, { method: 'DELETE' });
+      setExampleLinks((links) => links.filter(({ id }) => id !== link.id));
+      setPdfNotice('記入例のリンクを削除しました。');
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setBusy(false); }
+  };
   const deletePdf = async (pdf: Pdf) => {
     if (!window.confirm(`「${pdf.filename}」を削除しますか？`)) return;
     setBusy(true);
@@ -244,6 +281,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const errorText = (field: InstitutionField) => errorOf(field)
     ? <p id={`${fieldId(field)}-error`} role="alert" className="mt-1 text-xs text-red-700">{errorOf(field)}</p> : null;
   const visiblePdfs = pdfs.filter((pdf) => pdf.procedureType === type);
+  const visibleExampleLinks = exampleLinks.filter((link) => link.procedureType === type);
 
   return (
     <>
@@ -383,7 +421,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                 </form>
               ) : (
                 <>
-                  {filledTypes.includes(type) || visiblePdfs.length ? (
+                  {filledTypes.includes(type) || visiblePdfs.length || visibleExampleLinks.length ? (
                     <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${dateLabel(procedure.checkedOn)}` : '確認日は未入力'}</p>
                   ) : (
                     <div className="rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600">
@@ -416,7 +454,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                           }} /></label>
                         </div>
                         {category === 'example' && <p className="text-xs text-slate-600">PDF・JPEG・PNG・WebP（12MBまで）</p>}
-                        {!pdfLoading && !files.length && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
+                        {!pdfLoading && !files.length && (category !== 'example' || !visibleExampleLinks.length) && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
                         <ul className="space-y-1">
                       {files.map((pdf) => (
                         <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -425,6 +463,20 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                         </li>
                       ))}
                     </ul>
+                        {category === 'example' && <>
+                          <ul className="space-y-1">
+                            {visibleExampleLinks.map((link) => <li key={link.id} className="flex flex-wrap items-center gap-2">
+                              <a href={link.url} target="_blank" rel="noopener noreferrer" className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{link.url}</a>
+                              <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteExampleLink(link)}>削除</button>
+                            </li>)}
+                          </ul>
+                          <form onSubmit={addExampleLink} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
+                            <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">記入例のURL
+                              <input type="url" className={`${FIELD} mt-1`} placeholder="https://..." value={exampleUrl} maxLength={2000} required disabled={busy || pdfLoading} onChange={(event) => setExampleUrl(event.target.value)} />
+                            </label>
+                            <button type="submit" className={BUTTON} disabled={busy || pdfLoading || !exampleUrl.trim()}>リンクを登録</button>
+                          </form>
+                        </>}
                       </section>;
                     })}
                     {preview && <FinancialPdfPreview
