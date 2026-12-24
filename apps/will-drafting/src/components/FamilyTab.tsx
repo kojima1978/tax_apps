@@ -7,6 +7,8 @@ import { formatFraction } from '@/src/lib/fraction';
 import { emptyPerson, METHODS, RELATIONS, STATUSES, type CaseBody, type Person, type Relation } from '@/src/lib/schema';
 import { AssigneePicker } from '@/src/shared/staff-directory/AssigneePicker';
 import { useCase } from './case-context';
+import { FoldAll, FoldCard } from './FoldCard';
+import { useOpenCards, type OpenCards } from './open-cards';
 import { FamilyDiagram } from './FamilyDiagram';
 import { CheckField, DateField, FractionField, optionsOf, Section, SelectField, TextField } from './fields';
 import { newId } from '@/src/lib/new-id';
@@ -28,12 +30,19 @@ const SPECIAL: { key: keyof CaseBody['special']; label: string }[] = [
   { key: 'simultaneous', label: '同時に亡くなった人がいる' },
 ];
 
+const anchorOf = (person: Person) => `person-${person.id}`;
+
 export function FamilyTab() {
-  const { body, heirs, today, edit } = useCase();
+  const { body, heirs, today, checks, edit } = useCase();
+  const cards = useOpenCards(body.persons.map(anchorOf), (anchor) => checks.some((item) => item.anchor === anchor && item.level === 'fix'));
   const [picking, setPicking] = useState(false);
   const { testator } = body;
   const setTestator = (patch: Partial<CaseBody['testator']>) => edit((current) => ({ ...current, testator: { ...current.testator, ...patch } }));
-  const add = (kind: Person['kind'], relation: Relation | null) => edit((current) => ({ ...current, persons: [...current.persons, emptyPerson(newId(), kind, relation)] }));
+  const add = (kind: Person['kind'], relation: Relation | null) => {
+    const person = emptyPerson(newId(), kind, relation);
+    edit((current) => ({ ...current, persons: [...current.persons, person] }));
+    cards.openNew(anchorOf(person));
+  };
   const relatives = body.persons.filter((person) => person.kind === 'relative');
   const others = body.persons.filter((person) => person.kind !== 'relative');
   const age = ageOn(testator.birthDate, today);
@@ -59,17 +68,17 @@ export function FamilyTab() {
           <div id="capacity" className="mt-2"><CheckField label="判断能力（診断書・面談の記録が要るか）を検討した" checked={body.capacityReviewed} onChange={(capacityReviewed) => edit((current) => ({ ...current, capacityReviewed }))} /></div>
         </Section>
 
-        <Section id="relatives" title="親族">
+        <Section id="relatives" title="親族" action={<FoldAll cards={cards} count={body.persons.length} />}>
           <p className="hint mb-3">氏名は戸籍のとおりに入れます。亡くなった方も、その子が代わりに相続することがあるため入れてください。</p>
-          {relatives.map((person) => <PersonCard key={person.id} person={person} />)}
-          <div className="flex flex-wrap items-center gap-2"><span className="hint">追加する</span>
+          {relatives.map((person) => <PersonCard key={person.id} person={person} group={relatives} cards={cards} />)}
+          <div className="add-row"><span className="hint">追加する</span>
             {(Object.keys(RELATIONS) as Relation[]).map((relation) => <button key={relation} type="button" className="btn btn-small" onClick={() => add('relative', relation)}>＋{RELATIONS[relation]}</button>)}
           </div>
         </Section>
 
         <Section title="親族以外で財産を渡す相手">
-          {others.map((person) => <PersonCard key={person.id} person={person} />)}
-          <div className="flex gap-2">
+          {others.map((person) => <PersonCard key={person.id} person={person} group={others} cards={cards} />)}
+          <div className="add-row"><span className="hint">追加する</span>
             <button type="button" className="btn btn-small" onClick={() => add('other', null)}>＋個人</button>
             <button type="button" className="btn btn-small" onClick={() => add('corporation', null)}>＋法人・団体</button>
           </div>
@@ -122,8 +131,8 @@ function ManualShares() {
   );
 }
 
-function PersonCard({ person }: { person: Person }) {
-  const { body, today, edit } = useCase();
+function PersonCard({ person, group, cards }: { person: Person; group: Person[]; cards: OpenCards }) {
+  const { body, today, edit, remove } = useCase();
   const [warning, setWarning] = useState('');
   const set = (patch: Partial<Person>) => edit((current) => ({ ...current, persons: replaceById(current.persons, person.id, patch) }));
   const { relation } = person;
@@ -131,32 +140,34 @@ function PersonCard({ person }: { person: Person }) {
   const parents = body.persons.filter((entry) => entry.id !== person.id && entry.relation && parentRelations?.includes(entry.relation));
   const corporation = person.kind === 'corporation';
   const age = ageOn(person.birthDate, person.deceased && person.deathDate ? person.deathDate : today);
-  const remove = () => {
+  const kind = relation ? RELATIONS[relation] : corporation ? '法人・団体' : '個人';
+  const title = [person.relationLabel, person.name || (corporation ? '名称未入力' : '氏名未入力')].filter(Boolean).join('　');
+  const ageText = age === null ? '' : `${person.deceased ? '享年 ' : ''}${age}歳`;
+  const move = (step: 1 | -1) => edit((current) => {
+    // 同じ区分の中で入れ替える
+    const relatives = current.persons.filter((entry) => entry.kind === 'relative');
+    const others = current.persons.filter((entry) => entry.kind !== 'relative');
+    return { ...current, persons: person.kind === 'relative' ? [...moveRow(relatives, person.id, step), ...others] : [...relatives, ...moveRow(others, person.id, step)] };
+  });
+  const removeThis = () => {
     const uses = personUses(body, person.id);
     setWarning(uses.length > 0 ? `${uses.join('・')}で使っているため消せません。先にそちらを外してください。` : '');
-    if (uses.length === 0) edit((current) => removePerson(current, person.id));
+    if (uses.length === 0) remove(title, (current) => removePerson(current, person.id));
   };
   return (
-    <div id={`person-${person.id}`} className="mb-3 rounded-md border p-3">
-      <div className="mb-2 flex items-center gap-2">
-        <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium">{relation ? RELATIONS[relation] : corporation ? '法人・団体' : '個人'}</span>
-        <div className="ml-auto flex gap-1">
-          {([['上へ', -1], ['下へ', 1]] as const).map(([label, step]) => <button key={label} type="button" className="btn btn-small" onClick={() => edit((current) => {
-            // 同じ区分の中で入れ替える
-            const group = current.persons.filter((entry) => (entry.kind === 'relative') === (person.kind === 'relative'));
-            const moved = moveRow(group, person.id, step);
-            return moved === group ? current : { ...current, persons: person.kind === 'relative' ? [...moved, ...current.persons.filter((entry) => entry.kind !== 'relative')] : [...current.persons.filter((entry) => entry.kind === 'relative'), ...moved] };
-          })}>{label}</button>)}
-          <button type="button" className="btn btn-small btn-danger" onClick={remove}>消す</button>
-        </div>
-      </div>
+    <FoldCard anchor={anchorOf(person)} cards={cards} kind={kind} title={title} first={group[0] === person} last={group.at(-1) === person} onMove={move} onRemove={removeThis}
+      facts={[ageText, person.deceased && '亡くなっている', person.adopted && '養子', person.halfBlood && '父母の一方だけが同じ', person.excluded && '欠格・廃除', person.address]}
+      notice={warning && <p className="notice" role="alert">{warning}</p>}>
       <div className="flex flex-wrap gap-3">
         <TextField label={relation ? '続柄' : '関係'} value={person.relationLabel} onChange={(relationLabel) => set({ relationLabel })} chars={7} max={40} list={relation ? LABEL_CHOICES[relation] : undefined} placeholder={relation ? '' : '友人'} />
         <TextField label={corporation ? '名称' : '氏名'} required name={!corporation} value={person.name} onChange={(name) => set({ name })} chars={14} max={100} />
         <TextField label="フリガナ" name={!corporation} value={person.kana} onChange={(kana) => set({ kana })} chars={14} max={100} />
         {parentRelations && (relation !== 'parent' || parents.length > 0) && <SelectField label="親にあたる人" value={person.parentPersonId ?? ''} empty="選んでください" options={parents.map((entry) => ({ value: entry.id, label: `${entry.relationLabel} ${entry.name || '氏名未入力'}` }))} onChange={(id) => set({ parentPersonId: id || null })} />}
-        {!corporation && <DateField label={`生年月日${age === null ? '' : `（${person.deceased ? '享年 ' : ''}${age}歳）`}`} value={person.birthDate} onChange={(birthDate) => set({ birthDate })} />}
-        <TextField label={corporation ? '主たる事務所の所在地' : '住所'} value={person.address} onChange={(address) => set({ address })} chars={30} />
+        {!corporation && <DateField label={`生年月日${ageText && `（${ageText}）`}`} value={person.birthDate} onChange={(birthDate) => set({ birthDate })} />}
+        <div className="flex max-w-full flex-wrap items-end gap-1">
+          <TextField label={corporation ? '主たる事務所の所在地' : '住所'} value={person.address} onChange={(address) => set({ address })} chars={30} />
+          {person.kind === 'relative' && !person.deceased && person.address === '' && body.testator.address !== '' && <button type="button" className="btn" onClick={() => set({ address: body.testator.address })}>遺言者と同じ</button>}
+        </div>
         {!corporation && <TextField label="職業" value={person.occupation} onChange={(occupation) => set({ occupation })} chars={9} max={60} />}
       </div>
       {!corporation && (
@@ -169,7 +180,6 @@ function PersonCard({ person }: { person: Person }) {
           {relation && <CheckField label="欠格・廃除" checked={person.excluded} onChange={(excluded) => set({ excluded })} />}
         </div>
       )}
-      {warning && <p className="notice mt-2" role="alert">{warning}</p>}
-    </div>
+    </FoldCard>
   );
 }

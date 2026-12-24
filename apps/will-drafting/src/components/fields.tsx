@@ -142,7 +142,7 @@ export function CheckField({ label, checked, onChange }: { label: ReactNode; che
 export function Section({ id, title, action, children }: { id?: string; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} className="card mb-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-bold">{title}</h2>{action}</div>
+      <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2"><h2 className="border-l-4 border-teal-700 pl-2 text-[17px] font-bold leading-6">{title}</h2>{action}</div>
       {children}
     </section>
   );

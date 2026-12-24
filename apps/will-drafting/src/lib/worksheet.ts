@@ -1,0 +1,119 @@
+import { activeShares, dispositionOfAsset, wholeDisposition } from './allocation';
+import { ASSET_TYPES, assetTitle } from './asset-types';
+import { aboutYen, yenText } from './format';
+import { add, compare, floorYen, frac, mul, sum, ZERO } from './fraction';
+import type { ReserveResult } from './reserve';
+import type { CaseBody, Disposition, Person } from './schema';
+
+/**
+ * お客様と相談しながら分け方を決める「相談シート」（SPEC 2.9）。
+ * 印刷と Word が同じ中身を使う。決まっていない欄は、その場で書き込める空欄のまま出す。
+ */
+
+export const WORKSHEET_TITLE = '分け方の相談シート';
+const BLANK_GUIDE = '受け取る人の□に印を付け、2人以上のときは（　／　）に割合を書いてください。決まらない財産は空欄のままでかまいません。';
+const FILLED_GUIDE = 'ご相談で決めた内容です。印のない欄は、まだ決まっていません。';
+/** 財産の聞き漏れを書き足すための空の行 */
+const EXTRA_ROWS = 3;
+
+/** 財産を渡せる人。すでに分け方で使っている人は、亡くなっていても出す */
+export function receivers(body: CaseBody): Person[] {
+  const used = new Set(body.dispositions.flatMap((item) => item.shares.map((share) => share.personId)));
+  return body.persons.filter((person) => !person.deceased || used.has(person.id));
+}
+
+export interface WorksheetRow { key: string; number: string; what: string; value: string; who: string[]; how: string[] }
+export interface Worksheet {
+  /** 表の前に置く案内 */
+  guide: string;
+  rows: WorksheetRow[];
+  /** 財産の一覧とは別に決めること */
+  others: { label: string; options: string[] }[];
+  /** 人ごとの合計。書き込み用では出さない */
+  totals: { label: string; amount: string; percent: string; shortage: string }[];
+  notes: string[];
+}
+
+const mark = (checked: boolean) => (checked ? '☑' : '□');
+
+/** 人ごとの合計と、まだ決まっていない分。割合は財産全体に対するもの */
+export function worksheetTotals(body: CaseBody, reserve: ReserveResult) {
+  const total = sum(body.assets.map((asset) => frac(asset.value ?? 0)));
+  const received = new Map(reserve.rows.map((row) => [row.personId, row]));
+  const percentOf = (value: number) => total.n === 0n ? '－' : `${Math.round(value * 100 / floorYen(total))}%`;
+  const rows = receivers(body).map((person) => {
+    const row = received.get(person.id);
+    const amount = floorYen(row?.received ?? ZERO);
+    const short = row?.isHeir && reserve.blockers.length === 0 && compare(row.reserve, ZERO) > 0 && compare(row.shortage, ZERO) > 0;
+    return { person, amount, percent: percentOf(amount), shortage: short ? floorYen(row.shortage) : 0 };
+  });
+  const open = floorYen(reserve.rows.reduce((left, row) => add(left, row.undecided), ZERO));
+  return { rows, open, openPercent: percentOf(open), total: floorYen(total) };
+}
+
+/** その渡し方で、1人が受け取る額の目安。未評価なら空 */
+export const shareYen = (value: number | null, share: { n: number; d: number }): string =>
+  value === null ? '' : aboutYen(floorYen(mul(frac(value), frac(share.n, share.d))));
+
+export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolean): Worksheet {
+  const persons = receivers(body);
+  const chosen = (id: string | null, undecided: string) => id === null ? undecided : body.persons.find((person) => person.id === id)?.name || '氏名未入力';
+  const who = (item: Disposition | undefined) => {
+    const shares = filled ? activeShares(item) : [];
+    return persons.map((person) => {
+      const share = shares.find((entry) => entry.personId === person.id);
+      const part = share ? (share.n === share.d ? '全部' : `${share.n}／${share.d}`) : shares.length > 0 ? '' : '（　　／　　）';
+      return `${mark(share !== undefined)} ${person.name || '氏名未入力'}${part && ` ${part}`}`;
+    });
+  };
+  const how = (item: Disposition | undefined, sellable: boolean) => {
+    const decided = filled && activeShares(item).length > 0 ? item : undefined;
+    const money = decided?.obligations.filter((entry) => entry.kind === 'compensation') ?? [];
+    const burden = decided?.obligations.filter((entry) => entry.kind === 'burden') ?? [];
+    return [
+      ...(sellable ? [`${mark(decided?.mode === 'individual')} そのまま渡す`, `${mark(decided?.mode === 'liquidate')} 売って分ける`] : []),
+      ...(money.length === 0 ? ['□ 代わりにお金を払う（　　　　　　）'] : money.map((entry) =>
+        `☑ ${chosen(entry.payerId, '（払う人は未定）')}が${chosen(entry.payeeId, '（受け取る人は未定）')}へ${entry.amount === null ? 'お金（金額は未定）' : yenText(entry.amount)}を払う`)),
+      ...(burden.length === 0 ? ['□ お願いごとを付ける（　　　　　　）'] : burden.map((entry) => `☑ ${chosen(entry.payerId, '（相手は未定）')}にお願いすること: ${entry.content || '（未定）'}`)),
+    ];
+  };
+  const whole = wholeDisposition(body);
+  const all = filled && whole !== undefined && whole.mode !== 'residue' && activeShares(whole).length > 0;
+  const wholeRow: WorksheetRow = {
+    key: 'whole', number: '', what: all ? '財産すべて' : '上に書いていない財産すべて', value: '', who: who(whole), how: how(whole, false),
+  };
+  const rows: WorksheetRow[] = [
+    ...body.assets.map((asset, index): WorksheetRow => {
+      const item = dispositionOfAsset(body, asset.id);
+      const base = { key: asset.id, number: String(index + 1), what: `${ASSET_TYPES[asset.type].label}\n${assetTitle(asset)}`, value: asset.value === null ? '' : yenText(asset.value) };
+      return all ? { ...base, who: ['「財産すべて」のとおり'], how: [] } : { ...base, who: who(item), how: how(item, true) };
+    }),
+    ...(filled ? [] : Array.from({ length: EXTRA_ROWS }, (_, index): WorksheetRow => ({
+      key: `extra-${index}`, number: String(body.assets.length + index + 1), what: '\n', value: '', who: who(undefined), how: how(undefined, true),
+    }))),
+    wholeRow,
+  ];
+  const totals = worksheetTotals(body, reserve);
+  const names = persons.map((person) => `□ ${person.name || '氏名未入力'}`);
+  return {
+    guide: filled ? FILLED_GUIDE : BLANK_GUIDE,
+    rows,
+    others: [
+      { label: '受け取る人が先に亡くなっていたとき', options: ['□ その人の子へ', '□ ほかの人へ（　　　　　　　　　　）'] },
+      ...(body.debts.length > 0 ? [{ label: '借入金などを払う人', options: names }] : []),
+      { label: '遺言のとおりに手続きをする人（遺言執行者）', options: [...names, '□ 専門家など（　　　　　　　　　　）'] },
+      { label: 'お墓や仏壇を守る人', options: names },
+      { label: 'ご家族へ伝えたいこと', options: [] },
+    ],
+    totals: !filled ? [] : [
+      ...totals.rows.map(({ person, amount, percent, shortage }) => ({
+        label: `${person.name || '氏名未入力'}${person.relationLabel ? `（${person.relationLabel}）` : ''}`, amount: yenText(amount), percent, shortage: shortage > 0 ? yenText(shortage) : 'なし',
+      })),
+      ...(totals.open > 0 ? [{ label: 'まだ決まっていない分', amount: yenText(totals.open), percent: totals.openPercent, shortage: '－' }] : []),
+    ].map((row) => reserve.blockers.length > 0 ? { ...row, shortage: '計算できません' } : row),
+    notes: filled ? [
+      '金額は、いまの評価額をもとにした目安です。相続のときの価額で変わります。相続税や、売るときの費用・税金は入っていません。',
+      '遺留分は、一定の相続人に法律で守られた最低限の取り分です。まだ決まっていない分は、法定相続分で分けるものとして計算しています。',
+    ] : [],
+  };
+}

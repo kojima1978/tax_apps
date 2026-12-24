@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { LEVELS, type CheckLevel } from '@/src/lib/checks';
+import { groupByTitle, LEVELS, type CheckLevel } from '@/src/lib/checks';
 import { fractionYen } from '@/src/lib/format';
 import type { DebtRule } from '@/src/lib/reserve';
 import { useCase } from './case-context';
@@ -28,11 +28,16 @@ export function CheckTab() {
           const items = checks.filter((item) => item.level === level);
           return items.length > 0 && (
             <div key={level} className="mb-4">
-              <h3 className="mb-1"><span className={`rounded border px-2 py-0.5 text-sm font-bold ${LEVEL_STYLE[level]}`}>{LEVELS[level]}　{items.length}件</span></h3>
-              <ul className="divide-y rounded-md border">{items.map((item) => (
-                <li key={`${item.id}-${item.anchor}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
-                  <div className="min-w-0 flex-1 basis-[300px]"><div className="font-medium">{item.title}</div><div className="text-sm text-slate-600">{item.detail}</div></div>
-                  <Link className="btn btn-small" href={`/cases/${id}/${item.tab}#${item.anchor}`}>欄へ移る</Link>
+              <h3 className="mb-2"><span className={`rounded border px-2 py-0.5 text-sm font-bold ${LEVEL_STYLE[level]}`}>{LEVELS[level]}　{items.length}件</span></h3>
+              <ul className="divide-y rounded-md border">{groupByTitle(items).map((group) => (
+                <li key={group[0].title} className="px-4 py-2.5">
+                  <div className="text-[15px] font-bold">{group[0].title}{group.length > 1 && `（${group.length}件）`}</div>
+                  {group.map((item) => (
+                    <div key={`${item.id}-${item.anchor}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1">
+                      <div className="min-w-0 flex-1 basis-[300px] text-slate-700">{item.detail}</div>
+                      <Link className="btn btn-small" href={`/cases/${id}/${item.tab}#${item.anchor}`} aria-label={`${item.title}の欄へ移る`}>欄へ移る</Link>
+                    </div>
+                  ))}
                 </li>
               ))}</ul>
             </div>

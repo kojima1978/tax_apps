@@ -1,17 +1,11 @@
-import { countByLevel } from '@/src/lib/checks';
 import type { Composition } from '@/src/lib/compose';
+import { statusMarks } from '@/src/lib/print-content';
 import { useCase } from '../case-context';
 
 /** 財産目録以外の紙面に出す、まだ済んでいないことの印 */
 export function PrintStatus({ composition }: { composition: Composition }) {
   const { checks } = useCase();
-  const fixes = countByLevel(checks, 'fix');
-  const marks = [
-    '検討資料（遺言書ではありません）',
-    composition.usedTemplates.some((template) => !template.confirmed) && '定型文 未確認',
-    fixes > 0 && `直すところが ${fixes}件 残っています`,
-  ].filter(Boolean);
-  return <p className="mb-2 text-right text-[9pt]">{marks.join('　／　')}</p>;
+  return <p className="mb-2 text-right text-[9pt]">{statusMarks(composition, checks)}</p>;
 }
 
 /** 日付・住所・氏名・押印の欄 */

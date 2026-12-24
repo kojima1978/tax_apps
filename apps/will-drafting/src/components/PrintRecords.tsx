@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, messageOf } from '@/src/lib/api';
 import { dateTimeText, yenText } from '@/src/lib/format';
-import { PRINTS, type PrintRecord, type PrintRecordSummary } from '@/src/lib/prints';
+import { OUTPUTS, PRINTS, type PrintRecord, type PrintRecordSummary } from '@/src/lib/prints';
 import { useCase } from './case-context';
 import { Section } from './fields';
 import { Modal } from './Modal';
@@ -25,13 +25,13 @@ export function PrintRecords() {
     api<PrintRecord>(`/cases/${id}/print-records/${recordId}`).then(setShown, (failure) => setError(messageOf(failure)));
   };
   return (
-    <Section title="印刷の控え">
+    <Section title="印刷・書き出しの控え">
       {error && <p className="error mb-2">{error}</p>}
-      {records.length === 0 ? <p className="hint">まだ印刷していません。印刷すると、そのときの文案・確認一覧・遺留分の試算を控えに残します。</p> : (
+      {records.length === 0 ? <p className="hint">まだありません。印刷するか Word で書き出すと、そのときの文案・確認一覧・遺留分の試算を控えに残します。</p> : (
         <ul className="divide-y">
           {records.map((record) => (
             <li key={record.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
-              <span>{dateTimeText(record.printedAt)}</span><span>{PRINTS[record.kind].label}</span><span className="hint">{record.operatorName || '操作者 未選択'}</span>
+              <span>{dateTimeText(record.printedAt)}</span><span>{PRINTS[record.kind].label}（{OUTPUTS[record.output]}）</span><span className="hint">{record.operatorName || '操作者 未選択'}</span>
               <button type="button" className="btn btn-small ml-auto" onClick={() => show(record.id)}>見る</button>
             </li>
           ))}

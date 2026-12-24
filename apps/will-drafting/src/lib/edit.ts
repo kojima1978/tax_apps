@@ -109,3 +109,46 @@ export function setWholeMode(body: CaseBody, mode: WholeMode | null, newId: stri
   };
   return { ...body, dispositions: mode === 'residue' ? [...others, kept] : [kept] };
 }
+
+/** 消した行を元の位置へ戻す。前にあった行の後ろに入れるので、消した後に足した行・動かした行はそのまま残る */
+function putBack<T extends { id: string }>(current: T[], before: T[], after: T[]): T[] {
+  const kept = new Set([...after, ...current].map((row) => row.id));
+  const next = [...current];
+  before.forEach((row, index) => {
+    if (kept.has(row.id)) return;
+    const previous = before.slice(0, index).reverse().map((entry) => next.findIndex((other) => other.id === entry.id)).find((at) => at >= 0);
+    next.splice(previous === undefined ? 0 : previous + 1, 0, row);
+  });
+  return next.length === current.length ? current : next;
+}
+
+/**
+ * 「消す」の取り消し。before → after で消えたものだけを current へ戻し、消した後の入力は残す。
+ * 財産を戻すときは、いっしょに外れた渡し方と配偶者居住権の指定も戻す。
+ */
+export function restoreRemoved(current: CaseBody, before: CaseBody, after: CaseBody): CaseBody {
+  const assets = putBack(current.assets, before.assets, after.assets);
+  const returned = new Set(assets.filter((asset) => !current.assets.includes(asset)).map((asset) => asset.id));
+  const whole = wholeDisposition(current);
+  // 消した後に「全財産」「割合」へ切り替えていたら、財産ごとの渡し方は戻さない
+  const perAsset = whole === undefined || whole.mode === 'residue';
+  const dispositions = putBack(current.dispositions, perAsset ? before.dispositions : [], after.dispositions).map((item) => {
+    const old = before.dispositions.find((entry) => entry.id === item.id);
+    const left = after.dispositions.find((entry) => entry.id === item.id);
+    if (!old || !left) return item;
+    const lost = perAsset ? old.assetIds.filter((id) => returned.has(id) && !item.assetIds.includes(id)) : [];
+    return { ...item, assetIds: [...item.assetIds, ...lost], obligations: putBack(item.obligations, old.obligations, left.obligations) };
+  });
+  const residence = { ...current.provisions.residence };
+  for (const key of ['buildingAssetId', 'landAssetId'] as const) {
+    const old = before.provisions.residence[key];
+    if (old && returned.has(old) && residence[key] === null) residence[key] = old;
+  }
+  return {
+    ...current, assets, dispositions,
+    persons: putBack(current.persons, before.persons, after.persons),
+    debts: putBack(current.debts, before.debts, after.debts),
+    gifts: putBack(current.gifts, before.gifts, after.gifts),
+    provisions: { ...current.provisions, residence },
+  };
+}

@@ -93,6 +93,8 @@ describe('印刷の控えと全件の控え', () => {
     const { exportedAt: _b, ...before } = backup;
     expect(after).toEqual(before);
     expect(listPrintRecords(db, record.id)).toHaveLength(1);
+    addPrintRecord(db, record.id, { kind: 'notarial', output: 'word', expectedUpdatedAt: readCase(db, record.id).updatedAt }, '');
+    expect(listPrintRecords(db, record.id).map((entry) => entry.output).sort()).toEqual(['print', 'word']);
     expect(readdirSync(join(folder, 'before-restore'))).toHaveLength(1);
   });
   it('壊れた控えでは何も変わらない', () => {

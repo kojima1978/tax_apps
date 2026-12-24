@@ -30,16 +30,16 @@ export function Provisions({ persons }: { persons: Person[] }) {
   const assetsOf = (types: string[]) => body.assets.filter((asset) => types.includes(asset.type)).map((asset) => ({ value: asset.id, label: assetTitle(asset) }));
   return (
     <Section title="その他の定め">
-      <div id="other-provisions">
+      <div id="other-provisions" className="grid gap-x-8 xl:grid-cols-2">
+        <div className="min-w-0">
         <Block id="executor" title="遺言執行者">
-          <ActorEditor label="遺言執行者" persons={persons} value={executor.primary} onChange={(primary) => set('executor', { primary })} />
+          <ActorEditor hideLabel label="遺言執行者" persons={persons} value={executor.primary} onChange={(primary) => set('executor', { primary })} />
           {executor.primary && <div className="mt-3"><ActorEditor label="予備の遺言執行者" persons={persons} value={executor.next} onChange={(next) => set('executor', { next })} />
             <div className="mt-2 flex flex-wrap items-end gap-4">
               <CheckField label="権限（預貯金の解約・登記など）を文案に書く" checked={executor.power} onChange={(power) => set('executor', { power })} />
               <TextField label="報酬（空なら書かない）" value={executor.fee} onChange={(fee) => set('executor', { fee })} chars={26} max={300} placeholder="遺産総額の1パーセント" />
             </div></div>}
         </Block>
-        <Block title="祭祀を引き継ぐ人"><SelectField hideLabel label="祭祀を引き継ぐ人" value={rites.personId ?? ''} empty="決めない" options={choices} onChange={(id) => set('rites', { personId: id || null })} /></Block>
         <Block id="debts" title="債務・葬儀費用を負担する人">
           <PortionEditor label="債務・葬儀費用" persons={persons} value={debts.shares} onChange={(shares) => set('debts', { shares })} />
           <p className="hint mt-1">債権者には、この定めだけでは対抗できません。</p>
@@ -57,6 +57,16 @@ export function Provisions({ persons }: { persons: Person[] }) {
             <CheckField label="建物を配偶者以外の人と共有している" checked={residence.sharedWithOthers} onChange={(sharedWithOthers) => set('residence', { sharedWithOthers })} />
           </div>}
         </Block>
+        <Block id="message" title="付言事項">
+          <div className="mb-2 flex flex-wrap items-center gap-2"><span className="hint">書き出しの例を足す</span>
+            {MESSAGE_EXAMPLES.map((example) => <button key={example.label} type="button" className="btn btn-small" onClick={() => set('message', { text: [message.text, example.text].filter(Boolean).join('\n') })}>{example.label}</button>)}
+          </div>
+          <TextField hideLabel label="付言事項" value={message.text} onChange={(text) => set('message', { text })} chars={52} max={5000} rows={5} />
+          <p className="hint">付言事項には法律上の効力がありません。</p>
+        </Block>
+        </div>
+        <div className="min-w-0 border-t pt-3 xl:border-t-0 xl:pt-0">
+        <Block title="祭祀を引き継ぐ人"><SelectField hideLabel label="祭祀を引き継ぐ人" value={rites.personId ?? ''} empty="決めない" options={choices} onChange={(id) => set('rites', { personId: id || null })} /></Block>
         <Block id="revocation" title="前の遺言の撤回">
           <div className="flex flex-wrap items-end gap-3">
             <SelectField label="前に作った遺言" value={revocation.status} options={REVOCATION} onChange={(status) => set('revocation', { status })} />
@@ -70,20 +80,14 @@ export function Provisions({ persons }: { persons: Person[] }) {
             </>}
           </div>
         </Block>
-        <Block id="message" title="付言事項">
-          <div className="mb-2 flex flex-wrap items-center gap-2"><span className="hint">書き出しの例を足す</span>
-            {MESSAGE_EXAMPLES.map((example) => <button key={example.label} type="button" className="btn btn-small" onClick={() => set('message', { text: [message.text, example.text].filter(Boolean).join('\n') })}>{example.label}</button>)}
-          </div>
-          <TextField hideLabel label="付言事項" value={message.text} onChange={(text) => set('message', { text })} chars={52} max={5000} rows={5} />
-          <p className="hint">付言事項には法律上の効力がありません。</p>
-        </Block>
         <Block id="expert" title="このアプリで文案を作れない事項">
           <p className="hint mb-1">あてはまるものに印を付けると、「専門家に確認」に出ます。</p>
-          <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-x-4 sm:grid-cols-2">
             {(Object.keys(EXPERT_TOPICS) as ExpertTopic[]).map((topic) => <CheckField key={topic} label={EXPERT_TOPICS[topic]} checked={body.expertTopics.includes(topic)}
               onChange={(checked) => edit((current) => ({ ...current, expertTopics: checked ? [...current.expertTopics, topic] : current.expertTopics.filter((entry) => entry !== topic) }))} />)}
           </div>
         </Block>
+        </div>
       </div>
     </Section>
   );
@@ -92,11 +96,11 @@ export function Provisions({ persons }: { persons: Person[] }) {
 const OUTSIDE = '#outside';
 
 /** 登録した人から選ぶか、この案件だけの人・法人として入れる */
-function ActorEditor({ label, persons, value, onChange }: { label: string; persons: Person[]; value: Actor | null; onChange: (value: Actor | null) => void }) {
+function ActorEditor({ label, hideLabel, persons, value, onChange }: { label: string; hideLabel?: boolean; persons: Person[]; value: Actor | null; onChange: (value: Actor | null) => void }) {
   const set = (patch: Partial<Actor>) => value && onChange({ ...value, ...patch });
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <SelectField label={label} value={value === null ? '' : value.personId ?? OUTSIDE} empty="決めない" options={[...persons.map((person) => ({ value: person.id, label: person.name || '氏名未入力' })), { value: OUTSIDE, label: 'その他の人・法人' }]}
+      <SelectField hideLabel={hideLabel} label={label} value={value === null ? '' : value.personId ?? OUTSIDE} empty="決めない" options={[...persons.map((person) => ({ value: person.id, label: person.name || '氏名未入力' })), { value: OUTSIDE, label: 'その他の人・法人' }]}
         onChange={(id) => onChange(id === '' ? null : emptyActor(id === OUTSIDE ? null : id))} />
       {value && value.personId === null && <>
         <CheckField label="法人" checked={value.isCorporation} onChange={(isCorporation) => set({ isCorporation, birthDate: isCorporation ? '' : value.birthDate })} />

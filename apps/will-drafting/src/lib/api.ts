@@ -27,8 +27,11 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 
 export const messageOf = (error: unknown): string => error instanceof ApiError ? error.message : '処理できませんでした';
 
-export function downloadJson(fileName: string, data: unknown): void {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+export const downloadJson = (fileName: string, data: unknown): void =>
+  downloadBlob(fileName, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+
+export function downloadBlob(fileName: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);

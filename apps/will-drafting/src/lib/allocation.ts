@@ -1,5 +1,5 @@
 import { add, div, equals, frac, ONE, sub, sum, ZERO, type Fraction } from './fraction';
-import type { CaseBody, Disposition, Person, Portion, Share } from './schema';
+import type { Asset, CaseBody, Disposition, Person, Portion, Share } from './schema';
 
 /** 「誰に何分のいくつ」に関する共通の計算。遺留分・文案・確認一覧が同じ答えを使う。 */
 
@@ -44,4 +44,10 @@ export function resolveRecipients(body: CaseBody, item: Disposition | undefined)
   }
   const undecided = sub(ONE, sum([...recipients.values()]));
   return { recipients, undecided: undecided.n > 0n ? undecided : ZERO };
+}
+
+/** 渡し方が決まっていない財産。まとめて渡す相手がいれば、残りはそこに入るので無い */
+export function undecidedAssets(body: CaseBody): Asset[] {
+  if (activeShares(wholeDisposition(body)).length > 0) return [];
+  return body.assets.filter((asset) => activeShares(dispositionOfAsset(body, asset.id)).length === 0);
 }

@@ -12,13 +12,13 @@ import { readCase } from './cases';
 import { currentTemplates } from './clauses';
 import { HttpError } from './http';
 
-const inputSchema = z.object({ kind: z.enum(PRINT_KINDS as [PrintKind, ...PrintKind[]]), expectedUpdatedAt: z.string() });
+const inputSchema = z.object({ kind: z.enum(PRINT_KINDS as [PrintKind, ...PrintKind[]]), output: z.enum(['print', 'word']).default('print'), expectedUpdatedAt: z.string() });
 
 /** 控えは、保存済みの案件からサーバーで作り直す（画面から送られた計算結果は信じない） */
 export const addPrintRecord = (db: Database.Database, caseId: string, input: unknown, operatorName: string): PrintRecordSummary => {
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, '入力の形が正しくありません');
-  const { kind, expectedUpdatedAt } = parsed.data;
+  const { kind, output, expectedUpdatedAt } = parsed.data;
   return db.transaction((): PrintRecordSummary => {
     const record = readCase(db, caseId);
     if (record.updatedAt !== expectedUpdatedAt) throw new HttpError(409, 'ほかの画面で保存されています', 'conflict');
@@ -30,6 +30,7 @@ export const addPrintRecord = (db: Database.Database, caseId: string, input: unk
     const composition = composeWill(body, templates, PRINTS[kind].style);
     const name = (id: string) => body.persons.find((person) => person.id === id)?.name ?? '';
     const snapshot: PrintSnapshot = {
+      output,
       caseUpdatedAt: record.updatedAt,
       clauses: composition.clauses.map(({ number, section, text, items, overridden }) => ({ number, section, text, items, overridden })),
       templates: composition.usedTemplates,
@@ -41,7 +42,7 @@ export const addPrintRecord = (db: Database.Database, caseId: string, input: unk
       },
       body,
     };
-    const summary: PrintRecordSummary = { id: randomUUID(), kind, printedAt: new Date().toISOString(), operatorName };
+    const summary: PrintRecordSummary = { id: randomUUID(), kind, output, printedAt: new Date().toISOString(), operatorName };
     insertPrintRecord(db, { ...summary, caseId, snapshot });
     return summary;
   }).immediate();
@@ -53,10 +54,11 @@ export const insertPrintRecord = (db: Database.Database, record: PrintRecord & {
 };
 
 export const listPrintRecords = (db: Database.Database, caseId: string): PrintRecordSummary[] =>
-  db.prepare('SELECT id, kind, printedAt, operatorName FROM PrintRecord WHERE caseId = ? ORDER BY printedAt DESC').all(caseId) as PrintRecordSummary[];
+  db.prepare("SELECT id, kind, COALESCE(json_extract(snapshot, '$.output'), 'print') AS output, printedAt, operatorName FROM PrintRecord WHERE caseId = ? ORDER BY printedAt DESC").all(caseId) as PrintRecordSummary[];
 
 export function readPrintRecord(db: Database.Database, caseId: string, id: string): PrintRecord {
-  const row = db.prepare('SELECT id, kind, printedAt, operatorName, snapshot FROM PrintRecord WHERE caseId = ? AND id = ?').get(caseId, id) as (PrintRecordSummary & { snapshot: string }) | undefined;
+  const row = db.prepare('SELECT id, kind, printedAt, operatorName, snapshot FROM PrintRecord WHERE caseId = ? AND id = ?').get(caseId, id) as (Omit<PrintRecordSummary, 'output'> & { snapshot: string }) | undefined;
   if (!row) throw new HttpError(404, '印刷の控えが見つかりません');
-  return { ...row, snapshot: JSON.parse(row.snapshot) as PrintSnapshot };
+  const snapshot = JSON.parse(row.snapshot) as PrintSnapshot;
+  return { ...row, output: snapshot.output ?? 'print', snapshot };
 }

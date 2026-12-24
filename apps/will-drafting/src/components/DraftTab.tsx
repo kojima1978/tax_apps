@@ -6,14 +6,16 @@ import { countByLevel } from '@/src/lib/checks';
 import { composeWill, SECTIONS, type ComposedClause, type Composition } from '@/src/lib/compose';
 import { toWareki } from '@/src/lib/dates';
 import { exportFileName } from '@/src/lib/export-filename';
-import { PRINT_KINDS, PRINTS, type PrintKind } from '@/src/lib/prints';
+import { PRINT_KINDS, PRINTS, type PrintKind, type PrintOutput } from '@/src/lib/prints';
 import { useCase } from './case-context';
 import { NumberField, Section, TextField } from './fields';
+import { printAs } from './print-as';
 import { PrintRecords } from './PrintRecords';
 import { HolographPrint } from './prints/HolographPrint';
 import { InventoryPrint } from './prints/InventoryPrint';
 import { NotarialPrint } from './prints/NotarialPrint';
 import { SummaryPrint } from './prints/SummaryPrint';
+import { WordButton } from './WordButton';
 
 /** 余白とページ番号。財産目録は法務局の体裁より余裕を取り、余白には何も書かない */
 function pageStyle(kind: PrintKind, today: string): string {
@@ -26,7 +28,7 @@ function pageStyle(kind: PrintKind, today: string): string {
 }
 
 export function DraftTab() {
-  const { id, body, templates, today, checks, save } = useCase();
+  const { id, body, templates, today, heirs, reserve, checks, save } = useCase();
   const [kind, setKind] = useState<PrintKind>(body.method === 'holograph' ? 'holograph' : 'notarial');
   const [bodyPages, setBodyPages] = useState<number | null>(null);
   const [overflow, setOverflow] = useState(false);
@@ -39,18 +41,24 @@ export function DraftTab() {
   const unconfirmed = composition.usedTemplates.filter((template) => !template.confirmed).length;
   const noInventory = kind === 'inventory' && composition.inventory.length === 0;
 
+  /** 保存してから控えを残す。保存できなければ、印刷も書き出しもしない */
+  const keepRecord = async (output: PrintOutput): Promise<boolean> => {
+    const expectedUpdatedAt = await save();
+    if (expectedUpdatedAt === null) { setError(`保存できていないため、${output === 'print' ? '印刷' : '書き出し'}を止めました。`); return false; }
+    await api(`/cases/${id}/print-records`, 'POST', { kind, output, expectedUpdatedAt });
+    setRecordsKey((value) => value + 1);
+    return true;
+  };
+  const buildWord = async () => {
+    const { printWord } = await import('@/src/lib/word');
+    const word = printWord(kind, { body, heirs, reserve, checks, composition, today, bodyPages });
+    return await keepRecord('word') ? word : null;
+  };
   const print = async () => {
     setPrinting(true);
     setError('');
     try {
-      const expectedUpdatedAt = await save();
-      if (expectedUpdatedAt === null) { setError('保存できていないため、印刷を止めました。'); return; }
-      await api(`/cases/${id}/print-records`, 'POST', { kind, expectedUpdatedAt });
-      setRecordsKey((value) => value + 1);
-      const title = document.title;
-      document.title = exportFileName([body.testator.name, label], 'pdf').replace(/\.pdf$/, '');
-      window.print();
-      document.title = title;
+      if (await keepRecord('print')) printAs(exportFileName([body.testator.name, label], 'pdf'));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
@@ -62,7 +70,10 @@ export function DraftTab() {
     <>
       <style>{pageStyle(kind, today)}</style>
       <div className="no-print">
-        <Section title="印刷" action={<button type="button" className="btn btn-main" disabled={printing || noInventory} onClick={() => void print()}>この印刷物を印刷する</button>}>
+        <Section title="印刷・Word" action={<div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-main" disabled={printing || noInventory} onClick={() => void print()}>この印刷物を印刷する</button>
+          <WordButton names={[body.testator.name, label]} disabled={printing || noInventory} onError={setError} build={buildWord} />
+        </div>}>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="印刷物">
             {PRINT_KINDS.map((entry) => (
               <label key={entry} className={`btn ${entry === kind ? '!border-teal-700 !bg-teal-50 font-bold' : ''}`}>
@@ -121,8 +132,8 @@ function ClauseList({ composition }: { composition: Composition }) {
           <li key={clause.key} className="py-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold">{clause.number === null ? SECTIONS[clause.section] : `第${clause.number}条　${SECTIONS[clause.section]}`}</span>
-              {clause.overridden && <span className="rounded bg-sky-100 px-1.5 text-xs text-sky-900">手直しあり</span>}
-              {clause.stale && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">入力が変わりました</span>}
+              {clause.overridden && <span className="badge !bg-sky-100 !text-sky-900">手直しあり</span>}
+              {clause.stale && <span className="badge badge-warn">入力が変わりました</span>}
               <span className="ml-auto flex gap-2">
                 {clause.overridden && <button type="button" className="btn btn-small" onClick={() => { if (window.confirm('手直しした文を捨てて、いまの入力から組み立て直します。')) { discard(clause.key); setOpen(null); } }}>組み立て直す</button>}
                 {clause.section !== 'message' && <button type="button" className="btn btn-small" aria-expanded={open === clause.key} onClick={() => setOpen(open === clause.key ? null : clause.key)}>{open === clause.key ? '閉じる' : '手直しする'}</button>}

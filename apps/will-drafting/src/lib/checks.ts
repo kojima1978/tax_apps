@@ -12,7 +12,7 @@ import { EXPERT_TOPICS, type CaseBody, type Person } from './schema';
 
 export const LEVELS = { fix: '直す', consult: '相談する', expert: '専門家に確認' } as const;
 export type CheckLevel = keyof typeof LEVELS;
-export type CaseTab = 'family' | 'assets' | 'allocation' | 'check' | 'draft';
+export type CaseTab = 'family' | 'assets' | 'proposal' | 'worksheet' | 'allocation' | 'check' | 'draft';
 
 export interface CheckItem {
   id: string;
@@ -22,6 +22,13 @@ export interface CheckItem {
   /** 直す画面と、その中の欄の id */
   tab: CaseTab;
   anchor: string;
+}
+
+/** 同じ見出しの確認を1つにまとめる（並びは最初に出た順） */
+export function groupByTitle(items: CheckItem[]): CheckItem[][] {
+  const groups = new Map<string, CheckItem[]>();
+  for (const item of items) groups.set(item.title, [...(groups.get(item.title) ?? []), item]);
+  return [...groups.values()];
 }
 
 interface CheckInput {
