@@ -78,6 +78,20 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   expect(pdf.headers.get('Content-Disposition')).toBe('inline');
   expect(await pdf.text()).toBe('%PDF-1.7\n');
   expect((await fetch(base + `/financial/999/pdfs/${saved.id}`)).status).toBe(404);
+  const example = new FormData();
+  example.append('procedureType', 'transactions');
+  example.append('category', 'example');
+  example.append('pdf', new Blob([new Uint8Array([255, 216, 255, 224])], { type: 'image/jpeg' }), 'example.jpg');
+  const uploaded = await fetch(base + path + '/pdfs', { method: 'POST', body: example });
+  expect(uploaded.status).toBe(201);
+  const sample = await uploaded.json() as { id: number; category: string; mimeType: string };
+  expect(sample).toMatchObject({ category: 'example', mimeType: 'image/jpeg' });
+  const image = await fetch(base + path + '/pdfs/' + sample.id);
+  expect(image.headers.get('Content-Type')).toBe('image/jpeg');
+  expect(await (await fetch(base + path + '/pdfs')).json()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: saved.id, category: 'document', mimeType: 'application/pdf' }),
+    expect.objectContaining({ id: sample.id, category: 'example', mimeType: 'image/jpeg' }),
+  ]));
 });
 
 it('改善依頼の本文と画像を編集し、操作者と前後の内容を版ごとに保存する', async () => {

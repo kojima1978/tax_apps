@@ -161,7 +161,7 @@ function save(req: Request, res: Response, id?: number): void {
 
 export function createFinancialProceduresRouter(): Router {
   const router = Router();
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 1 } }).single('pdf');
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 2 } }).single('pdf');
   router.get('/', (_req, res) => {
     const db = getDb();
     const rows = db.prepare(`${INSTITUTION_SELECT} ORDER BY id`).all() as InstitutionRow[];
@@ -196,7 +196,7 @@ export function createFinancialProceduresRouter(): Router {
   });
   router.get('/:id/pdfs', (req, res) => {
     res.json(getDb().prepare(`
-      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename
+      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType
       FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON p.id = pdf.procedure_id
       WHERE p.institution_id = ? ORDER BY pdf.id
     `).all(req.params.id));
@@ -204,8 +204,19 @@ export function createFinancialProceduresRouter(): Router {
   router.post('/:id/pdfs', (req, res) => {
     upload(req, res, (error: unknown) => {
       const file = req.file;
-      if (error || !file || file.buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
-        res.status(400).json({ error: '12MB以内のPDFを1つ選んでください。' });
+      const category = req.body?.category ?? 'document';
+      if (category !== 'document' && category !== 'example') {
+        res.status(400).json({ error: '添付の種類が正しくありません。' });
+        return;
+      }
+      const bytes = file?.buffer;
+      const mimeType = bytes?.subarray(0, 5).toString('ascii') === '%PDF-' ? 'application/pdf'
+        : category === 'example' && bytes?.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? 'image/jpeg'
+        : category === 'example' && bytes?.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? 'image/png'
+        : category === 'example' && bytes?.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp'
+        : null;
+      if (error || !file || !mimeType) {
+        res.status(400).json({ error: category === 'example' ? '12MB以内のPDF・JPEG・PNG・WebPを1つ選んでください。' : '12MB以内のPDFを1つ選んでください。' });
         return;
       }
       const type = PROCEDURE_TYPES.find(({ id }) => id === req.body.procedureType);
@@ -221,19 +232,20 @@ export function createFinancialProceduresRouter(): Router {
       }
       const original = Buffer.from(file.originalname, 'latin1').toString('utf8');
       const filename = (original.includes('\uFFFD') ? file.originalname : original).replace(/[\u0000-\u001f]/g, '').slice(0, 180);
-      const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content) VALUES (?, ?, ?)')
-        .run(procedureId, filename || '書類.pdf', file.buffer);
-      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: filename || '書類.pdf' });
+      const storedName = filename || '添付資料';
+      const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content, category, mime_type) VALUES (?, ?, ?, ?, ?)')
+        .run(procedureId, storedName, file.buffer, category, mimeType);
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType });
     });
   });
   router.get('/:id/pdfs/:pdfId', (req, res) => {
     const pdf = getDb().prepare(`
-      SELECT pdf.content FROM financial_procedure_pdfs AS pdf
+      SELECT pdf.content, pdf.mime_type FROM financial_procedure_pdfs AS pdf
       JOIN financial_procedures AS p ON p.id = pdf.procedure_id WHERE p.institution_id = ? AND pdf.id = ?
     `)
-      .get(req.params.id, req.params.pdfId) as { content: Buffer } | undefined;
+      .get(req.params.id, req.params.pdfId) as { content: Buffer; mime_type: string } | undefined;
     if (!pdf) { res.sendStatus(404); return; }
-    res.set({ 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }).type('application/pdf').send(pdf.content);
+    res.set({ 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }).type(pdf.mime_type).send(pdf.content);
   });
   router.delete('/:id/pdfs/:pdfId', (req, res) => {
     const result = getDb().prepare(`

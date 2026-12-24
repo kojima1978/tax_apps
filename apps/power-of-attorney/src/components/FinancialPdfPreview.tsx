@@ -50,6 +50,7 @@ export function FinancialPdfPreview({ resource, onClose, previewUrl, downloadUrl
     const controller = new AbortController();
     let cancelled = false;
     let destroyPdf: (() => void) | undefined;
+    let imageUrl: string | undefined;
     setReady(false); setError(''); setPages([]);
     canvasHost.current?.replaceChildren();
     const load = async () => {
@@ -58,6 +59,19 @@ export function FinancialPdfPreview({ resource, onClose, previewUrl, downloadUrl
         if (!response.ok) {
           const body = await response.json().catch(() => ({}));
           throw new Error(body.error ?? '資料の読み込みに失敗しました。');
+        }
+        if (['image/jpeg', 'image/png', 'image/webp'].includes(response.headers.get('content-type') ?? '')) {
+          const blob = await response.blob();
+          if (cancelled) return;
+          imageUrl = URL.createObjectURL(blob);
+          const image = document.createElement('img');
+          image.alt = resource.title;
+          image.className = 'mx-auto max-w-full max-h-[80vh] object-contain bg-white';
+          image.onload = () => { if (!cancelled) setReady(true); };
+          image.onerror = () => { if (!cancelled) setError('画像を表示できませんでした。'); };
+          canvasHost.current?.append(image);
+          image.src = imageUrl;
+          return;
         }
         const [pdfjs, workerUrl, buffer] = await Promise.all([
           import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url'), response.arrayBuffer(),
@@ -98,8 +112,8 @@ export function FinancialPdfPreview({ resource, onClose, previewUrl, downloadUrl
       }
     };
     void load();
-    return () => { cancelled = true; controller.abort(); destroyPdf?.(); };
-  }, [resource.id, attempt, previewUrl]);
+    return () => { cancelled = true; controller.abort(); destroyPdf?.(); if (imageUrl) URL.revokeObjectURL(imageUrl); };
+  }, [resource.id, resource.title, attempt, previewUrl]);
 
   return createPortal(<div className="resource-preview fixed inset-0 z-50 flex flex-col bg-slate-100 text-slate-900" role="dialog" aria-modal="true" aria-label={`${resource.title}の表示・印刷`} data-ready={ready}>
     <header className="no-print flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-300 bg-white px-4 py-3 shadow-sm">
@@ -109,7 +123,7 @@ export function FinancialPdfPreview({ resource, onClose, previewUrl, downloadUrl
       <a className={action} href={downloadUrl} download={resource.filename ?? ''}>ダウンロード</a>
       <button className={action} onClick={onClose} ref={closeButton}>閉じる</button>
     </header>
-    {!ready && !error && <p className="no-print p-6 text-center" role="status">PDFを準備しています。</p>}
+    {!ready && !error && <p className="no-print p-6 text-center" role="status">資料を準備しています。</p>}
     {error && <div role="alert" className="no-print m-4 rounded-xl border border-red-200 bg-white p-5"><p className="text-red-700">{error}</p><button className={`${action} mt-3`} onClick={() => setAttempt((value) => value + 1)}>再試行</button></div>}
     <div className="resource-preview-scroll flex-1 overflow-auto p-4" tabIndex={0} aria-label="資料本文">
       <div className="resource-pdf-pages mx-auto max-w-5xl" ref={canvasHost} />

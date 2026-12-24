@@ -18,7 +18,7 @@ const FORM_FIELD = `${FIELD} mt-1 scroll-mt-4 scroll-mb-24 aria-invalid:border-r
 const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
-type Pdf = { id: number; procedureType: ProcedureType; filename: string };
+type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string };
 
 async function request<T>(path = '', init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, init);
@@ -190,7 +190,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     finally { setBusy(false); }
   };
 
-  const addPdf = async (file: File) => {
+  const addPdf = async (file: File, category: Pdf['category']) => {
     if (currentId === undefined || busy) return;
     setBusy(true);
     setPdfWork('uploading');
@@ -199,6 +199,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     const data = new FormData();
     data.append('pdf', file);
     data.append('procedureType', type);
+    data.append('category', category);
     try {
       const pdf = await request<Pdf>(`/${currentId}/pdfs`, { method: 'POST', body: data });
       setPdfs((items) => [...items, pdf]);
@@ -399,26 +400,33 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                     ))}
                   </dl>}
                   <div className="space-y-2 border-t border-slate-200 pt-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold">添付PDF</h3>
-                      <label className={`${BUTTON} focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}><Upload size={15} aria-hidden="true" />{pdfWork === 'uploading' ? '添付中…' : 'PDFを添付'}<input aria-label="PDFを添付" className="sr-only" type="file" accept="application/pdf,.pdf" disabled={busy} onChange={(event) => {
-                        const file = event.currentTarget.files?.[0];
-                        event.currentTarget.value = '';
-                        if (file) void addPdf(file);
-                      }} /></label>
-                    </div>
                     {pdfError && <p role="alert" className="text-sm text-red-700">{pdfError}</p>}
                     <p role="status" className="text-sm text-emerald-800 empty:hidden">{pdfWork === 'deleting' ? '削除中…' : pdfNotice}</p>
                     {pdfLoading && <p className="text-sm text-slate-600">読み込み中…</p>}
-                    {!pdfLoading && !visiblePdfs.length && <p className="text-sm text-slate-600">添付されたPDFはありません。</p>}
-                    <ul className="space-y-1">
-                      {visiblePdfs.map((pdf) => (
+                    {(['document', 'example'] as const).map((category) => {
+                      const files = visiblePdfs.filter((pdf) => (pdf.category ?? 'document') === category);
+                      const label = category === 'example' ? '記入例を添付' : 'PDFを添付';
+                      return <section key={category} className="space-y-2 rounded-lg border border-slate-200 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold">{category === 'example' ? '記入例' : '添付PDF'}</h3>
+                          <label className={`${BUTTON} focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}><Upload size={15} aria-hidden="true" />{label}<input aria-label={label} className="sr-only" type="file" accept={category === 'example' ? 'application/pdf,image/jpeg,image/png,image/webp' : 'application/pdf,.pdf'} disabled={busy || pdfLoading} onChange={(event) => {
+                            const file = event.currentTarget.files?.[0];
+                            event.currentTarget.value = '';
+                            if (file) void addPdf(file, category);
+                          }} /></label>
+                        </div>
+                        {category === 'example' && <p className="text-xs text-slate-600">PDF・JPEG・PNG・WebP（12MBまで）</p>}
+                        {!pdfLoading && !files.length && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
+                        <ul className="space-y-1">
+                      {files.map((pdf) => (
                         <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
                           <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.filename}をプレビュー</button>
                           <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
                         </li>
                       ))}
                     </ul>
+                      </section>;
+                    })}
                     {preview && <FinancialPdfPreview
                       resource={{ id: preview.id, title: preview.filename, filename: preview.filename }}
                       previewUrl={pdfUrl(preview)}

@@ -18,6 +18,13 @@ export function getDb(): Database.Database {
   try {
     initSchema(db);
     migrateOfficeSchema(db);
+    db.transaction(() => {
+      const columns = db!.pragma('table_info(financial_procedure_pdfs)') as { name: string }[];
+      if (!columns.some(({ name }) => name === 'category')) {
+        db!.exec("ALTER TABLE financial_procedure_pdfs ADD COLUMN category TEXT NOT NULL DEFAULT 'document' CHECK (category IN ('document', 'example'))");
+        db!.exec("ALTER TABLE financial_procedure_pdfs ADD COLUMN mime_type TEXT NOT NULL DEFAULT 'application/pdf'");
+      }
+    }).immediate();
   } catch (error) {
     db.close();
     db = null;
