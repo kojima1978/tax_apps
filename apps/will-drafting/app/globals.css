@@ -1,9 +1,13 @@
 @import "tailwindcss";
 
+/* 2列に並べ始める幅。左のサイドバー（212px）のぶん、既定の 1280px より広く取る */
+@theme { --breakpoint-xl: 1480px; }
+:root { --case-header: 92px; }
+
 /* 色を指定していない枠線の既定。base 層なので border-* の指定がそのまま勝つ */
 @layer base {
   *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: #e2e8f0; }
-  html { scroll-padding-top: 150px; }
+  html { scroll-padding-top: calc(var(--case-header) + 16px); }
   body {
     background: #f8fafc; color: #0f172a; font-size: 14px;
     font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;

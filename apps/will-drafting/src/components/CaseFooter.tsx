@@ -31,7 +31,7 @@ export function CaseFooter() {
       </nav>
       <div role="status" className="no-print">
         {removed && (
-          <div className="fixed inset-x-4 bottom-4 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2 shadow-lg">
+          <div className="fixed inset-x-4 bottom-4 lg:left-[228px] z-30 mx-auto flex w-fit max-w-full flex-wrap items-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2 shadow-lg">
             <span>{removed}を消しました</span>
             <button type="button" className="btn btn-small btn-main" onClick={undoRemove}>元に戻す</button>
             <button type="button" className="btn btn-small" onClick={forgetRemoved}>閉じる</button>

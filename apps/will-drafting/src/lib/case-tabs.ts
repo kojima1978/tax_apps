@@ -1,15 +1,15 @@
 import type { CaseTab, CheckItem } from './checks';
 import type { CaseBody } from './schema';
 
-/** 案件のタブ。並びが作業の順で、画面の上のタブと下の「前へ・次へ」が同じものを使う。withClient はお客様に見せながら使う画面 */
-export const CASE_TABS: { tab: CaseTab; label: string; withClient?: boolean; isEmpty?: (body: CaseBody) => boolean }[] = [
-  { tab: 'family', label: '① 家族関係', isEmpty: (body) => body.persons.length === 0 },
-  { tab: 'assets', label: '② 財産', isEmpty: (body) => body.assets.length === 0 },
-  { tab: 'proposal', label: '分け方のご提案', withClient: true },
-  { tab: 'worksheet', label: '相談シート', withClient: true },
-  { tab: 'allocation', label: '③ 分け方', isEmpty: (body) => body.dispositions.length === 0 },
-  { tab: 'check', label: '④ 確認' },
-  { tab: 'draft', label: '⑤ 文案と印刷' },
+/** 案件のタブ。並びが作業の順で、左のサイドバー（狭い画面は上のタブ）と下の「前へ・次へ」が同じものを使う。withClient はお客様に見せながら使う画面、group はサイドバーの見出し */
+export const CASE_TABS: { tab: CaseTab; label: string; group: string; withClient?: boolean; isEmpty?: (body: CaseBody) => boolean }[] = [
+  { tab: 'family', label: '① 家族関係', group: '聞き取り', isEmpty: (body) => body.persons.length === 0 },
+  { tab: 'assets', label: '② 財産', group: '聞き取り', isEmpty: (body) => body.assets.length === 0 },
+  { tab: 'proposal', label: '分け方のご提案', group: 'お客様との面談', withClient: true },
+  { tab: 'worksheet', label: '相談シート', group: 'お客様との面談', withClient: true },
+  { tab: 'allocation', label: '③ 分け方', group: '仕上げ', isEmpty: (body) => body.dispositions.length === 0 },
+  { tab: 'check', label: '④ 確認', group: '仕上げ' },
+  { tab: 'draft', label: '⑤ 文案と印刷', group: '仕上げ' },
 ];
 
 export interface TabMark { text: string; attention: boolean }

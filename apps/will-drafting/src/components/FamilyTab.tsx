@@ -86,7 +86,7 @@ export function FamilyTab() {
       </div>
 
       <div className="min-w-0">
-        <div className="xl:sticky xl:top-[141px]">
+        <div className="xl:sticky xl:top-[calc(var(--case-header)+16px)]">
           <Section title="相続関係図">
             <FamilyDiagram body={body} heirs={heirs} />
             <p className="hint mt-2">太枠が相続人、点線は亡くなった方です。</p>
