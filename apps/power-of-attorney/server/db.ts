@@ -23,10 +23,19 @@ export function getDb(): Database.Database {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         procedure_id INTEGER NOT NULL REFERENCES financial_procedures(id),
         url TEXT NOT NULL,
+        display_name TEXT NOT NULL DEFAULT '',
+        version INTEGER NOT NULL DEFAULT 1,
         UNIQUE(procedure_id, url)
       );
     `);
     db.transaction(() => {
+      const linkColumns = db!.pragma('table_info(financial_procedure_example_links)') as { name: string }[];
+      if (!linkColumns.some(({ name }) => name === 'display_name')) {
+        db!.exec("ALTER TABLE financial_procedure_example_links ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+      }
+      if (!linkColumns.some(({ name }) => name === 'version')) {
+        db!.exec('ALTER TABLE financial_procedure_example_links ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+      }
       const columns = db!.pragma('table_info(financial_procedure_pdfs)') as { name: string }[];
       if (!columns.some(({ name }) => name === 'category')) {
         db!.exec("ALTER TABLE financial_procedure_pdfs ADD COLUMN category TEXT NOT NULL DEFAULT 'document' CHECK (category IN ('document', 'example'))");

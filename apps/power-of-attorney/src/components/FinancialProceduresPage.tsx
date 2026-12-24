@@ -19,7 +19,7 @@ const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center j
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
 type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string };
-type ExampleLink = { id: number; procedureType: ProcedureType; url: string };
+type ExampleLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number };
 
 async function request<T>(path = '', init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, init);
@@ -61,6 +61,8 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
   const [exampleLinks, setExampleLinks] = useState<ExampleLink[]>([]);
   const [exampleUrl, setExampleUrl] = useState('');
+  const [exampleName, setExampleName] = useState('');
+  const [editingExampleLink, setEditingExampleLink] = useState<ExampleLink>();
   const [preview, setPreview] = useState<Pdf>();
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState('');
@@ -110,7 +112,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setExampleUrl(''); }, [currentId, type]);
+  useEffect(() => { setExampleUrl(''); setExampleName(''); setEditingExampleLink(undefined); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -217,20 +219,25 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   };
 
   const pdfUrl = (pdf: Pdf) => `${API}/${currentId}/pdfs/${pdf.id}`;
-  const addExampleLink = async (event: FormEvent) => {
+  const resetExampleLink = () => {
+    setExampleUrl('');
+    setExampleName('');
+    setEditingExampleLink(undefined);
+  };
+  const saveExampleLink = async (event: FormEvent) => {
     event.preventDefault();
     if (currentId === undefined || busy || !exampleUrl.trim()) return;
     setBusy(true);
     setPdfError('');
     setPdfNotice('');
     try {
-      const saved = await request<ExampleLink>(`/${currentId}/example-links`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ procedureType: type, url: exampleUrl }),
+      const saved = await request<ExampleLink>(`/${currentId}/example-links${editingExampleLink ? `/${editingExampleLink.id}` : ''}`, {
+        method: editingExampleLink ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ procedureType: type, url: exampleUrl, displayName: exampleName, version: editingExampleLink?.version }),
       });
-      setExampleLinks((links) => [...links, saved]);
-      setExampleUrl('');
-      setPdfNotice('記入例のリンクを登録しました。');
+      setExampleLinks((links) => editingExampleLink ? links.map((link) => link.id === saved.id ? saved : link) : [...links, saved]);
+      resetExampleLink();
+      setPdfNotice(editingExampleLink ? '記入例のリンクを更新しました。' : '記入例のリンクを登録しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
@@ -242,6 +249,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     try {
       await request(`/${currentId}/example-links/${link.id}`, { method: 'DELETE' });
       setExampleLinks((links) => links.filter(({ id }) => id !== link.id));
+      if (editingExampleLink?.id === link.id) resetExampleLink();
       setPdfNotice('記入例のリンクを削除しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
@@ -466,15 +474,20 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                         {category === 'example' && <>
                           <ul className="space-y-1">
                             {visibleExampleLinks.map((link) => <li key={link.id} className="flex flex-wrap items-center gap-2">
-                              <a href={link.url} target="_blank" rel="noopener noreferrer" className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{link.url}</a>
+                              <a href={link.url} target="_blank" rel="noopener noreferrer" title={link.url} className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{link.displayName || link.url}</a>
+                              <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingExampleLink(link); setExampleName(link.displayName); setExampleUrl(link.url); focusLater('example-link-name'); }}><Pencil size={15} aria-hidden="true" />編集</button>
                               <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteExampleLink(link)}>削除</button>
                             </li>)}
                           </ul>
-                          <form onSubmit={addExampleLink} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
+                          <form onSubmit={saveExampleLink} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
+                            <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
+                              <input id="example-link-name" className={`${FIELD} mt-1`} placeholder="例：残高証明書の記入例" value={exampleName} maxLength={120} disabled={busy || pdfLoading} onChange={(event) => setExampleName(event.target.value)} />
+                            </label>
                             <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">記入例のURL
                               <input type="url" className={`${FIELD} mt-1`} placeholder="https://..." value={exampleUrl} maxLength={2000} required disabled={busy || pdfLoading} onChange={(event) => setExampleUrl(event.target.value)} />
                             </label>
-                            <button type="submit" className={BUTTON} disabled={busy || pdfLoading || !exampleUrl.trim()}>リンクを登録</button>
+                            <button type="submit" className={BUTTON} disabled={busy || pdfLoading || !exampleUrl.trim()}>{editingExampleLink ? '変更を保存' : 'リンクを登録'}</button>
+                            {editingExampleLink && <button type="button" className={BUTTON} disabled={busy} onClick={resetExampleLink}>キャンセル</button>}
                           </form>
                         </>}
                       </section>;

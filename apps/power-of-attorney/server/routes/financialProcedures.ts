@@ -196,7 +196,7 @@ export function createFinancialProceduresRouter(): Router {
   });
   router.get('/:id/example-links', (req, res) => {
     res.json(getDb().prepare(`
-      SELECT l.id, p.procedure_type AS procedureType, l.url
+      SELECT l.id, p.procedure_type AS procedureType, l.url, l.display_name AS displayName, l.version
       FROM financial_procedure_example_links AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
       WHERE p.institution_id = ? ORDER BY l.id
     `).all(req.params.id));
@@ -204,16 +204,43 @@ export function createFinancialProceduresRouter(): Router {
   router.post('/:id/example-links', (req, res) => {
     const type = PROCEDURE_TYPES.find(({ id }) => id === req.body?.procedureType);
     let link: string;
-    try { link = text(req.body?.url, 2000); }
+    let displayName: string;
+    try { link = text(req.body?.url, 2000); displayName = text(req.body?.displayName ?? '', 120); }
     catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
     if (!type || !link) { res.status(400).json({ error: '手続きとURLを入力してください。' }); return; }
     if (!isUrlOrEmpty(link)) { res.status(400).json({ error: 'URLは http:// または https:// から始まる形で入力してください。' }); return; }
     const db = getDb();
     const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, type.id);
     if (!procedureId) { res.status(404).json({ error: '金融機関が見つかりません。' }); return; }
-    const saved = db.prepare('INSERT INTO financial_procedure_example_links (procedure_id, url) VALUES (?, ?) ON CONFLICT(procedure_id, url) DO NOTHING').run(procedureId, link);
+    const saved = db.prepare('INSERT INTO financial_procedure_example_links (procedure_id, url, display_name) VALUES (?, ?, ?) ON CONFLICT(procedure_id, url) DO NOTHING').run(procedureId, link, displayName);
     if (!saved.changes) { res.status(409).json({ error: 'このリンクは登録済みです。' }); return; }
-    res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link });
+    res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link, displayName, version: 1 });
+  });
+  router.put('/:id/example-links/:linkId', (req, res) => {
+    let link: string;
+    let displayName: string;
+    try { link = text(req.body?.url, 2000); displayName = text(req.body?.displayName ?? '', 120); }
+    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
+    const version = req.body?.version;
+    if (!link || !isUrlOrEmpty(link) || !Number.isSafeInteger(version) || version < 1) {
+      res.status(400).json({ error: 'URLと版番号を確認してください。' }); return;
+    }
+    const db = getDb();
+    const result = db.transaction(() => {
+      const row = db.prepare(`
+        SELECT l.id, l.procedure_id, p.procedure_type AS procedureType, l.version
+        FROM financial_procedure_example_links AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
+        WHERE p.institution_id = ? AND l.id = ?
+      `).get(req.params.id, req.params.linkId) as { id: number; procedure_id: number; procedureType: ProcedureType; version: number } | undefined;
+      if (!row) return { status: 404, error: '記入例のリンクが見つかりません。' };
+      if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。画面を読み直してください。' };
+      if (db.prepare('SELECT 1 FROM financial_procedure_example_links WHERE procedure_id = ? AND url = ? AND id <> ?').get(row.procedure_id, link, row.id)) {
+        return { status: 409, error: 'このリンクは登録済みです。' };
+      }
+      db.prepare('UPDATE financial_procedure_example_links SET url = ?, display_name = ?, version = version + 1 WHERE id = ?').run(link, displayName, row.id);
+      return { status: 200, item: { id: row.id, procedureType: row.procedureType, url: link, displayName, version: row.version + 1 } };
+    }).immediate();
+    res.status(result.status).json(result.item ?? { error: result.error });
   });
   router.delete('/:id/example-links/:linkId', (req, res) => {
     const result = getDb().prepare(`

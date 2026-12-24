@@ -90,7 +90,13 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   expect(linked.status).toBe(201);
   const link = await linked.json() as { id: number };
   expect(await (await fetch(base + path + '/example-links')).json()).toEqual([
-    { id: link.id, procedureType: 'transactions', url: 'https://example.invalid/sample.pdf' },
+    { id: link.id, procedureType: 'transactions', url: 'https://example.invalid/sample.pdf', displayName: '', version: 1 },
+  ]);
+  const editLink = { url: 'https://example.invalid/updated.pdf', displayName: '記入例の案内', version: 1 };
+  expect((await fetch(base + path + `/example-links/${link.id}`, json('PUT', editLink))).status).toBe(200);
+  expect((await fetch(base + path + `/example-links/${link.id}`, json('PUT', editLink))).status).toBe(409);
+  expect(await (await fetch(base + path + '/example-links')).json()).toEqual([
+    { id: link.id, procedureType: 'transactions', url: editLink.url, displayName: editLink.displayName, version: 2 },
   ]);
   expect((await fetch(base + path + '/example-links', json('POST', { procedureType: 'transactions', url: 'javascript:noop' }))).status).toBe(400);
   expect((await fetch(base + `/financial/999/example-links/${link.id}`, { method: 'DELETE' })).status).toBe(404);
