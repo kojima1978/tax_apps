@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from 'react';
 import { dispositionOfAsset, isWhole, undecidedAssets } from '@/src/lib/allocation';
-import { ASSET_TYPES, assetTitle } from '@/src/lib/asset-types';
+import { ASSET_TYPES, assetTitle, filledGroups, groupNote } from '@/src/lib/asset-types';
 import { newShare, setAssetMode, toggleAssetShare, toggleShare, updateDisposition, type AssetMode } from '@/src/lib/edit';
 import { yenText } from '@/src/lib/format';
 import type { Disposition, Person, Share } from '@/src/lib/schema';
@@ -13,13 +13,17 @@ import { ObligationEditor } from './ObligationEditor';
 import { PortionEditor, SumWarning } from './PortionEditor';
 import { Provisions } from './Provisions';
 import { ReserveTable } from './ReserveTable';
+import { useView } from './view-switch';
 import { useWholeMode, WHOLE_MODES } from './whole-mode';
 import { newId } from '@/src/lib/new-id';
 
 const ASSET_MODES = [{ value: 'individual', label: 'そのまま渡す' }, { value: 'liquidate', label: '売って分ける' }];
 const FALLBACKS = [{ value: 'none', label: '決めない' }, { value: 'persons', label: '人を選ぶ' }, { value: 'children', label: 'その人の子に等分' }];
 
+const VIEWS = [{ value: 'assets' as const, label: 'だれに何を渡すか' }, { value: 'totals' as const, label: '人ごとの合計と遺留分' }, { value: 'provisions' as const, label: 'その他の定め' }];
+
 export function AllocationTab() {
+  const { view, switcher } = useView('allocation', VIEWS, (anchor) => anchor === 'whole' || anchor.startsWith('row-') ? 'assets' : 'provisions');
   const { body, edit } = useCase();
   const [opened, setOpened] = useState<string | null>(null);
   // 「欄へ移る」で来たときは、その行の「詳しく」を開く
@@ -53,13 +57,16 @@ export function AllocationTab() {
   if (persons.length === 0) return <p className="notice">先に「① 家族関係」で、財産を渡す相手を入れてください。</p>;
   return (
     <>
-      <Section title="だれに何を渡すか" action={body.assets.length > 0 && <span className="tabular-nums">財産の合計 {yenText(total)}<span className={`ml-3 ${undecided > 0 ? 'badge badge-warn' : 'text-slate-600'}`}>{undecided > 0 ? `まだ決めていない財産 ${undecided}件` : 'すべて決まっています'}</span></span>}>
+      {switcher}
+      <div hidden={view !== 'assets'}><Section title="だれに何を渡すか" action={body.assets.length > 0 && <span className="tabular-nums">財産の合計 {yenText(total)}<span className={`ml-3 ${undecided > 0 ? 'badge badge-warn' : 'text-slate-600'}`}>{undecided > 0 ? `まだ決めていない財産 ${undecided}件` : 'すべて決まっています'}</span></span>}>
         <p className="hint mb-3">枠を押すと「全部」、もう一度押すと外れます。2人以上を押すと等分になります。割合・予備の受取人・代償金・負担は「詳しく」で決めます。</p>
         <div className="overflow-x-auto">
           <table className="grid-table w-full">
             <thead><tr><th className="sticky left-0 z-10">財産</th><th>渡し方</th>{persons.map((person) => <th key={person.id} className="!text-center">{person.name || '氏名未入力'}<div className="font-normal">{person.relationLabel}</div></th>)}<th className="w-px" aria-label="詳しく" /></tr></thead>
             <tbody>
-              {body.assets.map((asset) => {
+              {filledGroups(body.assets).map((group) => <Fragment key={group.section}>
+              <tr className="group-row"><th scope="rowgroup" colSpan={persons.length + 3}><span className="sticky left-[10px]">{group.label}<span className="ml-3 font-normal tabular-nums">{groupNote(group)}</span></span></th></tr>
+              {group.assets.map((asset) => {
                 const item = dispositionOfAsset(body, asset.id);
                 return (
                   <Fragment key={asset.id}>
@@ -73,6 +80,7 @@ export function AllocationTab() {
                   </Fragment>
                 );
               })}
+              </Fragment>)}
               {body.assets.length === 0 && <tr><td colSpan={persons.length + 3} className="text-slate-500">財産がまだありません。「② 財産」で入れてください。</td></tr>}
               <tr id="whole" className="border-t-2">
                 <td className="sticky left-0 z-10 bg-white"><span className="font-medium">まとめて渡す</span><div className="hint">上で決めていない財産も含めて</div></td>
@@ -86,9 +94,9 @@ export function AllocationTab() {
         </div>
         {confirmation}
         {locked && <p className="hint mt-2">まとめて渡すため、財産ごとの指定は使えません。</p>}
-      </Section>
-      <Section title="人ごとの合計と遺留分"><ReserveTable /></Section>
-      <Provisions persons={persons} />
+      </Section></div>
+      <div hidden={view !== 'totals'}><Section title="人ごとの合計と遺留分"><ReserveTable /></Section></div>
+      <div hidden={view !== 'provisions'}><Provisions persons={persons} /></div>
     </>
   );
 }

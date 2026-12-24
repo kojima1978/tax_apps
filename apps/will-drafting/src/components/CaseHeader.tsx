@@ -30,18 +30,17 @@ export function CaseHeader() {
   };
   return (
     <header ref={header} className="no-print sticky top-0 z-20 border-b bg-white shadow-sm">
-      <AppHeader />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 pt-1.5 lg:pb-1.5">
-        <span className="text-xl font-bold">{body.testator.name || '（氏名 未入力）'}</span>
-        <span><span className="hint mr-1.5">担当</span>{body.staffName || '未設定'}</span>
-        <span><span className="hint mr-1.5">方式</span>{METHODS[body.method]}</span>
-        <span className={`ml-auto ${saveState === 'error' || saveState === 'conflict' ? 'badge badge-warn' : 'hint'}`} role="status">{SAVE_LABEL[saveState]}（最終保存 {dateTimeText(updatedAt)}）</span>
+      <AppHeader>
+        <span className="max-w-[16em] truncate border-l pl-4 text-lg font-bold">{body.testator.name || '（氏名 未入力）'}</span>
+        <span className="whitespace-nowrap"><span className="hint mr-1.5">担当</span>{body.staffName || '未設定'}</span>
+        <span className="whitespace-nowrap"><span className="hint mr-1.5">方式</span>{METHODS[body.method]}</span>
+        <span className={`ml-auto ${saveState === 'error' || saveState === 'conflict' ? 'badge badge-warn' : 'hint'}`} role="status" title={`最終保存 ${dateTimeText(updatedAt)}`}>{SAVE_LABEL[saveState]}{saveState === 'saved' && ` ${dateTimeText(updatedAt).slice(5)}`}</span>
         {(saveState === 'dirty' || saveState === 'error') && <button type="button" className="btn btn-small" onClick={() => void save()}>いま保存</button>}
         <button type="button" className="btn btn-small" onClick={() => void exportCase()}>案件を書き出す</button>
-        {exportError && <span className="error">{exportError}</span>}
-      </div>
+      </AppHeader>
+      {exportError && <p className="error mx-4 my-2">{exportError}</p>}
       {saveState === 'conflict' && (
-        <div className="notice mx-4 mt-2 flex flex-wrap items-center gap-3">
+        <div className="notice mx-4 my-2 flex flex-wrap items-center gap-3">
           <span>{saveError}。この画面の入力はまだ残っていますが、保存されません。必要なところを控えてから読み直してください。</span>
           <button type="button" className="btn btn-small" onClick={() => {
             if (window.confirm('この画面の未保存の入力を捨てて、保存されている内容を読み直します。')) reload().catch((error) => setReloadError(messageOf(error)));
@@ -49,7 +48,7 @@ export function CaseHeader() {
           {reloadError}
         </div>
       )}
-      {saveState === 'error' && <p className="error mx-4 mt-2">{saveError}。入力は画面に残っています。</p>}
+      {saveState === 'error' && <p className="error mx-4 my-2">{saveError}。入力は画面に残っています。</p>}
       <CaseTopNav />
     </header>
   );

@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react';
 import { api, messageOf } from '@/src/lib/api';
 import { countByLevel } from '@/src/lib/checks';
 import { composeWill, SECTIONS, type ComposedClause, type Composition } from '@/src/lib/compose';
-import { toWareki } from '@/src/lib/dates';
+import { draftPageStyle } from '@/src/lib/draft-page';
 import { exportFileName } from '@/src/lib/export-filename';
 import { PRINT_KINDS, PRINTS, type PrintKind, type PrintOutput } from '@/src/lib/prints';
+import { AiReview } from './AiReview';
 import { useCase } from './case-context';
 import { NumberField, Section, TextField } from './fields';
 import { printAs } from './print-as';
@@ -15,20 +16,24 @@ import { HolographPrint } from './prints/HolographPrint';
 import { InventoryPrint } from './prints/InventoryPrint';
 import { NotarialPrint } from './prints/NotarialPrint';
 import { SummaryPrint } from './prints/SummaryPrint';
+import { useView } from './view-switch';
 import { WordButton } from './WordButton';
+
+const VIEWS = [
+  { value: 'preview' as const, label: '印刷見本' }, { value: 'clauses' as const, label: '条の手直し' },
+  { value: 'review' as const, label: 'AIに校正を頼む' }, { value: 'records' as const, label: '印刷の控え' },
+];
+const PREVIEW_CLASS = { preview: '', clauses: 'preview-beside', review: 'preview-away', records: 'preview-away' };
 
 /** 余白とページ番号。財産目録は法務局の体裁より余裕を取り、余白には何も書かない */
 function pageStyle(kind: PrintKind, today: string): string {
   if (kind === 'inventory') return '@page { size: A4 portrait; margin: 15mm 15mm 20mm 25mm; }';
-  const box = 'vertical-align: top; padding-top: 2mm; font-size: 8.5pt; color: #000;';
-  return `@page { size: A4 portrait; margin: 14mm 16mm 16mm;
-    @bottom-left { content: "作成日 ${toWareki(today)}"; ${box} }
-    @bottom-center { content: counter(page) " / " counter(pages); ${box} }
-    @bottom-right { content: "検討資料"; ${box} } }`;
+  return draftPageStyle(today);
 }
 
 export function DraftTab() {
   const { id, body, templates, today, heirs, reserve, checks, save } = useCase();
+  const { view, switcher } = useView('draft', VIEWS, (anchor) => anchor === 'clauses' ? 'clauses' : 'preview');
   const [kind, setKind] = useState<PrintKind>(body.method === 'holograph' ? 'holograph' : 'notarial');
   const [bodyPages, setBodyPages] = useState<number | null>(null);
   const [overflow, setOverflow] = useState(false);
@@ -99,13 +104,15 @@ export function DraftTab() {
           {error && <p className="error mt-3">{error}</p>}
         </Section>
       </div>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(360px,1fr)_auto] print:block">
-        <div className="no-print min-w-0">
-          <ClauseList composition={composition} />
-          <PrintRecords key={recordsKey} />
+      {switcher}
+      <div className={view === 'clauses' ? 'grid items-start gap-4 xl:grid-cols-[minmax(360px,1fr)_auto] print:block' : ''}>
+        <div className="no-print min-w-0" hidden={view === 'preview'}>
+          <div hidden={view !== 'clauses'}><ClauseList composition={composition} /></div>
+          <div hidden={view !== 'review'}><AiReview composition={composition} /></div>
+          <div hidden={view !== 'records'}><PrintRecords key={recordsKey} /></div>
         </div>
-        <div className="sheet-scroll min-w-0 overflow-x-auto">
-          <div className="sheet-frame">
+        <div className={`sheet-scroll min-w-0 overflow-x-auto ${PREVIEW_CLASS[view]}`}>
+          <div className="sheet-frame mx-auto">
             {kind === 'summary' && <SummaryPrint composition={composition} onOverflow={setOverflow} />}
             {kind === 'holograph' && <HolographPrint composition={composition} />}
             {kind === 'inventory' && <InventoryPrint composition={composition} bodyPages={bodyPages} />}

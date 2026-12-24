@@ -61,7 +61,9 @@ server {
         return 200 'OK';
     }
 
+    # 指定が無いとブラウザが古い一覧を使い回し、足したアプリのリンクが出ない
     location / {
+        add_header Cache-Control "no-cache";
         try_files $uri $uri.html $uri/ /index.html;
     }
 

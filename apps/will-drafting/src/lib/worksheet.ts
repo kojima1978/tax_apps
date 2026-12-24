@@ -1,5 +1,5 @@
 import { activeShares, dispositionOfAsset, wholeDisposition } from './allocation';
-import { ASSET_TYPES, assetTitle } from './asset-types';
+import { ASSET_TYPES, assetTitle, filledGroups, groupNote } from './asset-types';
 import { aboutYen, yenText } from './format';
 import { add, compare, floorYen, frac, mul, sum, ZERO } from './fraction';
 import type { ReserveResult } from './reserve';
@@ -11,6 +11,8 @@ import type { CaseBody, Disposition, Person } from './schema';
  */
 
 export const WORKSHEET_TITLE = '分け方の相談シート';
+/** 表の列の幅（mm）。印刷と Word が同じ幅を使う。A4 横の本文幅 273mm */
+export const WORKSHEET_WIDTHS = [12, 91, 32, 66, 72];
 const BLANK_GUIDE = '受け取る人の□に印を付け、2人以上のときは（　／　）に割合を書いてください。決まらない財産は空欄のままでかまいません。';
 const FILLED_GUIDE = 'ご相談で決めた内容です。印のない欄は、まだ決まっていません。';
 /** 財産の聞き漏れを書き足すための空の行 */
@@ -22,7 +24,7 @@ export function receivers(body: CaseBody): Person[] {
   return body.persons.filter((person) => !person.deceased || used.has(person.id));
 }
 
-export interface WorksheetRow { key: string; number: string; what: string; value: string; who: string[]; how: string[] }
+export interface WorksheetRow { key: string; /** 種類の見出し。その種類の最初の行にだけ入れる */ group?: string; number: string; what: string; value: string; who: string[]; how: string[] }
 export interface Worksheet {
   /** 表の前に置く案内 */
   guide: string;
@@ -82,18 +84,21 @@ export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolea
   const wholeRow: WorksheetRow = {
     key: 'whole', number: '', what: all ? '財産すべて' : '上に書いていない財産すべて', value: '', who: who(whole), how: how(whole, false),
   };
+  const groups = filledGroups(body.assets);
+  const ordered = groups.flatMap((group) => group.assets);
   const rows: WorksheetRow[] = [
-    ...body.assets.map((asset, index): WorksheetRow => {
+    ...groups.flatMap((group) => group.assets.map((asset, index): WorksheetRow => {
       const item = dispositionOfAsset(body, asset.id);
-      const base = { key: asset.id, number: String(index + 1), what: `${ASSET_TYPES[asset.type].label}\n${assetTitle(asset)}`, value: asset.value === null ? '' : yenText(asset.value) };
+      const base = { key: asset.id, group: index === 0 ? `${group.label}　${groupNote(group)}` : undefined, number: String(ordered.indexOf(asset) + 1), what: `${ASSET_TYPES[asset.type].label}\n${assetTitle(asset)}`, value: asset.value === null ? '' : yenText(asset.value) };
       return all ? { ...base, who: ['「財産すべて」のとおり'], how: [] } : { ...base, who: who(item), how: how(item, true) };
-    }),
+    })),
     ...(filled ? [] : Array.from({ length: EXTRA_ROWS }, (_, index): WorksheetRow => ({
-      key: `extra-${index}`, number: String(body.assets.length + index + 1), what: '\n', value: '', who: who(undefined), how: how(undefined, true),
+      key: `extra-${index}`, group: index === 0 ? 'ほかの財産（書き足す欄）' : undefined, number: String(body.assets.length + index + 1), what: '\n', value: '', who: who(undefined), how: how(undefined, true),
     }))),
     wholeRow,
   ];
   const totals = worksheetTotals(body, reserve);
+  const message = body.provisions.message.text.trim();
   const names = persons.map((person) => `□ ${person.name || '氏名未入力'}`);
   return {
     guide: filled ? FILLED_GUIDE : BLANK_GUIDE,
@@ -103,7 +108,7 @@ export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolea
       ...(body.debts.length > 0 ? [{ label: '借入金などを払う人', options: names }] : []),
       { label: '遺言のとおりに手続きをする人（遺言執行者）', options: [...names, '□ 専門家など（　　　　　　　　　　）'] },
       { label: 'お墓や仏壇を守る人', options: names },
-      { label: 'ご家族へ伝えたいこと', options: [] },
+      { label: 'ご家族へ伝えたいこと\n（感謝の気持ち、分け方の理由、葬儀の希望など）', options: filled && message ? [message] : [] },
     ],
     totals: !filled ? [] : [
       ...totals.rows.map(({ person, amount, percent, shortage }) => ({

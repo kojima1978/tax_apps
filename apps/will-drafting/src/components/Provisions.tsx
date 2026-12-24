@@ -5,16 +5,11 @@ import { assetTitle } from '@/src/lib/asset-types';
 import { emptyActor, EXPERT_TOPICS, type Actor, type CaseBody, type ExpertTopic, type Person } from '@/src/lib/schema';
 import { useCase } from './case-context';
 import { CheckField, DateField, NumberField, Section, SelectField, TextField } from './fields';
+import { MessageEditor } from './MessageEditor';
 import { PortionEditor } from './PortionEditor';
 
 type ProvisionValues = CaseBody['provisions'];
 
-const MESSAGE_EXAMPLES = [
-  { label: '分け方の理由', text: 'このように分けたのは、' },
-  { label: '家族への感謝', text: 'これまで支えてくれた家族に、心から感謝しています。' },
-  { label: '仲よく暮らす願い', text: 'これからも家族で助け合い、仲よく暮らしてください。' },
-  { label: '遺留分への願い', text: '私の考えを酌み、遺留分に関する請求をしないよう願っています。' },
-];
 const REVOCATION = [{ value: 'unknown', label: '未確認' }, { value: 'none', label: 'ない' }, { value: 'exists', label: 'ある' }];
 
 const Block = ({ id, title, children }: { id?: string; title: string; children: ReactNode }) =>
@@ -22,7 +17,7 @@ const Block = ({ id, title, children }: { id?: string; title: string; children: 
 
 export function Provisions({ persons }: { persons: Person[] }) {
   const { body, edit } = useCase();
-  const { executor, rites, debts, residence, revocation, message } = body.provisions;
+  const { executor, rites, debts, residence, revocation } = body.provisions;
   const set = <K extends keyof ProvisionValues>(key: K, patch: Partial<ProvisionValues[K]>) =>
     edit((current) => ({ ...current, provisions: { ...current.provisions, [key]: { ...current.provisions[key], ...patch } } }));
   const people = persons.filter((person) => person.kind !== 'corporation');
@@ -58,11 +53,7 @@ export function Provisions({ persons }: { persons: Person[] }) {
           </div>}
         </Block>
         <Block id="message" title="付言事項">
-          <div className="mb-2 flex flex-wrap items-center gap-2"><span className="hint">書き出しの例を足す</span>
-            {MESSAGE_EXAMPLES.map((example) => <button key={example.label} type="button" className="btn btn-small" onClick={() => set('message', { text: [message.text, example.text].filter(Boolean).join('\n') })}>{example.label}</button>)}
-          </div>
-          <TextField hideLabel label="付言事項" value={message.text} onChange={(text) => set('message', { text })} chars={52} max={5000} rows={5} />
-          <p className="hint">付言事項には法律上の効力がありません。</p>
+          <MessageEditor />
         </Block>
         </div>
         <div className="min-w-0 border-t pt-3 xl:border-t-0 xl:pt-0">

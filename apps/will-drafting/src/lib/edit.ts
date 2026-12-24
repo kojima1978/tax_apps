@@ -9,10 +9,13 @@ export type AssetMode = Extract<DispositionMode, 'individual' | 'liquidate'>;
 export const replaceById = <T extends { id: string }>(rows: T[], id: string, patch: Partial<T>): T[] =>
   rows.map((row) => row.id === id ? { ...row, ...patch } : row);
 
-export function moveRow<T extends { id: string }>(rows: T[], id: string, step: 1 | -1): T[] {
+/** 1つ前か後ろと入れ替える。peer を渡すと、同じ組の中の隣と入れ替える */
+export function moveRow<T extends { id: string }>(rows: T[], id: string, step: 1 | -1, peer: (row: T, moved: T) => boolean = () => true): T[] {
   const from = rows.findIndex((row) => row.id === id);
-  const to = from + step;
-  if (from < 0 || to < 0 || to >= rows.length) return rows;
+  if (from < 0) return rows;
+  let to = from + step;
+  while (to >= 0 && to < rows.length && !peer(rows[to], rows[from])) to += step;
+  if (to < 0 || to >= rows.length) return rows;
   const next = [...rows];
   [next[from], next[to]] = [next[to], next[from]];
   return next;

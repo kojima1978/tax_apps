@@ -1,9 +1,10 @@
+import { Fragment } from 'react';
 import { toWareki } from '@/src/lib/dates';
 import { NOT_A_WILL } from '@/src/lib/print-content';
-import { WORKSHEET_TITLE, type Worksheet } from '@/src/lib/worksheet';
+import { WORKSHEET_TITLE, WORKSHEET_WIDTHS, type Worksheet } from '@/src/lib/worksheet';
 import { useCase } from '../case-context';
 
-const Options = ({ items }: { items: string[] }) => <div className="flex flex-wrap gap-x-[5mm] gap-y-[1mm]">{items.map((item) => <span key={item}>{item}</span>)}</div>;
+const Options = ({ items }: { items: string[] }) => <div className="flex flex-wrap gap-x-[5mm] gap-y-[1mm]">{items.map((item) => <span key={item} className="whitespace-pre-line">{item}</span>)}</div>;
 
 /** 相談シート。A4 横。財産が多ければ、見出しを繰り返して次のページへ続く */
 export function WorksheetPrint({ sheet }: { sheet: Worksheet }) {
@@ -15,10 +16,13 @@ export function WorksheetPrint({ sheet }: { sheet: Worksheet }) {
       <p className="text-[12pt]">{body.testator.name || '氏名未入力'} 様</p>
       <p className="mb-2 text-[9.5pt]">{sheet.guide}</p>
       <table>
-        <colgroup><col style={{ width: '12mm' }} /><col style={{ width: '62mm' }} /><col style={{ width: '30mm' }} /><col /><col style={{ width: '70mm' }} /></colgroup>
+        <colgroup>{WORKSHEET_WIDTHS.map((width, index) => <col key={index} style={{ width: `${width}mm` }} />)}</colgroup>
         <thead><tr><th>番号</th><th>財産</th><th>評価額</th><th>だれに・どれだけ</th><th>どのように</th></tr></thead>
         <tbody>{sheet.rows.map((row) => (
-          <tr key={row.key}><td>{row.number}</td><td className="whitespace-pre-line">{row.what}</td><td className="num">{row.value}</td><td><Options items={row.who} /></td><td>{row.how.map((line) => <div key={line}>{line}</div>)}</td></tr>
+          <Fragment key={row.key}>
+            {row.group && <tr className="break-after-avoid"><th scope="rowgroup" colSpan={5}>{row.group}</th></tr>}
+            <tr><td>{row.number}</td><td className="whitespace-pre-line">{row.what}</td><td className="num">{row.value}</td><td>{row.who.map((line) => <div key={line}>{line}</div>)}</td><td>{row.how.map((line) => <div key={line}>{line}</div>)}</td></tr>
+          </Fragment>
         ))}</tbody>
       </table>
       {sheet.totals.length > 0 && <div className="break-inside-avoid">
@@ -31,7 +35,7 @@ export function WorksheetPrint({ sheet }: { sheet: Worksheet }) {
       </div>}
       <div className="break-inside-avoid">
         <h2>あわせて決めておくこと</h2>
-        <table><tbody>{sheet.others.map((row) => <tr key={row.label}><th scope="row" style={{ width: '80mm' }}>{row.label}</th><td style={{ height: row.options.length === 0 ? '22mm' : '10mm' }}><Options items={row.options} /></td></tr>)}</tbody></table>
+        <table><tbody>{sheet.others.map((row) => <tr key={row.label}><th scope="row" className="whitespace-pre-line" style={{ width: '80mm' }}>{row.label}</th><td style={{ height: row.options.length === 0 ? '22mm' : '10mm' }}><Options items={row.options} /></td></tr>)}</tbody></table>
       </div>
     </div>
   );

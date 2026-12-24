@@ -56,6 +56,12 @@ describe('消す・並べる', () => {
     expect(moveRow(persons, 'b', -1).map((person) => person.id)).toEqual(['b', 'a', 'c']);
     expect(moveRow(persons, 'a', -1)).toBe(persons);
   });
+  it('組を決めると、同じ組の隣と入れ替わる', () => {
+    const rows = [{ id: 'a', group: 1 }, { id: 'b', group: 2 }, { id: 'c', group: 1 }];
+    const same = (row: { group: number }, moved: { group: number }) => row.group === moved.group;
+    expect(moveRow(rows, 'a', 1, same).map((row) => row.id)).toEqual(['c', 'b', 'a']);
+    expect(moveRow(rows, 'b', 1, same)).toBe(rows);
+  });
 });
 
 describe('相続関係図', () => {

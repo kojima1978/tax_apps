@@ -16,7 +16,8 @@ import { PRINTS, type PrintKind } from './prints';
 import type { ProposalTable } from './proposals';
 import type { ReserveResult } from './reserve';
 import type { CaseBody } from './schema';
-import { WORKSHEET_TITLE, type Worksheet } from './worksheet';
+import { CHECK_SHEET_GUIDE, CHECK_SHEET_TITLE, checkSheet, checkSheetTables } from './check-sheet';
+import { WORKSHEET_TITLE, WORKSHEET_WIDTHS, type Worksheet } from './worksheet';
 
 /** Word の書き出し（SPEC 8.7）。中身は印刷と同じ print-content・compose から作る */
 
@@ -43,22 +44,22 @@ const bullets = (texts: readonly string[], size = 21): Paragraph[] =>
 const note = (text: string, alignment: IParagraphOptions['alignment'] = AlignmentType.LEFT) => paragraph(text, { alignment, spacing: { ...exact(13), before: 60, after: 60 } }, { size: 18 });
 
 type Cell = string | Paragraph[];
-interface TableOptions { widths: number[]; head?: Cell[]; rows: Cell[][]; align?: ('left' | 'center' | 'right')[]; labelColumn?: boolean; size?: number; line?: number; /** 次の段落まで含めて、ページで分けない */ together?: boolean }
+interface TableOptions { widths: number[]; head?: Cell[]; /** 1つだけの行は、表の端から端までの見出し */ rows: Cell[][]; align?: ('left' | 'center' | 'right')[]; labelColumn?: boolean; size?: number; line?: number; /** 次の段落まで含めて、ページで分けない */ together?: boolean }
 /** widths は mm。列とセルの両方に入れる（片方だけだと Word 以外で崩れる） */
 function table({ widths, head, rows, align = [], labelColumn = false, size = 19, line = 14, together = false }: TableOptions): Table {
   const columns = widths.map(mm);
-  const cell = (content: Cell, index: number, header: boolean) => new TableCell({
-    width: { size: columns[index]!, type: WidthType.DXA },
+  const cell = (content: Cell, index: number, header: boolean, span = 1) => new TableCell({
+    columnSpan: span, width: { size: columns.slice(index, index + span).reduce((total, width) => total + width, 0), type: WidthType.DXA },
     margins: { top: 50, bottom: 50, left: 80, right: 80 },
     verticalAlign: VerticalAlign.TOP,
     ...(header ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'F1F1F1' } } : {}),
-    children: typeof content !== 'string' ? content : content.split('\n').map((text) => paragraph(text, { alignment: header ? AlignmentType.LEFT : align[index] ?? AlignmentType.LEFT, spacing: exact(line), keepNext: together }, { size, bold: header })),
+    children: typeof content !== 'string' ? content : content.split('\n').map((text) => paragraph(text, { alignment: header ? AlignmentType.LEFT : align[index] ?? AlignmentType.LEFT, spacing: exact(line), keepNext: together || span > 1 }, { size, bold: header })),
   });
   return new Table({
     width: { size: columns.reduce((total, width) => total + width, 0), type: WidthType.DXA }, columnWidths: columns, layout: TableLayoutType.FIXED,
     rows: [
       ...(head ? [new TableRow({ tableHeader: true, cantSplit: true, children: head.map((content, index) => cell(content, index, true)) })] : []),
-      ...rows.map((row) => new TableRow({ cantSplit: true, children: row.map((content, index) => cell(content, index, labelColumn && index === 0)) })),
+      ...rows.map((row) => new TableRow({ cantSplit: true, children: row.length === 1 && columns.length > 1 ? [cell(row[0]!, 0, true, columns.length)] : row.map((content, index) => cell(content, index, labelColumn && index === 0)) })),
     ],
   });
 }
@@ -218,8 +219,8 @@ export function worksheetWord(body: CaseBody, { guide, rows, others, totals, not
     children: [
       ...landscapeHead(WORKSHEET_TITLE, body, today), note(guide),
       table({
-        widths: [12, 62, 30, 97, 72], head: ['番号', '財産', '評価額', 'だれに・どれだけ', 'どのように'], align: ['left', 'left', 'right'],
-        rows: rows.map((row) => [row.number, row.what, row.value, optionLines(row.who, 28), row.how.join('\n')]),
+        widths: WORKSHEET_WIDTHS, head: ['番号', '財産', '評価額', 'だれに・どれだけ', 'どのように'], align: ['left', 'left', 'right'],
+        rows: rows.flatMap((row): Cell[][] => [...(row.group ? [[row.group]] : []), [row.number, row.what, row.value, row.who.join('\n'), row.how.join('\n')]]),
       }),
       ...(totals.length > 0 ? [heading('お一人ごとの合計（目安）'), table({
         together: true, widths: [90, 61, 61, 61], head: ['受け取る人', '受け取る額', '全体に占める割合', '遺留分に足りない額'], align: ['left', 'right', 'right', 'right'],
@@ -230,4 +231,18 @@ export function worksheetWord(body: CaseBody, { guide, rows, others, totals, not
       table({ widths: [80, 193], labelColumn: true, rows: others.map((row) => [row.label, optionLines(row.options, 55) || '\n\n\n']) }),
     ],
   }]);
+}
+
+/** お客様と書類を見ながら確かめる紙。A4 縦 */
+export function checkSheetWord(body: CaseBody, heirs: HeirResult, checks: CheckItem[], today: string): Document {
+  return wordDocument(CHECK_SHEET_TITLE, [draftSection([
+    title(CHECK_SHEET_TITLE),
+    paragraph(`${body.testator.name || '氏名未入力'} 様`, {}, { size: 24 }),
+    paragraph('確認した日　　　　年　　月　　日', { alignment: AlignmentType.RIGHT }),
+    note(CHECK_SHEET_GUIDE),
+    ...checkSheetTables(checkSheet(body, heirs, checks)).flatMap((entry): Block[] => [
+      heading(entry.title),
+      table({ widths: entry.widths, head: entry.head, align: entry.head.map((label, index) => label === '確認' ? 'center' : index === entry.amount ? 'right' : 'left'), rows: entry.rows }),
+    ]),
+  ], today)]);
 }

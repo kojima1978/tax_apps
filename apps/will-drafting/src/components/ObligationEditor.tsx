@@ -7,7 +7,7 @@ import { useCase } from './case-context';
 import { NumberField, SelectField, TextField } from './fields';
 
 /** 渡す条件（代償金・負担）。「③ 分け方」と相談シートが同じものを使う */
-export function ObligationEditor({ item, persons, labels = { compensation: '＋代償金', burden: '＋負担' } }: { item: Disposition; persons: Person[]; labels?: Record<Obligation['kind'], string> }) {
+export function ObligationEditor({ item, persons, labels = { compensation: '＋代償金', burden: '＋負担' }, stacked = false }: { item: Disposition; persons: Person[]; labels?: Record<Obligation['kind'], string>; /** 1行に1つずつ並べる */ stacked?: boolean }) {
   const { body, edit, remove } = useCase();
   const change = (next: (current: Obligation[]) => Obligation[]) => (current: typeof body) =>
     updateDisposition(current, item.id, { obligations: next(current.dispositions.find((other) => other.id === item.id)?.obligations ?? []) });
@@ -29,9 +29,8 @@ export function ObligationEditor({ item, persons, labels = { compensation: '＋�
           <button type="button" className="btn btn-danger" onClick={() => remove(entry.kind === 'compensation' ? '代償金' : '負担', change((current) => current.filter((other) => other.id !== entry.id)))}>消す</button>
         </div>
       ))}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-small" onClick={() => addOne('compensation')}>{labels.compensation}</button>
-        <button type="button" className="btn btn-small" onClick={() => addOne('burden')}>{labels.burden}</button>
+      <div className={stacked ? 'grid gap-1.5' : 'flex flex-wrap gap-2'}>
+        {(['compensation', 'burden'] as const).map((kind) => <button key={kind} type="button" className={stacked ? 'btn !justify-start !border-dashed !font-normal' : 'btn btn-small'} onClick={() => addOne(kind)}>{labels[kind]}</button>)}
       </div>
     </>
   );

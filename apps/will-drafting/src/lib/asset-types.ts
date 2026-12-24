@@ -1,3 +1,4 @@
+import { yenText } from './format';
 import type { Asset, AssetType } from './schema';
 
 /**
@@ -124,4 +125,24 @@ export function assetTitle(asset: Asset): string {
   const title = pick('location', 'lotNumber') || pick('institution', 'branch', 'accountType', 'accountNumber', 'issue') || pick('company', 'shareCount')
     || pick('carName', 'registrationNumber') || pick('item') || pick('borrower') || pick('content') || pick('wholeBuilding');
   return title ? (title.length > 40 ? `${title.slice(0, 40)}…` : title) : `${ASSET_TYPES[asset.type].label}（内容未入力）`;
+}
+
+const SECTION_LABELS: [AssetSection, string][] = [['realEstate', '不動産'], ['financial', '預貯金・有価証券'], ['other', 'その他の財産']];
+
+export interface AssetGroup { section: AssetSection; label: string; assets: Asset[]; total: number; unvalued: number }
+
+/** 財産を種類ごとにまとめる。中の順は入れた順のまま。財産の無い種類も返す */
+export function groupAssets(assets: Asset[]): AssetGroup[] {
+  return SECTION_LABELS.map(([section, label]) => {
+    const own = assets.filter((asset) => ASSET_TYPES[asset.type].section === section);
+    return { section, label, assets: own, total: own.reduce((sum, asset) => sum + (asset.value ?? 0), 0), unvalued: own.filter((asset) => asset.value === null).length };
+  });
+}
+export const filledGroups = (assets: Asset[]): AssetGroup[] => groupAssets(assets).filter((group) => group.assets.length > 0);
+
+/** 「3件　小計 50,000,000円（未評価 1件を除く）」 */
+export function groupNote({ assets, total, unvalued }: AssetGroup): string {
+  if (assets.length === 0) return 'なし';
+  if (unvalued === assets.length) return `${assets.length}件　未評価`;
+  return `${assets.length}件　小計 ${yenText(total)}${unvalued > 0 ? `（未評価 ${unvalued}件を除く）` : ''}`;
 }

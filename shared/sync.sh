@@ -66,6 +66,7 @@ TARGETS=(
   help-doc:insurance-app:test:lib/shared
   help-doc:stock-valuation-form:test
   help-doc:staff-directory:test
+  help-doc:will-drafting:test
 )
 
 check=0

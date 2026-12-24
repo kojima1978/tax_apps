@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { ASSET_TYPES, assetTitle, detailText } from '@/src/lib/asset-types';
+import { ASSET_TYPES, assetTitle, detailText, groupAssets, groupNote } from '@/src/lib/asset-types';
 import { dispositionOfAsset } from '@/src/lib/allocation';
 import { moveRow, removeAsset, replaceById } from '@/src/lib/edit';
 import { yenText } from '@/src/lib/format';
@@ -11,6 +11,7 @@ import { useCase } from './case-context';
 import { FoldAll, FoldCard } from './FoldCard';
 import { useOpenCards, type OpenCards } from './open-cards';
 import { CheckField, DateField, NumberField, Section, SelectField, TextField } from './fields';
+import { useView } from './view-switch';
 import { newId } from '@/src/lib/new-id';
 
 const INCLUDE = [{ value: 'auto', label: '自動で判定' }, { value: 'yes', label: '入れる' }, { value: 'no', label: '入れない' }];
@@ -19,6 +20,9 @@ const anchorOf = (asset: Asset) => `asset-${asset.id}`;
 
 export function AssetsTab() {
   const { body, heirs, today, checks, edit, remove } = useCase();
+  const { view, switcher } = useView('assets', [
+    { value: 'assets', label: `財産 ${body.assets.length}件` }, { value: 'debts', label: `債務 ${body.debts.length}件` }, { value: 'gifts', label: `贈与 ${body.gifts.length}件` },
+  ], (anchor) => anchor.startsWith('debt-') ? 'debts' : anchor.startsWith('gift-') ? 'gifts' : 'assets');
   const cards = useOpenCards(body.assets.map(anchorOf), (anchor) => checks.some((item) => item.anchor === anchor && item.level === 'fix'));
   const total = body.assets.reduce((sum, asset) => sum + (asset.value ?? 0), 0);
   const unvalued = body.assets.filter((asset) => asset.value === null).length;
@@ -44,15 +48,21 @@ export function AssetsTab() {
 
   return (
     <>
-      <Section title="財産" action={<span className="tabular-nums">合計 {yenText(total)}{unvalued > 0 && <span className="ml-2 text-amber-800">（未評価 {unvalued}件を除く）</span>}<span className="ml-3"><FoldAll cards={cards} count={body.assets.length} /></span></span>}>
+      {switcher}
+      <div hidden={view !== 'assets'}><Section title="財産" action={<span className="tabular-nums">合計 {yenText(total)}{unvalued > 0 && <span className="ml-2 text-amber-800">（未評価 {unvalued}件を除く）</span>}<span className="ml-3"><FoldAll cards={cards} count={body.assets.length} /></span></span>}>
         <p className="hint mb-3">評価額は遺留分の試算にだけ使い、文案には出しません。生命保険金と死亡退職金は、受取人が自分の権利として受け取るため、原則として遺言で分ける財産に入りません。ここには入れないでください。</p>
-        {body.assets.map((asset) => <AssetCard key={asset.id} asset={asset} cards={cards} />)}
-        <div className="add-row"><span className="hint">追加する</span>
-          {ASSET_TYPE_IDS.map((type) => <button key={type} type="button" className="btn btn-small" onClick={() => addAsset(type)}>＋{ASSET_TYPES[type].label}</button>)}
-        </div>
-      </Section>
+        {groupAssets(body.assets).map((group) => (
+          <section key={group.section} aria-label={group.label} className="asset-group">
+            <h3><span>{group.label}</span><span className="font-normal tabular-nums">{groupNote(group)}</span></h3>
+            {group.assets.map((asset, index) => <AssetCard key={asset.id} asset={asset} cards={cards} first={index === 0} last={index === group.assets.length - 1} />)}
+            <div className="add-row"><span className="hint">追加する</span>
+              {ASSET_TYPE_IDS.filter((type) => ASSET_TYPES[type].section === group.section).map((type) => <button key={type} type="button" className="btn btn-small" onClick={() => addAsset(type)}>＋{ASSET_TYPES[type].label}</button>)}
+            </div>
+          </section>
+        ))}
+      </Section></div>
 
-      <Section title="債務" action={<button type="button" className="btn btn-small" onClick={addDebt}>＋債務</button>}>
+      <div hidden={view !== 'debts'}><Section title="債務" action={<button type="button" className="btn btn-small" onClick={addDebt}>＋債務</button>}>
         {body.debts.map((debt) => (
           <div key={debt.id} id={`debt-${debt.id}`} className="mb-2 flex flex-wrap items-end gap-3">
             <TextField label="名称" value={debt.name} onChange={(name) => setDebt(debt.id, { name })} chars={14} max={100} placeholder="住宅ローン" />
@@ -62,9 +72,9 @@ export function AssetsTab() {
           </div>
         ))}
         <p className="hint">負担する人: {payers.length > 0 ? payers.join('、') : '未定'}（③ 分け方の「債務・葬儀費用を負担する人」で決めます）</p>
-      </Section>
+      </Section></div>
 
-      <Section title="贈与" action={<button type="button" className="btn btn-small" onClick={addGift}>＋贈与</button>}>
+      <div hidden={view !== 'gifts'}><Section title="贈与" action={<button type="button" className="btn btn-small" onClick={addGift}>＋贈与</button>}>
         <p className="hint mb-3">遺留分の計算に入れる贈与です。自動の判定では、相続人への特別受益は10年以内、それ以外の人への贈与は1年以内を入れます。</p>
         {body.gifts.map((gift) => (
           <div key={gift.id} id={`gift-${gift.id}`} className="mb-3 rounded-md border p-3">
@@ -83,12 +93,14 @@ export function AssetsTab() {
           </div>
         ))}
         {body.gifts.length === 0 && <p className="hint">贈与はありません。</p>}
-      </Section>
+      </Section></div>
     </>
   );
 }
 
-function AssetCard({ asset, cards }: { asset: Asset; cards: OpenCards }) {
+const sameSection = (one: Asset, other: Asset) => ASSET_TYPES[one.type].section === ASSET_TYPES[other.type].section;
+
+function AssetCard({ asset, cards, first, last }: { asset: Asset; cards: OpenCards; first: boolean; last: boolean }) {
   const { body, edit, remove } = useCase();
   const def = ASSET_TYPES[asset.type];
   const [confirming, setConfirming] = useState(false);
@@ -101,8 +113,8 @@ function AssetCard({ asset, cards }: { asset: Asset; cards: OpenCards }) {
   const title = assetTitle(asset);
   const removeThis = () => remove(title, (current) => removeAsset(current, asset.id));
   return (
-    <FoldCard anchor={anchorOf(asset)} cards={cards} kind={def.label} title={title} first={body.assets[0] === asset} last={body.assets.at(-1) === asset}
-      onMove={(step) => edit((current) => ({ ...current, assets: moveRow(current.assets, asset.id, step) }))} onRemove={() => used ? setConfirming(true) : removeThis()}
+    <FoldCard anchor={anchorOf(asset)} cards={cards} kind={def.label} title={title} first={first} last={last}
+      onMove={(step) => edit((current) => ({ ...current, assets: moveRow(current.assets, asset.id, step, sameSection) }))} onRemove={() => used ? setConfirming(true) : removeThis()}
       facts={[asset.memo]} amount={asset.value === null ? '未評価' : yenText(asset.value)}
       notice={confirming && (
         <div className="notice flex flex-wrap items-center gap-2" role="alert">

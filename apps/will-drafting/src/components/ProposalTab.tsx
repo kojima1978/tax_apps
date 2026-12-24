@@ -73,7 +73,7 @@ export function ProposalTab() {
   return (
     <>
       <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>
-      <div className="no-print">
+      <div className="no-print mx-auto max-w-[297mm]">
         <Section title="お見せする分け方" action={<div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-main" disabled={proposals.length === 0} onClick={present}>画面いっぱいに見せる</button>
           <button type="button" className="btn" disabled={proposals.length === 0} onClick={() => printAs(exportFileName([body.testator.name, PROPOSAL_TITLE], 'pdf'))}>印刷する</button>
@@ -118,7 +118,7 @@ export function ProposalTab() {
           )}
         </Section>
       </div>
-      {proposals.length === 0 ? <p className="card">お見せする分け方を選んでください。</p> : (
+      {proposals.length === 0 ? <p className="card mx-auto max-w-[297mm]">お見せする分け方を選んでください。</p> : (
         <div className="sheet-scroll min-w-0 overflow-x-auto">
           <div ref={stage} className="proposal-stage"><div className="sheet-frame proposal-frame"><ProposalPrint table={table} onOverflow={setOverflow} /></div></div>
         </div>

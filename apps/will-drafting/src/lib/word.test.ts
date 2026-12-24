@@ -9,7 +9,8 @@ import { PRINT_KINDS, PRINTS, type PrintKind } from './prints';
 import { buildProposal, PROPOSAL_KEYS, PROPOSALS, proposalTable } from './proposals';
 import { computeReserve } from './reserve';
 import { exampleCase } from './sample';
-import { optionLines, printWord, proposalWord } from './word';
+import { checkSheetWord, optionLines, printWord, proposalWord, worksheetWord } from './word';
+import { worksheet } from './worksheet';
 
 const TODAY = '2026-12-25';
 
@@ -60,6 +61,21 @@ describe('Word の書き出し', () => {
     const xml = (await partsOf(proposalWord('ご提案', body, table, TODAY)))['word/document.xml']!;
     expect(xml).toMatch(/w:orient="landscape"/);
     [...PROPOSAL_KEYS.map((key) => PROPOSALS[key].title), ...table.rows.flatMap((row) => [row.label, ...row.cells.flat()]), ...table.notes].forEach((text) => expect(textOf(xml)).toContain(text));
+  });
+});
+
+describe('見出しの行がある表', () => {
+  it('相談シートと確認の紙で、見出しが端から端まで通る', async () => {
+    const body = exampleCase();
+    const heirs = determineHeirs(body);
+    const reserve = computeReserve(body, heirs, TODAY);
+    const checks = buildChecks({ body, heirs, reserve, templates: seedTemplates(), today: TODAY });
+    const sheet = (await partsOf(worksheetWord(body, worksheet(body, reserve, false), TODAY)))['word/document.xml'];
+    expect(sheet).toContain('<w:gridSpan w:val="5"/>');
+    expect(textOf(sheet)).toContain('不動産　1件');
+    const check = (await partsOf(checkSheetWord(body, heirs, checks, TODAY)))['word/document.xml'];
+    expect(check).toContain('<w:gridSpan w:val="4"/>');
+    expect(textOf(check)).toContain('お聞きしたいこと');
   });
 });
 
