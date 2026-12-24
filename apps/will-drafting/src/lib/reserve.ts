@@ -1,4 +1,4 @@
-import { activeShares, dispositionOfAsset, portionOf, resolveRecipients, wholeDisposition } from './allocation';
+import { activeShares, amountProblem, dispositionOfAsset, portionOf, resolveRecipients, wholeDisposition } from './allocation';
 import { yearsBefore } from './dates';
 import { add, compare, frac, mul, sub, ZERO, type Fraction } from './fraction';
 import type { HeirResult } from './heirs';
@@ -77,7 +77,10 @@ export function computeReserve(body: CaseBody, heirResult: HeirResult, today: st
     const residenceValue = residenceOf.get(asset.id) ?? ZERO;
     if (residence.personId) credit(residence.personId, residenceValue);
     const value = sub(frac(asset.value ?? 0), residenceValue);
-    const { recipients, undecided } = resolveRecipients(body, dispositionOfAsset(body, asset.id) ?? whole);
+    const item = dispositionOfAsset(body, asset.id) ?? whole;
+    const problem = amountProblem(item, asset.value);
+    if (problem && !blockers.includes(`${problem}ため`)) blockers.push(`${problem}ため`);
+    const { recipients, undecided } = resolveRecipients(body, item, asset.value);
     recipients.forEach((share, personId) => credit(personId, mul(value, share)));
     undecidedTotal = add(undecidedTotal, mul(value, undecided));
   }

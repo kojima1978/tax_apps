@@ -9,7 +9,9 @@ export const asset = (id: string, type: AssetType, value: number | null, details
   id, type, details, value, valuedOn: '', valueBasis: '', memo: '',
 });
 export const portion = (personId: string, n = 1, d = 1): Portion => ({ personId, n, d });
-export const share = (personId: string, n = 1, d = 1, fallback: Share['fallback'] = { kind: 'none', persons: [] }): Share => ({ personId, n, d, fallback });
+export const share = (personId: string, n = 1, d = 1, fallback: Share['fallback'] = { kind: 'none', persons: [] }): Share => ({ personId, n, d, amount: null, fallback });
+/** 預貯金のうち、決まった金額を受け取る人 */
+export const amountShare = (personId: string, amount: number, fallback?: Share['fallback']): Share => ({ ...share(personId, 1, 1, fallback), amount });
 export const give = (id: string, assetIds: string[], shares: Share[], extra: Partial<Disposition> = {}): Disposition => ({
   id, mode: 'individual', assetIds, shares, obligations: [], ...extra,
 });

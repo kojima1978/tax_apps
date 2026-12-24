@@ -3,8 +3,8 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { exampleCase } from '@/src/lib/sample';
-import { emptyCaseBody } from '@/src/lib/schema';
+import { amountShare, exampleCase, portion, share } from '@/src/lib/sample';
+import { emptyActor, emptyCaseBody, type CaseBody } from '@/src/lib/schema';
 import { createBackup, restoreBackup } from './backup';
 import { copyCase, createCase, listCases, readCase, saveCase, setDeleted } from './cases';
 import { addVersion, allVersions, currentTemplates } from './clauses';
@@ -17,7 +17,31 @@ beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'will-')); db = openDb(jo
 afterEach(() => { db.close(); rmSync(folder, { recursive: true }); });
 const status = (run: () => unknown): unknown => { try { run(); return 'ok'; } catch (error) { return (error as { status?: number }).status ?? error; } };
 
+/** どの表・どの列にも中身が入る案件 */
+const fullCase = (): CaseBody => {
+  const body = exampleCase();
+  Object.assign(body.persons[0], { manualShare: { n: 1, d: 3 }, manualReserve: { n: 0, d: 6 } });
+  body.assets[0].details = { ...body.assets[0].details, shared: true, sold: false, empty: '' };
+  body.dispositions[1].shares = [amountShare('hanako', 1_000_000, { kind: 'children', persons: [] }), share('ichiro', 1, 1, { kind: 'persons', persons: [portion('taro', 1, 3), portion('sachiko', 2, 3)] })];
+  body.expertTopics = ['trust', 'guardian'];
+  body.overrides = [{ key: 'preamble', text: 'a', source: 'b' }];
+  body.provisions = {
+    executor: { primary: emptyActor('ichiro'), next: { ...emptyActor(), name: '架空法人', isCorporation: true, bankrupt: true }, power: false, fee: '50万円' },
+    rites: { personId: 'ichiro' }, debts: { shares: [portion('hanako', 1, 4), portion('ichiro', 3, 4)] },
+    residence: { enabled: true, personId: 'hanako', buildingAssetId: 'home', landAssetId: null, term: 'years', years: 10, buildingValue: 0, landValue: null, sharedWithOthers: true },
+    revocation: { status: 'exists', scope: 'one', date: '2020-01-01', office: '東京法務局', number: '第1号' }, message: { text: 'ありがとう\n「感謝」' },
+  };
+  return body;
+};
+
 describe('案件', () => {
+  it('どの項目も、保存して読み直すと同じになる', () => {
+    const { id } = createCase(db, fullCase());
+    expect(readCase(db, id).body).toEqual(fullCase());
+    saveCase(db, id, exampleCase(), readCase(db, id).updatedAt);
+    expect(readCase(db, id).body).toEqual(exampleCase());
+    expect(db.pragma('foreign_key_check')).toEqual([]);
+  });
   it('入れた中身がそのまま読める', () => {
     const body = exampleCase();
     body.persons[0].manualShare = { n: 1, d: 3 };
@@ -130,6 +154,44 @@ describe('使わなかった列（sourceId・lineageKey）', () => {
     expect(old.prepare('SELECT value, memo FROM Asset').get()).toEqual({ value: 30000000, memo: 'メモ' });
     expect(old.pragma('foreign_key_check')).toEqual([]);
     old.close();
+  });
+
+  it('版3の DB は、JSON の列を表に分けても中身が変わらない', () => {
+    const old = new Database(':memory:');
+    old.pragma('foreign_keys = ON');
+    migrate(old, 3);
+    const insert = (table: string, row: Record<string, unknown>) => {
+      const names = columnsOf(old, table);
+      old.prepare(`INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).run(...names.map((name) => {
+        const value = row[name] ?? null;
+        return typeof value === 'boolean' ? Number(value) : value !== null && typeof value === 'object' || ['manualShare', 'manualReserve'].includes(name) ? JSON.stringify(value) : value;
+      }));
+    };
+    const bodies = { c1: fullCase(), c2: exampleCase(), c3: { ...emptyCaseBody(), testator: { ...emptyCaseBody().testator, name: '空' } } };
+    old.transaction(() => Object.entries(bodies).forEach(([caseId, body]) => {
+      insert('WillCase', { ...body, ...body.testator, ...body.special, id: caseId, createdAt: 't', updatedAt: 't' });
+      const rows = (table: string, list: object[]) => list.forEach((row, position) => insert(table, { caseId, position, ...row }));
+      rows('Person', body.persons); rows('Asset', body.assets); rows('Debt', body.debts); rows('Gift', body.gifts); rows('Disposition', body.dispositions); rows('ClauseOverride', body.overrides);
+      body.dispositions.forEach((item) => {
+        rows('DispositionAsset', item.assetIds.map((assetId) => ({ dispositionId: item.id, assetId })));
+        rows('DispositionShare', item.shares.map((entry) => ({ ...entry, dispositionId: item.id })));
+      });
+      Object.entries(body.provisions).forEach(([kind, data]) => insert('CaseProvision', { caseId, kind, data }));
+    }))();
+    migrate(old);
+    for (const [caseId, body] of Object.entries(bodies)) expect(readCase(old, caseId).body).toEqual(body);
+    expect(old.pragma('foreign_key_check')).toEqual([]);
+    old.prepare("DELETE FROM WillCase WHERE id = 'c1'").run();
+    for (const table of ['AssetDetail', 'FallbackShare', 'Executor', 'DebtShare', 'CaseProvision', 'CaseExpertTopic']) expect(old.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE caseId = 'c1'`).get()).toEqual({ n: 0 });
+    old.close();
+  });
+
+  it('金額の項目が無い古い控えも復元できる', () => {
+    const { id } = createCase(db, exampleCase());
+    const backup = JSON.parse(JSON.stringify(createBackup(db)));
+    for (const item of backup.cases[0].body.dispositions) for (const entry of item.shares) delete entry.amount;
+    restoreBackup(db, backup);
+    expect(readCase(db, id).body).toEqual(exampleCase());
   });
 
   it('2項目が入った古い控えも復元できる', () => {

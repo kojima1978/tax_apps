@@ -15,6 +15,8 @@ export const CLAUSE_DEFS = [
   { id: 'give-other', condition: '相続人以外・1人', text: '遺言者は、{氏名}（{生年月日}生、住所 {住所}）に、次の財産を遺贈する。', bookPage: '264〜' },
   { id: 'give-corp', condition: '法人', text: '遺言者は、{名称}（主たる事務所 {所在地}）に、次の財産を遺贈する。', bookPage: '264〜' },
   { id: 'give-shared', condition: '数人', text: '遺言者は、次の財産を、{受取人へ}{渡す言葉}。', bookPage: '79' },
+  { id: 'give-amount', condition: '預貯金を金額で分ける', text: '遺言者は、次の預貯金のうち、{受取人と金額}を{渡す言葉}。', bookPage: '' },
+  { id: 'give-amount-rest', condition: '預貯金を金額で分けた残り', text: '遺言者は、次の預貯金から前記の金額を差し引いた残額を、{受取人へ}{渡す言葉}。', bookPage: '' },
   { id: 'spouse-residence', condition: '配偶者居住権・終身', text: '遺言者は、{続柄}{氏名}に、次の建物の配偶者居住権を遺贈する。存続期間は、{氏名}の終身の間とする。', bookPage: '' },
   { id: 'spouse-residence-years', condition: '配偶者居住権・年数', text: '遺言者は、{続柄}{氏名}に、次の建物の配偶者居住権を遺贈する。存続期間は、遺言者の死亡の日から{年数}年間とする。', bookPage: '' },
   { id: 'liquidate', condition: '売って分ける', text: '遺言者は、遺言執行者に次の財産を売却させ、その代金から売却の費用を差し引いた残額を、{受取人へ}{渡す言葉}。', bookPage: '176、198' },

@@ -4,7 +4,7 @@ import { seedTemplates } from './clause-templates';
 import { composeWill } from './compose';
 import { determineHeirs } from './heirs';
 import { computeReserve } from './reserve';
-import { asset, exampleCase, give, portion, share } from './sample';
+import { amountShare, asset, exampleCase, give, portion, share } from './sample';
 import { emptyActor, emptyPerson, findBrokenReference, type CaseBody } from './schema';
 
 const TODAY = '2026-12-25';
@@ -66,6 +66,10 @@ describe('6.1・6.2・6.3 の各行', () => {
     ['前の遺言', 'revocation', (b) => { b.provisions.revocation.status = 'unknown'; }],
     ['判断能力', 'capacity', (b) => { b.capacityReviewed = false; }],
     ['債務の負担', 'debts', (b) => { b.provisions.debts.shares = []; }],
+    ['預貯金の金額が評価額を超える', 'amount-d2', (b) => { b.dispositions[0].shares = [amountShare('ichiro', 99_000_000), share('sachiko')]; }],
+    ['預貯金の残りの人がいない', 'amount-d2', (b) => { b.dispositions[0].shares = [amountShare('ichiro', 1), amountShare('sachiko', 1)]; }],
+    ['預貯金の残高が足りないとき', 'amount-short-d2', (b) => { b.dispositions[0].shares = [amountShare('ichiro', 1_000_000), share('sachiko')]; }],
+    ['残りの割合が合わない', 'sum-d2', (b) => { b.dispositions[0].shares = [amountShare('ichiro', 1_000_000), share('sachiko', 1, 3)]; }],
     ['専門家の事項', 'topic-trust', (b) => { b.expertTopics = ['trust']; }],
     ['付言の言葉', 'free-0', (b) => { b.provisions.message.text = '長男の子を認知する。'; }],
   ])('%s', (_label, id, change) => { const body = clean(); change(body); expect(ids(body)).toContain(id); });

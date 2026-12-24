@@ -14,6 +14,82 @@ const caseId = 'caseId TEXT NOT NULL REFERENCES WillCase(id) ON DELETE CASCADE';
 const personRef = (column: string) => `FOREIGN KEY (caseId, ${column}) REFERENCES Person(caseId, id) DEFERRABLE INITIALLY DEFERRED`;
 const dispositionRef = 'FOREIGN KEY (caseId, dispositionId) REFERENCES Disposition(caseId, id) ON DELETE CASCADE';
 
+/** 版4。JSON で1列に入れていた繰り返しと入れ子を、表と列に分ける。中身は1件も落とさず移す */
+const portionColumns = (name: string) => `
+  ALTER TABLE Person ADD COLUMN ${name}N INTEGER CHECK (${name}N >= 0);
+  ALTER TABLE Person ADD COLUMN ${name}D INTEGER CHECK (${name}D > 0 AND ${name}N IS NOT NULL OR ${name}D IS NULL AND ${name}N IS NULL);
+  UPDATE Person SET ${name}N = json_extract(${name}, '$.n'), ${name}D = json_extract(${name}, '$.d');
+  ALTER TABLE Person DROP COLUMN ${name};`;
+const EXECUTOR_COLUMNS = ['personId', 'name', 'birthDate', 'address', 'occupation', 'isCorporation', 'bankrupt'];
+const executorRows = (role: string, position: number) => `
+  INSERT INTO Executor (caseId, role, position, ${EXECUTOR_COLUMNS.join(', ')})
+    SELECT caseId, '${role}', ${position}, ${EXECUTOR_COLUMNS.map((name) => `json_extract(data, '$.${role}.${name}')`).join(', ')}
+    FROM OldProvision WHERE kind = 'executor' AND json_type(data, '$.${role}') = 'object';`;
+const NORMALIZE = `
+  CREATE TABLE CaseExpertTopic (${caseId}, position INTEGER NOT NULL, topic TEXT NOT NULL, PRIMARY KEY (caseId, position)) STRICT;
+  INSERT INTO CaseExpertTopic SELECT WillCase.id, item.key, item.value FROM WillCase, json_each(WillCase.expertTopics) AS item;
+  ALTER TABLE WillCase DROP COLUMN expertTopics;
+  ${portionColumns('manualShare')}
+  ${portionColumns('manualReserve')}
+
+  CREATE TABLE AssetDetail (
+    caseId TEXT NOT NULL, assetId TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL,
+    text TEXT, checked INTEGER CHECK (checked IN (0, 1)), CHECK ((text IS NULL) <> (checked IS NULL)),
+    PRIMARY KEY (caseId, assetId, name), FOREIGN KEY (caseId, assetId) REFERENCES Asset(caseId, id) ON DELETE CASCADE
+  ) STRICT;
+  INSERT INTO AssetDetail SELECT Asset.caseId, Asset.id, ROW_NUMBER() OVER (PARTITION BY Asset.caseId, Asset.id ORDER BY item.id) - 1, item.key,
+    CASE WHEN item.type = 'text' THEN item.value END, CASE WHEN item.type IN ('true', 'false') THEN item.value END
+    FROM Asset, json_each(Asset.details) AS item;
+  ALTER TABLE Asset DROP COLUMN details;
+
+  CREATE TABLE FallbackShare (
+    caseId TEXT NOT NULL, dispositionId TEXT NOT NULL, personId TEXT NOT NULL, position INTEGER NOT NULL, fallbackPersonId TEXT NOT NULL,
+    n INTEGER NOT NULL CHECK (n >= 0), d INTEGER NOT NULL CHECK (d > 0),
+    PRIMARY KEY (caseId, dispositionId, personId, position), ${personRef('fallbackPersonId')},
+    FOREIGN KEY (caseId, dispositionId, personId) REFERENCES DispositionShare(caseId, dispositionId, personId) ON DELETE CASCADE
+  ) STRICT;
+  INSERT INTO FallbackShare SELECT share.caseId, share.dispositionId, share.personId, item.key,
+    json_extract(item.value, '$.personId'), json_extract(item.value, '$.n'), json_extract(item.value, '$.d')
+    FROM DispositionShare AS share, json_each(share.fallback, '$.persons') AS item;
+  ALTER TABLE DispositionShare ADD COLUMN fallbackKind TEXT NOT NULL DEFAULT 'none' CHECK (fallbackKind IN ('none', 'persons', 'children'));
+  UPDATE DispositionShare SET fallbackKind = json_extract(fallback, '$.kind');
+  ALTER TABLE DispositionShare DROP COLUMN fallback;
+
+  ALTER TABLE CaseProvision RENAME TO OldProvision;
+  CREATE TABLE CaseProvision (
+    caseId TEXT PRIMARY KEY REFERENCES WillCase(id) ON DELETE CASCADE,
+    ${flag('executorPower')}, executorFee TEXT NOT NULL, ritesPersonId TEXT,
+    ${flag('residenceEnabled')}, residencePersonId TEXT, residenceBuildingAssetId TEXT, residenceLandAssetId TEXT,
+    residenceTerm TEXT NOT NULL CHECK (residenceTerm IN ('life', 'years')), residenceYears INTEGER CHECK (residenceYears > 0),
+    residenceBuildingValue INTEGER CHECK (residenceBuildingValue >= 0), residenceLandValue INTEGER CHECK (residenceLandValue >= 0), ${flag('residenceSharedWithOthers')},
+    revocationStatus TEXT NOT NULL CHECK (revocationStatus IN ('unknown', 'none', 'exists')), revocationScope TEXT NOT NULL CHECK (revocationScope IN ('all', 'one')),
+    revocationDate TEXT NOT NULL, revocationOffice TEXT NOT NULL, revocationNumber TEXT NOT NULL, message TEXT NOT NULL,
+    ${personRef('ritesPersonId')}, ${personRef('residencePersonId')},
+    FOREIGN KEY (caseId, residenceBuildingAssetId) REFERENCES Asset(caseId, id) DEFERRABLE INITIALLY DEFERRED,
+    FOREIGN KEY (caseId, residenceLandAssetId) REFERENCES Asset(caseId, id) DEFERRABLE INITIALLY DEFERRED
+  ) STRICT;
+  INSERT INTO CaseProvision SELECT executor.caseId, json_extract(executor.data, '$.power'), json_extract(executor.data, '$.fee'), json_extract(rites.data, '$.personId'),
+    ${['enabled', 'personId', 'buildingAssetId', 'landAssetId', 'term', 'years', 'buildingValue', 'landValue', 'sharedWithOthers'].map((name) => `json_extract(residence.data, '$.${name}')`).join(', ')},
+    ${['status', 'scope', 'date', 'office', 'number'].map((name) => `json_extract(revocation.data, '$.${name}')`).join(', ')}, json_extract(message.data, '$.text')
+    FROM OldProvision AS executor
+    ${['rites', 'residence', 'revocation', 'message'].map((kind) => `LEFT JOIN OldProvision AS ${kind} ON ${kind}.caseId = executor.caseId AND ${kind}.kind = '${kind}'`).join('\n    ')}
+    WHERE executor.kind = 'executor';
+  CREATE TABLE Executor (
+    ${caseId}, role TEXT NOT NULL CHECK (role IN ('primary', 'next')), position INTEGER NOT NULL, personId TEXT,
+    name TEXT NOT NULL, birthDate TEXT NOT NULL, address TEXT NOT NULL, occupation TEXT NOT NULL, ${flag('isCorporation')}, ${flag('bankrupt')},
+    PRIMARY KEY (caseId, role), ${personRef('personId')}
+  ) STRICT;
+  ${executorRows('primary', 0)}
+  ${executorRows('next', 1)}
+  CREATE TABLE DebtShare (
+    ${caseId}, position INTEGER NOT NULL, personId TEXT NOT NULL, n INTEGER NOT NULL CHECK (n >= 0), d INTEGER NOT NULL CHECK (d > 0),
+    PRIMARY KEY (caseId, position), ${personRef('personId')}
+  ) STRICT;
+  INSERT INTO DebtShare SELECT OldProvision.caseId, item.key, json_extract(item.value, '$.personId'), json_extract(item.value, '$.n'), json_extract(item.value, '$.d')
+    FROM OldProvision, json_each(OldProvision.data, '$.shares') AS item WHERE OldProvision.kind = 'debts';
+  DROP TABLE OldProvision;
+`;
+
 const MIGRATIONS = [
   `
   CREATE TABLE WillCase (
@@ -79,6 +155,9 @@ const MIGRATIONS = [
   `,
   // 取込用に作ったまま使わなかった列を消す。中身は常に空文字だった
   ['Person', 'Asset'].flatMap((table) => ['sourceId', 'lineageKey'].map((column) => `ALTER TABLE ${table} DROP COLUMN ${column};`)).join('\n'),
+  // 預貯金の「うち○円」の指定。いまある行は空（割合のまま）
+  'ALTER TABLE DispositionShare ADD COLUMN amount INTEGER CHECK (amount >= 0);',
+  NORMALIZE,
 ];
 
 /** until はテスト用。その版で止める */

@@ -51,7 +51,7 @@ describe('決めていない財産', () => {
     expect(ids(undecidedAssets(body))).toEqual(['stock']);
     const residue = setWholeMode(body, 'residue', 'w');
     expect(ids(undecidedAssets(residue))).toEqual(['stock']);
-    residue.dispositions.at(-1)!.shares = [{ personId: 'ichiro', n: 1, d: 1, fallback: { kind: 'none', persons: [] } }];
+    residue.dispositions.at(-1)!.shares = [{ personId: 'ichiro', n: 1, d: 1, amount: null, fallback: { kind: 'none', persons: [] } }];
     expect(undecidedAssets(residue)).toEqual([]);
   });
 });

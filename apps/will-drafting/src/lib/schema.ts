@@ -96,7 +96,8 @@ const fallbackSchema = z.object({
 });
 export type Fallback = z.infer<typeof fallbackSchema>;
 
-export const shareSchema = portionSchema.extend({ fallback: fallbackSchema });
+/** amount は預貯金だけで使う「うち○円」の指定。null は割合（金額の人がいれば「残り」）、0 は金額をまだ入れていない */
+export const shareSchema = portionSchema.extend({ amount: yen.default(null), fallback: fallbackSchema });
 export type Share = z.infer<typeof shareSchema>;
 
 export const obligationSchema = z.object({
@@ -166,8 +167,6 @@ export const provisionSchemas = {
   }),
   message: z.object({ text: text(5000) }),
 };
-export type ProvisionKind = keyof typeof provisionSchemas;
-export const PROVISION_KINDS = Object.keys(provisionSchemas) as ProvisionKind[];
 const provisionsSchema = z.object(provisionSchemas);
 export type Provisions = z.infer<typeof provisionsSchema>;
 
@@ -275,6 +274,10 @@ export function findBrokenReference(body: CaseBody): string | null {
   for (const item of body.dispositions) {
     const recipients = item.shares.map((share) => share.personId);
     if (new Set(recipients).size !== recipients.length) return '1つの財産に同じ人が2回入っています';
+    if (item.shares.some((share) => share.amount !== null)) {
+      const only = item.assetIds.length === 1 ? body.assets.find((asset) => asset.id === item.assetIds[0]) : undefined;
+      if (item.mode !== 'individual' || only?.type !== 'deposit') return '金額での指定は、預貯金をそのまま渡すときだけ使えます';
+    }
   }
   const whole = body.dispositions.filter((item) => item.mode === 'residue' || item.mode === 'all' || item.mode === 'ratio');
   if (whole.length > 1) return '「残り全部」「全財産」「割合」は1つだけ置けます';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { floorYen } from './fraction';
 import { determineHeirs } from './heirs';
 import { computeReserve, isGiftInBase, shortages } from './reserve';
-import { exampleCase, give, portion, share } from './sample';
+import { amountShare, exampleCase, give, portion, share } from './sample';
 import type { CaseBody } from './schema';
 
 const TODAY = '2026-12-25';
@@ -22,6 +22,26 @@ describe('遺留分の試算', () => {
     const body = edit((b) => { b.provisions.debts.shares = []; });
     expect(run(body).debtRule).toBe('legal');
     expect(shortageOf(body, 'sachiko')).toBe(3_000_000);
+  });
+  it('預貯金の金額の指定は、金額と残額で取り分にする', () => {
+    const body = edit((b) => { b.dispositions[1].shares = [amountShare('ichiro', 15_000_000), share('hanako')]; });
+    expect(run(body).blockers).toEqual([]);
+    // 割合の 4分の3 と 1500万円は同じ額なので、例1と同じになる
+    expect(['hanako', 'ichiro', 'sachiko'].map((id) => shortageOf(body, id))).toEqual([-14_000_000, -17_500_000, 1_500_000]);
+  });
+  it('金額を受け取る人が先に亡くなっていれば、予備の人がその額を受け取る', () => {
+    const body = edit((b) => { b.persons[1].deceased = true; b.dispositions[1].shares = [amountShare('ichiro', 15_000_000, { kind: 'persons', persons: [portion('sachiko')] }), share('hanako')]; });
+    expect(run(body).blockers).toEqual([]);
+    expect(shortageOf(body, 'sachiko')).toBeLessThan(0);
+  });
+  it.each([
+    ['合計が評価額を超える', [amountShare('ichiro', 20_000_001), share('hanako')], '超えている'],
+    ['残りの人がいない', [amountShare('ichiro', 1), amountShare('hanako', 1)], '残り'],
+    ['金額が空', [amountShare('ichiro', 0), share('hanako')], '金額の入っていない'],
+  ])('%sときは不足額を出さない', (_, shares, word) => {
+    const result = run(edit((b) => { b.dispositions[1].shares = shares; }));
+    expect(result.blockers.join()).toContain(word);
+    expect(shortages(result)).toEqual([]);
   });
   it('未評価の財産があれば不足額を出さない', () => {
     const result = run(edit((b) => { b.assets[0].value = null; }));

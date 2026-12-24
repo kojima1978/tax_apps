@@ -1,4 +1,4 @@
-import { addsUpToOne, dispositionOfAsset, wholeDisposition } from './allocation';
+import { addsUpToOne, dispositionOfAsset, hasAmounts, wholeDisposition } from './allocation';
 import type { CaseBody, Disposition, DispositionMode, Share } from './schema';
 
 /** 画面からの書き換え。どれも新しい案件を返し、行どうしのつながりを壊さない。 */
@@ -80,19 +80,47 @@ export function toggleShare<T extends { personId: string; n: number; d: number }
   return addsUpToOne(shares) || shares.length === 0 || !removed ? next.map((share) => ({ ...share, n: 1, d: next.length })) : next;
 }
 
-export const newShare = (personId: string): Share => ({ personId, n: 1, d: 1, fallback: { kind: 'none', persons: [] } });
+export const newShare = (personId: string): Share => ({ personId, n: 1, d: 1, amount: null, fallback: { kind: 'none', persons: [] } });
 
 export function toggleAssetShare(body: CaseBody, assetId: string, personId: string, newId: string): CaseBody {
   const item = dispositionOfAsset(body, assetId);
   if (!item) {
     return { ...body, dispositions: [...body.dispositions, { id: newId, mode: 'individual', assetIds: [assetId], shares: [newShare(personId)], obligations: [] }] };
   }
-  return prune(updateDisposition(body, item.id, { shares: toggleShare(item.shares, personId, newShare) }));
+  if (!hasAmounts(item)) return prune(updateDisposition(body, item.id, { shares: toggleShare(item.shares, personId, newShare) }));
+  // 金額の人はそのまま残し、「残り」を受け取る人の中だけで等分に直す
+  const removed = item.shares.some((share) => share.personId === personId);
+  const next = removed ? item.shares.filter((share) => share.personId !== personId) : [...item.shares, newShare(personId)];
+  return prune(updateDisposition(body, item.id, { shares: settleShares(next) }));
 }
+
+/** 「残り」を受け取る人を等分にする。1人だけになったら金額の指定を外して全部を渡す */
+function settleShares(shares: Share[]): Share[] {
+  if (shares.length === 1) return [{ ...shares[0], n: 1, d: 1, amount: null }];
+  const rest = shares.filter((share) => share.amount === null).length;
+  return shares.map((share) => ({ ...share, n: 1, d: share.amount === null ? rest : 1 }));
+}
+
+const withoutAmounts = (item: Disposition): Disposition =>
+  item.shares.some((share) => share.amount !== null)
+    ? { ...item, shares: item.shares.map((share) => ({ ...share, amount: null, n: 1, d: item.shares.length })) } : item;
+
+/** 預貯金の「うち○円」を入れる。null で外す（外した人は「残り」の側に入る） */
+export function setShareAmount(body: CaseBody, dispositionId: string, personId: string, amount: number | null): CaseBody {
+  const item = body.dispositions.find((entry) => entry.id === dispositionId);
+  if (!item) return body;
+  const before = item.shares.find((share) => share.personId === personId);
+  const shares = replaceShare(item.shares, personId, { amount });
+  // 金額を打ち替えただけなら、残りの人の割合には触らない
+  const switched = (before?.amount === null) !== (amount === null);
+  return updateDisposition(body, dispositionId, { shares: switched ? settleShares(shares) : shares });
+}
+const replaceShare = (shares: Share[], personId: string, patch: Partial<Share>): Share[] =>
+  shares.map((share) => share.personId === personId ? { ...share, ...patch } : share);
 
 export function setAssetMode(body: CaseBody, assetId: string, mode: AssetMode, newId: string): CaseBody {
   const item = dispositionOfAsset(body, assetId);
-  if (item) return prune(updateDisposition(body, item.id, { mode }));
+  if (item) return prune(updateDisposition(body, item.id, mode === 'individual' ? { mode } : { ...withoutAmounts(item), mode }));
   if (mode === 'individual') return body;
   return { ...body, dispositions: [...body.dispositions, { id: newId, mode, assetIds: [assetId], shares: [], obligations: [] }] };
 }

@@ -1,4 +1,4 @@
-import { activeShares, isWhole } from './allocation';
+import { activeShares, hasAmounts, isWhole, shareLabel } from './allocation';
 import { assetTitle } from './asset-types';
 import { countByLevel, type CheckItem } from './checks';
 import { resolveActor, type Composition } from './compose';
@@ -75,7 +75,7 @@ export function summaryContent(body: CaseBody, checks: CheckItem[]) {
       key: item.id,
       what: isWhole(item) ? { residue: 'その他の財産すべて', all: '財産すべて', ratio: '財産すべて（割合で）' }[item.mode as 'residue' | 'all' | 'ratio']
         : `${item.assetIds.flatMap((id) => { const asset = body.assets.find((entry) => entry.id === id); return asset ? [assetTitle(asset)] : []; }).join('、')}${item.mode === 'liquidate' ? `（${DISPOSITION_MODES.liquidate}）` : ''}`,
-      who: people(activeShares(item)),
+      who: hasAmounts(item) ? activeShares(item).map((share) => `${nameOf(share.personId)} ${shareLabel(item, share)}`).join('、') : people(activeShares(item)),
       next: reserveOf(activeShares(item)) || '決めていない',
     })),
     others: [

@@ -45,11 +45,11 @@ export function DateField({ label, value, onChange }: Base & { value: string; on
   );
 }
 
-interface NumberProps extends Base { value: number | null; onChange: (value: number | null) => void; digits?: number; unit?: string; min?: number; max?: number }
+interface NumberProps extends Base { value: number | null; onChange: (value: number | null) => void; className?: string; digits?: number; unit?: string; min?: number; max?: number }
 const digitsOf = (text: string) => text.normalize('NFKC').replace(/\D/g, '');
 
 /** 金額・整数。入力中もカンマで区切る。日本語入力の変換中は、確定するまで触らない */
-export function NumberField({ label, hideLabel, value, onChange, digits = 12, unit = '円', min = 0, max = 999_999_999_999_999 }: NumberProps) {
+export function NumberField({ label, hideLabel, value, onChange, className = '', digits = 12, unit = '円', min = 0, max = 999_999_999_999_999 }: NumberProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
@@ -74,7 +74,7 @@ export function NumberField({ label, hideLabel, value, onChange, digits = 12, un
       {!hideLabel && <Label id={id} label={label} />}
       <div className="flex items-center gap-1">
         <input
-          ref={input} id={id} type="text" inputMode="numeric" autoComplete="off" className="input text-right tabular-nums" aria-label={hideLabel ? label : undefined}
+          ref={input} id={id} type="text" inputMode="numeric" autoComplete="off" className={`input text-right tabular-nums ${className}`} aria-label={hideLabel ? label : undefined}
           style={{ width: `calc(${digits + Math.floor((digits - 1) / 3) + 1}ch + 18px)` }} value={draft ?? value?.toLocaleString('ja-JP') ?? ''}
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={(event) => { composing.current = false; commit(event.currentTarget.value, event.currentTarget.selectionStart ?? 0); }}

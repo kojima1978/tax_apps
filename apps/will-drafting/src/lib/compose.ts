@@ -1,4 +1,4 @@
-import { activeShares, childrenOf, isWhole, portionOf } from './allocation';
+import { activeShares, childrenOf, hasAmounts, isWhole, portionOf, ratioShares } from './allocation';
 import { ASSET_TYPES, detailText, type AssetSection } from './asset-types';
 import { CLAUSE_DEFS, fillTemplate, type ClauseId, type ClauseTemplate } from './clause-templates';
 import { toWareki } from './dates';
@@ -121,11 +121,11 @@ export function composeWill(body: CaseBody, templates: ClauseTemplate[], style: 
     const person = persons.get(entry.personId);
     return person && entry.n > 0 ? [{ person, share: portionOf(entry), heir: heirs.has(person.id) }] : [];
   });
+  const recipientLabel = ({ person, heir }: Pick<Recipient, 'person' | 'heir'>) => heir ? labelInText(person) : identified(identityOf(person), labelInText(person));
   /** 「長男Aに」「妻Aに4分の1、長男Bに4分の3の割合で」 */
   const toWhom = (list: Recipient[]): string => {
-    const label = ({ person, heir }: Recipient) => heir ? labelInText(person) : identified(identityOf(person), labelInText(person));
-    if (list.length === 1 && equals(list[0].share, ONE)) return `${label(list[0])}に`;
-    return `${list.map((entry) => `${label(entry)}に${fractionInWords(entry.share)}`).join('、')}の割合で`;
+    if (list.length === 1 && equals(list[0].share, ONE)) return `${recipientLabel(list[0])}に`;
+    return `${list.map((entry) => `${recipientLabel(entry)}に${fractionInWords(entry.share)}`).join('、')}の割合で`;
   };
   /** 相続人と相続人以外は言葉が違うので、文を分ける */
   const renderByWord = (list: Recipient[], id: ClauseId, values: Values, otherWord = '遺贈する'): string =>
@@ -187,12 +187,24 @@ export function composeWill(body: CaseBody, templates: ClauseTemplate[], style: 
     return render(person.kind === 'corporation' ? 'give-corp' : heir ? 'give-heir' : 'give-other', values);
   };
 
+  /** 「長男Aに金10,000,000円を」の文と、残額の文。相続人と相続人以外は言葉が違うので文を分ける */
+  const amountText = (item: Disposition): string => {
+    const amounts = activeShares(item).filter((share) => share.amount !== null);
+    return [true, false].flatMap((heir) => {
+      const group = amounts.filter((share) => persons.has(share.personId) && heirIds.has(share.personId) === heir);
+      return group.length === 0 ? [] : [render('give-amount', {
+        受取人と金額: group.map((share) => `${recipientLabel({ person: persons.get(share.personId)!, heir })}に金${share.amount ? share.amount.toLocaleString('ja-JP') : blank('金額')}円`).join('、'),
+        渡す言葉: heir ? '相続させる' : '遺贈する',
+      })];
+    }).join('') + renderByWord(recipientsOf(ratioShares(item), heirIds), 'give-amount-rest', {});
+  };
+
   for (const section of ['realEstate', 'financial', 'other'] satisfies AssetSection[]) {
     const groups = new Map<string, Disposition[]>();
     for (const item of placed) {
       if (item.mode !== 'individual' || ASSET_TYPES[assets.get(item.assetIds[0])!.type].section !== section) continue;
-      // 代償金・負担が付くものは、どの財産の負担か分かるように単独の条にする
-      const group = item.obligations.length > 0 ? item.id : signature(item);
+      // 代償金・負担が付くものは、どの財産の負担か分かるように単独の条にする。金額の指定も、どの預貯金からの金額か分かるように分ける
+      const group = item.obligations.length > 0 || hasAmounts(item) ? item.id : signature(item);
       groups.set(group, [...(groups.get(group) ?? []), item]);
     }
     for (const items of groups.values()) {
@@ -200,7 +212,7 @@ export function composeWill(body: CaseBody, templates: ClauseTemplate[], style: 
       const key = `give:${assetIds[0]}`;
       const list = recipientsOf(activeShares(items[0]), heirIds);
       items.forEach((item) => clauseOf.set(item.id, key));
-      push(key, section, () => giveText(list), { items: assetIds.map(itemOf), assetIds, nonHeirNames: outsiders(list) });
+      push(key, section, () => hasAmounts(items[0]) ? amountText(items[0]) : giveText(list), { items: assetIds.map(itemOf), assetIds, nonHeirNames: outsiders(list) });
     }
   }
 

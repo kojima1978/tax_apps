@@ -1,4 +1,4 @@
-import { activeShares, addsUpToOne, dispositionOfAsset, isWhole, portionOf, wholeDisposition } from './allocation';
+import { activeShares, addsUpToOne, amountProblem, amountTotal, dispositionOfAsset, hasAmounts, isWhole, portionOf, portionsOf, ratioShares, wholeDisposition } from './allocation';
 import { assetTitle, missingFields } from './asset-types';
 import { composeWill, nameInText, resolveActor, type Composition } from './compose';
 import type { ClauseTemplate } from './clause-templates';
@@ -84,7 +84,11 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
   for (const person of body.persons.filter((entry) => entry.name.trim() === '')) add('fix', `name-${person.id}`, '氏名が空', `${person.relationLabel || '家族・渡す相手'}の氏名が空です。`, 'family', `person-${person.id}`);
 
   for (const item of placed) {
-    if (!addsUpToOne(activeShares(item))) add('fix', `sum-${item.id}`, '割合の合計', `${nameOfItem(item)}の割合の合計が1になっていません。`, 'allocation', anchorOf(item));
+    const amountTrouble = amountProblem(item, assets.get(item.assetIds[0])?.value ?? null);
+    if (amountTrouble) add('fix', `amount-${item.id}`, '預貯金の金額での分け方', `${nameOfItem(item)}は、${amountTrouble}ため、分けられません。`, 'allocation', anchorOf(item));
+    // 金額の指定があるときは「残り」を受け取る人の割合だけを見る。残りの人がいないことは上で知らせている
+    const ratios = ratioShares(item);
+    if (ratios.length > 0 && !addsUpToOne(ratios)) add('fix', `sum-${item.id}`, '割合の合計', `${nameOfItem(item)}の割合の合計が1になっていません。`, 'allocation', anchorOf(item));
     for (const share of activeShares(item)) {
       const person = persons.get(share.personId);
       const active = share.fallback.persons.filter((entry) => entry.n > 0);
@@ -157,6 +161,11 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
   }
   for (const asset of body.assets.filter((entry) => entry.value === null)) add('consult', `unvalued-${asset.id}`, '未評価の財産', `${assetTitle(asset)}の評価額が空です。`, 'assets', `asset-${asset.id}`);
 
+  for (const item of placed.filter(hasAmounts)) {
+    const total = amountTotal(item);
+    if (total > 0) add('consult', `amount-short-${item.id}`, '預貯金の残高が足りないとき', `${nameOfItem(item)}は、亡くなったときの残高が${total.toLocaleString('ja-JP')}円より少ないと、決めた金額どおりに渡せません。足りないときにどう分けるかを相談してください。`, 'allocation', anchorOf(item));
+  }
+
   const sameGeneration = (person: Person): boolean => {
     if (person.kind === 'corporation') return false;
     if (person.relation && ['spouse', 'sibling', 'parent', 'grandparent'].includes(person.relation)) return true;
@@ -208,8 +217,8 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
   }
   payers.forEach((amount, payerId) => {
     const cash = body.assets.filter((asset) => asset.type === 'deposit').reduce((total, asset) => {
-      const share = activeShares(dispositionOfAsset(body, asset.id) ?? whole).find((entry) => entry.personId === payerId);
-      return total + (share ? floorYen(mul(frac(asset.value ?? 0), portionOf(share))) : 0);
+      const mine = portionsOf(dispositionOfAsset(body, asset.id) ?? whole, asset.value)?.find((entry) => entry.share.personId === payerId);
+      return total + (mine ? floorYen(mul(frac(asset.value ?? 0), mine.portion)) : 0);
     }, 0);
     if (amount > cash) add('consult', `compensation-${payerId}`, '代償金を払えるか', `${name(payerId)}が払う代償金${amount.toLocaleString('ja-JP')}円は、受け取る預貯金${cash.toLocaleString('ja-JP')}円より多い額です。`, 'allocation', 'other-provisions');
   });

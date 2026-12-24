@@ -13,10 +13,10 @@ import { newId } from '@/src/lib/new-id';
 import type { Disposition } from '@/src/lib/schema';
 import { receivers, shareYen, worksheet, WORKSHEET_TITLE, worksheetTotals } from '@/src/lib/worksheet';
 import { useCase } from './case-context';
-import { FractionField, Section } from './fields';
+import { Section } from './fields';
 import { MessageEditor } from './MessageEditor';
 import { ObligationEditor } from './ObligationEditor';
-import { SumWarning } from './PortionEditor';
+import { ShareField, ShareWarning } from './PortionEditor';
 import { printAs } from './print-as';
 import { WorksheetPrint } from './prints/WorksheetPrint';
 import { useView } from './view-switch';
@@ -69,7 +69,6 @@ export function WorksheetTab() {
   };
 
   const who = (item: Disposition | undefined, value: number | null, onToggle: (personId: string) => void) => {
-    const setShare = (personId: string, next: { n: number; d: number }) => item && edit((current) => updateDisposition(current, item.id, { shares: item.shares.map((share) => share.personId === personId ? { ...share, ...next } : share) }));
     const chosen = item?.shares ?? [];
     const rest = persons.filter((person) => !chosen.some((share) => share.personId === person.id));
     return (
@@ -79,17 +78,19 @@ export function WorksheetTab() {
             {chosen.map((share) => {
               const name = persons.find((person) => person.id === share.personId)?.name || '氏名未入力';
               return (
-                <li key={share.personId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-teal-700 bg-teal-50 px-3 py-1.5">
+                <li key={share.personId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-teal-700 bg-teal-50 px-2 py-1.5">
                   <span className="flex items-center gap-1.5 font-bold text-teal-900"><Check aria-hidden className="size-4" />{name}</span>
-                  {chosen.length > 1 ? <FractionField label={`${name}の割合`} n={share.n} d={share.d} onChange={(next) => setShare(share.personId, next)} /> : <span>{share.n === share.d ? '全部' : `${share.n}/${share.d}`}</span>}
-                  <span className="ml-auto font-bold tabular-nums">{shareYen(value, share)}</span>
-                  <button type="button" aria-label={`${name}を外す`} title="外す" className="grid size-8 place-items-center rounded-md text-slate-600 hover:bg-white" onClick={() => onToggle(share.personId)}><X aria-hidden className="size-4" /></button>
+                  <button type="button" aria-label={`${name}を外す`} title="外す" className="ml-auto grid size-8 place-items-center rounded-md text-slate-600 hover:bg-white" onClick={() => onToggle(share.personId)}><X aria-hidden className="size-4" /></button>
+                  <span className="flex min-h-8 w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    {item && <ShareField item={item} share={share} name={name} />}
+                    <span className="ml-auto font-bold tabular-nums">{shareYen(value, item, share.personId)}</span>
+                  </span>
                 </li>
               );
             })}
           </ul>
         )}
-        {chosen.length > 0 && <SumWarning portions={chosen} />}
+        {item && chosen.length > 0 && <ShareWarning item={item} />}
         <div className="grid gap-1.5" role="group" aria-label={chosen.length > 0 ? 'ほかの人も加える' : '渡す人を選ぶ'}>
           {rest.map((person) => (
             <button key={person.id} type="button" onClick={() => onToggle(person.id)} className={`btn !justify-start ${chosen.length > 0 ? '!border-dashed !font-normal text-slate-600' : ''}`}>
@@ -159,7 +160,7 @@ export function WorksheetTab() {
             </div>}
             <div className="overflow-x-auto">
               <table className="grid-table worksheet-table w-full">
-                <thead><tr><th>財産</th><th className="w-[130px] !text-right">評価額</th><th className="w-[25%]">だれに・どれだけ</th><th className="w-[23%]">どのように</th></tr></thead>
+                <thead><tr><th>財産</th><th className="w-[130px] !text-right">評価額</th><th className="w-[27%]">だれに・どれだけ</th><th className="w-[23%]">どのように</th></tr></thead>
                 <tbody>
                   {shown.map((group) => <Fragment key={group.section}>
                   <tr className="group-row"><th scope="rowgroup" colSpan={4}>{group.label}<span className="ml-3 font-normal tabular-nums">{groupNote(group)}</span></th></tr>

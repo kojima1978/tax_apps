@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { determineHeirs } from './heirs';
 import { requiredDocuments } from './documents';
-import { droppedByWhole, moveRow, personUses, removeAsset, removePerson, setAssetMode, setWholeMode, toggleAssetShare } from './edit';
+import { droppedByWhole, moveRow, personUses, removeAsset, removePerson, setAssetMode, setShareAmount, setWholeMode, toggleAssetShare } from './edit';
 import { layoutFamily, NODE } from './family-tree';
 import { LINES_PER_PAGE, paginateInventory, rowsOf } from './inventory-pages';
-import { asset, exampleCase, relative as named } from './sample';
+import { amountShare, asset, exampleCase, give, relative as named, share } from './sample';
 import { emptyCaseBody, findBrokenReference, type CaseBody, type Person, type Relation } from './schema';
 
 const relative = (id: string, relation: Relation, extra: Partial<Person> = {}) => named(id, relation, id, extra);
@@ -21,6 +21,26 @@ describe('割当', () => {
     expect(portions(toggleAssetShare(two, 'x', 'a', 'z'))).toEqual(['b 1/1']);
     expect(toggleAssetShare(one, 'x', 'a', 'z').dispositions).toEqual([]);
   });
+  it('預貯金の1人を金額にすると、残りの人が残額を受け取る', () => {
+    const amounts = (body: CaseBody) => body.dispositions[0].shares.map((entry) => `${entry.personId} ${entry.amount ?? `${entry.n}/${entry.d}`}`);
+    let body = toggleAssetShare(toggleAssetShare(base(), 'x', 'a', 'd'), 'x', 'b', 'z');
+    body = setShareAmount(body, 'd', 'a', 500);
+    expect(amounts(body)).toEqual(['a 500', 'b 1/1']);
+    const three = toggleAssetShare(body, 'x', 'c', 'z');
+    expect(amounts(three)).toEqual(['a 500', 'b 1/2', 'c 1/2']);
+    expect(findBrokenReference(three)).toBeNull();
+    expect(amounts(toggleAssetShare(body, 'x', 'b', 'z'))).toEqual(['a 1/1']);
+    expect(setAssetMode(three, 'x', 'liquidate', 'z').dispositions[0].shares.every((entry) => entry.amount === null)).toBe(true);
+  });
+  it('金額の指定は、預貯金をそのまま渡すときだけ通す', () => {
+    const body = base();
+    body.assets[1] = asset('y', 'land', 1);
+    body.dispositions = [give('d', ['x'], [amountShare('a', 1), share('b')])];
+    expect(findBrokenReference(body)).toBeNull();
+    for (const bad of [give('d', ['y'], body.dispositions[0].shares), give('d', ['x', 'y'], body.dispositions[0].shares), { ...body.dispositions[0], mode: 'liquidate' as const }]) {
+      expect(findBrokenReference({ ...body, dispositions: [bad] })).toContain('預貯金');
+    }
+  });
   it('売って分けるは、人を選ぶ前でも残る', () => {
     const body = setAssetMode(base(), 'x', 'liquidate', 'd');
     expect(body.dispositions).toHaveLength(1);
@@ -29,7 +49,7 @@ describe('割当', () => {
   it('全財産にすると個別は外れ、受け取る人は1人になる', () => {
     let body = toggleAssetShare(base(), 'x', 'a', 'd');
     body = setWholeMode(body, 'residue', 'w');
-    body.dispositions[1].shares = [{ personId: 'a', n: 1, d: 2, fallback: { kind: 'none', persons: [] } }, { personId: 'b', n: 1, d: 2, fallback: { kind: 'none', persons: [] } }];
+    body.dispositions[1].shares = [share('a', 1, 2), share('b', 1, 2)];
     expect(droppedByWhole(body, 'all')).toBe(1);
     expect(droppedByWhole(body, 'residue')).toBe(0);
     const all = setWholeMode(body, 'all', 'z');

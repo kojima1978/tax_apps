@@ -2,7 +2,7 @@ import { Packer } from 'docx';
 import { describe, expect, it } from 'vitest';
 import { determineHeirs } from './heirs';
 import { computeReserve } from './reserve';
-import { exampleCase } from './sample';
+import { amountShare, exampleCase, share } from './sample';
 import type { CaseBody } from './schema';
 import { worksheetWord } from './word';
 import { shareYen, worksheet, worksheetTotals } from './worksheet';
@@ -55,8 +55,36 @@ describe('相談シート', () => {
     const how = make(body).rows[0]!.how.join();
     expect(how).toContain('☑ 甲野　花子が乙山　幸子へ5,000,000円を払う');
     expect(how).toContain('お墓の手入れ');
-    expect(shareYen(null, { n: 1, d: 2 })).toBe('');
-    expect(shareYen(20_000_000, { n: 1, d: 4 })).toContain('500万円');
+    expect(shareYen(null, body.dispositions[1], 'hanako')).toBe('');
+    expect(shareYen(20_000_000, body.dispositions[1], 'hanako')).toContain('500万円');
+  });
+  it('金額と「残り」をそのまま出し、目安と合計も残額で計算する', () => {
+    const body = exampleCase();
+    body.dispositions[1]!.shares = [amountShare('ichiro', 10_000_000), share('hanako', 1, 4), share('sachiko', 3, 4)];
+    expect(make(body).rows[1]!.who.slice(0, 3)).toEqual(['☑ 甲野　花子 残りの1／4', '☑ 甲野　一郎 1,000万円', '☑ 乙山　幸子 残りの3／4']);
+    const item = body.dispositions[1];
+    expect(['hanako', 'ichiro', 'sachiko'].map((id) => shareYen(20_000_000, item, id))).toEqual(['約250万円', '', '約750万円']);
+    const totals = worksheetTotals(body, reserveOf(body));
+    expect([totals.open, ...totals.rows.map((row) => row.amount)].reduce((sum, value) => sum + value, 0)).toBe(60_000_000);
+    expect(totals.rows.find((row) => row.person.id === 'sachiko')!.amount).toBe(7_500_000);
+  });
+  it('あわせて決めることも、決まっていれば印を付ける。書き込み用は空欄のまま', () => {
+    const body = exampleCase();
+    body.dispositions = body.dispositions.slice(0, 2);
+    body.dispositions[0]!.shares = [share('hanako', 1, 1, { kind: 'children', persons: [] })];
+    body.dispositions[1]!.shares = [share('ichiro', 1, 1, { kind: 'persons', persons: [{ personId: 'taro', n: 1, d: 1 }] })];
+    body.debts = [{ id: 'loan', name: '借入金', creditor: '', balance: 1_000_000, note: '' } as CaseBody['debts'][number]];
+    body.provisions.debts.shares = [{ personId: 'hanako', n: 1, d: 3 }, { personId: 'ichiro', n: 2, d: 3 }];
+    body.provisions.rites.personId = 'ichiro';
+    const actor = { personId: null, name: '架空法律事務所', birthDate: '', address: '', occupation: '', isCorporation: true, bankrupt: false };
+    body.provisions.executor.primary = actor;
+    body.provisions.executor.next = { ...actor, personId: 'ichiro', name: '' };
+    const rows = make(body).others.map((row) => row.options);
+    expect(rows[0]).toEqual(['☑ 甲野　花子の分は、その人の子へ', `☑ 甲野　一郎の分は、${body.persons.find((person) => person.id === 'taro')!.name}へ`]);
+    expect(rows[1]!.slice(0, 2)).toEqual(['☑ 甲野　花子 1／3', '☑ 甲野　一郎 2／3']);
+    expect(rows[2]!.slice(-2)).toEqual(['☑ 架空法律事務所', '☑ 予備: 甲野　一郎']);
+    expect(rows[3]!.filter((text) => text.startsWith('☑'))).toEqual(['☑ 甲野　一郎']);
+    expect(make(body, false).others.flatMap((row) => row.options).some((text) => text.includes('☑'))).toBe(false);
   });
   it('Word に書き出せる', async () => {
     const body = exampleCase();

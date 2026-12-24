@@ -81,7 +81,7 @@ export interface Proposal {
   payments: { payeeId: string; amount: number }[];
 }
 
-const toShare = (personId: string, share: Fraction): Share => ({ personId, n: Number(share.n), d: Number(share.d), fallback: { kind: 'none', persons: [] } });
+const toShare = (personId: string, share: Fraction): Share => ({ personId, n: Number(share.n), d: Number(share.d), amount: null, fallback: { kind: 'none', persons: [] } });
 const ceilYen = (value: Fraction): number => Number((value.n + value.d - 1n) / value.d);
 
 /** 1人に渡す案で選べる人。相続人の順、配偶者が先頭 */

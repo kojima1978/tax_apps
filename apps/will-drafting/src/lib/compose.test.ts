@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CLAUSE_IDS, seedTemplates, templateProblem, type ClauseId } from './clause-templates';
 import { composeWill, type ComposedClause, type DraftStyle } from './compose';
 import { emptyActor, emptyPerson, type CaseBody } from './schema';
-import { asset, exampleCase, give, portion, share } from './sample';
+import { amountShare, asset, exampleCase, give, portion, share } from './sample';
 
 const templates = seedTemplates();
 const edit = (change: (body: CaseBody) => void) => { const body = exampleCase(); change(body); return body; };
@@ -17,6 +17,22 @@ describe('SPEC 7.5 の文例', () => {
     expect(clauses.map((clause) => [clause.number, clause.section])).toEqual([[null, 'preamble'], [1, 'realEstate'], [2, 'financial'], [3, 'financial'], [4, 'fallback'], [5, 'debts']]);
     expect(clauses[2].text).toBe('遺言者は、次の財産を、妻甲野花子に4分の1、長男甲野一郎に4分の3の割合で相続させる。');
     expect(clauses[4].text).toBe('遺言者の死亡以前に長男甲野一郎が死亡していたときは、第2条により長男甲野一郎に相続させるとした財産を、孫甲野次郎に相続させる。');
+  });
+});
+
+describe('預貯金の金額の指定', () => {
+  it('金額の文と残額の文を1つの条に続ける', () => {
+    const { text } = using(edit((b) => { b.dispositions[1].shares = [amountShare('ichiro', 10_000_000), share('hanako')]; }), 'give-amount');
+    expect(text).toContain('次の預貯金のうち、');
+    expect(text).toMatch(/長男甲野一郎.*(10,000,000円|1,?000万円|金1000万円).*相続させる。/);
+    expect(text).toContain('差し引いた残額を、');
+    expect(text.indexOf('長男甲野一郎')).toBeLessThan(text.indexOf('妻甲野花子'));
+  });
+  it('相続人以外には遺贈し、金額が空なら空欄の印を出す', () => {
+    const { text } = using(edit((b) => { b.persons.push(friend); b.dispositions[1].shares = [amountShare('friend', 1_000_000), amountShare('ichiro', 0), share('hanako')]; }), 'give-amount');
+    expect(text).toContain('遺贈する');
+    expect(text).toContain('［金額');
+    expect(text).toContain('相続させる');
   });
 });
 
@@ -106,7 +122,8 @@ describe('すべての定型文', () => {
     const years = structuredClone(body); years.provisions.residence.term = 'years'; if (filled) years.provisions.residence.years = 10;
     const all = structuredClone(body); all.provisions.revocation.scope = 'all'; all.dispositions = [give('w', [], [share('hanako')], { mode: 'all' })];
     const ratio = structuredClone(all); ratio.dispositions = [give('w', [], [share('hanako', 1, 2), share('ichiro', 1, 2)], { mode: 'ratio' })];
-    return [body, years, all, ratio];
+    const amounts = structuredClone(body); amounts.assets.push(asset('cash', 'deposit', 3_000_000, body.assets.find((entry) => entry.id === 'bank')!.details)); amounts.dispositions.push(give('cash', ['cash'], [amountShare('ichiro', 1_000_000), share('hanako')]));
+    return [body, years, all, ratio, amounts];
   };
   it('全部の定型文がどこかで使われる', () => {
     const used = new Set(full(true).flatMap((body) => run(body).usedTemplates.map((entry) => entry.id)));

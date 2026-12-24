@@ -1,9 +1,9 @@
-import { activeShares, dispositionOfAsset, wholeDisposition } from './allocation';
+import { activeShares, dispositionOfAsset, portionsOf, shareLabel, wholeDisposition } from './allocation';
 import { ASSET_TYPES, assetTitle, filledGroups, groupNote } from './asset-types';
 import { aboutYen, yenText } from './format';
 import { add, compare, floorYen, frac, mul, sum, ZERO } from './fraction';
 import type { ReserveResult } from './reserve';
-import type { CaseBody, Disposition, Person } from './schema';
+import type { CaseBody, Disposition, Person, Share } from './schema';
 
 /**
  * お客様と相談しながら分け方を決める「相談シート」（SPEC 2.9）。
@@ -13,7 +13,7 @@ import type { CaseBody, Disposition, Person } from './schema';
 export const WORKSHEET_TITLE = '分け方の相談シート';
 /** 表の列の幅（mm）。印刷と Word が同じ幅を使う。A4 横の本文幅 273mm */
 export const WORKSHEET_WIDTHS = [12, 91, 32, 66, 72];
-const BLANK_GUIDE = '受け取る人の□に印を付け、2人以上のときは（　／　）に割合を書いてください。決まらない財産は空欄のままでかまいません。';
+const BLANK_GUIDE = '受け取る人の□に印を付け、2人以上のときは（　）に割合を書いてください。預貯金は「1,000万円」「残り」のように、金額でも書けます。決まらない財産は空欄のままでかまいません。';
 const FILLED_GUIDE = 'ご相談で決めた内容です。印のない欄は、まだ決まっていません。';
 /** 財産の聞き漏れを書き足すための空の行 */
 const EXTRA_ROWS = 3;
@@ -54,17 +54,20 @@ export function worksheetTotals(body: CaseBody, reserve: ReserveResult) {
 }
 
 /** その渡し方で、1人が受け取る額の目安。未評価なら空 */
-export const shareYen = (value: number | null, share: { n: number; d: number }): string =>
-  value === null ? '' : aboutYen(floorYen(mul(frac(value), frac(share.n, share.d))));
+export function shareYen(value: number | null, item: Disposition | undefined, personId: string): string {
+  const mine = value === null ? undefined : portionsOf(item, value)?.find((entry) => entry.share.personId === personId);
+  // 金額で決めた人は、決めた額がそのまま出ているので目安は付けない
+  return value === null || !mine || mine.share.amount !== null ? '' : aboutYen(floorYen(mul(frac(value), mine.portion)));
+}
 
 export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolean): Worksheet {
   const persons = receivers(body);
   const chosen = (id: string | null, undecided: string) => id === null ? undecided : body.persons.find((person) => person.id === id)?.name || '氏名未入力';
-  const who = (item: Disposition | undefined) => {
+  const who = (item: Disposition | undefined, deposit = false) => {
     const shares = filled ? activeShares(item) : [];
     return persons.map((person) => {
       const share = shares.find((entry) => entry.personId === person.id);
-      const part = share ? (share.n === share.d ? '全部' : `${share.n}／${share.d}`) : shares.length > 0 ? '' : '（　　／　　）';
+      const part = share ? shareLabel(item, share, '／') : shares.length > 0 ? '' : deposit ? '（　　　　　）' : '（　　／　　）';
       return `${mark(share !== undefined)} ${person.name || '氏名未入力'}${part && ` ${part}`}`;
     });
   };
@@ -90,7 +93,7 @@ export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolea
     ...groups.flatMap((group) => group.assets.map((asset, index): WorksheetRow => {
       const item = dispositionOfAsset(body, asset.id);
       const base = { key: asset.id, group: index === 0 ? `${group.label}　${groupNote(group)}` : undefined, number: String(ordered.indexOf(asset) + 1), what: `${ASSET_TYPES[asset.type].label}\n${assetTitle(asset)}`, value: asset.value === null ? '' : yenText(asset.value) };
-      return all ? { ...base, who: ['「財産すべて」のとおり'], how: [] } : { ...base, who: who(item), how: how(item, true) };
+      return all ? { ...base, who: ['「財産すべて」のとおり'], how: [] } : { ...base, who: who(item, asset.type === 'deposit'), how: how(item, true) };
     })),
     ...(filled ? [] : Array.from({ length: EXTRA_ROWS }, (_, index): WorksheetRow => ({
       key: `extra-${index}`, group: index === 0 ? 'ほかの財産（書き足す欄）' : undefined, number: String(body.assets.length + index + 1), what: '\n', value: '', who: who(undefined), how: how(undefined, true),
@@ -99,15 +102,27 @@ export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolea
   ];
   const totals = worksheetTotals(body, reserve);
   const message = body.provisions.message.text.trim();
-  const names = persons.map((person) => `□ ${person.name || '氏名未入力'}`);
+  const { debts, executor, rites } = body.provisions;
+  /** 決めた内容の紙では、決まった人に印を付ける。書き込み用は空欄のまま */
+  const names = (picked: Pick<Share, 'personId' | 'n' | 'd'>[] = []) => persons.map((person) => {
+    const mine = filled ? picked.find((entry) => entry.personId === person.id) : undefined;
+    return `${mark(mine !== undefined)} ${person.name || '氏名未入力'}${mine && picked.length > 1 ? ` ${mine.n}／${mine.d}` : ''}`;
+  });
+  const one = (id: string | null | undefined) => id ? [{ personId: id, n: 1, d: 1 }] : [];
+  const fallbacks = !filled ? [] : [...new Set(body.dispositions.flatMap((item) => activeShares(item)).filter((entry) => entry.fallback.kind !== 'none').map((entry) =>
+    `☑ ${chosen(entry.personId, '')}の分は、${entry.fallback.kind === 'children' ? 'その人の子' : entry.fallback.persons.map((next) => chosen(next.personId, '')).join('・') || '（未定）'}へ`))];
+  // 家族の一覧に無い執行者（専門家など）は、名前をそのまま出す
+  const primary = filled ? executor.primary : null;
+  const outside = primary !== null && !persons.some((person) => person.id === primary.personId);
   return {
     guide: filled ? FILLED_GUIDE : BLANK_GUIDE,
     rows,
     others: [
-      { label: '受け取る人が先に亡くなっていたとき', options: ['□ その人の子へ', '□ ほかの人へ（　　　　　　　　　　）'] },
-      ...(body.debts.length > 0 ? [{ label: '借入金などを払う人', options: names }] : []),
-      { label: '遺言のとおりに手続きをする人（遺言執行者）', options: [...names, '□ 専門家など（　　　　　　　　　　）'] },
-      { label: 'お墓や仏壇を守る人', options: names },
+      { label: '受け取る人が先に亡くなっていたとき', options: fallbacks.length > 0 ? fallbacks : ['□ その人の子へ', '□ ほかの人へ（　　　　　　　　　　）'] },
+      ...(body.debts.length > 0 ? [{ label: '借入金などを払う人', options: names(debts.shares) }] : []),
+      { label: '遺言のとおりに手続きをする人（遺言執行者）', options: [...names(one(primary?.personId)), outside ? `☑ ${primary.name || '氏名未入力'}` : '□ 専門家など（　　　　　　　　　　）',
+        ...(filled && executor.next ? [`☑ 予備: ${executor.next.personId ? chosen(executor.next.personId, '') : executor.next.name || '氏名未入力'}`] : [])] },
+      { label: 'お墓や仏壇を守る人', options: names(one(rites.personId)) },
       { label: 'ご家族へ伝えたいこと\n（感謝の気持ち、分け方の理由、葬儀の希望など）', options: filled && message ? [message] : [] },
     ],
     totals: !filled ? [] : [

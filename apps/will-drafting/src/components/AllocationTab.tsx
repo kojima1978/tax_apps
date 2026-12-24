@@ -1,16 +1,16 @@
 'use client';
 
 import { Fragment, useEffect, useState } from 'react';
-import { dispositionOfAsset, isWhole, undecidedAssets } from '@/src/lib/allocation';
+import { dispositionOfAsset, isWhole, shareLabel, undecidedAssets } from '@/src/lib/allocation';
 import { ASSET_TYPES, assetTitle, filledGroups, groupNote } from '@/src/lib/asset-types';
 import { newShare, setAssetMode, toggleAssetShare, toggleShare, updateDisposition, type AssetMode } from '@/src/lib/edit';
 import { yenText } from '@/src/lib/format';
 import type { Disposition, Person, Share } from '@/src/lib/schema';
 import { receivers } from '@/src/lib/worksheet';
 import { useCase } from './case-context';
-import { FractionField, Section, SelectField } from './fields';
+import { Section, SelectField } from './fields';
 import { ObligationEditor } from './ObligationEditor';
-import { PortionEditor, SumWarning } from './PortionEditor';
+import { PortionEditor, ShareField, ShareWarning } from './PortionEditor';
 import { Provisions } from './Provisions';
 import { ReserveTable } from './ReserveTable';
 import { useView } from './view-switch';
@@ -41,7 +41,7 @@ export function AllocationTab() {
       <td key={person.id} className="!p-1 text-center">
         <button type="button" disabled={disabled} aria-pressed={share !== undefined} aria-label={`${title}を${person.name || '氏名未入力'}に渡す`} onClick={() => onToggle(person.id)}
           className={`h-9 w-full min-w-[84px] rounded border ${share ? 'border-teal-600 bg-teal-50 font-medium text-teal-900' : 'border-dashed border-slate-300 text-slate-500 hover:bg-slate-50'}`}>
-          {!share ? '－' : share.n === share.d ? '全部' : `${share.n}/${share.d}`}
+          {share ? shareLabel(item, share) : '－'}
         </button>
       </td>
     );
@@ -59,7 +59,7 @@ export function AllocationTab() {
     <>
       {switcher}
       <div hidden={view !== 'assets'}><Section title="だれに何を渡すか" action={body.assets.length > 0 && <span className="tabular-nums">財産の合計 {yenText(total)}<span className={`ml-3 ${undecided > 0 ? 'badge badge-warn' : 'text-slate-600'}`}>{undecided > 0 ? `まだ決めていない財産 ${undecided}件` : 'すべて決まっています'}</span></span>}>
-        <p className="hint mb-3">枠を押すと「全部」、もう一度押すと外れます。2人以上を押すと等分になります。割合・予備の受取人・代償金・負担は「詳しく」で決めます。</p>
+        <p className="hint mb-3">枠を押すと「全部」、もう一度押すと外れます。2人以上を押すと等分になります。割合・予備の受取人・代償金・負担は「詳しく」で決めます。預貯金は「1,000万円は長男、残りは次男」のように金額でも分けられます。</p>
         <div className="overflow-x-auto">
           <table className="grid-table w-full">
             <thead><tr><th className="sticky left-0 z-10">財産</th><th>渡し方</th>{persons.map((person) => <th key={person.id} className="!text-center">{person.name || '氏名未入力'}<div className="font-normal">{person.relationLabel}</div></th>)}<th className="w-px" aria-label="詳しく" /></tr></thead>
@@ -110,18 +110,18 @@ function DispositionDetail({ item, persons }: { item: Disposition; persons: Pers
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="mb-2 font-bold">割合と予備の受取人{isWhole(item) && item.mode === 'residue' ? '（残り全部）' : ''}</h3>
+        <h3 className="mb-2 font-bold">どれだけ渡すかと予備の受取人{isWhole(item) && item.mode === 'residue' ? '（残り全部）' : ''}</h3>
         {item.shares.map((share) => (
           <div key={share.personId} className="mb-2 flex flex-wrap items-start gap-3 rounded border bg-white p-2">
             <span className="min-w-[7em] pt-1.5 font-medium">{nameOf(share.personId)}</span>
-            {item.mode !== 'all' && <FractionField label={`${nameOf(share.personId)}の割合`} n={share.n} d={share.d} onChange={(next) => setShare(share.personId, next)} />}
+            {item.mode !== 'all' && <ShareField item={item} share={share} name={nameOf(share.personId)} />}
             <div className="flex flex-wrap items-center gap-2"><span>先に亡くなっていたとき</span>
               <SelectField hideLabel label={`${nameOf(share.personId)}の予備の受取人`} value={share.fallback.kind} options={FALLBACKS} onChange={(kind) => setShare(share.personId, { fallback: { kind, persons: kind === 'persons' ? share.fallback.persons : [] } })} />
             </div>
             {share.fallback.kind === 'persons' && <PortionEditor label="予備の受取人" persons={persons.filter((person) => person.id !== share.personId)} value={share.fallback.persons} onChange={(next) => setShare(share.personId, { fallback: { kind: 'persons', persons: next } })} />}
           </div>
         ))}
-        <SumWarning portions={item.shares} />
+        <ShareWarning item={item} />
       </div>
       <div>
         <h3 className="mb-2 font-bold">渡す条件</h3>
