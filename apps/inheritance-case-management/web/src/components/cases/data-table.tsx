@@ -32,7 +32,7 @@ interface DataTableProps {
     onToggleSelected: (id: number) => void
     data: CaseListItem[]
     hasFilters?: boolean
-    onClearFilters?: () => void
+    clearFiltersAction?: { label: string; onClick: () => void }
     /** 年度の外に該当があるとき、その件数と年度を外す操作 */
     allYears?: { count: number; onShow: () => void }
     sort: CaseSort
@@ -68,7 +68,7 @@ function DataTableComponent({
     selectedIds,
     onToggleSelected,
     hasFilters,
-    onClearFilters,
+    clearFiltersAction,
     allYears,
     sort,
     onToggleSort,
@@ -90,7 +90,7 @@ function DataTableComponent({
             title="条件に一致する案件がありません"
             description={allYears ? `ほかの年度には${allYears.count}件あります` : "検索条件やフィルタを変更してください"}
             primaryAction={allYears ? { label: `全年度で探す（${allYears.count}件）`, onClick: allYears.onShow } : undefined}
-            action={onClearFilters ? { label: "フィルタをクリア", onClick: onClearFilters } : undefined}
+            action={clearFiltersAction}
         />
     ) : (
         <EmptyState
