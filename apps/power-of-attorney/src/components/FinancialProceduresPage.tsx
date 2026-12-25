@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUp, ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
 import { findInstitutionError, isInstitutionChanged, type InstitutionError, type InstitutionField } from '@/utils/powerOfAttorney/institutionForm';
@@ -18,9 +18,10 @@ const FORM_FIELD = `${FIELD} mt-1 scroll-mt-4 scroll-mb-24 aria-invalid:border-r
 const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
-type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string; displayName: string; version: number };
-type ProcedureLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number };
+type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string; displayName: string; version: number; sortOrder: number };
+type ProcedureLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number; sortOrder: number };
 type LinkCategory = Pdf['category'];
+type ResourceItem = { kind: 'file'; item: Pdf } | { kind: 'link'; item: ProcedureLink };
 type LinkForm = { url: string; name: string; editing?: ProcedureLink };
 const emptyLinkForm = (): LinkForm => ({ url: '', name: '' });
 
@@ -236,7 +237,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     if (category === 'document') {
       setRecords((previous) => previous.map((record) => {
         if (record.id !== currentId) return record;
-        const procedure = { ...(record.procedures[type] ?? emptyProcedure()), formUrl: next.find((link) => link.procedureType === type)?.url ?? '' };
+        const procedure = { ...(record.procedures[type] ?? emptyProcedure()), formUrl: next.filter((link) => link.procedureType === type).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)[0]?.url ?? '' };
         const procedures = { ...record.procedures };
         if (Object.values(procedure).some(Boolean)) procedures[type] = procedure;
         else delete procedures[type];
@@ -272,6 +273,26 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       updateLinks(category, links[category].filter(({ id }) => id !== link.id));
       if (linkForms[category].editing?.id === link.id) changeLinkForm(category, emptyLinkForm());
       setPdfNotice('リンクを削除しました。');
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setBusy(false); }
+  };
+  const moveResource = async (category: LinkCategory, items: ResourceItem[], index: number, direction: -1 | 1) => {
+    if (currentId === undefined || busy || index + direction < 0 || index + direction >= items.length) return;
+    const ordered = [...items];
+    [ordered[index], ordered[index + direction]] = [ordered[index + direction], ordered[index]];
+    const keys = (values: ResourceItem[]) => values.map(({ kind, item }) => ({ kind, id: item.id }));
+    setBusy(true);
+    setPdfError('');
+    setPdfNotice('');
+    try {
+      await request(`/${currentId}/resource-order`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ procedureType: type, category, previous: keys(items), order: keys(ordered) }),
+      });
+      const positions = new Map(ordered.map(({ kind, item }, position) => [`${kind}:${item.id}`, position + 1]));
+      setPdfs((files) => files.map((file) => ({ ...file, sortOrder: positions.get(`file:${file.id}`) ?? file.sortOrder })));
+      updateLinks(category, links[category].map((link) => ({ ...link, sortOrder: positions.get(`link:${link.id}`) ?? link.sortOrder })));
+      setPdfNotice('表示順を保存しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
@@ -493,6 +514,11 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                     {(['document', 'example'] as const).map((category) => {
                       const files = visiblePdfs.filter((pdf) => (pdf.category ?? 'document') === category);
                       const categoryLinks = links[category].filter((link) => link.procedureType === type);
+                      const resources: ResourceItem[] = [
+                        ...files.map((item) => ({ kind: 'file' as const, item })),
+                        ...categoryLinks.map((item) => ({ kind: 'link' as const, item })),
+                      ];
+                      resources.sort((a, b) => a.item.sortOrder - b.item.sortOrder || a.kind.localeCompare(b.kind) || a.item.id - b.item.id);
                       const linkForm = linkForms[category];
                       const label = category === 'example' ? '記入例を添付' : 'PDFを添付';
                       return <section key={category} className="space-y-2 rounded-lg border border-slate-200 p-3">
@@ -515,29 +541,34 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                         </form>}
                         {!pdfLoading && !files.length && !categoryLinks.length && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
                         <ul className="space-y-1">
-                      {files.map((pdf) => (
-                        <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
-                          <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.displayName || pdf.filename}をプレビュー</button>
-                          <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
-                          <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingPdf(pdf); setPdfName(pdf.displayName || ''); focusLater('pdf-name'); }}><Pencil size={15} aria-hidden="true" />表示名を編集</button>
-                          {editingPdf?.id === pdf.id && <form onSubmit={savePdfName} className="flex w-full flex-wrap items-end gap-2">
-                            <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
-                              <input id="pdf-name" className={FIELD} placeholder={pdf.filename} value={pdfName} maxLength={120} disabled={busy} onChange={(event) => setPdfName(event.target.value)} />
-                            </label>
-                            <button type="submit" className={BUTTON} disabled={busy}>変更を保存</button>
-                            <button type="button" className={BUTTON} disabled={busy} onClick={() => setEditingPdf(undefined)}>キャンセル</button>
-                          </form>}
-                        </li>
-                      ))}
-                    </ul>
+                          {resources.map((resource, index) => {
+                            const { item } = resource;
+                            const title = item.displayName || (resource.kind === 'file' ? resource.item.filename : resource.item.url);
+                            return <li key={`${resource.kind}:${item.id}`} className="flex flex-wrap items-center gap-2 text-sm">
+                              {resources.length > 1 && <div className="inline-flex shrink-0 items-center gap-0.5" role="group" aria-label={`${title}の表示順`}>
+                                <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30" title="上へ移動" aria-label={`${title}を上へ移動`} disabled={busy || index === 0} onClick={() => void moveResource(category, resources, index, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
+                                <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30" title="下へ移動" aria-label={`${title}を下へ移動`} disabled={busy || index === resources.length - 1} onClick={() => void moveResource(category, resources, index, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
+                              </div>}
+                              {resource.kind === 'file' ? <>
+                                <button type="button" className={BUTTON} aria-pressed={preview?.id === resource.item.id} onClick={() => setPreview(preview?.id === resource.item.id ? undefined : resource.item)}><FileText size={15} aria-hidden="true" />{title}をプレビュー</button>
+                                <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingPdf(resource.item); setPdfName(resource.item.displayName); focusLater('pdf-name'); }}><Pencil size={15} aria-hidden="true" />表示名を編集</button>
+                                <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(resource.item)}>削除</button>
+                                {editingPdf?.id === resource.item.id && <form onSubmit={savePdfName} className="flex w-full flex-wrap items-end gap-2">
+                                  <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
+                                    <input id="pdf-name" className={FIELD} placeholder={resource.item.filename} value={pdfName} maxLength={120} disabled={busy} onChange={(event) => setPdfName(event.target.value)} />
+                                  </label>
+                                  <button type="submit" className={BUTTON} disabled={busy}>変更を保存</button>
+                                  <button type="button" className={BUTTON} disabled={busy} onClick={() => setEditingPdf(undefined)}>キャンセル</button>
+                                </form>}
+                              </> : <>
+                                <a href={resource.item.url} target="_blank" rel="noopener noreferrer" title={resource.item.url} className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{title}</a>
+                                <button type="button" className={BUTTON} disabled={busy} onClick={() => { changeLinkForm(category, { editing: resource.item, name: resource.item.displayName, url: resource.item.url }); focusLater(`${category}-link-name`); }}><Pencil size={15} aria-hidden="true" />編集</button>
+                                <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteLink(category, resource.item)}>削除</button>
+                              </>}
+                            </li>;
+                          })}
+                        </ul>
                         <>
-                          <ul className="space-y-1">
-                            {categoryLinks.map((link) => <li key={link.id} className="flex flex-wrap items-center gap-2">
-                              <a href={link.url} target="_blank" rel="noopener noreferrer" title={link.url} className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{link.displayName || link.url}</a>
-                              <button type="button" className={BUTTON} disabled={busy} onClick={() => { changeLinkForm(category, { editing: link, name: link.displayName, url: link.url }); focusLater(`${category}-link-name`); }}><Pencil size={15} aria-hidden="true" />編集</button>
-                              <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteLink(category, link)}>削除</button>
-                            </li>)}
-                          </ul>
                           <form onSubmit={(event) => void saveLink(event, category)} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
                             <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
                               <input id={`${category}-link-name`} className={`${FIELD} mt-1`} placeholder={category === 'example' ? '例：残高証明書の記入例' : '例：残高証明書申請書'} value={linkForm.name} maxLength={120} disabled={busy || pdfLoading} onChange={(event) => changeLinkForm(category, { ...linkForm, name: event.target.value })} />

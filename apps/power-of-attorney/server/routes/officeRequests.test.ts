@@ -104,13 +104,13 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   expect(linked.status).toBe(201);
   const link = await linked.json() as { id: number };
   expect(await (await fetch(base + path + '/example-links')).json()).toEqual([
-    { id: link.id, procedureType: 'transactions', url: 'https://example.invalid/sample.pdf', displayName: '', version: 1 },
+    { id: link.id, procedureType: 'transactions', url: 'https://example.invalid/sample.pdf', displayName: '', version: 1, sortOrder: 2 },
   ]);
   const editLink = { url: 'https://example.invalid/updated.pdf', displayName: '記入例の案内', version: 1 };
   expect((await fetch(base + path + `/example-links/${link.id}`, json('PUT', editLink))).status).toBe(200);
   expect((await fetch(base + path + `/example-links/${link.id}`, json('PUT', editLink))).status).toBe(409);
   expect(await (await fetch(base + path + '/example-links')).json()).toEqual([
-    { id: link.id, procedureType: 'transactions', url: editLink.url, displayName: editLink.displayName, version: 2 },
+    { id: link.id, procedureType: 'transactions', url: editLink.url, displayName: editLink.displayName, version: 2, sortOrder: 2 },
   ]);
   expect((await fetch(base + path + '/example-links', json('POST', { procedureType: 'transactions', url: 'javascript:noop' }))).status).toBe(400);
   expect((await fetch(base + `/financial/999/example-links/${link.id}`, { method: 'DELETE' })).status).toBe(404);
@@ -144,14 +144,45 @@ it('既存の書類URLを移行し、書類リンクを複数登録・編集で�
   expect((await fetch(`${path}/${second.id}`, json('PUT', { ...edited, version: 1 }))).status).toBe(409);
   expect((await fetch(`${path}/${second.id}`, json('PUT', { ...edited, url: 'javascript:noop' }))).status).toBe(400);
   expect(await (await fetch(path)).json()).toEqual([
-    { id: migrated[0].id, procedureType: 'balance', url: edited.url, displayName: edited.displayName, version: 2 },
-    { id: second.id, ...added, version: 1 },
+    { id: migrated[0].id, procedureType: 'balance', url: edited.url, displayName: edited.displayName, version: 2, sortOrder: 0 },
+    { id: second.id, ...added, version: 1, sortOrder: 1 },
   ]);
   expect(await (await fetch(`${base}/financial/procedures/${procedure.uuid}`)).json()).toMatchObject({ formUrl: edited.url });
   expect(await (await fetch(`${base}/financial/${institution.id}/example-links`)).json()).toEqual([]);
   expect((await fetch(`${path}/${migrated[0].id}`, { method: 'DELETE' })).status).toBe(204);
   db.closeDb();
-  expect(await (await fetch(path)).json()).toEqual([{ id: second.id, ...added, version: 1 }]);
+  expect(await (await fetch(path)).json()).toEqual([{ id: second.id, ...added, version: 1, sortOrder: 1 }]);
+});
+
+it('書類と記入例を種類ごとに並べ替え、別の種類や新規登録を維持する', async () => {
+  const seeded = await (await fetch(base + '/financial')).json() as Institution[];
+  const institution = seeded[0];
+  const path = `${base}/financial/${institution.id}`;
+  for (const category of ['document', 'example'] as const) {
+    const form = new FormData();
+    form.append('procedureType', 'balance');
+    form.append('category', category);
+    form.append('pdf', new Blob(['%PDF-1.7\n']), 'sample.pdf');
+    const file = await (await fetch(`${path}/pdfs`, { method: 'POST', body: form })).json() as { id: number; sortOrder: number };
+    expect(file.sortOrder).toBe(1);
+    const linkPath = `${path}/${category}-links`;
+    const link = await (await fetch(linkPath, json('POST', { procedureType: 'balance', url: 'https://example.invalid/first' }))).json() as { id: number; sortOrder: number };
+    expect(link.sortOrder).toBe(2);
+    const previous = [{ kind: 'file', id: file.id }, { kind: 'link', id: link.id }];
+    const order = [...previous].reverse();
+    const payload = { procedureType: 'balance', category, previous, order };
+    expect((await fetch(`${path}/resource-order`, json('PUT', { ...payload, order: [order[0], order[0]] }))).status).toBe(400);
+    expect((await fetch(`${path}/resource-order`, json('PUT', payload))).status).toBe(204);
+    expect((await fetch(`${path}/resource-order`, json('PUT', payload))).status).toBe(409);
+    const added = await (await fetch(linkPath, json('POST', { procedureType: 'balance', url: 'https://example.invalid/next' }))).json() as { id: number; sortOrder: number };
+    expect(added.sortOrder).toBe(3);
+    db.closeDb();
+    expect(await (await fetch(linkPath)).json()).toEqual([
+      expect.objectContaining({ id: link.id, sortOrder: 1 }),
+      expect.objectContaining({ id: added.id, sortOrder: 3 }),
+    ]);
+    expect(await (await fetch(`${path}/pdfs`)).json()).toContainEqual(expect.objectContaining({ id: file.id, category, sortOrder: 2 }));
+  }
 });
 
 it('改善依頼の本文と画像を編集し、操作者と前後の内容を版ごとに保存する', async () => {

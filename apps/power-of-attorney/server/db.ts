@@ -60,6 +60,12 @@ export function getDb(): Database.Database {
       if (!columns.some(({ name }) => name === 'version')) {
         db!.exec('ALTER TABLE financial_procedure_pdfs ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
       }
+      for (const table of ['financial_procedure_pdfs', 'financial_procedure_document_links', 'financial_procedure_example_links']) {
+        const fields = db!.pragma(`table_info(${table})`) as { name: string }[];
+        if (!fields.some(({ name }) => name === 'sort_order')) {
+          db!.exec(`ALTER TABLE ${table} ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`);
+        }
+      }
     }).immediate();
   } catch (error) {
     db.close();

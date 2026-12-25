@@ -14,7 +14,7 @@ type ProcedureRow = Procedure & ProcedureRef & { institutionId: number; type: Pr
 const INSTITUTION_SELECT = `SELECT id, uuid, name, aliases, region, kind, website, version,
   name_checked_on AS nameCheckedOn, updated_at AS updatedAt FROM financial_institutions`;
 const PROCEDURE_SELECT = `SELECT id, uuid, institution_id AS institutionId, procedure_type AS type,
-  documents, submission, fees, notes, COALESCE((SELECT url FROM financial_procedure_document_links WHERE procedure_id = financial_procedures.id ORDER BY id LIMIT 1), form_url) AS formUrl, source_url AS sourceUrl, contact, checked_on AS checkedOn FROM financial_procedures`;
+  documents, submission, fees, notes, COALESCE((SELECT url FROM financial_procedure_document_links WHERE procedure_id = financial_procedures.id ORDER BY sort_order, id LIMIT 1), form_url) AS formUrl, source_url AS sourceUrl, contact, checked_on AS checkedOn FROM financial_procedures`;
 
 const nameKey = (value: string) => value.normalize('NFKC').replace(/\s/g, '').toLowerCase();
 
@@ -163,6 +163,38 @@ function save(req: Request, res: Response, id?: number): void {
   res.status(result.status).json(result.saved ?? { error: result.error });
 }
 
+type ResourceCategory = 'document' | 'example';
+type ResourceKey = { kind: 'file' | 'link'; id: number };
+
+function resourceOrder(procedureId: number, category: ResourceCategory): ResourceKey[] {
+  return getDb().prepare(`
+    SELECT kind, id FROM (
+      SELECT 'file' AS kind, id, sort_order FROM financial_procedure_pdfs WHERE procedure_id = ? AND category = ?
+      UNION ALL
+      SELECT 'link' AS kind, id, sort_order FROM financial_procedure_${category}_links WHERE procedure_id = ?
+    ) ORDER BY sort_order, kind, id
+  `).all(procedureId, category, procedureId) as ResourceKey[];
+}
+
+function nextResourceOrder(procedureId: number, category: ResourceCategory): number {
+  return getDb().prepare(`
+    SELECT COALESCE(MAX(sort_order), 0) + 1 FROM (
+      SELECT sort_order FROM financial_procedure_pdfs WHERE procedure_id = ? AND category = ?
+      UNION ALL
+      SELECT sort_order FROM financial_procedure_${category}_links WHERE procedure_id = ?
+    )
+  `).pluck().get(procedureId, category, procedureId) as number;
+}
+
+function resourceKeys(value: unknown): ResourceKey[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const keys: ResourceKey[] = [];
+  for (const item of value) {
+    if (!item || (item.kind !== 'file' && item.kind !== 'link') || !Number.isSafeInteger(item.id) || item.id < 1) return undefined;
+    keys.push({ kind: item.kind, id: item.id });
+  }
+  return keys;
+}
 export function createFinancialProceduresRouter(): Router {
   const router = Router();
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 3 } }).single('pdf');
@@ -204,9 +236,9 @@ export function createFinancialProceduresRouter(): Router {
     const itemRoute = `${route}/:linkId`;
     router.get(route, (req, res) => {
       res.json(getDb().prepare(`
-        SELECT l.id, p.procedure_type AS procedureType, l.url, l.display_name AS displayName, l.version
+        SELECT l.id, p.procedure_type AS procedureType, l.url, l.display_name AS displayName, l.version, l.sort_order AS sortOrder
         FROM ${table} AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
-        WHERE p.institution_id = ? ORDER BY l.id
+        WHERE p.institution_id = ? ORDER BY l.sort_order, l.id
       `).all(req.params.id));
     });
     router.post(route, (req, res) => {
@@ -220,9 +252,13 @@ export function createFinancialProceduresRouter(): Router {
       const db = getDb();
       const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, type.id);
       if (!procedureId) { res.status(404).json({ error: '金融機関が見つかりません。' }); return; }
-      const saved = db.prepare(`INSERT INTO ${table} (procedure_id, url, display_name) VALUES (?, ?, ?) ON CONFLICT(procedure_id, url) DO NOTHING`).run(procedureId, link, displayName);
+      const { saved, sortOrder } = db.transaction(() => {
+        const sortOrder = nextResourceOrder(Number(procedureId), category);
+        const saved = db.prepare(`INSERT INTO ${table} (procedure_id, url, display_name, sort_order) VALUES (?, ?, ?, ?) ON CONFLICT(procedure_id, url) DO NOTHING`).run(procedureId, link, displayName, sortOrder);
+        return { saved, sortOrder };
+      }).immediate();
       if (!saved.changes) { res.status(409).json({ error: 'このリンクは登録済みです。' }); return; }
-      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link, displayName, version: 1 });
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link, displayName, version: 1, sortOrder });
     });
     router.put(itemRoute, (req, res) => {
       let link: string;
@@ -236,17 +272,17 @@ export function createFinancialProceduresRouter(): Router {
       const db = getDb();
       const result = db.transaction(() => {
         const row = db.prepare(`
-          SELECT l.id, l.procedure_id, p.procedure_type AS procedureType, l.version
+          SELECT l.id, l.procedure_id, p.procedure_type AS procedureType, l.version, l.sort_order AS sortOrder
           FROM ${table} AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
           WHERE p.institution_id = ? AND l.id = ?
-        `).get(req.params.id, req.params.linkId) as { id: number; procedure_id: number; procedureType: ProcedureType; version: number } | undefined;
+        `).get(req.params.id, req.params.linkId) as { id: number; procedure_id: number; procedureType: ProcedureType; version: number; sortOrder: number } | undefined;
         if (!row) return { status: 404, error: 'リンクが見つかりません。' };
         if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。画面を読み直してください。' };
         if (db.prepare(`SELECT 1 FROM ${table} WHERE procedure_id = ? AND url = ? AND id <> ?`).get(row.procedure_id, link, row.id)) {
           return { status: 409, error: 'このリンクは登録済みです。' };
         }
         db.prepare(`UPDATE ${table} SET url = ?, display_name = ?, version = version + 1 WHERE id = ?`).run(link, displayName, row.id);
-        return { status: 200, item: { id: row.id, procedureType: row.procedureType, url: link, displayName, version: row.version + 1 } };
+        return { status: 200, item: { id: row.id, procedureType: row.procedureType, url: link, displayName, version: row.version + 1, sortOrder: row.sortOrder } };
       }).immediate();
       res.status(result.status).json(result.item ?? { error: result.error });
     });
@@ -257,11 +293,43 @@ export function createFinancialProceduresRouter(): Router {
       res.sendStatus(result.changes ? 204 : 404);
     });
   }
+  router.put('/:id/resource-order', (req, res) => {
+    const { category, procedureType } = req.body ?? {};
+    const previous = resourceKeys(req.body?.previous);
+    const order = resourceKeys(req.body?.order);
+    if ((category !== 'document' && category !== 'example') || !PROCEDURE_TYPES.some(({ id }) => id === procedureType) || !previous || !order) {
+      res.status(400).json({ error: '表示順の指定を確認してください。' });
+      return;
+    }
+    const key = ({ kind, id }: ResourceKey) => `${kind}:${id}`;
+    const expectedKeys = previous.map(key);
+    const orderedKeys = order.map(key);
+    if (new Set(orderedKeys).size !== orderedKeys.length || orderedKeys.length !== expectedKeys.length || orderedKeys.some((item) => !expectedKeys.includes(item))) {
+      res.status(400).json({ error: '表示順の指定を確認してください。' });
+      return;
+    }
+    const db = getDb();
+    const result = db.transaction(() => {
+      const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, procedureType) as number | undefined;
+      if (!procedureId) return 404;
+      const current = resourceOrder(procedureId, category).map(key);
+      if (JSON.stringify(current) !== JSON.stringify(expectedKeys)) return 409;
+      const updateFile = db.prepare('UPDATE financial_procedure_pdfs SET sort_order = ? WHERE id = ? AND procedure_id = ? AND category = ?');
+      const updateLink = db.prepare(`UPDATE financial_procedure_${category}_links SET sort_order = ? WHERE id = ? AND procedure_id = ?`);
+      order.forEach((item, index) => {
+        if (item.kind === 'file') updateFile.run(index + 1, item.id, procedureId, category);
+        else updateLink.run(index + 1, item.id, procedureId);
+      });
+      return 204;
+    }).immediate();
+    if (result === 204) res.sendStatus(204);
+    else res.status(result).json({ error: result === 409 ? '別の利用者が表示順や資料を変更しました。画面を読み直してください。' : '手続きが見つかりません。' });
+  });
   router.get('/:id/pdfs', (req, res) => {
     res.json(getDb().prepare(`
-      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version
+      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version, pdf.sort_order AS sortOrder
       FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON p.id = pdf.procedure_id
-      WHERE p.institution_id = ? ORDER BY pdf.id
+      WHERE p.institution_id = ? ORDER BY pdf.sort_order, pdf.id
     `).all(req.params.id));
   });
   router.post('/:id/pdfs', (req, res) => {
@@ -299,9 +367,13 @@ export function createFinancialProceduresRouter(): Router {
       const original = Buffer.from(file.originalname, 'latin1').toString('utf8');
       const filename = (original.includes('\uFFFD') ? file.originalname : original).replace(/[\u0000-\u001f]/g, '').slice(0, 180);
       const storedName = filename || '添付資料';
-      const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content, category, mime_type, display_name) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(procedureId, storedName, file.buffer, category, mimeType, displayName);
-      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType, displayName, version: 1 });
+      const { saved, sortOrder } = db.transaction(() => {
+        const sortOrder = nextResourceOrder(Number(procedureId), category);
+        const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content, category, mime_type, display_name, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)')
+          .run(procedureId, storedName, file.buffer, category, mimeType, displayName, sortOrder);
+        return { saved, sortOrder };
+      }).immediate();
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType, displayName, version: 1, sortOrder });
     });
   });
   router.put('/:id/pdfs/:pdfId', (req, res) => {
@@ -315,7 +387,7 @@ export function createFinancialProceduresRouter(): Router {
     const db = getDb();
     const result = db.transaction(() => {
       const find = db.prepare(`
-        SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version
+        SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version, pdf.sort_order AS sortOrder
         FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON pdf.procedure_id = p.id
         WHERE p.institution_id = ? AND pdf.id = ?
       `);
