@@ -33,7 +33,7 @@ interface CaseListTableSectionProps {
     density?: "standard" | "compact"
     visibleColumnIds?: readonly string[]
     pagination?: CaseListPagination
-    onClearFilters: () => void
+    clearFiltersAction: { label: string; onClick: () => void }
     allYears?: { count: number; onShow: () => void }
     sort: CaseSort
     onToggleSort: (key: CaseSortKey) => void
@@ -55,7 +55,7 @@ export function CaseListTableSection({
     density,
     visibleColumnIds,
     pagination,
-    onClearFilters,
+    clearFiltersAction,
     allYears,
     sort,
     onToggleSort,
@@ -99,7 +99,7 @@ export function CaseListTableSection({
                 selectedIds={selectedIds}
                 onToggleSelected={onToggleSelected}
                 hasFilters={hasFilters}
-                onClearFilters={onClearFilters}
+                clearFiltersAction={clearFiltersAction}
                 allYears={allYears}
                 sort={sort}
                 onToggleSort={onToggleSort}

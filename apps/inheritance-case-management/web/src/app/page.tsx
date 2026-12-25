@@ -163,6 +163,21 @@ function InheritanceMockupPageContent() {
         setSearchInput("")
     }, [])
 
+    const canSearchWithoutFilters = !isFetching && pagination?.total === 0
+        && searchInput === queryParams.search && Boolean(searchInput.trim())
+        && getHasCaseFilters({ ...queryParams, search: undefined })
+
+    const handleSearchWithoutFilters = useCallback(() => {
+        setQueryParams(({ pageSize, search, sortBy, sortOrder }) => ({
+            page: 1, pageSize, search, sortBy, sortOrder, hideClosed: false,
+        }))
+    }, [])
+
+    const clearFiltersAction = useMemo(() => canSearchWithoutFilters
+        ? { label: "絞り込みを解除して検索", onClick: handleSearchWithoutFilters }
+        : { label: "フィルタをクリア", onClick: handleClearAll },
+    [canSearchWithoutFilters, handleSearchWithoutFilters, handleClearAll])
+
     const handleResetDefaults = useCallback(() => {
         setQueryParams(parseCaseListUrlParams(new URLSearchParams()))
         setSearchInput("")
@@ -289,7 +304,7 @@ function InheritanceMockupPageContent() {
                 density={preferences.density}
                 visibleColumnIds={visibleColumnIds}
                 pagination={pagination}
-                onClearFilters={handleClearAll}
+                clearFiltersAction={clearFiltersAction}
                 allYears={allYears}
                 sort={sort}
                 onToggleSort={handleToggleSort}
