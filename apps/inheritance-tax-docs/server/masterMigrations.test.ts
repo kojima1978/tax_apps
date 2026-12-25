@@ -302,3 +302,20 @@ describe('証券会社の取引明細を過去10年間へ直すマイグレー�
     expect(migrations.withSecuritiesTenYears(inheritanceSeed())).toBeNull();
   });
 });
+
+describe('新しい種別を既存の DB へ足す', () => {
+  it('公正証書遺言のマスタが無い DB には起動時に入り、直してあるほかの種別は変えない', () => {
+    db.seedDocumentMastersIfEmpty(seeds.filter((seed) => seed.code !== 'notarial-will'));
+    const edited = JSON.stringify([{ id: 'own', name: '自分で直したカテゴリ', documents: [] }]);
+    db.getDb().prepare("UPDATE document_masters SET draft_json = ?, published_json = ?, version = 7 WHERE code = 'simplified'").run(edited, edited);
+    const others = () => db.getDb().prepare("SELECT * FROM document_masters WHERE code <> 'notarial-will' ORDER BY code").all();
+    const before = others();
+
+    db.seedDocumentMastersIfEmpty(seeds);
+
+    expect(others()).toEqual(before);
+    expect(readMaster('notarial-will').published).toEqual(seeds.find((seed) => seed.code === 'notarial-will')!.categories);
+    const order = db.getDb().prepare('SELECT code FROM document_masters ORDER BY sort_order').all() as { code: string }[];
+    expect(order.at(-1)?.code).toBe('notarial-will');
+  });
+});

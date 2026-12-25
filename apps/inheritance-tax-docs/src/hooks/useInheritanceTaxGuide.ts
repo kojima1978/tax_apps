@@ -3,6 +3,7 @@ import {
   STORAGE_KEYS,
   DOC_LIST_TYPE_LABELS,
   usesDeceasedName,
+  isDocListType,
   getDataStorageKey,
   getTrashStorageKey,
   type DocListType,
@@ -77,7 +78,7 @@ export const useInheritanceTaxGuide = () => {
         const savedContact = localStorage.getItem(STORAGE_KEYS.personInChargeContact) ?? localStorage.getItem('tax_docs_staff_phone');
         const savedYear = Number(localStorage.getItem(STORAGE_KEYS.targetYear) ?? localStorage.getItem('tax_docs_year'));
 
-        const effectiveType: DocListType = savedType && ['income-tax', 'gift-tax', 'inheritance-tax', 'simplified', 'unlisted-stock'].includes(savedType)
+        const effectiveType: DocListType = isDocListType(savedType)
           ? savedType
           : 'inheritance-tax';
         const effectiveYear = Number.isInteger(savedYear) && savedYear >= 2000 && savedYear <= 2100
@@ -234,6 +235,7 @@ export const useInheritanceTaxGuide = () => {
       // 連絡先は社員台帳の会社電話を唯一の元にする。手入力の旧データは出力しない。
       personInChargeContact: company.phone,
       company,
+      docListType,
       excelTitle: `${DOC_LIST_TYPE_LABELS[docListType]} 資料準備ガイド`,
       filenamePrefix: `${DOC_LIST_TYPE_LABELS[docListType]}必要書類`,
     });

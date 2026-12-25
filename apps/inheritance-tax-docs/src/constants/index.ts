@@ -1,5 +1,5 @@
 // 書類リスト種別
-export type DocListType = 'income-tax' | 'gift-tax' | 'inheritance-tax' | 'simplified' | 'unlisted-stock';
+export type DocListType = 'income-tax' | 'gift-tax' | 'inheritance-tax' | 'simplified' | 'unlisted-stock' | 'notarial-will';
 
 export const DOC_LIST_TYPE_LABELS: Record<DocListType, string> = {
   'income-tax': '所得税申告',
@@ -7,7 +7,12 @@ export const DOC_LIST_TYPE_LABELS: Record<DocListType, string> = {
   'inheritance-tax': '相続税申告',
   'simplified': '相続シミュレーション',
   'unlisted-stock': '非上場株式評価',
+  'notarial-will': '公正証書遺言',
 };
+
+/** URL や保存値の文字列が、いまある種別かどうか */
+export const isDocListType = (value: string | null | undefined): value is DocListType =>
+  value != null && Object.hasOwn(DOC_LIST_TYPE_LABELS, value);
 
 /**
  * 被相続人名を使う種別か（相続税申告だけ）。ほかの種別では欄も印刷・Excel も出さない。
@@ -97,5 +102,6 @@ export type Trash = TrashItem[];
 export { CATEGORIES } from './documents';
 export { SIMPLIFIED_CATEGORIES } from './simplifiedDocuments';
 export { UNLISTED_STOCK_CATEGORIES } from './unlistedStockDocuments';
+export { NOTARIAL_WILL_CATEGORIES } from './notarialWillDocuments';
 export { INCOME_TAX_CATEGORIES, GIFT_TAX_CATEGORIES } from './incomeGiftDocuments';
 export type { DocumentItem, CategoryData } from './documents';

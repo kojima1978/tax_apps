@@ -1,5 +1,6 @@
 import { Info, AlertCircle } from 'lucide-react';
 import { DOC_LIST_TYPE_LABELS, usesDeceasedName, type DocListType, type EditableDocumentList } from '@/constants';
+import { LIST_NOTICES } from '@/constants/listNotices';
 import { getContactLine, getFullAddress, useCompanyInfo } from '@/shared/staff-directory/company';
 import { toCircledNumber } from '@/utils/helpers';
 
@@ -89,7 +90,7 @@ export const PrintSection = ({
   if (printCategories.length === 0) return null;
 
   const l = PRINT_LAYOUTS[isTwoColumnPrint ? 'twoColumn' : 'oneColumn'];
-  const usesSimpleCaution = docListType === 'simplified' || docListType === 'unlisted-stock';
+  const notices = LIST_NOTICES[docListType];
 
   return (
     <div className="doc-list-print hidden print:block bg-white p-0">
@@ -118,7 +119,7 @@ export const PrintSection = ({
       <div className={`flex items-start bg-slate-50 p-3 rounded border border-slate-200 mb-6 ${isTwoColumnPrint ? 'print:p-1 print:mb-2' : 'print:mb-4'}`}>
         <Info className={`w-4 h-4 text-slate-500 mr-2 mt-0.5 flex-shrink-0 ${isTwoColumnPrint ? 'print:w-3 print:h-3' : ''}`} aria-hidden="true" />
         <div className={`text-sm text-slate-600 ${isTwoColumnPrint ? 'print:text-[9px] print:leading-tight' : 'print:text-xs'}`}>
-          資料は原本、コピー、データなどどのような形でお送りいただいても結構です。原本はスキャン後すべてお返しいたします。
+          {notices.handling}
         </div>
       </div>
 
@@ -231,27 +232,11 @@ export const PrintSection = ({
       <div className={`mt-12 pt-6 border-t border-slate-300 ${l.footer}`}>
         <div className={`flex items-start bg-slate-50 p-4 rounded-lg border border-slate-200 ${l.footerBox}`}>
           <AlertCircle className={`w-5 h-5 text-slate-500 mr-2 mt-0.5 flex-shrink-0 ${l.footerIcon}`} aria-hidden="true" />
-          {usesSimpleCaution && (
-            <div className="text-sm text-slate-600 space-y-1">
-              <p><strong>ご留意事項</strong></p>
-              <p className={l.caution}>資料につきましては、一度にすべて揃わなくとも問題ございません。</p>
-              <p className={l.caution}>ご準備できたものからお送りください。</p>
-            </div>
-          )}
-          {docListType === 'inheritance-tax' && (
-            <div className="text-sm text-slate-600 space-y-1">
-              <p><strong>ご留意事項</strong></p>
-              <p className={l.caution}>・原本が必要な書類と、コピーで対応可能な書類がございます。ご不明な点は担当者にご確認ください。</p>
-              <p className={`text-red-600 font-bold ${l.caution}`}>・電子申告を行う場合、原本資料はご返却いたします。</p>
-              <p className={l.caution}>・資料につきましては、一度にすべて揃わなくとも問題ございません。</p>
-              <p className={l.caution}>ご準備できたものからお送りください。</p>
-            </div>
-          )}
-          <div className={`text-sm text-slate-600 space-y-1 ${usesSimpleCaution || docListType === 'inheritance-tax' ? 'hidden' : ''}`}>
+          <div className="text-sm text-slate-600 space-y-1">
             <p><strong>ご留意事項</strong></p>
-            <p className={l.caution}>・原本が必要な書類と、コピーで対応可能な書類がございます。ご不明な点は担当者にご確認ください。</p>
-            <p className={`text-red-600 font-bold ${l.caution}`}>・電子申告を行う場合、原本資料はご返却いたします。</p>
-            <p className={l.caution}>・公的機関（市役所等）で取得する証明書は、原則として発行後3ヶ月以内のものをご用意ください。</p>
+            {notices.printCautions.map(({ text, strong }) => (
+              <p key={text} className={`${strong ? 'text-red-600 font-bold ' : ''}${l.caution}`}>{text}</p>
+            ))}
           </div>
         </div>
         <div className={`mt-8 text-center text-sm text-slate-400 ${l.contact}`}>

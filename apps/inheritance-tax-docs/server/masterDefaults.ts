@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../src/constants/documents.js';
 import { SIMPLIFIED_CATEGORIES } from '../src/constants/simplifiedDocuments.js';
 import { UNLISTED_STOCK_CATEGORIES } from '../src/constants/unlistedStockDocuments.js';
+import { NOTARIAL_WILL_CATEGORIES } from '../src/constants/notarialWillDocuments.js';
 import { GIFT_TAX_CATEGORIES, INCOME_TAX_CATEGORIES } from '../src/constants/incomeGiftDocuments.js';
 
 export type MasterDocument = {
@@ -44,4 +45,6 @@ export const MASTER_SEEDS: MasterSeed[] = [
   { code: 'inheritance-tax', label: '相続税申告', categories: normalize(CATEGORIES) },
   { code: 'simplified', label: '相続シミュレーション', categories: normalize(SIMPLIFIED_CATEGORIES) },
   { code: 'unlisted-stock', label: '非上場株式評価', categories: normalize(UNLISTED_STOCK_CATEGORIES) },
+  // 新しい種別は末尾へ足す（表示順は並び順から決まる。既存の DB へは起動時に足りない種別だけ入る）
+  { code: 'notarial-will', label: '公正証書遺言', categories: normalize(NOTARIAL_WILL_CATEGORIES) },
 ];

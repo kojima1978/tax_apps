@@ -1,10 +1,12 @@
-import type { EditableDocumentList } from '@/constants';
+import type { DocListType, EditableDocumentList } from '@/constants';
+import { LIST_NOTICES } from '@/constants/listNotices';
 import { EXCEL_STYLES as styles, pushMergedRow, pushEmptyRow } from '../constants/excelStyles';
 import { getContactLine, getFullAddress, type CompanyInfo } from '@/shared/staff-directory/company';
 import { formatDate, toCircledNumber } from './helpers';
 import { exportFileName } from './exportFileName';
 
 interface ExcelExportParams {
+  docListType: DocListType;
   documentList: EditableDocumentList;
   clientName: string;
   deceasedName: string;
@@ -22,6 +24,7 @@ interface ExcelExportParams {
 export async function exportToExcel(params: ExcelExportParams): Promise<void> {
   const XLSX = (await import('xlsx-js-style')).default;
   const {
+    docListType,
     documentList,
     clientName,
     deceasedName,
@@ -32,6 +35,7 @@ export async function exportToExcel(params: ExcelExportParams): Promise<void> {
     filenamePrefix = '相続税申告必要書類',
     company,
   } = params;
+  const notices = LIST_NOTICES[docListType];
   const exportDate = formatDate(new Date());
 
   const wb = XLSX.utils.book_new();
@@ -65,9 +69,9 @@ export async function exportToExcel(params: ExcelExportParams): Promise<void> {
 
   // 注意事項
   pushMergedRow(wsData, noticeRows, '【ご確認ください】', styles.noticeHeader);
-  pushMergedRow(wsData, noticeRows, '・資料は原本、コピー、データなどどのような形でお送りいただいても結構です。原本はスキャンやコピーを行った後、すべてお返しいたします。', styles.noticeText);
+  pushMergedRow(wsData, noticeRows, `・${notices.handling}`, styles.noticeText);
   pushMergedRow(wsData, noticeRows, '・「取得代行可」の書類は弊社で取得代行を行うことが可能です。詳しくは担当者にお尋ねください。', styles.noticeText);
-  pushMergedRow(wsData, noticeRows, '・身分関係書類は原則として相続開始日から10日を経過した日以後に取得したものが必要となります。', styles.noticeText);
+  notices.excelExtra.forEach((text) => pushMergedRow(wsData, noticeRows, text, styles.noticeText));
   pushEmptyRow(wsData);
 
   // 各カテゴリのデータ
@@ -118,8 +122,7 @@ export async function exportToExcel(params: ExcelExportParams): Promise<void> {
 
   // 留意事項
   pushMergedRow(wsData, noticeRows, '【ご留意事項】', styles.noticeHeader);
-  pushMergedRow(wsData, noticeRows, '・原本が必要な書類と、コピーで対応可能な書類がございます。ご不明な点は担当者にご確認ください。', styles.noticeText);
-  pushMergedRow(wsData, noticeRows, '・公的機関（市役所等）で取得する証明書は、原則として発行後3ヶ月以内のものをご用意ください。', styles.noticeText);
+  notices.excelCautions.forEach((text) => pushMergedRow(wsData, noticeRows, text, styles.noticeText));
 
   pushEmptyRow(wsData);
 

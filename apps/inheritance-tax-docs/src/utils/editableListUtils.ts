@@ -4,6 +4,7 @@ import {
   UNLISTED_STOCK_CATEGORIES,
   INCOME_TAX_CATEGORIES,
   GIFT_TAX_CATEGORIES,
+  NOTARIAL_WILL_CATEGORIES,
   type CategoryData,
   type DocListType,
   type EditableCategory,
@@ -115,6 +116,8 @@ export const initializeEditableList = (docListType: DocListType, targetYear = ne
       return initializeFromCategoryData(SIMPLIFIED_CATEGORIES);
     case 'unlisted-stock':
       return initializeFromCategoryData(UNLISTED_STOCK_CATEGORIES);
+    case 'notarial-will':
+      return initializeFromCategoryData(NOTARIAL_WILL_CATEGORIES);
   }
 };
 
