@@ -250,7 +250,7 @@ export function createFinancialProceduresRouter(): Router {
   });
   router.get('/:id/pdfs', (req, res) => {
     res.json(getDb().prepare(`
-      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType
+      SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version
       FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON p.id = pdf.procedure_id
       WHERE p.institution_id = ? ORDER BY pdf.id
     `).all(req.params.id));
@@ -289,8 +289,31 @@ export function createFinancialProceduresRouter(): Router {
       const storedName = filename || '添付資料';
       const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content, category, mime_type) VALUES (?, ?, ?, ?, ?)')
         .run(procedureId, storedName, file.buffer, category, mimeType);
-      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType });
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType, displayName: '', version: 1 });
     });
+  });
+  router.put('/:id/pdfs/:pdfId', (req, res) => {
+    let displayName: string;
+    try { displayName = text(req.body?.displayName, 120); }
+    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
+    const version = req.body?.version;
+    if (!Number.isSafeInteger(version) || version < 1) {
+      res.status(400).json({ error: '版番号を確認してください。' }); return;
+    }
+    const db = getDb();
+    const result = db.transaction(() => {
+      const find = db.prepare(`
+        SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version
+        FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON pdf.procedure_id = p.id
+        WHERE p.institution_id = ? AND pdf.id = ? AND pdf.category = 'example'
+      `);
+      const row = find.get(req.params.id, req.params.pdfId) as { id: number; version: number; displayName: string } | undefined;
+      if (!row) return { status: 404, error: '記入例のファイルが見つかりません。' };
+      if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。画面を読み直してください。' };
+      if (row.displayName !== displayName) db.prepare('UPDATE financial_procedure_pdfs SET display_name = ?, version = version + 1 WHERE id = ?').run(displayName, row.id);
+      return { status: 200, item: find.get(req.params.id, req.params.pdfId) };
+    }).immediate();
+    res.status(result.status).json(result.item ?? { error: result.error });
   });
   router.get('/:id/pdfs/:pdfId', (req, res) => {
     const pdf = getDb().prepare(`

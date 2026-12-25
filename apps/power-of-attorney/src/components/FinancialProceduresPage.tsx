@@ -18,7 +18,7 @@ const FORM_FIELD = `${FIELD} mt-1 scroll-mt-4 scroll-mb-24 aria-invalid:border-r
 const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
-type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string };
+type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string; displayName: string; version: number };
 type ExampleLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number };
 
 async function request<T>(path = '', init?: RequestInit): Promise<T> {
@@ -59,6 +59,8 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [detailsOpen, setDetailsOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
+  const [editingExamplePdf, setEditingExamplePdf] = useState<Pdf>();
+  const [examplePdfName, setExamplePdfName] = useState('');
   const [exampleLinks, setExampleLinks] = useState<ExampleLink[]>([]);
   const [exampleUrl, setExampleUrl] = useState('');
   const [exampleName, setExampleName] = useState('');
@@ -112,7 +114,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setExampleUrl(''); setExampleName(''); setEditingExampleLink(undefined); }, [currentId, type]);
+  useEffect(() => { setExampleUrl(''); setExampleName(''); setEditingExampleLink(undefined); setEditingExamplePdf(undefined); setExamplePdfName(''); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -254,6 +256,25 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
+  const saveExamplePdfName = async (event: FormEvent) => {
+    event.preventDefault();
+    if (currentId === undefined || !editingExamplePdf || busy) return;
+    setBusy(true);
+    setPdfError('');
+    setPdfNotice('');
+    try {
+      const saved = await request<Pdf>(`/${currentId}/pdfs/${editingExamplePdf.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: examplePdfName, version: editingExamplePdf.version }),
+      });
+      setPdfs((items) => items.map((pdf) => pdf.id === saved.id ? saved : pdf));
+      setPreview((pdf) => pdf?.id === saved.id ? saved : pdf);
+      setEditingExamplePdf(undefined);
+      setPdfNotice('記入例の表示名を更新しました。');
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setBusy(false); }
+  };
   const deletePdf = async (pdf: Pdf) => {
     if (!window.confirm(`「${pdf.filename}」を削除しますか？`)) return;
     setBusy(true);
@@ -264,6 +285,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       await request(`/${currentId}/pdfs/${pdf.id}`, { method: 'DELETE' });
       setPdfs((items) => items.filter(({ id }) => id !== pdf.id));
       if (preview?.id === pdf.id) setPreview(undefined);
+      if (editingExamplePdf?.id === pdf.id) setEditingExamplePdf(undefined);
       setPdfNotice(`「${pdf.filename}」を削除しました。`);
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); setPdfWork(undefined); }
@@ -466,8 +488,16 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                         <ul className="space-y-1">
                       {files.map((pdf) => (
                         <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
-                          <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.filename}をプレビュー</button>
+                          <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.displayName || pdf.filename}をプレビュー</button>
                           <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
+                          {category === 'example' && <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingExamplePdf(pdf); setExamplePdfName(pdf.displayName || ''); focusLater('example-pdf-name'); }}><Pencil size={15} aria-hidden="true" />表示名を編集</button>}
+                          {editingExamplePdf?.id === pdf.id && <form onSubmit={saveExamplePdfName} className="flex w-full flex-wrap items-end gap-2">
+                            <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
+                              <input id="example-pdf-name" className={FIELD} placeholder={pdf.filename} value={examplePdfName} maxLength={120} disabled={busy} onChange={(event) => setExamplePdfName(event.target.value)} />
+                            </label>
+                            <button type="submit" className={BUTTON} disabled={busy}>変更を保存</button>
+                            <button type="button" className={BUTTON} disabled={busy} onClick={() => setEditingExamplePdf(undefined)}>キャンセル</button>
+                          </form>}
                         </li>
                       ))}
                     </ul>
@@ -493,7 +523,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                       </section>;
                     })}
                     {preview && <FinancialPdfPreview
-                      resource={{ id: preview.id, title: preview.filename, filename: preview.filename }}
+                      resource={{ id: preview.id, title: preview.displayName || preview.filename, filename: preview.filename }}
                       previewUrl={pdfUrl(preview)}
                       downloadUrl={pdfUrl(preview)}
                       onClose={() => setPreview(undefined)}

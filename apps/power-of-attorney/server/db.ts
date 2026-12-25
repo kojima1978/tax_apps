@@ -41,6 +41,12 @@ export function getDb(): Database.Database {
         db!.exec("ALTER TABLE financial_procedure_pdfs ADD COLUMN category TEXT NOT NULL DEFAULT 'document' CHECK (category IN ('document', 'example'))");
         db!.exec("ALTER TABLE financial_procedure_pdfs ADD COLUMN mime_type TEXT NOT NULL DEFAULT 'application/pdf'");
       }
+      if (!columns.some(({ name }) => name === 'display_name')) {
+        db!.exec("ALTER TABLE financial_procedure_pdfs ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+      }
+      if (!columns.some(({ name }) => name === 'version')) {
+        db!.exec('ALTER TABLE financial_procedure_pdfs ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+      }
     }).immediate();
   } catch (error) {
     db.close();
