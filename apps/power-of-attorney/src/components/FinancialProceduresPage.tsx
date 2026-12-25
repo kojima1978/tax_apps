@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, ExternalLink, FileText, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { ArrowDown, ArrowUp, ExternalLink, FileText, GripVertical, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
 import { findInstitutionError, isInstitutionChanged, type InstitutionError, type InstitutionField } from '@/utils/powerOfAttorney/institutionForm';
@@ -22,6 +22,8 @@ type Pdf = { id: number; procedureType: ProcedureType; filename: string; categor
 type ProcedureLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number; sortOrder: number };
 type LinkCategory = Pdf['category'];
 type ResourceItem = { kind: 'file'; item: Pdf } | { kind: 'link'; item: ProcedureLink };
+type ResourceDrag = { category: LinkCategory; source: string; target?: string; after?: boolean };
+const resourceKey = ({ kind, item }: ResourceItem) => `${kind}:${item.id}`;
 type LinkForm = { url: string; name: string; editing?: ProcedureLink };
 const emptyLinkForm = (): LinkForm => ({ url: '', name: '' });
 
@@ -63,6 +65,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [detailsOpen, setDetailsOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
+  const [resourceDrag, setResourceDrag] = useState<ResourceDrag>();
   const [editingPdf, setEditingPdf] = useState<Pdf>();
   const [pdfName, setPdfName] = useState('');
   const [pendingPdf, setPendingPdf] = useState<{ file: File; category: Pdf['category'] }>();
@@ -119,7 +122,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingPdf(undefined); setUploadPdfName(''); }, [currentId, type]);
+  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingPdf(undefined); setUploadPdfName(''); setResourceDrag(undefined); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -276,10 +279,11 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
-  const moveResource = async (category: LinkCategory, items: ResourceItem[], index: number, direction: -1 | 1) => {
-    if (currentId === undefined || busy || index + direction < 0 || index + direction >= items.length) return;
+  const moveResource = async (category: LinkCategory, items: ResourceItem[], index: number, targetIndex: number) => {
+    if (currentId === undefined || busy || index < 0 || targetIndex < 0 || targetIndex >= items.length || index === targetIndex) return;
     const ordered = [...items];
-    [ordered[index], ordered[index + direction]] = [ordered[index + direction], ordered[index]];
+    const [moved] = ordered.splice(index, 1);
+    ordered.splice(targetIndex, 0, moved);
     const keys = (values: ResourceItem[]) => values.map(({ kind, item }) => ({ kind, id: item.id }));
     setBusy(true);
     setPdfError('');
@@ -295,6 +299,35 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       setPdfNotice('表示順を保存しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
+  };
+  const dragResource = (event: DragEvent<HTMLSpanElement>, category: LinkCategory, resource: ResourceItem) => {
+    if (busy) { event.preventDefault(); return; }
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', resourceKey(resource));
+    const row = event.currentTarget.closest('li');
+    if (row) event.dataTransfer.setDragImage(row, 18, 18);
+    setResourceDrag({ category, source: resourceKey(resource) });
+  };
+  const dragOverResource = (event: DragEvent<HTMLLIElement>, category: LinkCategory, resource: ResourceItem) => {
+    if (busy || resourceDrag?.category !== category) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const target = resourceKey(resource);
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const after = event.clientY >= bounds.top + bounds.height / 2;
+    if (resourceDrag.target !== target || resourceDrag.after !== after) {
+      setResourceDrag({ ...resourceDrag, target, after });
+    }
+  };
+  const dropResource = (event: DragEvent<HTMLLIElement>, category: LinkCategory, resources: ResourceItem[], index: number) => {
+    if (resourceDrag?.category !== category) return;
+    event.preventDefault();
+    const source = resources.findIndex((item) => resourceKey(item) === resourceDrag.source);
+    setResourceDrag(undefined);
+    if (source < 0 || source === index || busy) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const insertAt = index + (event.clientY >= bounds.top + bounds.height / 2 ? 1 : 0);
+    void moveResource(category, resources, source, insertAt - (source < insertAt ? 1 : 0));
   };
   const savePdfName = async (event: FormEvent) => {
     event.preventDefault();
@@ -544,10 +577,24 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                           {resources.map((resource, index) => {
                             const { item } = resource;
                             const title = item.displayName || (resource.kind === 'file' ? resource.item.filename : resource.item.url);
-                            return <li key={`${resource.kind}:${item.id}`} className="flex flex-wrap items-center gap-2 text-sm">
+                            const key = resourceKey(resource);
+                            const dragging = resourceDrag?.category === category && resourceDrag.source === key;
+                            const dropTarget = resourceDrag?.category === category && resourceDrag.target === key && !dragging;
+                            return <li key={key}
+                              className={`relative flex flex-wrap items-center gap-2 rounded-md text-sm ${dragging ? 'opacity-50' : ''}`}
+                              onDragOver={(event) => dragOverResource(event, category, resource)}
+                              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setResourceDrag((drag) => drag?.target === key ? { ...drag, target: undefined } : drag); }}
+                              onDrop={(event) => dropResource(event, category, resources, index)}
+                            >
+                              {dropTarget && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-emerald-600 ${resourceDrag?.after ? '-bottom-0.5' : '-top-0.5'}`} />}
                               {resources.length > 1 && <div className="inline-flex shrink-0 items-center gap-0.5" role="group" aria-label={`${title}の表示順`}>
-                                <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30" title="上へ移動" aria-label={`${title}を上へ移動`} disabled={busy || index === 0} onClick={() => void moveResource(category, resources, index, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
-                                <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30" title="下へ移動" aria-label={`${title}を下へ移動`} disabled={busy || index === resources.length - 1} onClick={() => void moveResource(category, resources, index, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
+                                <span draggable={!busy} onDragStart={(event) => dragResource(event, category, resource)} onDragEnd={() => setResourceDrag(undefined)}
+                                  className="inline-flex min-h-9 min-w-8 cursor-grab touch-none select-none items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 active:cursor-grabbing"
+                                  title="ドラッグして表示順を変更" aria-label={`${title}をドラッグして移動`}>
+                                  <GripVertical size={17} aria-hidden="true" />
+                                </span>
+                                <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30" title="上へ移動" aria-label={`${title}を上へ移動`} disabled={busy || index === 0} onClick={() => void moveResource(category, resources, index, index - 1)}><ArrowUp size={16} aria-hidden="true" /></button>
+                                <button type="button" className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 disabled:opacity-30" title="下へ移動" aria-label={`${title}を下へ移動`} disabled={busy || index === resources.length - 1} onClick={() => void moveResource(category, resources, index, index + 1)}><ArrowDown size={16} aria-hidden="true" /></button>
                               </div>}
                               {resource.kind === 'file' ? <>
                                 <button type="button" className={BUTTON} aria-pressed={preview?.id === resource.item.id} onClick={() => setPreview(preview?.id === resource.item.id ? undefined : resource.item)}><FileText size={15} aria-hidden="true" />{title}をプレビュー</button>
