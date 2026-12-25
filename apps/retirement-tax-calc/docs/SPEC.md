@@ -235,7 +235,7 @@
 | フォント | Noto Sans JP（UI）、Roboto Mono（数値） |
 | Docker | 共通 `Dockerfile.vite-static` |
 | ポート | 3013 |
-| basePath | `/retirement-tax-calc`（Vercel では `/`） |
+| basePath | `/retirement-tax-calc` |
 
 ## 9. 保存とテスト
 

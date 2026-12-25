@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  base: process.env.VERCEL ? '/' : '/retirement-tax-calc/',
+  base: '/retirement-tax-calc/',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

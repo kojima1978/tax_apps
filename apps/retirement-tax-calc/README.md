@@ -94,7 +94,6 @@ docker/scripts/manage.sh logs retirement-tax-calc
 - 本番はイメージ同梱なので、ソースを直したら `build` が要る
 - dev は `./src` と `./index.html` を読み取り専用で bind mount する。変更はポーリングで拾うので再起動は要らない
 - メモリ上限は dev 512M（`NODE_OPTIONS=--max-old-space-size=384`）、本番 64M
-- `vercel.json` は Vercel 用（`VERCEL` 環境変数があるときだけ `base` を `/` にする）
 
 ## テスト
 

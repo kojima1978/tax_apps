@@ -6,13 +6,10 @@ import { exportFileName } from '@/lib/export-filename';
 
 export const dynamic = 'force-dynamic';
 
-const isServerless = process.env.VERCEL || process.env.LAMBDA_TASK_ROOT || process.env.AWS_LAMBDA_FUNCTION_NAME;
 const getDatabasePath = () =>
   process.env.DATABASE_PATH
     ? resolve(process.env.DATABASE_PATH)
-    : isServerless
-      ? resolve('/tmp', 'insurance.sqlite')
-      : resolve(process.cwd(), 'data', 'insurance.sqlite');
+    : resolve(process.cwd(), 'data', 'insurance.sqlite');
 
 function removeSqliteSidecarFiles(dbPath: string) {
   for (const path of [`${dbPath}-wal`, `${dbPath}-shm`]) {

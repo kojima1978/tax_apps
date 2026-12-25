@@ -34,6 +34,19 @@
 
 医療法人株式評価はポータルの「医療法人株式評価」から開けます。この PC から直接アクセスする場合は [http://localhost:3010/medical/](http://localhost:3010/medical/) を使います。Docker のホスト側ポートは `127.0.0.1:3010` に固定されています。
 
+### Vercel での公開
+
+次の3アプリは、master へ push するたびに Vercel でも公開される（ほかのアプリは Docker だけ）。
+`vercel.json` と `vite.config.ts` の `process.env.VERCEL` の分岐は公開に使っているので消さない。
+
+| Vercel のプロジェクト | アプリ | URL |
+|---|---|---|
+| `tax-apps` | `apps/inheritance-tax-form` | https://tax-apps.vercel.app |
+| `gift-tax` | `apps/gift-tax-simulator` | https://gift-tax.vercel.app |
+| `inheritance-tax-app` | `apps/inheritance-tax-app` | https://inheritance-tax-app.vercel.app |
+
+外部の人が作った PR では、この3つのチェックが「Authorization required to deploy」で失敗する。コードの問題ではない。
+
 ### 本番モード イメージサイズ
 
 | 種別 | アプリ | イメージサイズ（目安） |

@@ -54,7 +54,6 @@
 |------|-----|
 | ゲートウェイ経由 | `http://localhost/depreciation-calc/` |
 | 直接（dev / 本番とも） | `http://localhost:3015/depreciation-calc/` |
-| Vercel | `/` |
 
 ## インフラ
 
@@ -83,14 +82,6 @@ docker/scripts/manage.sh logs depreciation-calc           # ログ確認
 - 本番はソースをイメージに同梱する（`volumes: !reset []`・メモリ上限 64M）。**変更は `build` しないと入らない**
 - `package.json` / `vite.config.ts` はマウントしていない（イメージ同梱）ので、変えたら `build` が要る
 - テストは無い。型検査は `npm run build` の `tsc -b` だけで、dev モードでは走らない
-
-### Vercel
-
-```bash
-vercel
-```
-
-`vercel.json` が `vite build --base /` でルート配信にする。
 
 ## ディレクトリ構成
 
