@@ -59,8 +59,10 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [detailsOpen, setDetailsOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
-  const [editingExamplePdf, setEditingExamplePdf] = useState<Pdf>();
-  const [examplePdfName, setExamplePdfName] = useState('');
+  const [editingPdf, setEditingPdf] = useState<Pdf>();
+  const [pdfName, setPdfName] = useState('');
+  const [pendingPdf, setPendingPdf] = useState<{ file: File; category: Pdf['category'] }>();
+  const [uploadPdfName, setUploadPdfName] = useState('');
   const [exampleLinks, setExampleLinks] = useState<ExampleLink[]>([]);
   const [exampleUrl, setExampleUrl] = useState('');
   const [exampleName, setExampleName] = useState('');
@@ -114,7 +116,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setExampleUrl(''); setExampleName(''); setEditingExampleLink(undefined); setEditingExamplePdf(undefined); setExamplePdfName(''); }, [currentId, type]);
+  useEffect(() => { setExampleUrl(''); setExampleName(''); setEditingExampleLink(undefined); setEditingPdf(undefined); setPdfName(''); setPendingPdf(undefined); setUploadPdfName(''); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -202,7 +204,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     finally { setBusy(false); }
   };
 
-  const addPdf = async (file: File, category: Pdf['category']) => {
+  const addPdf = async (file: File, category: Pdf['category'], displayName: string) => {
     if (currentId === undefined || busy) return;
     setBusy(true);
     setPdfWork('uploading');
@@ -212,10 +214,13 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     data.append('pdf', file);
     data.append('procedureType', type);
     data.append('category', category);
+    data.append('displayName', displayName);
     try {
       const pdf = await request<Pdf>(`/${currentId}/pdfs`, { method: 'POST', body: data });
       setPdfs((items) => [...items, pdf]);
-      setPdfNotice(`「${pdf.filename}」を添付しました。`);
+      setPendingPdf(undefined);
+      setUploadPdfName('');
+      setPdfNotice(`「${pdf.displayName || pdf.filename}」を添付しました。`);
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); setPdfWork(undefined); }
   };
@@ -256,27 +261,27 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
-  const saveExamplePdfName = async (event: FormEvent) => {
+  const savePdfName = async (event: FormEvent) => {
     event.preventDefault();
-    if (currentId === undefined || !editingExamplePdf || busy) return;
+    if (currentId === undefined || !editingPdf || busy) return;
     setBusy(true);
     setPdfError('');
     setPdfNotice('');
     try {
-      const saved = await request<Pdf>(`/${currentId}/pdfs/${editingExamplePdf.id}`, {
+      const saved = await request<Pdf>(`/${currentId}/pdfs/${editingPdf.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: examplePdfName, version: editingExamplePdf.version }),
+        body: JSON.stringify({ displayName: pdfName, version: editingPdf.version }),
       });
       setPdfs((items) => items.map((pdf) => pdf.id === saved.id ? saved : pdf));
       setPreview((pdf) => pdf?.id === saved.id ? saved : pdf);
-      setEditingExamplePdf(undefined);
-      setPdfNotice('記入例の表示名を更新しました。');
+      setEditingPdf(undefined);
+      setPdfNotice('表示名を更新しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
   const deletePdf = async (pdf: Pdf) => {
-    if (!window.confirm(`「${pdf.filename}」を削除しますか？`)) return;
+    if (!window.confirm(`「${pdf.displayName || pdf.filename}」を削除しますか？`)) return;
     setBusy(true);
     setPdfWork('deleting');
     setPdfError('');
@@ -285,8 +290,8 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       await request(`/${currentId}/pdfs/${pdf.id}`, { method: 'DELETE' });
       setPdfs((items) => items.filter(({ id }) => id !== pdf.id));
       if (preview?.id === pdf.id) setPreview(undefined);
-      if (editingExamplePdf?.id === pdf.id) setEditingExamplePdf(undefined);
-      setPdfNotice(`「${pdf.filename}」を削除しました。`);
+      if (editingPdf?.id === pdf.id) setEditingPdf(undefined);
+      setPdfNotice(`「${pdf.displayName || pdf.filename}」を削除しました。`);
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); setPdfWork(undefined); }
   };
@@ -480,23 +485,31 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                           <label className={`${BUTTON} focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}><Upload size={15} aria-hidden="true" />{label}<input aria-label={label} className="sr-only" type="file" accept={category === 'example' ? 'application/pdf,image/jpeg,image/png,image/webp' : 'application/pdf,.pdf'} disabled={busy || pdfLoading} onChange={(event) => {
                             const file = event.currentTarget.files?.[0];
                             event.currentTarget.value = '';
-                            if (file) void addPdf(file, category);
+                            if (file) { setPendingPdf({ file, category }); setUploadPdfName(''); focusLater('upload-pdf-name'); }
                           }} /></label>
                         </div>
                         {category === 'example' && <p className="text-xs text-slate-600">PDF・JPEG・PNG・WebP（12MBまで）</p>}
+                        {pendingPdf?.category === category && <form onSubmit={(event) => { event.preventDefault(); void addPdf(pendingPdf.file, category, uploadPdfName); }} className="flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-2">
+                          <p className="w-full break-all text-xs text-slate-600">{pendingPdf.file.name}</p>
+                          <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
+                            <input id="upload-pdf-name" className={FIELD} placeholder={pendingPdf.file.name} value={uploadPdfName} maxLength={120} disabled={busy} onChange={(event) => setUploadPdfName(event.target.value)} />
+                          </label>
+                          <button type="submit" className={BUTTON} disabled={busy || pdfLoading}>{pdfWork === 'uploading' ? '登録中…' : '登録'}</button>
+                          <button type="button" className={BUTTON} disabled={busy} onClick={() => { setPendingPdf(undefined); setUploadPdfName(''); }}>キャンセル</button>
+                        </form>}
                         {!pdfLoading && !files.length && (category !== 'example' || !visibleExampleLinks.length) && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
                         <ul className="space-y-1">
                       {files.map((pdf) => (
                         <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
                           <button type="button" className={BUTTON} aria-pressed={preview?.id === pdf.id} onClick={() => setPreview(preview?.id === pdf.id ? undefined : pdf)}><FileText size={15} aria-hidden="true" />{pdf.displayName || pdf.filename}をプレビュー</button>
                           <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:cursor-not-allowed disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(pdf)}>削除</button>
-                          {category === 'example' && <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingExamplePdf(pdf); setExamplePdfName(pdf.displayName || ''); focusLater('example-pdf-name'); }}><Pencil size={15} aria-hidden="true" />表示名を編集</button>}
-                          {editingExamplePdf?.id === pdf.id && <form onSubmit={saveExamplePdfName} className="flex w-full flex-wrap items-end gap-2">
+                          <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingPdf(pdf); setPdfName(pdf.displayName || ''); focusLater('pdf-name'); }}><Pencil size={15} aria-hidden="true" />表示名を編集</button>
+                          {editingPdf?.id === pdf.id && <form onSubmit={savePdfName} className="flex w-full flex-wrap items-end gap-2">
                             <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
-                              <input id="example-pdf-name" className={FIELD} placeholder={pdf.filename} value={examplePdfName} maxLength={120} disabled={busy} onChange={(event) => setExamplePdfName(event.target.value)} />
+                              <input id="pdf-name" className={FIELD} placeholder={pdf.filename} value={pdfName} maxLength={120} disabled={busy} onChange={(event) => setPdfName(event.target.value)} />
                             </label>
                             <button type="submit" className={BUTTON} disabled={busy}>変更を保存</button>
-                            <button type="button" className={BUTTON} disabled={busy} onClick={() => setEditingExamplePdf(undefined)}>キャンセル</button>
+                            <button type="button" className={BUTTON} disabled={busy} onClick={() => setEditingPdf(undefined)}>キャンセル</button>
                           </form>}
                         </li>
                       ))}

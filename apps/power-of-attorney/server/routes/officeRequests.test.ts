@@ -72,6 +72,7 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   const form = new FormData();
   form.append('procedureType', 'transactions');
   form.append('pdf', new Blob(['%PDF-1.7\n']), 'example.pdf');
+  form.append('displayName', '手続き書類');
   const saved = await (await fetch(base + path + '/pdfs', { method: 'POST', body: form })).json() as { id: number };
   const pdf = await fetch(base + path + `/pdfs/${saved.id}`);
   expect(pdf.headers.get('Content-Type')).toBe('application/pdf');
@@ -84,6 +85,7 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   example.append('pdf', new Blob([new Uint8Array([255, 216, 255, 224])], { type: 'image/jpeg' }), 'example.jpg');
   const uploaded = await fetch(base + path + '/pdfs', { method: 'POST', body: example });
   expect(uploaded.status).toBe(201);
+  expect(saved).toMatchObject({ displayName: '手続き書類', version: 1 });
   const sample = await uploaded.json() as { id: number; category: string; mimeType: string };
   expect(sample).toMatchObject({ category: 'example', mimeType: 'image/jpeg' });
   expect(sample).toMatchObject({ displayName: '', version: 1 });
@@ -92,7 +94,11 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   expect(renamed.status).toBe(200);
   expect(await renamed.json()).toMatchObject({ id: sample.id, displayName: rename.displayName, version: 2 });
   expect((await fetch(base + path + '/pdfs/' + sample.id, json('PUT', rename))).status).toBe(409);
-  expect((await fetch(base + path + '/pdfs/' + saved.id, json('PUT', rename))).status).toBe(404);
+  const renameDocument = { displayName: '取引履歴の申請書', version: 1 };
+  expect((await fetch(base + path + '/pdfs/' + saved.id, json('PUT', renameDocument))).status).toBe(200);
+  expect((await fetch(base + path + '/pdfs/' + saved.id, json('PUT', renameDocument))).status).toBe(409);
+  expect((await fetch(base + '/financial/999/pdfs/' + saved.id, json('PUT', { displayName: '', version: 2 }))).status).toBe(404);
+  expect(await (await fetch(base + path + '/pdfs/' + saved.id)).text()).toBe('%PDF-1.7\n');
   const linked = await fetch(base + path + '/example-links', json('POST', { procedureType: 'transactions', url: 'https://example.invalid/sample.pdf' }));
   expect(linked.status).toBe(201);
   const link = await linked.json() as { id: number };
@@ -111,7 +117,7 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   const image = await fetch(base + path + '/pdfs/' + sample.id);
   expect(image.headers.get('Content-Type')).toBe('image/jpeg');
   expect(await (await fetch(base + path + '/pdfs')).json()).toEqual(expect.arrayContaining([
-    expect.objectContaining({ id: saved.id, category: 'document', mimeType: 'application/pdf' }),
+    expect.objectContaining({ id: saved.id, category: 'document', mimeType: 'application/pdf', displayName: renameDocument.displayName, version: 2 }),
     expect.objectContaining({ id: sample.id, category: 'example', mimeType: 'image/jpeg', displayName: rename.displayName, version: 2 }),
   ]));
 });

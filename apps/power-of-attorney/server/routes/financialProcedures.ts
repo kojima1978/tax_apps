@@ -263,6 +263,9 @@ export function createFinancialProceduresRouter(): Router {
         res.status(400).json({ error: '添付の種類が正しくありません。' });
         return;
       }
+      let displayName: string;
+      try { displayName = text(req.body?.displayName ?? '', 120); }
+      catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
       const bytes = file?.buffer;
       const mimeType = bytes?.subarray(0, 5).toString('ascii') === '%PDF-' ? 'application/pdf'
         : category === 'example' && bytes?.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? 'image/jpeg'
@@ -287,9 +290,9 @@ export function createFinancialProceduresRouter(): Router {
       const original = Buffer.from(file.originalname, 'latin1').toString('utf8');
       const filename = (original.includes('\uFFFD') ? file.originalname : original).replace(/[\u0000-\u001f]/g, '').slice(0, 180);
       const storedName = filename || '添付資料';
-      const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content, category, mime_type) VALUES (?, ?, ?, ?, ?)')
-        .run(procedureId, storedName, file.buffer, category, mimeType);
-      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType, displayName: '', version: 1 });
+      const saved = db.prepare('INSERT INTO financial_procedure_pdfs (procedure_id, filename, content, category, mime_type, display_name) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(procedureId, storedName, file.buffer, category, mimeType, displayName);
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, filename: storedName, category, mimeType, displayName, version: 1 });
     });
   });
   router.put('/:id/pdfs/:pdfId', (req, res) => {
@@ -305,10 +308,10 @@ export function createFinancialProceduresRouter(): Router {
       const find = db.prepare(`
         SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version
         FROM financial_procedure_pdfs AS pdf JOIN financial_procedures AS p ON pdf.procedure_id = p.id
-        WHERE p.institution_id = ? AND pdf.id = ? AND pdf.category = 'example'
+        WHERE p.institution_id = ? AND pdf.id = ?
       `);
       const row = find.get(req.params.id, req.params.pdfId) as { id: number; version: number; displayName: string } | undefined;
-      if (!row) return { status: 404, error: '記入例のファイルが見つかりません。' };
+      if (!row) return { status: 404, error: '添付ファイルが見つかりません。' };
       if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。画面を読み直してください。' };
       if (row.displayName !== displayName) db.prepare('UPDATE financial_procedure_pdfs SET display_name = ?, version = version + 1 WHERE id = ?').run(displayName, row.id);
       return { status: 200, item: find.get(req.params.id, req.params.pdfId) };
