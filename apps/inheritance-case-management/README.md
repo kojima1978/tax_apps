@@ -98,6 +98,9 @@
 - 複数工程に今日の日付を一括設定
 - 進捗日付とステータスの整合性を保存時にチェック
 - 進捗に応じたステータス変更を提案
+- 「お客様用の工程表」で、申告までのおおまかな流れを A4 縦1枚に印刷（画面で直した内容は案件に保存しない）
+  - お打ち合わせは月1回、標準は5回。案件ごとに1〜10回で増減できる。標準の回数を変えるときは `lib/schedule-plan.ts` の `DEFAULT_SCHEDULE_STEPS` の行を増減し、使い方の本文の回数も直す
+  - 刷る申告期限は、10か月後に同じ日が無い月は月末にする（1/31 → 11/30。画面の残日数は翌月1日へ繰り上がるので1〜2日ずれる）
 
 ### 報酬・見積・売上
 
@@ -305,6 +308,7 @@ inheritance-case-management/
 | `FeeSnapshotDisplay.tsx` | 前回計算根拠の表示 |
 | `ProgressEditor.tsx` | 進捗管理の組み立て |
 | `ProgressStatusSummary.tsx` | 進み具合、受託、対応状況、関連日付 |
+| `ScheduleSheetButton.tsx` | お客様用の工程表の入力と印刷（計算は `lib/schedule-plan.ts`） |
 | `SortableProgressStep.tsx` | 並べ替え可能な工程行 |
 | `CasePersonForm.tsx` | 相続人/関係者で共通の人物入力フォーム |
 | `HeirListEditor.tsx`, `RelatedPartyListEditor.tsx` | 案件内の相続人/関係者の紐付け編集 |

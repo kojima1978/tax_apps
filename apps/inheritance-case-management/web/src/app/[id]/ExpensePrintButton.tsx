@@ -6,6 +6,7 @@ import { Printer } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { useToast } from "@/components/ui/Toast"
 import { formatCurrency } from "@/lib/analytics-utils"
+import { printReport } from "@/lib/print-report"
 import type { CaseHeir, Expense } from "@/types/shared"
 import { buildExpenseColumns, expenseSubtotalsByPayer, printColumnWidths } from "./expense-columns"
 
@@ -25,17 +26,8 @@ export function ExpensePrintButton({ expenses, deceasedName, heirs }: {
 
     const handlePrint = () => {
         if (expenses.length === 0) return
-        const originalTitle = document.title
-        document.title = `${deceasedName ? `${deceasedName}_` : ""}${expenseReportTitle}`
-        document.body.classList.add("printing-expenses")
-        try {
-            window.print()
-        } catch {
-            toast.error("印刷画面を開けませんでした。再度お試しください。")
-        } finally {
-            document.body.classList.remove("printing-expenses")
-            document.title = originalTitle
-        }
+        const title = `${deceasedName ? `${deceasedName}_` : ""}${expenseReportTitle}`
+        if (!printReport("printing-expenses", title)) toast.error("印刷画面を開けませんでした。再度お試しください。")
     }
 
     return <>

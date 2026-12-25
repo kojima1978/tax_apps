@@ -117,7 +117,7 @@ body {
   outline-offset: 2px;
 }
 
-.expense-print-report { display: none; }
+.expense-print-report, .schedule-print-report { display: none; }
 
 .heir-editor { --primary: #1d4ed8; --input: #cbd5e1; --muted: #f1f5f9; --muted-foreground: #475569; }
 .heir-editor :where(input, select, button) { min-height: 44px; }
@@ -147,6 +147,27 @@ body {
   .expense-print-report .expense-print-total > * { border-top: 3px double black; border-bottom: 0; font-weight: bold; }
   /* 法人ごとの小計（合計の下に「うち …」で並べる。合計より控えめに） */
   .expense-print-report .expense-print-subtotal > * { border-bottom: 0; padding-top: 0.5mm; padding-bottom: 0.5mm; font-weight: normal; }
+  /* お客様に渡す工程表（A4 縦1枚） */
+  body.printing-schedule > :not(.schedule-print-report) { display: none !important; }
+  body.printing-schedule { background: white; color: black; }
+  body.printing-schedule .schedule-print-report { display: block; font-size: 11pt; line-height: 1.6; }
+  .schedule-print-report .schedule-print-date { text-align: right; }
+  .schedule-print-report .schedule-print-addressee { font-size: 13pt; overflow-wrap: anywhere; }
+  .schedule-print-report h1 { margin: 8mm 0; text-align: center; font-size: 20pt; font-weight: bold; }
+  .schedule-print-report .schedule-print-summary { margin-bottom: 6mm; }
+  .schedule-print-report .schedule-print-summary div { display: flex; align-items: baseline; }
+  .schedule-print-report .schedule-print-summary dt { width: 40mm; flex-shrink: 0; }
+  .schedule-print-report .schedule-print-deadline { font-size: 15pt; font-weight: bold; }
+  .schedule-print-report table { width: 100%; margin: 3mm 0 5mm; border-collapse: collapse; table-layout: fixed; }
+  .schedule-print-report tr { break-inside: avoid; }
+  .schedule-print-report th, .schedule-print-report td { padding: 2.5mm 2mm; border: 1px solid #888; text-align: left; vertical-align: middle; font-size: 10.5pt; line-height: 1.5; overflow-wrap: anywhere; }
+  .schedule-print-report th { font-weight: bold; }
+  .schedule-print-report thead { background: #eee; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .schedule-print-report .schedule-print-title { font-weight: bold; }
+  .schedule-print-report .schedule-print-current { background: #e8eef7; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .schedule-print-report .schedule-print-current > * { border-top: 2px solid black; border-bottom: 2px solid black; }
+  .schedule-print-report .schedule-print-current th span { display: block; }
+  .schedule-print-report .schedule-print-note { font-size: 10pt; }
   /* 画面の下地（main）は印刷では無地・高さの下限なしに戻す */
   main { min-height: 0; background: none; }
   body:has(.help-doc) header, body:has(.help-doc) aside.no-print { display: none; }

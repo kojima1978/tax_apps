@@ -9,6 +9,7 @@ import { useProgressSteps } from "@/hooks/use-progress-steps"
 import { DndContext, closestCenter } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { ProgressStatusSummary } from "./ProgressStatusSummary"
+import { ScheduleSheetButton } from "./ScheduleSheetButton"
 import { SortableProgressStep } from "./SortableProgressStep"
 
 interface ProgressEditorProps {
@@ -50,6 +51,10 @@ export function ProgressEditor({
     return (
         <div className="space-y-4">
             {statusSummary}
+
+            <div className="flex justify-end">
+                <ScheduleSheetButton caseData={formData} />
+            </div>
 
             <details className="group rounded-lg border bg-card/50 p-3">
                 <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold">
