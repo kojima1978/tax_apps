@@ -319,3 +319,34 @@ describe('新しい種別を既存の DB へ足す', () => {
     expect(order.at(-1)?.code).toBe('notarial-will');
   });
 });
+
+describe('公正証書遺言の不動産の書類名を直すマイグレーション', () => {
+  const RENAMES: Record<string, string> = { will_kotei_shisan: '固定資産税の納税通知書・課税明細書', will_nayose: '名寄帳' };
+  const willSeed = () => seeds.find((seed) => seed.code === 'notarial-will')!;
+  const legacy = (names = RENAMES): MasterCategory[] => willSeed().categories.map((category) => ({
+    ...category,
+    documents: category.documents.map((doc) => ({ ...doc, name: names[doc.id] ?? doc.name })),
+  }));
+
+  it('既定の名前のままの DB は今の名前になり、版が1つだけ上がる', () => {
+    db.seedDocumentMastersIfEmpty(seeds.map((seed) => seed.code === 'notarial-will' ? { ...seed, categories: legacy() } : seed));
+    migrations.runMasterMigrations();
+    migrations.runMasterMigrations();
+
+    const master = readMaster('notarial-will');
+    expect(master.version).toBe(2);
+    expect(master.published).toEqual(willSeed().categories);
+    expect(master.draft).toEqual(willSeed().categories);
+    const names = master.published.flatMap((category) => category.documents.map((doc) => doc.name));
+    expect(names).toEqual(expect.arrayContaining(['固定資産税の納税通知書', '名寄帳・評価明細書']));
+  });
+
+  it('利用者が直した名前は変えず、新しい DB では何もしない', () => {
+    const own = { ...RENAMES, will_nayose: '名寄帳（全市町村分）' };
+    const next = migrations.withWillPropertyDocumentNames(legacy(own))!;
+    const names = next.flatMap((category) => category.documents.map((doc) => doc.name));
+    expect(names).toContain('名寄帳（全市町村分）');
+    expect(names).toContain('固定資産税の納税通知書');
+    expect(migrations.withWillPropertyDocumentNames(willSeed().categories)).toBeNull();
+  });
+});

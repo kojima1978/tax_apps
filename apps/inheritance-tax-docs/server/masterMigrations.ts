@@ -7,6 +7,7 @@ import {
   isEtaxUserIdDocument,
   isPowerOfAttorneyDocument,
 } from '../src/constants/documents.js';
+import { NOTARIAL_WILL_CATEGORIES } from '../src/constants/notarialWillDocuments.js';
 
 /**
  * 稼働中の DB へ1回だけ流すデータの手直し。
@@ -17,14 +18,16 @@ import {
  */
 
 const INHERITANCE_TAX_MASTER_CODE = 'inheritance-tax';
+const NOTARIAL_WILL_MASTER_CODE = 'notarial-will';
 const IDENTITY_CATEGORY_ID = 'identity';
 
 /**
- * 相続税の書類マスタを1回だけ手直しする。下書きと公開版の両方へ transform を当て、
+ * code の書類マスタを1回だけ手直しする。下書きと公開版の両方へ transform を当て、
  * 公開版が変わったら版を上げて document_master_versions と操作履歴に残す（マスタ管理の「公開」と同じ形）。
  * transform は変えるものが無ければ null を返す。
  */
-function migrateInheritanceTaxMaster(
+function migrateMaster(
+  code: string,
   name: string,
   actor: string,
   transform: (categories: MasterCategory[]) => MasterCategory[] | null,
@@ -33,7 +36,7 @@ function migrateInheritanceTaxMaster(
   if (db.prepare('SELECT 1 FROM app_migrations WHERE name = ?').get(name)) return;
 
   const migrate = db.transaction(() => {
-    const row = db.prepare('SELECT * FROM document_masters WHERE code = ?').get(INHERITANCE_TAX_MASTER_CODE) as DocumentMasterRow | undefined;
+    const row = db.prepare('SELECT * FROM document_masters WHERE code = ?').get(code) as DocumentMasterRow | undefined;
     if (row) {
       const published = JSON.parse(row.published_json) as MasterCategory[];
       const nextDraft = transform(JSON.parse(row.draft_json) as MasterCategory[]);
@@ -69,6 +72,12 @@ function migrateInheritanceTaxMaster(
   migrate();
 }
 
+const migrateInheritanceTaxMaster = (
+  name: string,
+  actor: string,
+  transform: (categories: MasterCategory[]) => MasterCategory[] | null,
+): void => migrateMaster(INHERITANCE_TAX_MASTER_CODE, name, actor, transform);
+
 /** 委任状が無ければ「マイナンバー・印鑑証明書」の末尾（無ければ先頭の区分）へ足す。足さなければ null */
 export const withPowerOfAttorney = (categories: MasterCategory[]): MasterCategory[] | null => {
   if (categories.length === 0) return null;
@@ -97,7 +106,7 @@ export const withEtaxUserId = (categories: MasterCategory[]): MasterCategory[] |
 };
 
 type LegacyDocumentText = { name: string; howToGet?: string };
-const SEED_DOCUMENTS = CATEGORIES.flatMap((category) => category.documents);
+const SEED_DOCUMENTS = [...CATEGORIES, ...NOTARIAL_WILL_CATEGORIES].flatMap((category) => category.documents);
 
 /**
  * 書類の名前・取得案内を、古い既定の文面から今のシードの文面へ直す変換を作る。
@@ -131,6 +140,15 @@ export const withTsuchoTenYears = replaceLegacyDocumentText('cash_tsucho', {
 /** 証券会社の取引明細を「過去7年間」から「過去10年間」へ直す（通帳と期間をそろえる） */
 export const withSecuritiesTenYears = replaceLegacyDocumentText('sec_torihiki', { name: '過去7年間の取引明細' });
 
+const withWillPropertyTaxName = replaceLegacyDocumentText('will_kotei_shisan', { name: '固定資産税の納税通知書・課税明細書' });
+const withWillNayoseName = replaceLegacyDocumentText('will_nayose', { name: '名寄帳' });
+
+/** 公正証書遺言の不動産の書類名を「固定資産税の納税通知書」「名寄帳・評価明細書」へ直す */
+export const withWillPropertyDocumentNames = (categories: MasterCategory[]): MasterCategory[] | null => {
+  const renamed = withWillPropertyTaxName(categories);
+  return withWillNayoseName(renamed ?? categories) ?? renamed;
+};
+
 export function runMasterMigrations(): void {
   migrateInheritanceTaxMaster('add-power-of-attorney-document', 'システム（委任状を書類リストへ追加）', withPowerOfAttorney);
   migrateInheritanceTaxMaster(
@@ -141,6 +159,12 @@ export function runMasterMigrations(): void {
   migrateInheritanceTaxMaster('add-etax-user-id-document', 'システム（利用者識別番号を書類リストへ追加）', withEtaxUserId);
   migrateInheritanceTaxMaster('tsucho-ten-years', 'システム（通帳を過去10年分へ・取引履歴の取得方法を追加）', withTsuchoTenYears);
   migrateInheritanceTaxMaster('securities-ten-years', 'システム（証券会社の取引明細を過去10年間へ）', withSecuritiesTenYears);
+  migrateMaster(
+    NOTARIAL_WILL_MASTER_CODE,
+    'will-property-document-names',
+    'システム（公正証書遺言の不動産の書類名を変更）',
+    withWillPropertyDocumentNames,
+  );
 }
 
 const DECEASED_RESIDENT_RECORD_ID = 'deceased_jyuminhyo';

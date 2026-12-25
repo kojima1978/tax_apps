@@ -68,13 +68,13 @@ export const NOTARIAL_WILL_CATEGORIES: CategoryData[] = [
       },
       {
         id: 'will_kotei_shisan',
-        name: '固定資産税の納税通知書・課税明細書',
+        name: '固定資産税の納税通知書',
         description: '評価額の算出と、記載漏れを防ぐために必要です。',
         howToGet: '毎年春頃に市区町村から届きます。お手元にあるもののコピーをご用意ください。',
       },
       {
         id: 'will_nayose',
-        name: '名寄帳',
+        name: '名寄帳・評価明細書',
         description: '非課税の私道など、納税通知書に載らない不動産の漏れを防ぐため。',
         howToGet: '不動産の所在地の市区町村役場で取得できます。',
         canDelegate: true,
