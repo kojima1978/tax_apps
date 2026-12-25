@@ -1,3 +1,4 @@
+import { getDeadlineDate } from "@/lib/deadline-utils"
 import { gregorianToWareki, formatWareki, isRealIsoDate } from "@/lib/japanese-era"
 
 /**
@@ -62,19 +63,10 @@ export function currentScheduleIndex(startMonth: string, today: string, stepCoun
     return Math.min(Math.max(now - start, 0), Math.max(stepCount - 1, 0))
 }
 
-/**
- * お客様に渡す紙に刷る申告期限（YYYY-MM-DD）。相続開始日が無い・読めないときは空文字。
- *
- * 10か月後に同じ日が無い月は月末にする（1/31 → 11/30）。画面の残日数に使う getDeadlineDate は
- * 翌月へ繰り上がる（12/1）ので、そのまま刷ると期限より後の日をお客様に伝えてしまう。
- */
+/** お客様に渡す紙に刷る申告期限（YYYY-MM-DD。画面と同じ計算）。相続開始日が無い・読めないときは空文字 */
 export function scheduleDeadline(dateOfDeath: string | null | undefined): string {
     const date = (dateOfDeath ?? "").slice(0, 10)
-    if (!isRealIsoDate(date)) return ""
-    const yearMonth = addYearMonths(date.slice(0, 7), 10)
-    const [year, month] = yearMonth.split("-").map(Number)
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-    return `${yearMonth}-${String(Math.min(Number(date.slice(8)), lastDay)).padStart(2, "0")}`
+    return isRealIsoDate(date) ? getDeadlineDate(date).toISOString().slice(0, 10) : ""
 }
 
 /** 最後の回が申告期限の月を過ぎるときの注意（収まるときは空文字） */

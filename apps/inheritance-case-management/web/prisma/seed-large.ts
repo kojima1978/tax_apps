@@ -142,10 +142,6 @@ async function main() {
       const dateOfDeath = randomDate(yearStart, maxDeathDate);
       const deathStr = formatDate(dateOfDeath);
 
-      // 申告期限
-      const deadline = new Date(dateOfDeath);
-      deadline.setMonth(deadline.getMonth() + 10);
-
       // ステータスの決定（統合ステータス）
       let status: string;
       const monthsSinceDeath = (NOW.getTime() - dateOfDeath.getTime()) / (1000 * 60 * 60 * 24 * 30);

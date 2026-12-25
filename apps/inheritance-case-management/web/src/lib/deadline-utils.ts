@@ -5,11 +5,16 @@ const DEADLINE_URGENT_DAYS = 14
 /** 黄色警告の閾値（日） */
 const DEADLINE_WARNING_DAYS = 30
 
-/** 相続開始日から申告期限（10ヶ月後）を計算 */
+/**
+ * 相続開始日から申告期限（10ヶ月後の同じ日）を計算する。同じ日が無い月は月末にする（1/31 → 11/30）。
+ * Date に月を足すだけだと翌月へ繰り上がり（12/1）、本当の期限より後の日を出してしまう。
+ */
 export function getDeadlineDate(dateOfDeath: string | Date): Date {
     const death = new Date(dateOfDeath)
     const deadline = new Date(death)
     deadline.setUTCMonth(deadline.getUTCMonth() + DECLARATION_DEADLINE_MONTHS)
+    // 日が変わった＝翌月へあふれたので、前の月の末日へ戻す
+    if (deadline.getUTCDate() !== death.getUTCDate()) deadline.setUTCDate(0)
     return deadline
 }
 
