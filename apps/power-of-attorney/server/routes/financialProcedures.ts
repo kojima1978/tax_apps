@@ -14,7 +14,7 @@ type ProcedureRow = Procedure & ProcedureRef & { institutionId: number; type: Pr
 const INSTITUTION_SELECT = `SELECT id, uuid, name, aliases, region, kind, website, version,
   name_checked_on AS nameCheckedOn, updated_at AS updatedAt FROM financial_institutions`;
 const PROCEDURE_SELECT = `SELECT id, uuid, institution_id AS institutionId, procedure_type AS type,
-  documents, submission, fees, notes, form_url AS formUrl, source_url AS sourceUrl, contact, checked_on AS checkedOn FROM financial_procedures`;
+  documents, submission, fees, notes, COALESCE((SELECT url FROM financial_procedure_document_links WHERE procedure_id = financial_procedures.id ORDER BY id LIMIT 1), form_url) AS formUrl, source_url AS sourceUrl, contact, checked_on AS checkedOn FROM financial_procedures`;
 
 const nameKey = (value: string) => value.normalize('NFKC').replace(/\s/g, '').toLowerCase();
 
@@ -50,11 +50,15 @@ function insertInstitution(details: InstitutionInput): number {
 function saveProcedures(id: number, procedures: InstitutionInput['procedures']): void {
   const update = getDb().prepare(`
     UPDATE financial_procedures SET documents = @documents, submission = @submission, fees = @fees, notes = @notes,
-      form_url = @formUrl, source_url = @sourceUrl, contact = @contact, checked_on = @checkedOn
+      form_url = '', source_url = @sourceUrl, contact = @contact, checked_on = @checkedOn
     WHERE institution_id = @id AND procedure_type = @type
   `);
+  const addLegacyLink = getDb().prepare(`INSERT OR IGNORE INTO financial_procedure_document_links (procedure_id, url)
+    SELECT id, @formUrl FROM financial_procedures WHERE institution_id = @id AND procedure_type = @type`);
   for (const { id: type } of PROCEDURE_TYPES) {
-    update.run({ ...(procedures[type] ?? emptyProcedure()), id, type });
+    const values = { ...(procedures[type] ?? emptyProcedure()), id, type };
+    update.run(values);
+    if (values.formUrl) addLegacyLink.run(values);
   }
 }
 
@@ -161,7 +165,7 @@ function save(req: Request, res: Response, id?: number): void {
 
 export function createFinancialProceduresRouter(): Router {
   const router = Router();
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 2 } }).single('pdf');
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1, fields: 3 } }).single('pdf');
   router.get('/', (_req, res) => {
     const db = getDb();
     const rows = db.prepare(`${INSTITUTION_SELECT} ORDER BY id`).all() as InstitutionRow[];
@@ -194,60 +198,65 @@ export function createFinancialProceduresRouter(): Router {
     }
     save(req, res, id);
   });
-  router.get('/:id/example-links', (req, res) => {
-    res.json(getDb().prepare(`
-      SELECT l.id, p.procedure_type AS procedureType, l.url, l.display_name AS displayName, l.version
-      FROM financial_procedure_example_links AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
-      WHERE p.institution_id = ? ORDER BY l.id
-    `).all(req.params.id));
-  });
-  router.post('/:id/example-links', (req, res) => {
-    const type = PROCEDURE_TYPES.find(({ id }) => id === req.body?.procedureType);
-    let link: string;
-    let displayName: string;
-    try { link = text(req.body?.url, 2000); displayName = text(req.body?.displayName ?? '', 120); }
-    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
-    if (!type || !link) { res.status(400).json({ error: '手続きとURLを入力してください。' }); return; }
-    if (!isUrlOrEmpty(link)) { res.status(400).json({ error: 'URLは http:// または https:// から始まる形で入力してください。' }); return; }
-    const db = getDb();
-    const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, type.id);
-    if (!procedureId) { res.status(404).json({ error: '金融機関が見つかりません。' }); return; }
-    const saved = db.prepare('INSERT INTO financial_procedure_example_links (procedure_id, url, display_name) VALUES (?, ?, ?) ON CONFLICT(procedure_id, url) DO NOTHING').run(procedureId, link, displayName);
-    if (!saved.changes) { res.status(409).json({ error: 'このリンクは登録済みです。' }); return; }
-    res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link, displayName, version: 1 });
-  });
-  router.put('/:id/example-links/:linkId', (req, res) => {
-    let link: string;
-    let displayName: string;
-    try { link = text(req.body?.url, 2000); displayName = text(req.body?.displayName ?? '', 120); }
-    catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
-    const version = req.body?.version;
-    if (!link || !isUrlOrEmpty(link) || !Number.isSafeInteger(version) || version < 1) {
-      res.status(400).json({ error: 'URLと版番号を確認してください。' }); return;
-    }
-    const db = getDb();
-    const result = db.transaction(() => {
-      const row = db.prepare(`
-        SELECT l.id, l.procedure_id, p.procedure_type AS procedureType, l.version
-        FROM financial_procedure_example_links AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
-        WHERE p.institution_id = ? AND l.id = ?
-      `).get(req.params.id, req.params.linkId) as { id: number; procedure_id: number; procedureType: ProcedureType; version: number } | undefined;
-      if (!row) return { status: 404, error: '記入例のリンクが見つかりません。' };
-      if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。画面を読み直してください。' };
-      if (db.prepare('SELECT 1 FROM financial_procedure_example_links WHERE procedure_id = ? AND url = ? AND id <> ?').get(row.procedure_id, link, row.id)) {
-        return { status: 409, error: 'このリンクは登録済みです。' };
+  for (const category of ['document', 'example'] as const) {
+    const table = `financial_procedure_${category}_links`;
+    const route = `/:id/${category}-links`;
+    const itemRoute = `${route}/:linkId`;
+    router.get(route, (req, res) => {
+      res.json(getDb().prepare(`
+        SELECT l.id, p.procedure_type AS procedureType, l.url, l.display_name AS displayName, l.version
+        FROM ${table} AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
+        WHERE p.institution_id = ? ORDER BY l.id
+      `).all(req.params.id));
+    });
+    router.post(route, (req, res) => {
+      const type = PROCEDURE_TYPES.find(({ id }) => id === req.body?.procedureType);
+      let link: string;
+      let displayName: string;
+      try { link = text(req.body?.url, 2000); displayName = text(req.body?.displayName ?? '', 120); }
+      catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
+      if (!type || !link) { res.status(400).json({ error: '手続きとURLを入力してください。' }); return; }
+      if (!isUrlOrEmpty(link)) { res.status(400).json({ error: 'URLは http:// または https:// から始まる形で入力してください。' }); return; }
+      const db = getDb();
+      const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, type.id);
+      if (!procedureId) { res.status(404).json({ error: '金融機関が見つかりません。' }); return; }
+      const saved = db.prepare(`INSERT INTO ${table} (procedure_id, url, display_name) VALUES (?, ?, ?) ON CONFLICT(procedure_id, url) DO NOTHING`).run(procedureId, link, displayName);
+      if (!saved.changes) { res.status(409).json({ error: 'このリンクは登録済みです。' }); return; }
+      res.status(201).json({ id: Number(saved.lastInsertRowid), procedureType: type.id, url: link, displayName, version: 1 });
+    });
+    router.put(itemRoute, (req, res) => {
+      let link: string;
+      let displayName: string;
+      try { link = text(req.body?.url, 2000); displayName = text(req.body?.displayName ?? '', 120); }
+      catch (error) { res.status(400).json({ error: (error as Error).message }); return; }
+      const version = req.body?.version;
+      if (!link || !isUrlOrEmpty(link) || !Number.isSafeInteger(version) || version < 1) {
+        res.status(400).json({ error: 'URLと版番号を確認してください。' }); return;
       }
-      db.prepare('UPDATE financial_procedure_example_links SET url = ?, display_name = ?, version = version + 1 WHERE id = ?').run(link, displayName, row.id);
-      return { status: 200, item: { id: row.id, procedureType: row.procedureType, url: link, displayName, version: row.version + 1 } };
-    }).immediate();
-    res.status(result.status).json(result.item ?? { error: result.error });
-  });
-  router.delete('/:id/example-links/:linkId', (req, res) => {
-    const result = getDb().prepare(`
-      DELETE FROM financial_procedure_example_links WHERE procedure_id IN (SELECT id FROM financial_procedures WHERE institution_id = ?) AND id = ?
-    `).run(req.params.id, req.params.linkId);
-    res.sendStatus(result.changes ? 204 : 404);
-  });
+      const db = getDb();
+      const result = db.transaction(() => {
+        const row = db.prepare(`
+          SELECT l.id, l.procedure_id, p.procedure_type AS procedureType, l.version
+          FROM ${table} AS l JOIN financial_procedures AS p ON p.id = l.procedure_id
+          WHERE p.institution_id = ? AND l.id = ?
+        `).get(req.params.id, req.params.linkId) as { id: number; procedure_id: number; procedureType: ProcedureType; version: number } | undefined;
+        if (!row) return { status: 404, error: 'リンクが見つかりません。' };
+        if (row.version !== version) return { status: 409, error: '他の利用者が更新しました。画面を読み直してください。' };
+        if (db.prepare(`SELECT 1 FROM ${table} WHERE procedure_id = ? AND url = ? AND id <> ?`).get(row.procedure_id, link, row.id)) {
+          return { status: 409, error: 'このリンクは登録済みです。' };
+        }
+        db.prepare(`UPDATE ${table} SET url = ?, display_name = ?, version = version + 1 WHERE id = ?`).run(link, displayName, row.id);
+        return { status: 200, item: { id: row.id, procedureType: row.procedureType, url: link, displayName, version: row.version + 1 } };
+      }).immediate();
+      res.status(result.status).json(result.item ?? { error: result.error });
+    });
+    router.delete(itemRoute, (req, res) => {
+      const result = getDb().prepare(`
+        DELETE FROM ${table} WHERE procedure_id IN (SELECT id FROM financial_procedures WHERE institution_id = ?) AND id = ?
+      `).run(req.params.id, req.params.linkId);
+      res.sendStatus(result.changes ? 204 : 404);
+    });
+  }
   router.get('/:id/pdfs', (req, res) => {
     res.json(getDb().prepare(`
       SELECT pdf.id, p.procedure_type AS procedureType, pdf.filename, pdf.category, pdf.mime_type AS mimeType, pdf.display_name AS displayName, pdf.version

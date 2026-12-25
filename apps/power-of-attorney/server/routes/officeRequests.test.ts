@@ -72,6 +72,7 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
   const form = new FormData();
   form.append('procedureType', 'transactions');
   form.append('pdf', new Blob(['%PDF-1.7\n']), 'example.pdf');
+  form.append('category', 'document');
   form.append('displayName', '手続き書類');
   const saved = await (await fetch(base + path + '/pdfs', { method: 'POST', body: form })).json() as { id: number };
   const pdf = await fetch(base + path + `/pdfs/${saved.id}`);
@@ -120,6 +121,37 @@ it('金融機関の候補を重複なく登録し、確認情報・PDFを保存�
     expect.objectContaining({ id: saved.id, category: 'document', mimeType: 'application/pdf', displayName: renameDocument.displayName, version: 2 }),
     expect.objectContaining({ id: sample.id, category: 'example', mimeType: 'image/jpeg', displayName: rename.displayName, version: 2 }),
   ]));
+});
+
+it('既存の書類URLを移行し、書類リンクを複数登録・編集できる', async () => {
+  const seeded = await (await fetch(base + '/financial')).json() as Institution[];
+  const institution = seeded[0];
+  const procedure = institution.procedureRefs.balance;
+  const legacyUrl = 'https://example.invalid/old.pdf';
+  db.getDb().prepare('UPDATE financial_procedures SET form_url = ? WHERE id = ?').run(legacyUrl, procedure.id);
+  db.closeDb();
+  const path = `${base}/financial/${institution.id}/document-links`;
+  const migrated = await (await fetch(path)).json() as { id: number; url: string; version: number }[];
+  expect(migrated).toEqual([expect.objectContaining({ procedureType: 'balance', url: legacyUrl, displayName: '', version: 1 })]);
+  const added = { procedureType: 'balance', url: 'https://example.invalid/second.pdf', displayName: '申請書' };
+  const response = await fetch(path, json('POST', added));
+  expect(response.status).toBe(201);
+  const second = await response.json() as { id: number };
+  expect((await fetch(path, json('POST', added))).status).toBe(409);
+  const edited = { url: 'https://example.invalid/new.pdf', displayName: '残高証明書の申請書', version: 1 };
+  expect((await fetch(`${path}/${migrated[0].id}`, json('PUT', edited))).status).toBe(200);
+  expect((await fetch(`${path}/${migrated[0].id}`, json('PUT', edited))).status).toBe(409);
+  expect((await fetch(`${path}/${second.id}`, json('PUT', { ...edited, version: 1 }))).status).toBe(409);
+  expect((await fetch(`${path}/${second.id}`, json('PUT', { ...edited, url: 'javascript:noop' }))).status).toBe(400);
+  expect(await (await fetch(path)).json()).toEqual([
+    { id: migrated[0].id, procedureType: 'balance', url: edited.url, displayName: edited.displayName, version: 2 },
+    { id: second.id, ...added, version: 1 },
+  ]);
+  expect(await (await fetch(`${base}/financial/procedures/${procedure.uuid}`)).json()).toMatchObject({ formUrl: edited.url });
+  expect(await (await fetch(`${base}/financial/${institution.id}/example-links`)).json()).toEqual([]);
+  expect((await fetch(`${path}/${migrated[0].id}`, { method: 'DELETE' })).status).toBe(204);
+  db.closeDb();
+  expect(await (await fetch(path)).json()).toEqual([{ id: second.id, ...added, version: 1 }]);
 });
 
 it('改善依頼の本文と画像を編集し、操作者と前後の内容を版ごとに保存する', async () => {

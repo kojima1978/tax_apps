@@ -19,7 +19,10 @@ const BUTTON = 'poa-secondary inline-flex min-h-11 cursor-pointer items-center j
 const PRIMARY = 'poa-primary inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50';
 const LINK = 'inline-flex items-center gap-1.5 text-sm font-medium text-emerald-800 underline underline-offset-2';
 type Pdf = { id: number; procedureType: ProcedureType; filename: string; category: 'document' | 'example'; mimeType: string; displayName: string; version: number };
-type ExampleLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number };
+type ProcedureLink = { id: number; procedureType: ProcedureType; url: string; displayName: string; version: number };
+type LinkCategory = Pdf['category'];
+type LinkForm = { url: string; name: string; editing?: ProcedureLink };
+const emptyLinkForm = (): LinkForm => ({ url: '', name: '' });
 
 async function request<T>(path = '', init?: RequestInit): Promise<T> {
   const response = await fetch(API + path, init);
@@ -63,10 +66,8 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [pdfName, setPdfName] = useState('');
   const [pendingPdf, setPendingPdf] = useState<{ file: File; category: Pdf['category'] }>();
   const [uploadPdfName, setUploadPdfName] = useState('');
-  const [exampleLinks, setExampleLinks] = useState<ExampleLink[]>([]);
-  const [exampleUrl, setExampleUrl] = useState('');
-  const [exampleName, setExampleName] = useState('');
-  const [editingExampleLink, setEditingExampleLink] = useState<ExampleLink>();
+  const [links, setLinks] = useState<Record<LinkCategory, ProcedureLink[]>>({ document: [], example: [] });
+  const [linkForms, setLinkForms] = useState<Record<LinkCategory, LinkForm>>({ document: emptyLinkForm(), example: emptyLinkForm() });
   const [preview, setPreview] = useState<Pdf>();
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfError, setPdfError] = useState('');
@@ -101,7 +102,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   useEffect(() => {
     const controller = new AbortController();
     setPdfs([]);
-    setExampleLinks([]);
+    setLinks({ document: [], example: [] });
     setPreview(undefined);
     setPdfError('');
     setPdfNotice('');
@@ -109,14 +110,15 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     setPdfLoading(true);
     Promise.all([
       request<Pdf[]>(`/${currentId}/pdfs`, { signal: controller.signal }),
-      request<ExampleLink[]>(`/${currentId}/example-links`, { signal: controller.signal }),
+      request<ProcedureLink[]>(`/${currentId}/document-links`, { signal: controller.signal }),
+      request<ProcedureLink[]>(`/${currentId}/example-links`, { signal: controller.signal }),
     ])
-      .then(([files, links]) => { setPdfs(files); setExampleLinks(links); })
+      .then(([files, document, example]) => { setPdfs(files); setLinks({ document, example }); })
       .catch((err: Error) => { if (!controller.signal.aborted) setPdfError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setExampleUrl(''); setExampleName(''); setEditingExampleLink(undefined); setEditingPdf(undefined); setPdfName(''); setPendingPdf(undefined); setUploadPdfName(''); }, [currentId, type]);
+  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingPdf(undefined); setUploadPdfName(''); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -191,7 +193,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       const saved = await request<Institution>(existing ? `/${existing.id}` : '', {
         method: existing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json', ...selectedOperatorHeaders() },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({ ...draft, procedures: Object.fromEntries(Object.entries(draft.procedures).map(([key, value]) => [key, { ...value, formUrl: '' }])) }),
       });
       setRecords((items) => existing ? items.map((item) => item.id === saved.id ? saved : item) : [...items, saved]);
       setSelectedId(saved.id);
@@ -226,38 +228,50 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   };
 
   const pdfUrl = (pdf: Pdf) => `${API}/${currentId}/pdfs/${pdf.id}`;
-  const resetExampleLink = () => {
-    setExampleUrl('');
-    setExampleName('');
-    setEditingExampleLink(undefined);
+  const changeLinkForm = (category: LinkCategory, form: LinkForm) => {
+    setLinkForms((previous) => ({ ...previous, [category]: form }));
   };
-  const saveExampleLink = async (event: FormEvent) => {
+  const updateLinks = (category: LinkCategory, next: ProcedureLink[]) => {
+    setLinks((previous) => ({ ...previous, [category]: next }));
+    if (category === 'document') {
+      setRecords((previous) => previous.map((record) => {
+        if (record.id !== currentId) return record;
+        const procedure = { ...(record.procedures[type] ?? emptyProcedure()), formUrl: next.find((link) => link.procedureType === type)?.url ?? '' };
+        const procedures = { ...record.procedures };
+        if (Object.values(procedure).some(Boolean)) procedures[type] = procedure;
+        else delete procedures[type];
+        return { ...record, procedures };
+      }));
+    }
+  };
+  const saveLink = async (event: FormEvent, category: LinkCategory) => {
     event.preventDefault();
-    if (currentId === undefined || busy || !exampleUrl.trim()) return;
+    const { url, name, editing } = linkForms[category];
+    if (currentId === undefined || busy || !url.trim()) return;
     setBusy(true);
     setPdfError('');
     setPdfNotice('');
     try {
-      const saved = await request<ExampleLink>(`/${currentId}/example-links${editingExampleLink ? `/${editingExampleLink.id}` : ''}`, {
-        method: editingExampleLink ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ procedureType: type, url: exampleUrl, displayName: exampleName, version: editingExampleLink?.version }),
+      const saved = await request<ProcedureLink>(`/${currentId}/${category}-links${editing ? `/${editing.id}` : ''}`, {
+        method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ procedureType: type, url, displayName: name, version: editing?.version }),
       });
-      setExampleLinks((links) => editingExampleLink ? links.map((link) => link.id === saved.id ? saved : link) : [...links, saved]);
-      resetExampleLink();
-      setPdfNotice(editingExampleLink ? '記入例のリンクを更新しました。' : '記入例のリンクを登録しました。');
+      updateLinks(category, editing ? links[category].map((link) => link.id === saved.id ? saved : link) : [...links[category], saved]);
+      changeLinkForm(category, emptyLinkForm());
+      setPdfNotice(editing ? 'リンクを更新しました。' : 'リンクを登録しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
-  const deleteExampleLink = async (link: ExampleLink) => {
-    if (busy || !window.confirm('この記入例のリンクを削除しますか？')) return;
+  const deleteLink = async (category: LinkCategory, link: ProcedureLink) => {
+    if (busy || !window.confirm('このリンクを削除しますか？')) return;
     setBusy(true);
     setPdfError('');
     setPdfNotice('');
     try {
-      await request(`/${currentId}/example-links/${link.id}`, { method: 'DELETE' });
-      setExampleLinks((links) => links.filter(({ id }) => id !== link.id));
-      if (editingExampleLink?.id === link.id) resetExampleLink();
-      setPdfNotice('記入例のリンクを削除しました。');
+      await request(`/${currentId}/${category}-links/${link.id}`, { method: 'DELETE' });
+      updateLinks(category, links[category].filter(({ id }) => id !== link.id));
+      if (linkForms[category].editing?.id === link.id) changeLinkForm(category, emptyLinkForm());
+      setPdfNotice('リンクを削除しました。');
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
@@ -316,7 +330,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const errorText = (field: InstitutionField) => errorOf(field)
     ? <p id={`${fieldId(field)}-error`} role="alert" className="mt-1 text-xs text-red-700">{errorOf(field)}</p> : null;
   const visiblePdfs = pdfs.filter((pdf) => pdf.procedureType === type);
-  const visibleExampleLinks = exampleLinks.filter((link) => link.procedureType === type);
+  const visibleLinks = [...links.document, ...links.example].filter((link) => link.procedureType === type);
 
   return (
     <>
@@ -435,7 +449,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                       <p className="text-xs text-slate-600">上のボタンでほかの手続きに切り替えても入力は残ります。保存すると4種類まとめて登録します。</p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {PROCEDURE_FIELDS.map(({ key, label }, index) => {
+                      {PROCEDURE_FIELDS.filter(({ key }) => key !== 'formUrl').map(({ key, label }, index) => {
                         const update = (value: string) => change({ ...draft, procedures: { ...draft.procedures, [type]: { ...(procedure ?? emptyProcedure()), [key]: value } } });
                         return <div key={key}><label className="block text-sm font-medium">{label}
                           {index < 4
@@ -445,7 +459,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                         </label>{errorText(key)}</div>;
                       })}
                     </div>
-                    <p className="text-xs text-slate-600">PDFは保存したあと、該当の手続きから添付できます。</p>
+                    <p className="text-xs text-slate-600">PDF・リンクは保存したあと、該当の手続きから登録できます。</p>
                     {/* 欄が多く、保存が画面の下に隠れていたので帯を下に留める */}
                     <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white py-3">
                       {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
@@ -456,7 +470,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                 </form>
               ) : (
                 <>
-                  {filledTypes.includes(type) || visiblePdfs.length || visibleExampleLinks.length ? (
+                  {filledTypes.includes(type) || visiblePdfs.length || visibleLinks.length ? (
                     <p className="text-sm font-semibold text-slate-700">{procedure?.checkedOn ? `確認日 ${dateLabel(procedure.checkedOn)}` : '確認日は未入力'}</p>
                   ) : (
                     <div className="rounded-lg border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-600">
@@ -465,7 +479,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                     </div>
                   )}
                   {procedure && <dl className="grid gap-3 sm:grid-cols-2">
-                    {PROCEDURE_FIELDS.filter(({ key }) => key !== 'checkedOn' && !!procedure[key]).map(({ key, label }) => (
+                    {PROCEDURE_FIELDS.filter(({ key }) => key !== 'checkedOn' && key !== 'formUrl' && !!procedure[key]).map(({ key, label }) => (
                       <div key={key} className="min-w-0 rounded-lg bg-slate-50 p-3 text-sm">
                         <dt className="font-semibold">{label}</dt>
                         <dd className="mt-1 whitespace-pre-wrap break-words">{key.endsWith('Url') ? <a className={LINK} href={procedure[key]} target="_blank" rel="noopener noreferrer">リンクを開く <ExternalLink size={14} aria-hidden="true" /></a> : procedure[key]}</dd>
@@ -478,10 +492,12 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                     {pdfLoading && <p className="text-sm text-slate-600">読み込み中…</p>}
                     {(['document', 'example'] as const).map((category) => {
                       const files = visiblePdfs.filter((pdf) => (pdf.category ?? 'document') === category);
+                      const categoryLinks = links[category].filter((link) => link.procedureType === type);
+                      const linkForm = linkForms[category];
                       const label = category === 'example' ? '記入例を添付' : 'PDFを添付';
                       return <section key={category} className="space-y-2 rounded-lg border border-slate-200 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-bold">{category === 'example' ? '記入例' : '添付PDF'}</h3>
+                          <h3 className="text-sm font-bold">{category === 'example' ? '記入例' : '手続き書類'}</h3>
                           <label className={`${BUTTON} focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}><Upload size={15} aria-hidden="true" />{label}<input aria-label={label} className="sr-only" type="file" accept={category === 'example' ? 'application/pdf,image/jpeg,image/png,image/webp' : 'application/pdf,.pdf'} disabled={busy || pdfLoading} onChange={(event) => {
                             const file = event.currentTarget.files?.[0];
                             event.currentTarget.value = '';
@@ -497,7 +513,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                           <button type="submit" className={BUTTON} disabled={busy || pdfLoading}>{pdfWork === 'uploading' ? '登録中…' : '登録'}</button>
                           <button type="button" className={BUTTON} disabled={busy} onClick={() => { setPendingPdf(undefined); setUploadPdfName(''); }}>キャンセル</button>
                         </form>}
-                        {!pdfLoading && !files.length && (category !== 'example' || !visibleExampleLinks.length) && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
+                        {!pdfLoading && !files.length && !categoryLinks.length && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
                         <ul className="space-y-1">
                       {files.map((pdf) => (
                         <li key={pdf.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -514,25 +530,25 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                         </li>
                       ))}
                     </ul>
-                        {category === 'example' && <>
+                        <>
                           <ul className="space-y-1">
-                            {visibleExampleLinks.map((link) => <li key={link.id} className="flex flex-wrap items-center gap-2">
+                            {categoryLinks.map((link) => <li key={link.id} className="flex flex-wrap items-center gap-2">
                               <a href={link.url} target="_blank" rel="noopener noreferrer" title={link.url} className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{link.displayName || link.url}</a>
-                              <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingExampleLink(link); setExampleName(link.displayName); setExampleUrl(link.url); focusLater('example-link-name'); }}><Pencil size={15} aria-hidden="true" />編集</button>
-                              <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteExampleLink(link)}>削除</button>
+                              <button type="button" className={BUTTON} disabled={busy} onClick={() => { changeLinkForm(category, { editing: link, name: link.displayName, url: link.url }); focusLater(`${category}-link-name`); }}><Pencil size={15} aria-hidden="true" />編集</button>
+                              <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteLink(category, link)}>削除</button>
                             </li>)}
                           </ul>
-                          <form onSubmit={saveExampleLink} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
+                          <form onSubmit={(event) => void saveLink(event, category)} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-2">
                             <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
-                              <input id="example-link-name" className={`${FIELD} mt-1`} placeholder="例：残高証明書の記入例" value={exampleName} maxLength={120} disabled={busy || pdfLoading} onChange={(event) => setExampleName(event.target.value)} />
+                              <input id={`${category}-link-name`} className={`${FIELD} mt-1`} placeholder={category === 'example' ? '例：残高証明書の記入例' : '例：残高証明書申請書'} value={linkForm.name} maxLength={120} disabled={busy || pdfLoading} onChange={(event) => changeLinkForm(category, { ...linkForm, name: event.target.value })} />
                             </label>
-                            <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">記入例のURL
-                              <input type="url" className={`${FIELD} mt-1`} placeholder="https://..." value={exampleUrl} maxLength={2000} required disabled={busy || pdfLoading} onChange={(event) => setExampleUrl(event.target.value)} />
+                            <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">{category === 'example' ? '記入例のURL' : '手続き書類のURL'}
+                              <input type="url" className={`${FIELD} mt-1`} placeholder="https://..." value={linkForm.url} maxLength={2000} required disabled={busy || pdfLoading} onChange={(event) => changeLinkForm(category, { ...linkForm, url: event.target.value })} />
                             </label>
-                            <button type="submit" className={BUTTON} disabled={busy || pdfLoading || !exampleUrl.trim()}>{editingExampleLink ? '変更を保存' : 'リンクを登録'}</button>
-                            {editingExampleLink && <button type="button" className={BUTTON} disabled={busy} onClick={resetExampleLink}>キャンセル</button>}
+                            <button type="submit" className={BUTTON} disabled={busy || pdfLoading || !linkForm.url.trim()}>{linkForm.editing ? '変更を保存' : 'リンクを登録'}</button>
+                            {linkForm.editing && <button type="button" className={BUTTON} disabled={busy} onClick={() => changeLinkForm(category, emptyLinkForm())}>キャンセル</button>}
                           </form>
-                        </>}
+                        </>
                       </section>;
                     })}
                     {preview && <FinancialPdfPreview
