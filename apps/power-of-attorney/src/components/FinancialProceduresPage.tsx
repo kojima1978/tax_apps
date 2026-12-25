@@ -24,6 +24,7 @@ type LinkCategory = Pdf['category'];
 type ResourceItem = { kind: 'file'; item: Pdf } | { kind: 'link'; item: ProcedureLink };
 type ResourceDrag = { category: LinkCategory; source: string; target?: string; after?: boolean };
 const resourceKey = ({ kind, item }: ResourceItem) => `${kind}:${item.id}`;
+type PendingFile = { id: number; file: File; name: string; error?: string };
 type LinkForm = { url: string; name: string; editing?: ProcedureLink };
 const emptyLinkForm = (): LinkForm => ({ url: '', name: '' });
 
@@ -68,8 +69,10 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const [resourceDrag, setResourceDrag] = useState<ResourceDrag>();
   const [editingPdf, setEditingPdf] = useState<Pdf>();
   const [pdfName, setPdfName] = useState('');
-  const [pendingPdf, setPendingPdf] = useState<{ file: File; category: Pdf['category'] }>();
-  const [uploadPdfName, setUploadPdfName] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<Record<LinkCategory, PendingFile[]>>({ document: [], example: [] });
+  const nextPendingFileId = useRef(0);
+  const [fileDropCategory, setFileDropCategory] = useState<LinkCategory>();
+  const [uploadProgress, setUploadProgress] = useState<{ category: LinkCategory; current: number; total: number }>();
   const [links, setLinks] = useState<Record<LinkCategory, ProcedureLink[]>>({ document: [], example: [] });
   const [linkForms, setLinkForms] = useState<Record<LinkCategory, LinkForm>>({ document: emptyLinkForm(), example: emptyLinkForm() });
   const [preview, setPreview] = useState<Pdf>();
@@ -122,7 +125,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingPdf(undefined); setUploadPdfName(''); setResourceDrag(undefined); }, [currentId, type]);
+  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingFiles({ document: [], example: [] }); setFileDropCategory(undefined); setResourceDrag(undefined); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -210,27 +213,68 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     finally { setBusy(false); }
   };
 
-  const addPdf = async (file: File, category: Pdf['category'], displayName: string) => {
-    if (currentId === undefined || busy) return;
+  const queueFiles = (category: LinkCategory, files: File[]) => {
+    if (busy || pdfLoading || !files.length) return;
+    const entries = files.map((file) => ({ id: nextPendingFileId.current++, file, name: '' }));
+    setPendingFiles((previous) => ({ ...previous, [category]: [...previous[category], ...entries] }));
+    setPdfError('');
+    setPdfNotice('');
+  };
+
+  const updatePendingFiles = (category: LinkCategory, update: (items: PendingFile[]) => PendingFile[]) => {
+    setPendingFiles((previous) => ({ ...previous, [category]: update(previous[category]) }));
+  };
+
+  const addPdfs = async (category: LinkCategory) => {
+    const queue = pendingFiles[category];
+    if (currentId === undefined || busy || pdfLoading || !queue.length) return;
     setBusy(true);
     setPdfWork('uploading');
     setPdfError('');
     setPdfNotice('');
-    const data = new FormData();
-    data.append('pdf', file);
-    data.append('procedureType', type);
-    data.append('category', category);
-    data.append('displayName', displayName);
+    let succeeded = 0;
+    const total = queue.length;
     try {
-      const pdf = await request<Pdf>(`/${currentId}/pdfs`, { method: 'POST', body: data });
-      setPdfs((items) => [...items, pdf]);
-      setPendingPdf(undefined);
-      setUploadPdfName('');
-      setPdfNotice(`「${pdf.displayName || pdf.filename}」を添付しました。`);
-    } catch (err) { setPdfError((err as Error).message); }
-    finally { setBusy(false); setPdfWork(undefined); }
+      for (const [index, entry] of queue.entries()) {
+        setUploadProgress({ category, current: index + 1, total });
+        try {
+          if (entry.file.size > 12 * 1024 * 1024) throw new Error('ファイルは12MB以内で選んでください。');
+          const data = new FormData();
+          data.append('pdf', entry.file);
+          data.append('procedureType', type);
+          data.append('category', category);
+          data.append('displayName', entry.name);
+          const pdf = await request<Pdf>(`/${currentId}/pdfs`, { method: 'POST', body: data });
+          setPdfs((items) => [...items, pdf]);
+          updatePendingFiles(category, (items) => items.filter(({ id }) => id !== entry.id));
+          succeeded++;
+        } catch (err) {
+          updatePendingFiles(category, (items) => items.map((item) => item.id === entry.id ? { ...item, error: (err as Error).message } : item));
+        }
+      }
+      setPdfNotice(`${succeeded}件のファイルを登録しました。`);
+      if (succeeded < total) setPdfError(`${total - succeeded}件を登録できませんでした。ファイルごとのエラーを確認してください。`);
+    } finally {
+      setBusy(false);
+      setPdfWork(undefined);
+      setUploadProgress(undefined);
+    }
   };
 
+  const dragOverFiles = (event: DragEvent<HTMLLabelElement>, category: LinkCategory) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = busy || pdfLoading ? 'none' : 'copy';
+    if (!busy && !pdfLoading) setFileDropCategory(category);
+  };
+
+  const dropFiles = (event: DragEvent<HTMLLabelElement>, category: LinkCategory) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setFileDropCategory(undefined);
+    queueFiles(category, Array.from(event.dataTransfer.files));
+  };
   const pdfUrl = (pdf: Pdf) => `${API}/${currentId}/pdfs/${pdf.id}`;
   const changeLinkForm = (category: LinkCategory, form: LinkForm) => {
     setLinkForms((previous) => ({ ...previous, [category]: form }));
@@ -404,29 +448,29 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
           <label className="block text-sm font-medium">金融機関名・旧名で検索
             <span className="relative mt-1 block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <input type="search" placeholder="例: 阿波、JA、信金" className={`${FIELD} pl-9`} value={query} onChange={(event) => setQuery(event.target.value)} />
+              <input type="search" placeholder="例: 阿波、JA、信金" className={`${FIELD} pl-9`} value={query} disabled={busy} onChange={(event) => setQuery(event.target.value)} />
             </span>
           </label>
           <div className="grid grid-cols-2 gap-2">
-            <label className="min-w-0 text-sm">地域<select className={`${FIELD} mt-1`} value={region} onChange={(event) => setRegion(event.target.value)}><option value="">すべて</option>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
-            <label className="min-w-0 text-sm">業態<select className={`${FIELD} mt-1`} value={kind} onChange={(event) => setKind(event.target.value)}><option value="">すべて</option>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label className="min-w-0 text-sm">地域<select className={`${FIELD} mt-1`} value={region} disabled={busy} onChange={(event) => setRegion(event.target.value)}><option value="">すべて</option>{REGIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
+            <label className="min-w-0 text-sm">業態<select className={`${FIELD} mt-1`} value={kind} disabled={busy} onChange={(event) => setKind(event.target.value)}><option value="">すべて</option>{INSTITUTION_TYPES.map((item) => <option key={item}>{item}</option>)}</select></label>
           </div>
           <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm has-[:disabled]:cursor-not-allowed has-[:disabled]:text-slate-400">
-            <input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={onlyFilled} disabled={filledCount === 0 && !onlyFilled} onChange={(event) => setOnlyFilled(event.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={onlyFilled} disabled={busy || (filledCount === 0 && !onlyFilled)} onChange={(event) => setOnlyFilled(event.target.checked)} />
             <span className="whitespace-nowrap">手続き情報ありだけ<span className="text-xs text-slate-600">（{filledCount}件）</span></span>
           </label>
           <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
             <p className="flex items-center gap-2">
               {loading ? '読み込み中…' : filtering ? `${filtered.length}件 / 全${records.length}件` : `${filtered.length}件`}
-              {filtering && !loading && filtered.length > 0 ? <button type="button" className="min-h-9 cursor-pointer underline" onClick={clearFilters}>条件をクリア</button> : null}
+              {filtering && !loading && filtered.length > 0 ? <button type="button" className="min-h-9 cursor-pointer underline" disabled={busy} onClick={clearFilters}>条件をクリア</button> : null}
             </p>
-            <button type="button" className="min-h-9 cursor-pointer underline disabled:opacity-50" disabled={loading || !!draft} onClick={() => void load()}>一覧を読み直す</button>
+            <button type="button" className="min-h-9 cursor-pointer underline disabled:opacity-50" disabled={busy || loading || !!draft} onClick={() => void load()}>一覧を読み直す</button>
           </div>
           {!loading && filtered.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm text-slate-600">
               <p>{records.length === 0 ? '登録された金融機関はありません。' : '条件に合う金融機関はありません。'}</p>
               <div className="mt-3 flex flex-col items-center gap-2">
-                {filtering ? <button type="button" className={BUTTON} onClick={clearFilters}>条件をクリア</button> : null}
+                {filtering ? <button type="button" className={BUTTON} disabled={busy} onClick={clearFilters}>条件をクリア</button> : null}
                 <button type="button" className={`${BUTTON} poa-next`} disabled={busy || !!draft} onClick={() => startCreate(query.trim())}>
                   <Plus className="h-4 w-4" aria-hidden="true" />{query.trim() ? `「${query.trim()}」を新しく登録` : '新しく登録'}
                 </button>
@@ -475,7 +519,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                 {PROCEDURE_TYPES.map((item) => {
                   const filled = filledTypes.includes(item.id);
                   return (
-                    <button key={item.id} type="button" aria-pressed={type === item.id} aria-label={`${item.label}（${filled ? '登録あり' : '未登録'}）`} onClick={() => { setType(item.id); setPreview(undefined); setPdfNotice(''); }} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
+                    <button key={item.id} type="button" aria-pressed={type === item.id} disabled={busy} aria-label={`${item.label}（${filled ? '登録あり' : '未登録'}）`} onClick={() => { setType(item.id); setPreview(undefined); setPdfNotice(''); }} className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold hover:bg-slate-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-emerald-700">
                       {/* 情報の入っている手続きだけ印を付ける。開かなくても未登録のタブが分かる */}
                       <span className={`h-2 w-2 shrink-0 rounded-full ${filled ? 'bg-emerald-600' : 'border border-slate-300'}`} aria-hidden="true" />
                       {item.label}
@@ -542,7 +586,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                   </dl>}
                   <div className="space-y-2 border-t border-slate-200 pt-3">
                     {pdfError && <p role="alert" className="text-sm text-red-700">{pdfError}</p>}
-                    <p role="status" className="text-sm text-emerald-800 empty:hidden">{pdfWork === 'deleting' ? '削除中…' : pdfNotice}</p>
+                    <p role="status" className="text-sm text-emerald-800 empty:hidden">{uploadProgress ? `${uploadProgress.current}/${uploadProgress.total}件 登録中…` : pdfWork === 'deleting' ? '削除中…' : pdfNotice}</p>
                     {pdfLoading && <p className="text-sm text-slate-600">読み込み中…</p>}
                     {(['document', 'example'] as const).map((category) => {
                       const files = visiblePdfs.filter((pdf) => (pdf.category ?? 'document') === category);
@@ -553,24 +597,40 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                       ];
                       resources.sort((a, b) => a.item.sortOrder - b.item.sortOrder || a.kind.localeCompare(b.kind) || a.item.id - b.item.id);
                       const linkForm = linkForms[category];
+                      const queue = pendingFiles[category];
                       const label = category === 'example' ? '記入例を添付' : 'PDFを添付';
                       return <section key={category} className="space-y-2 rounded-lg border border-slate-200 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="text-sm font-bold">{category === 'example' ? '記入例' : '手続き書類'}</h3>
-                          <label className={`${BUTTON} focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50`}><Upload size={15} aria-hidden="true" />{label}<input aria-label={label} className="sr-only" type="file" accept={category === 'example' ? 'application/pdf,image/jpeg,image/png,image/webp' : 'application/pdf,.pdf'} disabled={busy || pdfLoading} onChange={(event) => {
-                            const file = event.currentTarget.files?.[0];
-                            event.currentTarget.value = '';
-                            if (file) { setPendingPdf({ file, category }); setUploadPdfName(''); focusLater('upload-pdf-name'); }
-                          }} /></label>
                         </div>
-                        {category === 'example' && <p className="text-xs text-slate-600">PDF・JPEG・PNG・WebP（12MBまで）</p>}
-                        {pendingPdf?.category === category && <form onSubmit={(event) => { event.preventDefault(); void addPdf(pendingPdf.file, category, uploadPdfName); }} className="flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-2">
-                          <p className="w-full break-all text-xs text-slate-600">{pendingPdf.file.name}</p>
-                          <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
-                            <input id="upload-pdf-name" className={FIELD} placeholder={pendingPdf.file.name} value={uploadPdfName} maxLength={120} disabled={busy} onChange={(event) => setUploadPdfName(event.target.value)} />
-                          </label>
-                          <button type="submit" className={BUTTON} disabled={busy || pdfLoading}>{pdfWork === 'uploading' ? '登録中…' : '登録'}</button>
-                          <button type="button" className={BUTTON} disabled={busy} onClick={() => { setPendingPdf(undefined); setUploadPdfName(''); }}>キャンセル</button>
+                        <label className={`flex min-h-16 cursor-pointer flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-dashed px-3 py-3 text-sm focus-within:outline-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 ${fileDropCategory === category ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-emerald-600'}`}
+                          onDragOver={(event) => dragOverFiles(event, category)}
+                          onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFileDropCategory(undefined); }}
+                          onDrop={(event) => dropFiles(event, category)}>
+                          <Upload size={17} aria-hidden="true" />
+                          <span className="font-semibold">{fileDropCategory === category ? 'ここにファイルをドロップ' : 'ファイルをドロップ、または選択'}</span>
+                          <span className="text-xs text-slate-500">{category === 'example' ? 'PDF・JPEG・PNG・WebP' : 'PDF'} / 1件12MBまで</span>
+                          <input aria-label={label} className="sr-only" type="file" multiple accept={category === 'example' ? 'application/pdf,image/jpeg,image/png,image/webp' : 'application/pdf,.pdf'} disabled={busy || pdfLoading} onChange={(event) => {
+                            queueFiles(category, Array.from(event.currentTarget.files ?? []));
+                            event.currentTarget.value = '';
+                          }} />
+                        </label>
+                        {queue.length > 0 && <form onSubmit={(event) => { event.preventDefault(); void addPdfs(category); }} className="space-y-2 rounded-lg bg-slate-50 p-2">
+                          <p className="text-xs font-semibold text-slate-700">登録待ち {queue.length}件</p>
+                          <ul className="space-y-2">
+                            {queue.map((entry) => <li key={entry.id} className="flex flex-wrap items-end gap-2">
+                              <p className="w-full min-w-0 break-all text-xs text-slate-600">{entry.file.name}</p>
+                              <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
+                                <input aria-label={`${entry.file.name}の表示名`} className={FIELD} placeholder={entry.file.name} value={entry.name} maxLength={120} disabled={busy} onChange={(event) => updatePendingFiles(category, (items) => items.map((item) => item.id === entry.id ? { ...item, name: event.target.value } : item))} />
+                              </label>
+                              <button type="button" className={BUTTON} disabled={busy} aria-label={`${entry.file.name}を登録待ちから除外`} onClick={() => updatePendingFiles(category, (items) => items.filter(({ id }) => id !== entry.id))}>除外</button>
+                              {entry.error && <p role="alert" className="w-full text-xs text-red-700">{entry.error}</p>}
+                            </li>)}
+                          </ul>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="submit" className={PRIMARY} disabled={busy || pdfLoading}>{uploadProgress?.category === category ? '登録中…' : `${queue.length}件を登録`}</button>
+                            <button type="button" className={BUTTON} disabled={busy} onClick={() => updatePendingFiles(category, () => [])}>キャンセル</button>
+                          </div>
                         </form>}
                         {!pdfLoading && !files.length && !categoryLinks.length && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
                         <ul className="space-y-1">
