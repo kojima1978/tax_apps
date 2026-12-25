@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, ExternalLink, FileText, GripVertical, Landmark, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, ExternalLink, FileText, GripVertical, Landmark, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
+import { createFinancialZip, safeArchiveName } from '@/utils/powerOfAttorney/financialZip';
 import { findInstitutionError, isInstitutionChanged, type InstitutionError, type InstitutionField } from '@/utils/powerOfAttorney/institutionForm';
 import { matchesInstitution } from '@/utils/powerOfAttorney/institutionSearch';
 import { filledProcedureTypes } from '@/utils/powerOfAttorney/procedureStatus';
@@ -74,6 +75,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const nextPendingFileId = useRef(0);
   const [fileDropCategory, setFileDropCategory] = useState<LinkCategory>();
   const [uploadProgress, setUploadProgress] = useState<{ category: LinkCategory; current: number; total: number }>();
+  const [downloadProgress, setDownloadProgress] = useState<{ current: number; total: number }>();
   const [links, setLinks] = useState<Record<LinkCategory, ProcedureLink[]>>({ document: [], example: [] });
   const [linkForms, setLinkForms] = useState<Record<LinkCategory, LinkForm>>({ document: emptyLinkForm(), example: emptyLinkForm() });
   const [preview, setPreview] = useState<Pdf>();
@@ -313,6 +315,27 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   };
   const selectResources = (category: LinkCategory, keys: string[]) => {
     setSelectedResources((previous) => ({ ...previous, [category]: keys }));
+  };
+  const downloadResources = async (category: LinkCategory, files: Pdf[]) => {
+    if (!current || busy || !files.length) return;
+    setBusy(true);
+    setPdfError('');
+    setPdfNotice('');
+    try {
+      const zip = await createFinancialZip(files.map((file) => ({ ...file, url: pdfUrl(file) })), (current, total) => setDownloadProgress({ current, total }));
+      const objectUrl = URL.createObjectURL(zip);
+      const link = document.createElement('a');
+      const categoryLabel = category === 'document' ? '手続き書類' : '記入例';
+      const procedureLabel = PROCEDURE_TYPES.find(({ id }) => id === type)?.label ?? type;
+      link.href = objectUrl;
+      link.download = safeArchiveName(`${current.name}_${procedureLabel}_${categoryLabel}`) + '.zip';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setPdfNotice(`${files.length}件のファイルをZIPでダウンロードしました。`);
+    } catch (err) { setPdfError((err as Error).message); }
+    finally { setDownloadProgress(undefined); setBusy(false); }
   };
   const deleteResources = async (category: LinkCategory, resources: ResourceItem[]) => {
     if (currentId === undefined || busy || !resources.length) return;
@@ -589,7 +612,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                   </dl>}
                   <div className="space-y-2 border-t border-slate-200 pt-3">
                     {pdfError && <p role="alert" className="text-sm text-red-700">{pdfError}</p>}
-                    <p role="status" className="text-sm text-emerald-800 empty:hidden">{uploadProgress ? `${uploadProgress.current}/${uploadProgress.total}件 登録中…` : pdfWork === 'deleting' ? '削除中…' : pdfNotice}</p>
+                    <p role="status" className="text-sm text-emerald-800 empty:hidden">{downloadProgress ? `${downloadProgress.current}/${downloadProgress.total}件 ZIP作成中…` : uploadProgress ? `${uploadProgress.current}/${uploadProgress.total}件 登録中…` : pdfWork === 'deleting' ? '削除中…' : pdfNotice}</p>
                     {pdfLoading && <p className="text-sm text-slate-600">読み込み中…</p>}
                     {(['document', 'example'] as const).map((category) => {
                       const files = visiblePdfs.filter((pdf) => (pdf.category ?? 'document') === category);
@@ -603,6 +626,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                       const queue = pendingFiles[category];
                       const selected = resources.filter((resource) => selectedResources[category].includes(resourceKey(resource)));
                       const allSelected = resources.length > 0 && selected.length === resources.length;
+                      const selectedFiles = selected.flatMap((resource) => resource.kind === 'file' ? [resource.item] : []);
                       const label = category === 'example' ? '記入例を添付' : 'PDFを添付';
                       return <section key={category} className="space-y-2 rounded-lg border border-slate-200 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -647,6 +671,10 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                           </label>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs text-slate-600">{selected.length}件選択</span>
+                            {files.length > 0 && <button type="button" className={`${BUTTON} min-h-10`} disabled={busy || pdfLoading || !selectedFiles.length}
+                              title="選択したPDF・画像をZIPでダウンロード" onClick={() => void downloadResources(category, selectedFiles)}>
+                              <Download size={15} aria-hidden="true" />ZIPダウンロード{selectedFiles.length > 0 ? `（${selectedFiles.length}件）` : ''}
+                            </button>}
                             <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
                               disabled={busy || pdfLoading || !selected.length} onClick={() => void deleteResources(category, selected)}>
                               <Trash2 size={15} aria-hidden="true" />選択した資料を削除
