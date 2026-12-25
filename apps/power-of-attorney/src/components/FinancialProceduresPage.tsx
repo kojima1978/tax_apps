@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
-import { ArrowDown, ArrowUp, ExternalLink, FileText, GripVertical, Landmark, Pencil, Plus, Search, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, FileText, GripVertical, Landmark, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
 import { FinancialPdfPreview } from './FinancialPdfPreview';
 import { findInstitutionError, isInstitutionChanged, type InstitutionError, type InstitutionField } from '@/utils/powerOfAttorney/institutionForm';
@@ -67,6 +67,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
   const listRef = useRef<HTMLUListElement>(null);
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
   const [resourceDrag, setResourceDrag] = useState<ResourceDrag>();
+  const [selectedResources, setSelectedResources] = useState<Record<LinkCategory, string[]>>({ document: [], example: [] });
   const [editingPdf, setEditingPdf] = useState<Pdf>();
   const [pdfName, setPdfName] = useState('');
   const [pendingFiles, setPendingFiles] = useState<Record<LinkCategory, PendingFile[]>>({ document: [], example: [] });
@@ -125,7 +126,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
       .finally(() => { if (!controller.signal.aborted) setPdfLoading(false); });
     return () => controller.abort();
   }, [currentId]);
-  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingFiles({ document: [], example: [] }); setFileDropCategory(undefined); setResourceDrag(undefined); }, [currentId, type]);
+  useEffect(() => { setLinkForms({ document: emptyLinkForm(), example: emptyLinkForm() }); setEditingPdf(undefined); setPdfName(''); setPendingFiles({ document: [], example: [] }); setFileDropCategory(undefined); setResourceDrag(undefined); setSelectedResources({ document: [], example: [] }); }, [currentId, type]);
 
   // 選んだ金融機関が一覧の枠の外にあるときだけ、一覧の中を送る（登録した直後は末尾に入る）
   useEffect(() => {
@@ -310,18 +311,36 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
-  const deleteLink = async (category: LinkCategory, link: ProcedureLink) => {
-    if (busy || !window.confirm('このリンクを削除しますか？')) return;
+  const selectResources = (category: LinkCategory, keys: string[]) => {
+    setSelectedResources((previous) => ({ ...previous, [category]: keys }));
+  };
+  const deleteResources = async (category: LinkCategory, resources: ResourceItem[]) => {
+    if (currentId === undefined || busy || !resources.length) return;
+    const categoryLabel = category === 'document' ? '手続き書類' : '記入例';
+    const message = resources.length === 1
+      ? `「${resources[0].item.displayName || (resources[0].kind === 'file' ? resources[0].item.filename : resources[0].item.url)}」を削除しますか？`
+      : `選択した${categoryLabel} ${resources.length}件を削除しますか？`;
+    if (!window.confirm(message)) return;
     setBusy(true);
+    setPdfWork('deleting');
     setPdfError('');
     setPdfNotice('');
     try {
-      await request(`/${currentId}/${category}-links/${link.id}`, { method: 'DELETE' });
-      updateLinks(category, links[category].filter(({ id }) => id !== link.id));
-      if (linkForms[category].editing?.id === link.id) changeLinkForm(category, emptyLinkForm());
-      setPdfNotice('リンクを削除しました。');
+      await request(`/${currentId}/resources/delete`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ procedureType: type, category, items: resources.map(({ kind, item }) => ({ kind, id: item.id })) }),
+      });
+      const removed = new Set(resources.map(resourceKey));
+      setPdfs((files) => files.filter(({ id }) => !removed.has(`file:${id}`)));
+      if (resources.some(({ kind }) => kind === 'link')) updateLinks(category, links[category].filter(({ id }) => !removed.has(`link:${id}`)));
+      setPreview((pdf) => pdf && removed.has(`file:${pdf.id}`) ? undefined : pdf);
+      if (editingPdf && removed.has(`file:${editingPdf.id}`)) setEditingPdf(undefined);
+      const editingLink = linkForms[category].editing;
+      if (editingLink && removed.has(`link:${editingLink.id}`)) changeLinkForm(category, emptyLinkForm());
+      setSelectedResources((previous) => ({ ...previous, [category]: previous[category].filter((key) => !removed.has(key)) }));
+      setPdfNotice(`${resources.length}件の資料を削除しました。`);
     } catch (err) { setPdfError((err as Error).message); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setPdfWork(undefined); }
   };
   const moveResource = async (category: LinkCategory, items: ResourceItem[], index: number, targetIndex: number) => {
     if (currentId === undefined || busy || index < 0 || targetIndex < 0 || targetIndex >= items.length || index === targetIndex) return;
@@ -392,22 +411,6 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
     } catch (err) { setPdfError((err as Error).message); }
     finally { setBusy(false); }
   };
-  const deletePdf = async (pdf: Pdf) => {
-    if (!window.confirm(`「${pdf.displayName || pdf.filename}」を削除しますか？`)) return;
-    setBusy(true);
-    setPdfWork('deleting');
-    setPdfError('');
-    setPdfNotice('');
-    try {
-      await request(`/${currentId}/pdfs/${pdf.id}`, { method: 'DELETE' });
-      setPdfs((items) => items.filter(({ id }) => id !== pdf.id));
-      if (preview?.id === pdf.id) setPreview(undefined);
-      if (editingPdf?.id === pdf.id) setEditingPdf(undefined);
-      setPdfNotice(`「${pdf.displayName || pdf.filename}」を削除しました。`);
-    } catch (err) { setPdfError((err as Error).message); }
-    finally { setBusy(false); setPdfWork(undefined); }
-  };
-
   const procedure = (draft ?? current)?.procedures[type];
   const filledTypes = (draft ?? current) ? filledProcedureTypes((draft ?? current)!.procedures) : [];
   const typeLabel = PROCEDURE_TYPES.find(({ id }) => id === type)?.label ?? '';
@@ -598,6 +601,8 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                       resources.sort((a, b) => a.item.sortOrder - b.item.sortOrder || a.kind.localeCompare(b.kind) || a.item.id - b.item.id);
                       const linkForm = linkForms[category];
                       const queue = pendingFiles[category];
+                      const selected = resources.filter((resource) => selectedResources[category].includes(resourceKey(resource)));
+                      const allSelected = resources.length > 0 && selected.length === resources.length;
                       const label = category === 'example' ? '記入例を添付' : 'PDFを添付';
                       return <section key={category} className="space-y-2 rounded-lg border border-slate-200 p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -633,19 +638,37 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                           </div>
                         </form>}
                         {!pdfLoading && !files.length && !categoryLinks.length && <p className="text-sm text-slate-600">登録された資料はありません。</p>}
+                        {resources.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 py-1 text-sm">
+                          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 font-medium text-slate-700">
+                            <input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={allSelected} aria-label={category === 'document' ? '手続き書類をすべて選択' : '記入例をすべて選択'}
+                              ref={(input) => { if (input) input.indeterminate = !allSelected && selected.length > 0; }}
+                              disabled={busy || pdfLoading} onChange={(event) => selectResources(category, event.target.checked ? resources.map(resourceKey) : [])} />
+                            すべて選択
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-slate-600">{selected.length}件選択</span>
+                            <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-40"
+                              disabled={busy || pdfLoading || !selected.length} onClick={() => void deleteResources(category, selected)}>
+                              <Trash2 size={15} aria-hidden="true" />選択した資料を削除
+                            </button>
+                          </div>
+                        </div>}
                         <ul className="space-y-1">
                           {resources.map((resource, index) => {
                             const { item } = resource;
                             const title = item.displayName || (resource.kind === 'file' ? resource.item.filename : resource.item.url);
                             const key = resourceKey(resource);
+                            const isSelected = selectedResources[category].includes(key);
                             const dragging = resourceDrag?.category === category && resourceDrag.source === key;
                             const dropTarget = resourceDrag?.category === category && resourceDrag.target === key && !dragging;
                             return <li key={key}
-                              className={`relative flex flex-wrap items-center gap-2 rounded-md text-sm ${dragging ? 'opacity-50' : ''}`}
+                              className={`relative flex flex-wrap items-center gap-2 rounded-md text-sm ${dragging ? 'opacity-50' : isSelected ? 'bg-emerald-50' : ''}`}
                               onDragOver={(event) => dragOverResource(event, category, resource)}
                               onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setResourceDrag((drag) => drag?.target === key ? { ...drag, target: undefined } : drag); }}
                               onDrop={(event) => dropResource(event, category, resources, index)}
                             >
+                              <input type="checkbox" aria-label={`${title}を選択`} className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-700" checked={isSelected} disabled={busy || pdfLoading}
+                                onChange={(event) => selectResources(category, event.target.checked ? [...selectedResources[category], key] : selectedResources[category].filter((item) => item !== key))} />
                               {dropTarget && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-emerald-600 ${resourceDrag?.after ? '-bottom-0.5' : '-top-0.5'}`} />}
                               {resources.length > 1 && <div className="inline-flex shrink-0 items-center gap-0.5" role="group" aria-label={`${title}の表示順`}>
                                 <span draggable={!busy} onDragStart={(event) => dragResource(event, category, resource)} onDragEnd={() => setResourceDrag(undefined)}
@@ -659,7 +682,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                               {resource.kind === 'file' ? <>
                                 <button type="button" className={BUTTON} aria-pressed={preview?.id === resource.item.id} onClick={() => setPreview(preview?.id === resource.item.id ? undefined : resource.item)}><FileText size={15} aria-hidden="true" />{title}をプレビュー</button>
                                 <button type="button" className={BUTTON} disabled={busy} onClick={() => { setEditingPdf(resource.item); setPdfName(resource.item.displayName); focusLater('pdf-name'); }}><Pencil size={15} aria-hidden="true" />表示名を編集</button>
-                                <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deletePdf(resource.item)}>削除</button>
+                                <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteResources(category, [resource])}>削除</button>
                                 {editingPdf?.id === resource.item.id && <form onSubmit={savePdfName} className="flex w-full flex-wrap items-end gap-2">
                                   <label className="min-w-0 flex-1 basis-52 text-xs font-semibold">表示名（任意）
                                     <input id="pdf-name" className={FIELD} placeholder={resource.item.filename} value={pdfName} maxLength={120} disabled={busy} onChange={(event) => setPdfName(event.target.value)} />
@@ -670,7 +693,7 @@ export function FinancialProceduresPage({ onDirtyChange }: { onDirtyChange: (dir
                               </> : <>
                                 <a href={resource.item.url} target="_blank" rel="noopener noreferrer" title={resource.item.url} className={`${LINK} min-w-0 break-all`}><ExternalLink size={15} className="shrink-0" aria-hidden="true" />{title}</a>
                                 <button type="button" className={BUTTON} disabled={busy} onClick={() => { changeLinkForm(category, { editing: resource.item, name: resource.item.displayName, url: resource.item.url }); focusLater(`${category}-link-name`); }}><Pencil size={15} aria-hidden="true" />編集</button>
-                                <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteLink(category, resource.item)}>削除</button>
+                                <button type="button" className="min-h-10 cursor-pointer px-2 text-sm text-red-700 underline disabled:opacity-50" disabled={busy} onClick={() => void deleteResources(category, [resource])}>削除</button>
                               </>}
                             </li>;
                           })}

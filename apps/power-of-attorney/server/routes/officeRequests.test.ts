@@ -185,6 +185,44 @@ it('書類と記入例を種類ごとに並べ替え、別の種類や新規登�
   }
 });
 
+it('書類と記入例の選択したファイルとリンクを一括削除する', async () => {
+  const institutions = await (await fetch(base + '/financial')).json() as Institution[];
+  const path = `${base}/financial/${institutions[0].id}`;
+  const createFile = async (category: 'document' | 'example', procedureType = 'balance') => {
+    const form = new FormData();
+    form.append('procedureType', procedureType);
+    form.append('category', category);
+    if (category === 'example') form.append('pdf', new Blob([new Uint8Array([255, 216, 255, 224])]), 'sample.jpg');
+    else form.append('pdf', new Blob(['%PDF-1.7\n']), 'sample.pdf');
+    const response = await fetch(`${path}/pdfs`, { method: 'POST', body: form });
+    expect(response.status).toBe(201);
+    return await response.json() as { id: number };
+  };
+  const docFile = await createFile('document');
+  const exampleFile = await createFile('example');
+  const otherProcedureFile = await createFile('document', 'transfer');
+  for (const [category, file] of [['document', docFile], ['example', exampleFile]] as const) {
+    const linkPath = `${path}/${category}-links`;
+    const linkResponse = await fetch(linkPath, json('POST', { procedureType: 'balance', url: 'https://example.invalid/delete' }));
+    const link = await linkResponse.json() as { id: number };
+    const keepResponse = await fetch(linkPath, json('POST', { procedureType: 'balance', url: 'https://example.invalid/keep' }));
+    const keep = await keepResponse.json() as { id: number };
+    const items = [{ kind: 'file', id: file.id }, { kind: 'link', id: link.id }];
+    const payload = { procedureType: 'balance', category, items };
+    expect((await fetch(`${path}/resources/delete`, json('POST', { ...payload, items: [] }))).status).toBe(400);
+    expect((await fetch(`${path}/resources/delete`, json('POST', { ...payload, items: [items[0], items[0]] }))).status).toBe(400);
+    expect((await fetch(`${path}/resources/delete`, json('POST', { ...payload, items: [...items, { kind: 'file', id: otherProcedureFile.id }] }))).status).toBe(409);
+    expect((await fetch(`${path}/pdfs/${file.id}`)).status).toBe(200);
+    expect(await (await fetch(linkPath)).json()).toContainEqual(expect.objectContaining({ id: link.id }));
+    expect((await fetch(`${path}/resources/delete`, json('POST', payload))).status).toBe(204);
+    expect((await fetch(`${path}/pdfs/${file.id}`)).status).toBe(404);
+    expect(await (await fetch(linkPath)).json()).toEqual([expect.objectContaining({ id: keep.id })]);
+    expect((await fetch(`${path}/resources/delete`, json('POST', payload))).status).toBe(409);
+    expect((await fetch(`${path}/pdfs/${otherProcedureFile.id}`)).status).toBe(200);
+    if (category === 'document') expect((await fetch(`${path}/pdfs/${exampleFile.id}`)).status).toBe(200);
+  }
+});
+
 it('改善依頼の本文と画像を編集し、操作者と前後の内容を版ごとに保存する', async () => {
   const form = new FormData();
   form.append('title', '表示の改善');

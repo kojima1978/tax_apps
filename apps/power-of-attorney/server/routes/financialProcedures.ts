@@ -293,6 +293,35 @@ export function createFinancialProceduresRouter(): Router {
       res.sendStatus(result.changes ? 204 : 404);
     });
   }
+  router.post('/:id/resources/delete', (req, res) => {
+    const { category, procedureType } = req.body ?? {};
+    const items = resourceKeys(req.body?.items);
+    if ((category !== 'document' && category !== 'example') || !PROCEDURE_TYPES.some(({ id }) => id === procedureType) || !items?.length) {
+      res.status(400).json({ error: '削除する資料を選んでください。' });
+      return;
+    }
+    const key = ({ kind, id }: ResourceKey) => `${kind}:${id}`;
+    if (new Set(items.map(key)).size !== items.length) {
+      res.status(400).json({ error: '削除する資料を確認してください。' });
+      return;
+    }
+    const db = getDb();
+    const result = db.transaction(() => {
+      const procedureId = db.prepare('SELECT id FROM financial_procedures WHERE institution_id = ? AND procedure_type = ?').pluck().get(req.params.id, procedureType) as number | undefined;
+      if (!procedureId) return 404;
+      const current = new Set(resourceOrder(procedureId, category).map(key));
+      if (items.some((item) => !current.has(key(item)))) return 409;
+      const deleteFile = db.prepare('DELETE FROM financial_procedure_pdfs WHERE id = ? AND procedure_id = ? AND category = ?');
+      const deleteLink = db.prepare(`DELETE FROM financial_procedure_${category}_links WHERE id = ? AND procedure_id = ?`);
+      for (const item of items) {
+        if (item.kind === 'file') deleteFile.run(item.id, procedureId, category);
+        else deleteLink.run(item.id, procedureId);
+      }
+      return 204;
+    }).immediate();
+    if (result === 204) res.sendStatus(204);
+    else res.status(result).json({ error: result === 409 ? '一部の資料が見つかりません。画面を読み直してください。' : '手続きが見つかりません。' });
+  });
   router.put('/:id/resource-order', (req, res) => {
     const { category, procedureType } = req.body ?? {};
     const previous = resourceKeys(req.body?.previous);
