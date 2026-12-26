@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
     formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange,
-    scheduleTaskOptions, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
+    scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
 const WORKS = INITIAL_SCHEDULE_WORKS
@@ -159,10 +159,27 @@ describe("回数の増減", () => {
         expect(steps.at(-2)?.id).toBe("extra")
         expect(steps.at(-1)?.id).toBe("filing")
     })
+    it("1回だけの工程表では、第1回（初回面談）を動かさず次に足す", () => {
+        const [first] = createDefaultScheduleSteps(WORKS)
+        expect(addScheduleStep(WORKS, [first], "extra").map(step => step.id)).toEqual([first.id, "extra"])
+    })
     it("上限を超えて足さない", () => {
         let steps = createDefaultScheduleSteps(WORKS)
         for (let i = 0; i < 20; i++) steps = addScheduleStep(WORKS, steps, `extra-${i}`)
         expect(steps).toHaveLength(MAX_SCHEDULE_STEPS)
+    })
+})
+
+describe("標準工程の中身", () => {
+    it("第1回から第3回まで資料のご用意が続き、第4回からは入らない", () => {
+        const hasDocuments = createDefaultScheduleSteps(WORKS).map(step => step.client.some(task => task.includes("資料のご用意")))
+        expect(hasDocuments).toEqual([true, true, true, false, false])
+    })
+    it("第1回だけ、初回面談だと分かる名前にする", () => {
+        expect(scheduleStepTitle({ title: "資料集め" }, 0)).toBe("初回面談（資料集め）")
+        expect(scheduleStepTitle({ title: "初回面談のご説明" }, 0)).toBe("初回面談のご説明")
+        expect(scheduleStepTitle({ title: " " }, 0)).toBe("初回面談")
+        expect(scheduleStepTitle({ title: "資料集め" }, 1)).toBe("資料集め")
     })
 })
 

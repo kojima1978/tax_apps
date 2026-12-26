@@ -163,7 +163,7 @@ body {
   .schedule-print-report th, .schedule-print-report td { padding: 2.5mm 2mm; border: 1px solid #888; text-align: left; vertical-align: middle; font-size: 10.5pt; line-height: 1.5; overflow-wrap: anywhere; }
   .schedule-print-report th { font-weight: bold; }
   .schedule-print-report thead { background: #eee; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .schedule-print-report .schedule-print-title { font-weight: bold; }
+  .schedule-print-report .schedule-print-title { font-weight: bold; word-break: keep-all; }
   .schedule-print-report .schedule-print-task { padding-left: 1em; text-indent: -1em; }
   .schedule-print-report .schedule-print-task::before { content: "・"; }
   .schedule-print-report .schedule-print-current { background: #e8eef7; print-color-adjust: exact; -webkit-print-color-adjust: exact; }

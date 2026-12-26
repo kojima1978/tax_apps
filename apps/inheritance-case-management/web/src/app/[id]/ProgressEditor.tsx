@@ -5,7 +5,7 @@ import { CalendarRange, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
 import { getCaseSchedule } from "@/lib/api/cases"
-import { addVisitStep, getAddVisitIndex, isScheduleProgress, removeProgressStep, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { addVisitStep, getLastRoundIndex, isScheduleProgress, progressStepLabel, removeProgressStep, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
 import { formatScheduleTiming, resolveScheduleTimings } from "@/lib/schedule-plan"
 import { useProgressSteps } from "@/hooks/use-progress-steps"
 import { DndContext, closestCenter } from "@dnd-kit/core"
@@ -23,7 +23,8 @@ interface ProgressEditorProps {
     savedData: InheritanceCase
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
-    onOpenSchedule: () => void
+    /** addOne: 1回増やした状態で開く */
+    onOpenSchedule: (addOne?: boolean) => void
 }
 
 export function ProgressEditor({
@@ -39,7 +40,7 @@ export function ProgressEditor({
         sensors, stepIds, handleStepChange, handleDragEnd,
     } = useProgressSteps({ steps: progress, onChange })
 
-    const addVisitIndex = getAddVisitIndex(progress)
+    const lastRoundIndex = getLastRoundIndex(progress)
 
     const hasPlan = progress.some(isScheduleProgress)
     // 予定の時期は写さずに工程表から引く（工程表を直せば、ここも同じ時期になる）
@@ -55,9 +56,10 @@ export function ProgressEditor({
     const nextTiming = nextStep && plannedTimings.get(nextStep.id)
 
     const handleDeleteStep = (index: number) => {
-        const { name, date, memo } = progress[index]
+        const { date, memo } = progress[index]
         const record = date || memo?.trim() ? "\n入力した完了日と備考も消えます。" : ""
-        if (!confirm(`工程メモから「${name}」を削除しますか？${record}`)) return
+        const plan = plannedTimings.has(progress[index].id) ? "\nお客様用の工程表の回数は減りません（減らすときは、工程表の「この回を減らす」を使ってください）。" : ""
+        if (!confirm(`工程メモから「${progressStepLabel(progress[index])}」を削除しますか？${record}${plan}`)) return
         onChange(removeProgressStep(progress, index))
     }
 
@@ -76,7 +78,7 @@ export function ProgressEditor({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">{!hasPlan && "工程表を保存すると、予定を下の工程メモにも写せます。"}</p>
-                <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={onOpenSchedule}>
+                <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={() => onOpenSchedule()}>
                     <CalendarRange className="mr-1.5 h-4 w-4" />お客様用の工程表
                 </Button>
             </div>
@@ -89,7 +91,7 @@ export function ProgressEditor({
                         {progress.length}件中{progress.filter(s => s.date).length}件完了
                     </span>
                     {nextStep && (
-                        <span className="ml-auto text-xs font-normal">次の予定：{nextStep.name}{nextTiming && `（${nextTiming}）`}</span>
+                        <span className="ml-auto text-xs font-normal">次の予定：{progressStepLabel(nextStep)}{nextTiming && `（${nextTiming}）`}</span>
                     )}
                 </summary>
 
@@ -112,10 +114,11 @@ export function ProgressEditor({
                                             planned={plannedTimings.get(step.id)}
                                             index={index}
                                             isLast={index === progress.length - 1}
-                                            showAddVisit={index === addVisitIndex}
+                                            showAddRound={index === lastRoundIndex}
                                             onStepChange={handleStepChange}
                                             onDelete={handleDeleteStep}
-                                            onAddVisit={(i) => onChange(addVisitStep(progress, i))}
+                                            // 工程表を写した案件は、紙と回数が食い違わないよう工程表の側で増やす
+                                            onAddRound={() => hasPlan ? onOpenSchedule(true) : onChange(addVisitStep(progress))}
                                         />
                                     ))}
                                 </SortableContext>

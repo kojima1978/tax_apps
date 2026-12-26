@@ -1,104 +1,103 @@
 import type { ProgressStep } from '@/types/shared';
-import type { ScheduleStep } from './schedule-plan';
+import { FIRST_MEETING_NAME, scheduleStepTitle, type ScheduleStep } from './schedule-plan';
 
 /**
  * 新規案件の工程メモ（申告/請求/入金はステータス連動の日付列へ統合済み）。
- * 2回目以降の訪問は「訪問日を追加」で足す。以前の既定（2回目訪問・遺産分割協議完了）が
- * 入っている登録済みの案件は、そのまま残して表示する。
+ * 回数は初回連絡を第0回、初回面談を第1回と数える（`progressStepLabel`）。以前の既定
+ * （2回目訪問・遺産分割協議完了）が入っている登録済みの案件は、そのまま残して表示する。
  */
 export const DEFAULT_PROGRESS_STEPS: readonly ProgressStep[] = [
   { id: "step-1", name: "初回連絡", date: null },
-  { id: "step-2", name: "初回面談", date: null },
+  { id: "step-2", name: FIRST_MEETING_NAME, date: null },
 ] as const;
 
-const VISIT_NAME = /(\d+)回目訪問/;
-/** 1回目の訪問にあたる工程。訪問がまだ無いときは、この下に2回目を足す */
-const FIRST_MEETING_NAME = "初回面談";
+const VISIT_NAME = /^(\d+)回目訪問$/;
 
 /** お客様用の工程表から写した工程の id。工程表の回の id と対応させ、写し直しても同じ行に重ねる */
 const SCHEDULE_STEP_PREFIX = "plan-";
 export const scheduleProgressId = (step: Pick<ScheduleStep, "id">): string => SCHEDULE_STEP_PREFIX + step.id;
 export const isScheduleProgress = (step: Pick<ProgressStep, "id">): boolean => step.id.startsWith(SCHEDULE_STEP_PREFIX);
 
-const isVisitStep = (step: ProgressStep): boolean => !isScheduleProgress(step) && VISIT_NAME.test(step.name);
+/** 手で足した訪問が何回目か。訪問でなければ null */
+const visitNumber = (step: ProgressStep): number | null => {
+  const match = isScheduleProgress(step) ? null : step.name.match(VISIT_NAME);
+  return match ? Number(match[1]) : null;
+};
+
+const withoutNumber = (name: string): string => name.replace(/^第\d+回 /, "");
+
+/** 工程表の何回目に当たる工程か。初回面談は第1回、「N回目訪問」は第N回。どの回でもなければ null */
+const roundNumber = (step: ProgressStep): number | null =>
+  withoutNumber(step.name).startsWith(FIRST_MEETING_NAME) ? 1 : visitNumber(step);
+
+/** 画面に出す名前。登録済みの名前は書き換えず、工程表と同じ「第N回」の形で見せる */
+export function progressStepLabel(step: ProgressStep): string {
+  if (step.name === "初回連絡") return `第0回 ${step.name}`;
+  if (step.name === FIRST_MEETING_NAME) return `第1回 ${step.name}`;
+  const visit = visitNumber(step);
+  return visit === null ? step.name : `第${visit}回 訪問`;
+}
+
+const canMerge = (a: ProgressStep, b: ProgressStep) => !a.date || !b.date || a.date === b.date;
+const mergeRecord = (a: ProgressStep, b: ProgressStep): ProgressStep => ({
+  ...a,
+  date: a.date || b.date,
+  memo: [...new Set([a.memo?.trim(), b.memo?.trim()])].filter(Boolean).join("／"),
+});
 
 /**
  * 工程表の回を工程メモへ写した新しい配列を返す（工程表 → 工程メモの一方向だけ）。
  * - 写したことのある回は、完了日と備考を残して名前だけ直す
+ * - 同じ回に当たる工程（第1回なら初回面談、第2回なら2回目訪問）は、完了日と備考を引き継いで1行にまとめる。
+ *   完了日が食い違うときだけ、まとめずに両方残す
  * - 工程表から消えた回は、完了日か備考が入っていれば残し、空なら外す
- * - 手で足した工程・はじめからある工程には触らない。初めて写す回は初回面談の下に入る
+ * - ほかの工程には触らない。当たる工程が無ければ最後に足す
  */
 export function copyScheduleToProgress(progress: readonly ProgressStep[], schedule: readonly Pick<ScheduleStep, "id" | "title">[]): ProgressStep[] {
   const current = new Map(progress.map((step) => [step.id, step]));
+  const plannedIds = new Set(schedule.map(scheduleProgressId));
+  const mergedIds = new Set<string>();
   const planned = schedule.map((step, index): ProgressStep => {
     const id = scheduleProgressId(step);
-    const name = `第${index + 1}回 ${step.title.trim()}`.trim();
-    return { ...(current.get(id) ?? { id, date: null, memo: "", isDynamic: true }), name };
+    let row = current.get(id) ?? { id, date: null, memo: "", isDynamic: true, name: "" };
+    for (const same of progress) {
+      if (plannedIds.has(same.id) || roundNumber(same) !== index + 1 || !canMerge(row, same)) continue;
+      row = mergeRecord(row, same);
+      mergedIds.add(same.id);
+    }
+    return { ...row, name: `第${index + 1}回 ${scheduleStepTitle(step, index)}`.trim() };
   });
-  const plannedIds = new Set(planned.map((step) => step.id));
-  const kept = progress
-    .filter((step) => plannedIds.has(step.id) || !isScheduleProgress(step) || step.date || step.memo?.trim())
-    // 消えた回の番号は、残った回の番号と紛れるので外す
-    .map((step) => (plannedIds.has(step.id) || !isScheduleProgress(step) ? step : { ...step, name: step.name.replace(/^第\d+回 /, "") }));
 
-  // 写した行があった場所へ工程表の順に入れ、増えた回はその最後の行に続ける
-  const isPlanned = (step: ProgressStep) => plannedIds.has(step.id);
-  const lastPlanned = kept.findLastIndex(isPlanned);
-  const anchor = lastPlanned >= 0 ? lastPlanned : kept.findIndex((step) => step.name === FIRST_MEETING_NAME);
+  // 写した行・まとめた行があった場所へ工程表の順に入れ、増えた回はその最後の行に続ける
+  const isSlot = (step: ProgressStep) => plannedIds.has(step.id) || mergedIds.has(step.id);
+  const lastSlot = progress.findLastIndex(isSlot);
   const queue = [...planned];
-  const result = kept.flatMap((step, index) => {
-    const row = isPlanned(step) ? queue.shift() ?? step : step;
-    return index === anchor ? [row, ...queue.splice(0)] : [row];
+  const result = progress.flatMap((step, index) => {
+    if (isSlot(step)) return queue.splice(0, index === lastSlot ? queue.length : 1);
+    if (!isScheduleProgress(step)) return [step];
+    // 消えた回の番号は、残った回の番号と紛れるので外す
+    return step.date || step.memo?.trim() ? [{ ...step, name: withoutNumber(step.name) }] : [];
   });
   return [...result, ...queue];
 }
 
-/**
- * 訪問ステップを追加し、新しい配列を返す（訪問がまだ無ければ2回目から）
- */
-export function addVisitStep(steps: ProgressStep[], afterIndex: number): ProgressStep[] {
-  const newSteps = [...steps];
-  let visitCount = 1;
-  newSteps.forEach((p) => {
-    const match = isVisitStep(p) && p.name.match(VISIT_NAME);
-    if (match) {
-      const num = parseInt(match[1]);
-      if (num > visitCount) visitCount = num;
-    }
-  });
-
-  const newStep: ProgressStep = {
-    id: `step-visit-${Date.now()}`,
-    name: `${visitCount + 1}回目訪問`,
-    date: null,
-    isDynamic: true,
-  };
-
-  newSteps.splice(afterIndex + 1, 0, newStep);
-  return newSteps;
+/** 工程表を使っていない案件で、次の回の訪問を足した新しい配列を返す（訪問がまだ無ければ第2回から） */
+export function addVisitStep(steps: readonly ProgressStep[]): ProgressStep[] {
+  const last = Math.max(1, ...steps.map((step) => visitNumber(step) ?? 1));
+  const added: ProgressStep = { id: `step-visit-${Date.now()}`, name: `${last + 1}回目訪問`, date: null, isDynamic: true };
+  return steps.toSpliced(getLastRoundIndex(steps) + 1, 0, added);
 }
 
-/**
- * 工程を1つ削除した新しい配列を返す。訪問を削除したときは、残りの訪問を番号付けし直す
- */
-export function removeProgressStep(steps: ProgressStep[], index: number): ProgressStep[] {
-  const newSteps = [...steps];
-  const [removed] = newSteps.splice(index, 1);
-  if (!isVisitStep(removed)) return newSteps;
-
-  let visitIndex = 0;
-  return newSteps.map((p) => {
-    if (!isVisitStep(p)) return p;
-    visitIndex++;
-    return { ...p, name: `${visitIndex + 1}回目訪問` };
+/** 工程を1つ削除した新しい配列を返す。訪問を削除したときは、後ろの訪問の番号を1つずつ詰める */
+export function removeProgressStep(steps: readonly ProgressStep[], index: number): ProgressStep[] {
+  const removed = visitNumber(steps[index]);
+  return steps.toSpliced(index, 1).map((step) => {
+    const visit = visitNumber(step);
+    return removed !== null && visit !== null && visit > removed ? { ...step, name: `${visit - 1}回目訪問` } : step;
   });
 }
 
-/**
- * 「訪問日を追加」ボタンを出す位置。最後の訪問の下、訪問がまだ無ければ初回面談の下。
- * どちらも無ければ -1（出さない）
- */
-export function getAddVisitIndex(steps: ProgressStep[]): number {
-  const lastVisit = steps.findLastIndex(isVisitStep);
-  return lastVisit >= 0 ? lastVisit : steps.findIndex((s) => s.name === FIRST_MEETING_NAME);
+/** 最後の回の位置（「1回増やす」はこの下に出す）。初回面談も訪問も工程表の回も無ければ -1（出さない） */
+export function getLastRoundIndex(steps: readonly ProgressStep[]): number {
+  return steps.findLastIndex((step) => isScheduleProgress(step) || roundNumber(step) !== null);
 }

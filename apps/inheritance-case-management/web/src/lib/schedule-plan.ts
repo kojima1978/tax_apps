@@ -34,7 +34,10 @@ export interface ScheduleStandard {
 const tasks = (names: string[], standardCount: number): ScheduleWorkTask[] =>
     names.map((name, index) => ({ name, standard: index < standardCount }))
 
-/** 設定で直す前の、はじめの登録（設定の「初期の内容に戻す」もここに戻す） */
+/**
+ * 設定で直す前の、はじめの登録（設定の「初期の内容に戻す」もここに戻す）。
+ * 資料は1回ではそろわないので、第1回から第3回まで資料のご用意を標準の作業に入れておく
+ */
 export const INITIAL_SCHEDULE_WORKS: readonly ScheduleWork[] = [
     {
         id: "kickoff", title: "初回のご説明", isStandard: false,
@@ -53,13 +56,13 @@ export const INITIAL_SCHEDULE_WORKS: readonly ScheduleWork[] = [
     },
     {
         id: "valuation", title: "財産の評価", isStandard: true,
-        client: tasks(["追加の資料やご質問へのご回答", "土地・建物の現地確認のお立ち会い"], 1),
-        office: tasks(["土地・株式などの評価", "財産の一覧の作成", "土地・建物の現地確認", "預貯金の動きの確認"], 2),
+        client: tasks(["追加の資料のご用意", "ご質問へのご回答", "土地・建物の現地確認のお立ち会い"], 2),
+        office: tasks(["届いた資料の確認", "土地・株式などの評価", "財産の一覧の作成", "土地・建物の現地確認", "預貯金の動きの確認"], 3),
     },
     {
         id: "division", title: "分け方の話し合い", isStandard: true,
-        client: tasks(["ご家族での話し合い", "分け方のご希望のお知らせ"], 1),
-        office: tasks(["税額の試算とご説明", "分け方ごとの税額の比較", "次の相続を見すえたご説明"], 1),
+        client: tasks(["残りの資料のご用意", "ご家族での話し合い", "分け方のご希望のお知らせ"], 2),
+        office: tasks(["届いた資料の確認", "税額の試算とご説明", "分け方ごとの税額の比較", "次の相続を見すえたご説明"], 2),
     },
     {
         id: "agreement", title: "遺産分割協議書の作成", isStandard: false,
@@ -195,10 +198,20 @@ export function toggleScheduleTask(works: Works, step: ScheduleStep, side: Sched
 export const scheduleTasks = (step: ScheduleStep, side: ScheduleSide): string[] =>
     [...step[side], step[`${side}Other`].trim()].filter(Boolean)
 
-/** 最後の回（申告と納付）の手前に1回足す。「追加のお打ち合わせ」が設定から消えていれば自由入力の回にする */
+/** 第1回の呼び名。初回連絡を第0回、初回面談を第1回と数える（工程メモと同じ数え方） */
+export const FIRST_MEETING_NAME = "初回面談"
+
+/** 画面・紙・工程メモに出す回の名前。第1回は「初回面談（資料集め）」のように、初回面談だと分かる形にする */
+export function scheduleStepTitle(step: Pick<ScheduleStep, "title">, index: number): string {
+    const title = step.title.trim()
+    if (index > 0 || title.includes(FIRST_MEETING_NAME)) return title
+    return title ? `${FIRST_MEETING_NAME}（${title}）` : FIRST_MEETING_NAME
+}
+
+/** 最後の回（申告と納付）の手前に1回足す（1回だけのときは初回面談の次）。「追加のお打ち合わせ」が設定から消えていれば自由入力の回にする */
 export function addScheduleStep(works: Works, steps: readonly ScheduleStep[], id: string): ScheduleStep[] {
     if (steps.length >= MAX_SCHEDULE_STEPS) return [...steps]
-    const at = Math.max(steps.length - 1, 0)
+    const at = Math.max(steps.length - 1, Math.min(steps.length, 1))
     return [...steps.slice(0, at), chooseScheduleWork(works, { id, timing: { mode: "auto" } }, "extra"), ...steps.slice(at)]
 }
 

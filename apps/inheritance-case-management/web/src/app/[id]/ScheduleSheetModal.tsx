@@ -23,7 +23,7 @@ import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
-    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange, scheduleTaskOptions,
+    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
     scheduleTasks, scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
     type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
@@ -105,7 +105,7 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-x-4">
             <span className="font-semibold sm:w-14">{name}</span>
             <span className={`sm:w-44 ${timing ? "text-slate-600" : "text-amber-800"}`}>{formatScheduleTiming(timing) || "時期が未入力"}</span>
-            <span className={`order-last w-full font-semibold sm:order-none sm:w-auto ${step.title.trim() ? "" : "text-amber-800"}`}>{step.title.trim() || "内容が未入力"}</span>
+            <span className={`order-last w-full font-semibold sm:order-none sm:w-auto ${step.title.trim() ? "" : "text-amber-800"}`}>{step.title.trim() ? scheduleStepTitle(step, index) : "内容が未入力"}</span>
             {isCurrent && <span className="rounded bg-blue-100 px-1.5 text-xs text-blue-800">今回</span>}
             {change && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">{change}</span>}
         </span>
@@ -188,6 +188,8 @@ const formatSavedAt = (iso: string) =>
 
 interface ScheduleSheetProps {
     caseData: InheritanceCase
+    /** 1回増やした状態で開く（工程メモの「1回増やす」から） */
+    addOnOpen?: boolean
     onClose: () => void
     /** copyToProgress: 所内の工程メモにも写すか */
     onSaved?: (saved: SavedSchedule, copyToProgress: boolean) => void
@@ -228,14 +230,19 @@ export function ScheduleSheetModal(props: ScheduleSheetProps) {
 }
 
 /** お客様に渡す工程表（A4 縦）。「保存」で案件に残す。発行日だけは残さず、開くたびに今日から始める */
-function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: ScheduleSheetProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
+function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, saved }: ScheduleSheetProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
     const toast = useToast()
     const today = todayIsoDate()
-    const firstMonth = (caseData.caseAddedDate || today).slice(0, 7)
+    const progress = toProgressSteps(caseData.progress ?? [])
+    // 第1回＝初回面談なので、済んだ日が工程メモにあればその月から始める
+    const firstMeetingDate = progress.find(step => step.name === FIRST_MEETING_NAME)?.date
+    const firstMonth = (firstMeetingDate || caseData.caseAddedDate || today).slice(0, 7)
     const [addressee, setAddressee] = useState(saved?.addressee ?? "相続人各位")
     const [issueDate, setIssueDate] = useState(today)
     const [startMonth, setStartMonth] = useState(saved?.startMonth ?? firstMonth)
-    const [steps, setSteps] = useState(() => saved ? restoreScheduleSteps(works, saved.steps) : createDefaultScheduleSteps(works))
+    const [initialSteps] = useState(() => saved ? restoreScheduleSteps(works, saved.steps) : createDefaultScheduleSteps(works))
+    const [addedId] = useState(() => addOnOpen ? randomId() : null)
+    const [steps, setSteps] = useState(() => addedId ? addScheduleStep(works, initialSteps, addedId) : initialSteps)
     // 今回の印は行に付ける（回を足したり消したりしても、選んだ回から動かない）
     const defaultCurrentId = (month: string): string => {
         const standard = standardScheduleWorks(works)
@@ -248,14 +255,13 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     const [paper, setPaper] = useState<Paper>("final")
 
     // 入力欄を開いている行。迷わないよう一度に1つだけ開く
-    const [openRow, setOpenRow] = useState<string | null>(null)
+    const [openRow, setOpenRow] = useState<string | null>(addedId)
     const toggleRow = (id: string) => setOpenRow(current => current === id ? null : id)
 
     const content: ScheduleContent = { addressee, startMonth, currentStepId: currentId, steps }
-    const { isDirty, resetBaseline } = useUnsavedChanges(content)
+    const { isDirty, resetBaseline } = useUnsavedChanges(content, { ...content, steps: initialSteps })
     const [savedAt, setSavedAt] = useState(saved?.updatedAt ?? null)
     // 一度保存したのに写していない案件は、写さないと決めたものとして印を外して始める
-    const progress = toProgressSteps(caseData.progress ?? [])
     const [copyToProgress, setCopyToProgress] = useState(!saved || progress.some(isScheduleProgress))
     const needsCopy = copyToProgress && JSON.stringify(copyScheduleToProgress(progress, steps)) !== JSON.stringify(progress)
     // 成功の知らせは工程メモの分とまとめて onSaved が、失敗は共通の設定（ClientLayout）が出す
@@ -443,7 +449,7 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
                             <tr key={step.id} className={index === printedCurrentIndex ? "schedule-print-current" : undefined}>
                                 <th>第{index + 1}回{index === printedCurrentIndex && <span>今回</span>}</th>
                                 <td>{formatScheduleTiming(timings[index])}</td>
-                                <td className="schedule-print-title">{step.title}</td>
+                                <td className="schedule-print-title">{scheduleStepTitle(step, index)}</td>
                                 {SIDES.map(side => isDraft && side.key === "office" ? <td key={side.key} /> : (
                                     <td key={side.key}>{scheduleTasks(step, side.key).map((task, at) => <p key={at} className="schedule-print-task">{task}</p>)}</td>
                                 ))}

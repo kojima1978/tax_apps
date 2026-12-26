@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/Input"
 import { cn } from "@/lib/utils"
 import { todayIsoDate } from "@/lib/date-utils"
 import { formatWareki } from "@/lib/japanese-era"
+import { progressStepLabel } from "@/lib/progress-utils"
 import type { ProgressStep } from "@/types/shared"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
@@ -14,10 +15,10 @@ interface SortableProgressStepProps {
     planned?: string
     index: number
     isLast: boolean
-    showAddVisit: boolean
+    showAddRound: boolean
     onStepChange: (index: number, field: "date" | "memo", value: string) => void
     onDelete: (index: number) => void
-    onAddVisit: (index: number) => void
+    onAddRound: () => void
 }
 
 export function SortableProgressStep({
@@ -25,13 +26,14 @@ export function SortableProgressStep({
     planned,
     index,
     isLast,
-    showAddVisit,
+    showAddRound,
     onStepChange,
     onDelete,
-    onAddVisit,
+    onAddRound,
 }: SortableProgressStepProps) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id })
     const isCompleted = !!step.date
+    const name = progressStepLabel(step)
 
     return (
         <div
@@ -56,7 +58,7 @@ export function SortableProgressStep({
                 >
                     <button
                         type="button"
-                        aria-label={`${step.name}をドラッグして順序変更`}
+                        aria-label={`${name}をドラッグして順序変更`}
                         className="flex h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground active:cursor-grabbing"
                         {...attributes}
                         {...listeners}
@@ -64,7 +66,7 @@ export function SortableProgressStep({
                         <GripVertical className="h-4 w-4" />
                     </button>
                     <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-semibold">{step.name}</p>
+                        <p className="break-words text-sm font-semibold">{name}</p>
                         {(planned || step.date) && (
                             <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                                 {planned && <span className="whitespace-nowrap">予定 {planned}</span>}
@@ -77,10 +79,10 @@ export function SortableProgressStep({
                             type="date"
                             value={step.date || ""}
                             onChange={(e) => onStepChange(index, "date", e.target.value)}
-                            aria-label={`${step.name}の完了日`}
+                            aria-label={`${name}の完了日`}
                         />
                         <Button type="button" variant="outline" size="sm" className="h-11" disabled={isCompleted}
-                            onClick={() => onStepChange(index, "date", todayIsoDate())} aria-label={`${step.name}の完了日に今日を入れる`}>
+                            onClick={() => onStepChange(index, "date", todayIsoDate())} aria-label={`${name}の完了日に今日を入れる`}>
                             <CalendarCheck className="mr-1.5 h-3.5 w-3.5" />今日
                         </Button>
                         <Input
@@ -88,7 +90,7 @@ export function SortableProgressStep({
                             placeholder="備考（場所、結果など）"
                             value={step.memo || ""}
                             onChange={(e) => onStepChange(index, "memo", e.target.value)}
-                            aria-label={`${step.name}の備考`}
+                            aria-label={`${name}の備考`}
                         />
                     </div>
                     <Button
@@ -97,16 +99,16 @@ export function SortableProgressStep({
                         size="icon"
                         className="h-10 w-10 shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
                         onClick={() => onDelete(index)}
-                        aria-label={`${step.name}を削除`}
+                        aria-label={`${name}を削除`}
                     >
                         <Trash2 className="h-4 w-4" />
                     </Button>
                 </div>
-                {showAddVisit && (
+                {showAddRound && (
                     <div className="pt-2 pl-4">
-                        <Button type="button" variant="outline" size="sm" onClick={() => onAddVisit(index)}>
+                        <Button type="button" variant="outline" size="sm" onClick={onAddRound}>
                             <Plus className="mr-1.5 h-3.5 w-3.5" />
-                            訪問日を追加
+                            1回増やす
                         </Button>
                     </div>
                 )}

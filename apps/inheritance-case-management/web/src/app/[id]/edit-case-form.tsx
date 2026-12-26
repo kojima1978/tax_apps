@@ -126,7 +126,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const [showLeaveModal, setShowLeaveModal] = useState(false)
     const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
     const [showOtherActions, setShowOtherActions] = useState(false)
-    const [showSchedule, setShowSchedule] = useState(false)
+    const [showSchedule, setShowSchedule] = useState<"open" | "add" | null>(null)
     const [exportDocType, setExportDocType] = useState<(typeof EXPORT_DOCUMENTS)[number]["type"] | null>(null)
     const {
         assignees,
@@ -389,7 +389,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             savedData={baselineData}
                             handleChange={handleChange}
                             setFormData={setFormData}
-                            onOpenSchedule={() => setShowSchedule(true)}
+                            onOpenSchedule={(addOne) => setShowSchedule(addOne ? "add" : "open")}
                         />
                     </SectionPanel>
                 </div>
@@ -493,7 +493,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:flex-none">
                     {!isCreateMode && (
                         <>
-                            <Button variant="outline" className="hidden sm:inline-flex" aria-haspopup="dialog" onClick={() => setShowSchedule(true)} disabled={isBusy}>
+                            <Button variant="outline" className="hidden sm:inline-flex" aria-haspopup="dialog" onClick={() => setShowSchedule("open")} disabled={isBusy}>
                                 <CalendarRange className="mr-1.5 h-4 w-4" />工程表
                             </Button>
                             {EXPORT_DOCUMENTS.map(item => (
@@ -549,7 +549,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             <Modal isOpen={showOtherActions} onClose={() => setShowOtherActions(false)} title="その他の操作">
                 <div className="grid gap-3">
                     {/* 広い画面では書類のボタンが操作バーに並んでいるので、ここには出さない */}
-                    <Button variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setShowSchedule(true) }}>
+                    <Button variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setShowSchedule("open") }}>
                         <CalendarRange className="mr-2 h-4 w-4" />工程表
                     </Button>
                     {EXPORT_DOCUMENTS.map(item => (
@@ -569,7 +569,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             </Modal>
 
             {showSchedule && (
-                <ScheduleSheetModal caseData={formData} onClose={() => setShowSchedule(false)} onSaved={handleScheduleSaved} />
+                <ScheduleSheetModal caseData={formData} addOnOpen={showSchedule === "add"} onClose={() => setShowSchedule(null)} onSaved={handleScheduleSaved} />
             )}
 
             {exportDocType && (
