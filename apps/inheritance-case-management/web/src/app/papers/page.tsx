@@ -1,0 +1,65 @@
+"use client"
+
+import { useState } from "react"
+import { flushSync } from "react-dom"
+import { CalendarDays, ClipboardList, Printer } from "lucide-react"
+import { SchedulePaper } from "@/components/schedule/SchedulePaper"
+import { Button } from "@/components/ui/Button"
+import { useToast } from "@/components/ui/Toast"
+import { getScheduleStandard } from "@/lib/api/schedule-standard"
+import { todayIsoDate } from "@/lib/date-utils"
+import { exportFileName } from "@/lib/export-filename"
+import { printReport } from "@/lib/print-report"
+import { createDefaultScheduleSteps, resolveScheduleTimings, type ScheduleStep } from "@/lib/schedule-plan"
+import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-print"
+
+/**
+ * 案件を登録する前（お客様の名前がまだ分からないとき）に、お客様用の紙を刷る画面。
+ * 名前などは手書きの空欄になる。何も保存しない
+ */
+export default function PapersPage() {
+    const toast = useToast()
+    const interview = useInterviewSheetPrint()
+    const [isLoading, setIsLoading] = useState(false)
+    const [schedule, setSchedule] = useState<{ today: string; steps: ScheduleStep[] } | null>(null)
+
+    const printSchedule = async () => {
+        setIsLoading(true)
+        try {
+            const { works } = await getScheduleStandard()
+            // 紙の中身を入れ終えてから印刷画面を開く
+            flushSync(() => setSchedule({ today: todayIsoDate(), steps: createDefaultScheduleSteps(works) }))
+            const title = exportFileName("工程表（ご相談用）", "pdf").replace(/\.pdf$/, "")
+            if (!printReport("printing-schedule", title)) toast.error("印刷画面を開けませんでした。再度お試しください。")
+        } catch {
+            toast.error("標準工程を読み込めませんでした。再度お試しください。")
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
+    const papers = [
+        { title: "初回面談シート", icon: ClipboardList, description: "A4 2枚。ご家族・遺言・財産などを、お客様と一緒に確かめます。", print: () => interview.print() },
+        { title: "工程表（ご相談用）", icon: CalendarDays, description: "A4 1枚。標準の進め方をお見せして、ご希望を書き込みます。", print: () => void printSchedule(), disabled: isLoading },
+    ]
+
+    return <>
+        <div className="mx-auto max-w-5xl px-4 py-6 lg:py-10">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">印刷用紙</h1>
+            <p className="mb-6 mt-2 text-sm leading-relaxed text-slate-600">お名前が空欄の紙を印刷します。登録済みの方は、案件を開いて印刷するとお名前が入ります。</p>
+            <div className="grid gap-3 md:grid-cols-2">
+                {papers.map(paper => <section key={paper.title} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="mb-3 flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700"><paper.icon className="h-5 w-5" aria-hidden="true" /></span>
+                        <h2 className="text-base font-semibold text-slate-900">{paper.title}</h2>
+                    </div>
+                    <p className="mb-4 text-sm leading-relaxed text-slate-600">{paper.description}</p>
+                    <Button variant="outline" className="mt-auto self-start" aria-label={`${paper.title}を印刷`} disabled={paper.disabled} onClick={paper.print}><Printer className="mr-2 h-4 w-4" aria-hidden="true" />印刷</Button>
+                </section>)}
+            </div>
+        </div>
+        {interview.paper}
+        {schedule && <SchedulePaper kind="draft" issueDate={schedule.today} addressee="" deceasedName="" deadline="" assigneeName=""
+            steps={schedule.steps} timings={resolveScheduleTimings(schedule.today.slice(0, 7), schedule.steps)} />}
+    </>
+}

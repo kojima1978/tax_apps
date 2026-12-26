@@ -1,9 +1,10 @@
-import { BarChart3, HelpCircle, List, Settings } from "lucide-react"
+import { BarChart3, HelpCircle, List, Printer, Settings } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 /** ヘッダー（狭い画面）とサイドバー（広い画面）で同じ入口を使う */
 export const APP_NAV_LINKS: { href: string, label: string, icon: LucideIcon }[] = [
     { href: "/", label: "案件一覧", icon: List },
+    { href: "/papers", label: "印刷用紙", icon: Printer },
     { href: "/analytics", label: "経営分析", icon: BarChart3 },
     { href: "/settings", label: "設定", icon: Settings },
     { href: "/help", label: "使い方", icon: HelpCircle },

@@ -23,8 +23,8 @@ export function AppHeader() {
                     <Home className="h-5 w-5" aria-hidden="true" />
                     <span className="hidden text-sm font-medium xl:inline">ポータル</span>
                 </a>
-                <div className="shrink-0 sm:border-l sm:border-slate-200 sm:pl-3 md:pl-5">
-                    <span className="whitespace-nowrap text-xs font-semibold tracking-tight text-slate-800 sm:text-sm">相続案件管理</span>
+                <div className="hidden shrink-0 sm:block sm:border-l sm:border-slate-200 sm:pl-3 md:pl-5">
+                    <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-slate-800">相続案件管理</span>
                 </div>
                 <nav aria-label="メインナビゲーション" className="ml-auto flex min-w-0 items-center gap-1 md:gap-2">
                     {NAV_LINKS.map(({ href, label, icon: Icon }) => (

@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { Download, MoreHorizontal, Plus, RefreshCw, Trash2, Upload } from "lucide-react"
-import { BlankPaperMenu } from "@/components/print/BlankPaperMenu"
 import { Button } from "@/components/ui/Button"
 import { DropdownMenu } from "@/components/ui/DropdownMenu"
 
@@ -29,7 +28,6 @@ export function CaseListToolbar({ isFetching, isExporting, hasFilters, selectedC
             <Button variant="ghost" onClick={onImport} className="justify-start"><Upload className="mr-2 h-4 w-4" />CSV取込</Button>
             <Button variant="ghost" onClick={onExport} disabled={isExporting} className="justify-start"><Download className="mr-2 h-4 w-4" />{isExporting ? "出力中..." : hasFilters ? "CSV出力（絞り込み）" : "CSV出力"}</Button>
         </DropdownMenu>
-        <BlankPaperMenu />
         <Link href="/new" className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"><Plus className="h-4 w-4" />新規案件</Link>
     </div>
 }
