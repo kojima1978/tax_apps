@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Label } from "@/components/ui/Label"
 import { Input } from "@/components/ui/Input"
 import { SelectField } from "@/components/ui/SelectField"
@@ -21,10 +22,12 @@ interface BasicInfoSectionProps {
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
     onMasterEditNavigate?: () => void
+    /** 氏名のすぐ下に出す知らせ（新規登録の重複チェック） */
+    nameNotice?: ReactNode
 }
 
 export function BasicInfoSection({
-    formData, assignees, referrers, returnToPath, handleChange, setFormData, onMasterEditNavigate
+    formData, assignees, referrers, returnToPath, handleChange, setFormData, onMasterEditNavigate, nameNotice
 }: BasicInfoSectionProps) {
     return (
         <SectionPanel title="基本情報" icon={User} compact>
@@ -38,6 +41,8 @@ export function BasicInfoSection({
                     <Label htmlFor="deceasedNameKana" className="text-xs">被相続人フリガナ</Label>
                     <Input id="deceasedNameKana" name="deceasedNameKana" value={formData.deceasedNameKana || ""} onChange={handleChange} placeholder="例：ヤマダ タロウ" />
                 </div>
+
+                {nameNotice && <div className="sm:col-span-2">{nameNotice}</div>}
 
                 <div className="space-y-1.5">
                     <Label htmlFor="fiscalYear" className="text-xs">年度（{toWareki(new Date(formData.fiscalYear, 0, 1))}度）</Label>

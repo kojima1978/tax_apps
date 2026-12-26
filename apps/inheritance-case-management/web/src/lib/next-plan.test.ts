@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ProgressStep } from "@/types/shared"
-import { findNextStep, formatShortTiming, isTimingPast, resolveNextPlan } from "./next-plan"
+import { findCurrentScheduleId, findNextStep, formatShortTiming, isTimingPast, resolveNextPlan } from "./next-plan"
 import type { ScheduleStep } from "./schedule-plan"
 
 const row = (id: string, name: string, date: string | null = null): ProgressStep => ({ id, name, date })
@@ -19,6 +19,26 @@ describe("findNextStep", () => {
     })
     it("全部済んでいれば無い", () => {
         expect(findNextStep([row("step-1", "初回連絡", "2026-11-02")])).toBeUndefined()
+    })
+})
+
+describe("findCurrentScheduleId", () => {
+    const steps = [{ id: "a", title: "初回面談" }, { id: "b", title: "財産の評価" }, { id: "c", title: "申告と納付" }]
+    it("写した予定があれば、次の予定と同じ回", () => {
+        const progress = [row("step-1", "初回連絡"), row("plan-a", "第1回 初回面談"), row("plan-b", "第2回 財産の評価"), row("plan-c", "第3回 申告と納付")]
+        expect(findCurrentScheduleId(progress, steps)).toBe("a")
+        const met = progress.map(item => item.id === "plan-a" ? { ...item, date: "2026-11-05" } : item)
+        expect(findCurrentScheduleId(met, steps)).toBe("b")
+        expect(`plan-${findCurrentScheduleId(met, steps)}`).toBe(findNextStep(met)?.id)
+    })
+    it("まだ写していなくても、初回面談と訪問の完了日で進む", () => {
+        expect(findCurrentScheduleId([row("step-1", "初回連絡"), row("step-2", "初回面談", "2026-11-05")], steps)).toBe("b")
+        expect(findCurrentScheduleId([row("step-2", "初回面談", "2026-11-05"), row("v", "2回目訪問", "2026-12-05")], steps)).toBe("c")
+    })
+    it("全部済んでいれば最後の回、足した回が残っていればその回", () => {
+        const done = [row("plan-a", "第1回", "2026-11-05"), row("plan-b", "第2回", "2026-12-05"), row("plan-c", "第3回", "2027-01-05")]
+        expect(findCurrentScheduleId(done, steps)).toBe("c")
+        expect(findCurrentScheduleId(done, [...steps, { id: "d", title: "追加" }])).toBe("d")
     })
 })
 

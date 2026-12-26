@@ -366,8 +366,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                         handleChange={handleChange}
                         setFormData={setFormData}
                         onMasterEditNavigate={preserveDraftBeforeMasterNavigation}
+                        nameNotice={isCreateMode && <CaseDuplicateCheck deceasedName={formData.deceasedName} deceasedNameKana={formData.deceasedNameKana} dateOfDeath={formData.dateOfDeath} />}
                     />
-                    {isCreateMode && <CaseDuplicateCheck deceasedName={formData.deceasedName} deceasedNameKana={formData.deceasedNameKana} dateOfDeath={formData.dateOfDeath} />}
                 </div>
 
                 <div id={CASE_SECTION_ANCHORS.memo} className="scroll-mt-28">

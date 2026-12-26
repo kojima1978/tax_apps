@@ -18,6 +18,7 @@ import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { getCaseSchedule, saveCaseSchedule } from "@/lib/api/cases"
 import { getScheduleStandard } from "@/lib/api/schedule-standard"
 import { todayIsoDate } from "@/lib/date-utils"
+import { findCurrentScheduleId } from "@/lib/next-plan"
 import { exportFileName } from "@/lib/export-filename"
 import { formatWareki } from "@/lib/japanese-era"
 import { toProgressSteps } from "@/lib/case-converters"
@@ -51,7 +52,8 @@ interface StepCardProps {
     canRemove: boolean
     onToggle: () => void
     onChange: (step: ScheduleStep) => void
-    onSelectCurrent: () => void
+    /** 「今回」が工程メモの完了日で決まる案件では渡さない */
+    onSelectCurrent?: () => void
     onRemove: () => void
 }
 
@@ -124,11 +126,20 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                     ))}
                 </div>
                 <RowActions name={name} canRemove={canRemove} onRemove={onRemove}>
-                    {!isCurrent && <Button type="button" variant="outline" size="sm" onClick={onSelectCurrent}>今回の印を付ける</Button>}
+                    {onSelectCurrent && !isCurrent && <Button type="button" variant="outline" size="sm" onClick={onSelectCurrent}>今回の印を付ける</Button>}
                     {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange(standard)}>この回を標準に戻す</Button>}
                 </RowActions>
             </EditableRow>
         </li>
+    )
+}
+
+function WarningList({ warnings }: { warnings: readonly string[] }) {
+    if (warnings.length === 0) return null
+    return (
+        <ul role="alert" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {warnings.map(warning => <li key={warning}>{warning}</li>)}
+        </ul>
     )
 }
 
@@ -212,7 +223,12 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
         return standard[currentScheduleIndex(month, today, standard.length)]?.id ?? ""
     }
     const [chosenCurrentId, setCurrentId] = useState(saved?.currentStepId ?? null)
-    const currentId = chosenCurrentId ?? defaultCurrentId(firstMonth)
+    // 一度保存したのに写していない案件は、写さないと決めたものとして印を外して始める
+    const hasCopy = progress.some(isScheduleProgress)
+    const [copyToProgress, setCopyToProgress] = useState(!saved || hasCopy)
+    // 工程メモに予定を写す案件は、「次の予定」と同じ回を今回にする。写さない案件だけ、月で決めて手で移せる
+    const followsProgress = hasCopy || copyToProgress
+    const currentId = followsProgress ? findCurrentScheduleId(progress, steps) : chosenCurrentId ?? defaultCurrentId(firstMonth)
     // 「標準工程に戻す」と「削除」の直前の内容。次に何か直すまでは取り消せる
     const [undo, setUndo] = useState<{ label: string; steps: ScheduleStep[]; currentId: string | null } | null>(null)
 
@@ -225,9 +241,6 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     const content: ScheduleContent = { addressee, startMonth, currentStepId: currentId, steps }
     const { isDirty: isContentDirty, resetBaseline } = useUnsavedChanges({ ...content, startMonth: chosenStartMonth, currentStepId: chosenCurrentId })
     const [savedAt, setSavedAt] = useState(saved?.updatedAt ?? null)
-    // 一度保存したのに写していない案件は、写さないと決めたものとして印を外して始める
-    const hasCopy = progress.some(isScheduleProgress)
-    const [copyToProgress, setCopyToProgress] = useState(!saved || hasCopy)
     // 保存済みの工程表をあとから写すことにしたときも、保存するものがある
     const isDirty = isContentDirty || (savedAt !== null && copyToProgress && !hasCopy)
     useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange])
@@ -249,9 +262,9 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
 
     const deadline = scheduleDeadline(caseData.dateOfDeath)
     const timings = resolveScheduleTimings(startMonth, steps)
-    const warnings = [
+    const timingWarnings = scheduleTimingWarnings(timings, deadline)
+    const inputWarnings = [
         ...steps.flatMap((step, index) => step.title.trim() ? [] : [`第${index + 1}回の内容を入れてください。`]),
-        ...scheduleTimingWarnings(timings, deadline),
         ...(addressee.trim() ? [] : ["宛先を入れてください。"]),
         ...(issueDate ? [] : ["発行日を入れてください。"]),
     ]
@@ -312,6 +325,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
             trailing={<span role="status" className={isDirty ? "text-amber-800" : undefined}>{saveStatus}</span>}>
             <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">変えたいところだけ「直す」を押してください。相談しながら決めるときは、先に「ご相談用」をお渡しします。</p>
+                <WarningList warnings={timingWarnings} />
                 <EditableRowList header={<EditableRow name="宛先・会社・日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
@@ -340,7 +354,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                         <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId}
                             isOpen={openRow === step.id} onToggle={() => toggleRow(step.id)} canRemove={steps.length > 1}
                             onChange={next => changeSteps(steps.map(item => item.id === next.id ? next : item))}
-                            onSelectCurrent={() => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
+                            onSelectCurrent={followsProgress ? undefined : () => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}
                 </EditableRowList>
 
@@ -356,11 +370,8 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                     </Button>}
                 </div>
 
-                {warnings.length > 0 && (
-                    <ul role="alert" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                        {warnings.map(warning => <li key={warning}>{warning}</li>)}
-                    </ul>
-                )}
+                {/* 入れないと印刷できないものは、印刷ボタンのそばに出す */}
+                <WarningList warnings={inputWarnings} />
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
                     <label className="mr-auto flex cursor-pointer items-start gap-2 text-sm">
                         <InlineCheckbox checked={copyToProgress} onChange={event => setCopyToProgress(event.target.checked)} />

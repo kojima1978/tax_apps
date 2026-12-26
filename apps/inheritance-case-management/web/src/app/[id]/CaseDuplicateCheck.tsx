@@ -37,8 +37,8 @@ export function CaseDuplicateCheck(input: CaseDuplicateInput) {
         queryFn: ({ signal }) => getCaseDuplicates(JSON.parse(debounced) as CaseDuplicateInput, signal),
         staleTime: 0,
     })
-    if (!hasName) return <p className="mt-3 text-xs text-slate-600">氏名・フリガナを入力すると、全年度の既存案件と重複チェックします。</p>
-    return <section aria-label="既存案件との重複チェック" className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3" aria-live="polite">
+    if (!hasName) return <p className="text-xs text-slate-600">氏名・フリガナを入力すると、全年度の既存案件と重複チェックします。</p>
+    return <section aria-label="既存案件との重複チェック" className="rounded-lg border border-slate-200 bg-slate-50 p-3" aria-live="polite">
         {isFetching || debounced !== key ? <p className="text-sm text-slate-600">既存案件と照合中…</p>
             : isError ? <div className="text-sm text-red-700">重複チェックができませんでした。<button type="button" className="ml-2 min-h-11 underline" onClick={() => void refetch()}>再試行</button></div>
             : data?.total ? <CaseDuplicateCandidates result={data} />

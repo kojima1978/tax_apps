@@ -1,5 +1,5 @@
 import type { ProgressStep } from "@/types/shared"
-import { isScheduleProgress, progressStepLabel, scheduleProgressId } from "./progress-utils"
+import { copyScheduleToProgress, isScheduleProgress, progressStepLabel, scheduleProgressId } from "./progress-utils"
 import { resolveScheduleTimings, type ScheduleStep } from "./schedule-plan"
 
 /** 案件一覧に出す「次の予定」。timing は `YYYY-MM`（月だけ）か `YYYY-MM-DD`。未入力は空文字 */
@@ -12,6 +12,13 @@ export interface NextPlan {
 export function findNextStep<T extends Pick<ProgressStep, "id" | "date">>(progress: readonly T[]): T | undefined {
     const planned = progress.filter(isScheduleProgress)
     return (planned.length > 0 ? planned : progress).find(step => !step.date)
+}
+
+/** 工程表の「今回」。工程メモでまだ完了していない最初の回（次の予定と同じ回）。全部済んでいれば最後の回 */
+export function findCurrentScheduleId(progress: readonly ProgressStep[], steps: readonly Pick<ScheduleStep, "id" | "title">[]): string {
+    // まだ写していない予定も、写したときと同じ行（初回面談・N回目訪問）の完了日で見る
+    const doneIds = new Set(copyScheduleToProgress(progress, steps).filter(row => row.date).map(row => row.id))
+    return (steps.find(step => !doneIds.has(scheduleProgressId(step))) ?? steps.at(-1))?.id ?? ""
 }
 
 /** 予定の時期を過ぎたか。月だけの予定は、その月が終わるまで過ぎたことにしない */
