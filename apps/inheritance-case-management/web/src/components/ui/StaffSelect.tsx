@@ -148,7 +148,7 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
                 {value
                     ? <button
                         type="button"
-                        className="shrink-0 rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="-mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={`${label}の選択を解除`}
                         onClick={() => { onChange(""); setQuery("") }}
                     ><X className="h-4 w-4" /></button>

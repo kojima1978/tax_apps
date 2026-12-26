@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { flushSync } from "react-dom"
 import { CalendarDays, ClipboardList, Printer } from "lucide-react"
 import { SchedulePaper } from "@/components/schedule/SchedulePaper"
@@ -46,7 +47,7 @@ export default function PapersPage() {
     return <>
         <div className="mx-auto max-w-5xl px-4 py-6 lg:py-10">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">印刷用紙</h1>
-            <p className="mb-6 mt-2 text-sm leading-relaxed text-slate-600">お名前が空欄の紙を印刷します。登録済みの方は、案件を開いて印刷するとお名前が入ります。</p>
+            <p className="mb-6 mt-2 text-sm leading-relaxed text-slate-600">お名前が空欄の紙を印刷します。登録済みの方は、<Link href="/" className="text-blue-700 underline underline-offset-2">案件一覧</Link>から案件を開いて印刷するとお名前が入ります。</p>
             <div className="grid gap-3 md:grid-cols-2">
                 {papers.map(paper => <section key={paper.title} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
                     <div className="mb-3 flex items-center gap-3">

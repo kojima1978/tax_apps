@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react"
+import { useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { Label } from "@/components/ui/Label"
 import { SearchableSelect } from "@/components/ui/SearchableSelect"
@@ -42,27 +42,32 @@ export function ReferrerToggleSelect({
         },
     ), [referrers, externalId])
 
+    const lastSelected = useRef<{ internal: number | null; external: number | null }>({ internal: null, external: null })
     const handleModeSwitch = (newMode: ReferrerMode) => {
         if (newMode === mode) return
+        // 押し間違えて戻したときに選び直さなくて済むよう、切り替える前の選択を覚えておく
+        if (mode === "internal") lastSelected.current.internal = internalId
+        if (mode === "external") lastSelected.current.external = externalId
         setMode(newMode)
         setFormData(prev => ({
             ...prev,
-            internalReferrerId: null,
-            referrerId: null,
+            internalReferrerId: newMode === "internal" ? lastSelected.current.internal : null,
+            referrerId: newMode === "external" ? lastSelected.current.external : null,
         }))
     }
 
     return (
         <div className="space-y-1.5">
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-center gap-2">
                 <Label className="shrink-0 text-xs">紹介者</Label>
                 <div className="inline-flex gap-px bg-muted rounded p-px">
                     {REFERRER_MODE_OPTIONS.map(({ value: m, label }) => (
                         <button
                             key={m}
                             type="button"
+                            aria-pressed={mode === m}
                             onClick={() => handleModeSwitch(m)}
-                            className={`px-2 py-0.5 text-[11px] leading-tight font-medium rounded-sm transition-colors cursor-pointer ${mode === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/50"}`}
+                            className={`min-h-9 px-3 text-[11px] leading-tight font-medium rounded-sm transition-colors cursor-pointer ${mode === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:bg-background/50"}`}
                         >
                             {label}
                         </button>
@@ -71,21 +76,15 @@ export function ReferrerToggleSelect({
             </div>
 
             {mode === "internal" ? (
-                <>
-                    <StaffSelect
-                        id="internalReferrerId"
-                        label="社内紹介者"
-                        value={internalId == null ? "" : String(internalId)}
-                        assignees={assignees}
-                        placeholder="社内紹介者を選択"
-                        onChange={(value) => setFormData(prev => ({ ...prev, internalReferrerId: value ? Number(value) : null }))}
-                    />
-                    <div className="text-right text-[11px]">
-                        <Link href={`/settings/staff?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="text-muted-foreground hover:underline hover:text-primary">
-                            担当者を追加・編集
-                        </Link>
-                    </div>
-                </>
+                // 担当者の登録画面へのリンクは、すぐ上の担当者欄にある
+                <StaffSelect
+                    id="internalReferrerId"
+                    label="社内紹介者"
+                    value={internalId == null ? "" : String(internalId)}
+                    assignees={assignees}
+                    placeholder="社内紹介者を選択"
+                    onChange={(value) => setFormData(prev => ({ ...prev, internalReferrerId: value ? Number(value) : null }))}
+                />
             ) : mode === "external" ? (
                 <>
                     <SearchableSelect
@@ -98,7 +97,7 @@ export function ReferrerToggleSelect({
                         onChange={(value) => setFormData(prev => ({ ...prev, referrerId: value ? Number(value) : null }))}
                     />
                     <div className="text-right text-[11px]">
-                        <Link href={`/settings/referral-sources?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="text-muted-foreground hover:underline hover:text-primary">
+                        <Link href={`/settings/referral-sources?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="inline-flex min-h-9 items-center text-muted-foreground hover:underline hover:text-primary">
                             紹介元を追加・編集
                         </Link>
                     </div>

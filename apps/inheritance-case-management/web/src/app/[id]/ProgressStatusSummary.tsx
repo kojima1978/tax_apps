@@ -74,12 +74,15 @@ function MilestoneDate({
                     ? <span className="text-gray-500">*</span>
                     : <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">未到達</span>}
             </Label>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <div className="flex gap-2">
                 <Input id={field} name={field} type="date" value={value} onChange={handleChange} disabled={!relevant} />
-                <Button type="button" variant="outline" size="sm" className="h-11" onClick={onSet} disabled={!relevant}>
-                    <CalendarCheck className="mr-1.5 h-3.5 w-3.5" />
-                    今日
-                </Button>
+                {/* 入っている日付を押し間違いで上書きしないよう、空欄のときだけ出す */}
+                {relevant && !value && (
+                    <Button type="button" variant="outline" size="sm" className="h-11 shrink-0" aria-label={`${label}日に今日を入れる`} onClick={onSet}>
+                        <CalendarCheck className="mr-1.5 h-3.5 w-3.5" />
+                        今日
+                    </Button>
+                )}
             </div>
             {!relevant && <p className="text-[11px] text-muted-foreground">{triggerStatus}で自動入力されます</p>}
         </div>

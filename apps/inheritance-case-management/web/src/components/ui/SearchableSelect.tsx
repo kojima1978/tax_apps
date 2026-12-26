@@ -108,7 +108,7 @@ export function SearchableSelect({
                 {value
                     ? <button
                         type="button"
-                        className="shrink-0 rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="-mr-2 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={`${ariaLabel}の選択を解除`}
                         disabled={disabled}
                         onClick={() => { onChange(""); setQuery(""); setOpen(true) }}

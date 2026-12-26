@@ -517,7 +517,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             </Button>
                         </>
                     )}
-                    <Button onClick={() => void handleSave()} disabled={isBusy} className="min-w-[110px] !px-3">
+                    {/* 変更が無いときに押しても何も起きないので、押せる形にしない（設定画面と同じ） */}
+                    <Button onClick={() => void handleSave()} disabled={isBusy || !(isCreateMode || isDirty || saveFailed)} className="min-w-[110px] !px-3">
                         {isSaving ? "処理中..." : isCreateMode ? "新規登録" : "変更を保存"}
                     </Button>
                 </div>

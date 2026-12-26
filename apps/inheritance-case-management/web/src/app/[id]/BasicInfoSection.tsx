@@ -82,7 +82,7 @@ export function BasicInfoSection({
                         onChange={(value) => setFormData(prev => ({ ...prev, assigneeId: value ? Number(value) : null }))}
                     />
                     <div className="text-right text-[11px]">
-                        <Link href={`/settings/staff?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="text-muted-foreground hover:underline hover:text-primary">
+                        <Link href={`/settings/staff?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="inline-flex min-h-9 items-center text-muted-foreground hover:underline hover:text-primary">
                             担当者を追加・編集
                         </Link>
                     </div>
