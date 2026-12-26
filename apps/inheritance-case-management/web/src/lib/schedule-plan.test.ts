@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
-    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline,
-    scheduleTaskOptions, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
+    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange,
+    scheduleTaskOptions, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
 const WORKS = INITIAL_SCHEDULE_WORKS
@@ -86,6 +86,30 @@ describe("標準の作業", () => {
         expect(step.client).toEqual(["署名と実印の押印", "印鑑証明書のご用意"])
         step = toggleScheduleTask(WORKS, step, "client", "内容のご確認")
         expect(scheduleTasks({ ...step, clientOther: " 委任状 " }, "client")).toEqual(["内容のご確認", "署名と実印の押印", "印鑑証明書のご用意", "委任状"])
+    })
+})
+
+describe("標準から直した回の印", () => {
+    const steps = createDefaultScheduleSteps(WORKS)
+
+    it("標準のままなら印は無く、直した回だけ「変更」になる", () => {
+        expect(steps.map(step => scheduleStepChange(WORKS, step))).toEqual(steps.map(() => null))
+        const changed = toggleScheduleTask(WORKS, steps[0], "office", "内容の確認")
+        expect(scheduleStepChange(WORKS, changed)).toBe("変更")
+        expect(scheduleStepChange(WORKS, { ...steps[1], timing: { mode: "month", value: "2027-03" } })).toBe("変更")
+        expect(standardScheduleStep(WORKS, changed)).toEqual(steps[0])
+    })
+
+    it("内容を選び直した回も、元の標準の内容に戻せる", () => {
+        const changed = chooseScheduleWork(WORKS, steps[0], "agreement")
+        expect(scheduleStepChange(WORKS, changed)).toBe("変更")
+        expect(standardScheduleStep(WORKS, changed)?.title).toBe(steps[0].title)
+    })
+
+    it("足した回は「追加」で、ほかの回の印は変わらない", () => {
+        const added = addScheduleStep(WORKS, steps, "new")
+        expect(added.map(step => scheduleStepChange(WORKS, step))).toEqual([null, null, null, null, "追加", null])
+        expect(standardScheduleStep(WORKS, added[4])).toBeUndefined()
     })
 })
 

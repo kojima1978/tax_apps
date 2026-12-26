@@ -164,12 +164,26 @@ export const restoreScheduleSteps = (works: Works, steps: readonly ScheduleStep[
     client: step.client, office: step.office, clientOther: step.clientOther, officeOther: step.officeOther,
 }))
 
-/** 標準工程から変えていないか（内容・作業・時期・並び） */
-export const isDefaultSchedule = (works: Works, steps: readonly ScheduleStep[]): boolean =>
-    JSON.stringify(steps.map(chosenParts)) === JSON.stringify(createDefaultScheduleSteps(works).map(chosenParts))
-
 const chosenParts = (step: ScheduleStep) =>
     [step.workId, step.title, step.client, step.office, step.clientOther, step.officeOther, step.timing]
+
+const isSameChoice = (a: readonly ScheduleStep[], b: readonly ScheduleStep[]) =>
+    JSON.stringify(a.map(chosenParts)) === JSON.stringify(b.map(chosenParts))
+
+/** 標準工程から変えていないか（内容・作業・時期・並び） */
+export const isDefaultSchedule = (works: Works, steps: readonly ScheduleStep[]): boolean =>
+    isSameChoice(steps, createDefaultScheduleSteps(works))
+
+/** その回の標準の内容（標準工程の回は登録の id を引き継ぐ）。足した回には無い */
+export const standardScheduleStep = (works: Works, step: Pick<ScheduleStep, "id">): ScheduleStep | undefined =>
+    createDefaultScheduleSteps(works).find(item => item.id === step.id)
+
+/** 一覧の回に付ける印。標準のままなら null */
+export function scheduleStepChange(works: Works, step: ScheduleStep): "追加" | "変更" | null {
+    const standard = standardScheduleStep(works, step)
+    if (!standard) return "追加"
+    return isSameChoice([step], [standard]) ? null : "変更"
+}
 
 /** 作業の印を付け外しする。並びは付けた順ではなく候補の順 */
 export function toggleScheduleTask(works: Works, step: ScheduleStep, side: ScheduleSide, task: string): ScheduleStep {

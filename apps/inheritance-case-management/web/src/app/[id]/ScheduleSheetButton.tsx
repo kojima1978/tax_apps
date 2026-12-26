@@ -1,9 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { CalendarRange, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
+import { CalendarRange, ChevronDown, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
@@ -21,8 +21,8 @@ import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
-    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleTaskOptions,
-    scheduleTasks, scheduleTimingWarnings, standardScheduleWorks, toggleScheduleTask,
+    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange, scheduleTaskOptions,
+    scheduleTasks, scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
     type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import type { InheritanceCase } from "@/types/shared"
@@ -37,6 +37,39 @@ const WORK_GROUPS = [
     { label: "必要に応じて", isStandard: false },
 ]
 
+interface EditableRowProps {
+    /** 何を直す行か（読み上げ用） */
+    name: string
+    isOpen: boolean
+    onToggle: () => void
+    /** 閉じているときに見せる中身 */
+    summary: ReactNode
+    /** 開いたときに出す入力欄 */
+    children: ReactNode
+    className?: string
+}
+
+/** ふだんは要点を1行で見せ、押した行だけ入力欄を開く */
+function EditableRow({ name, isOpen, onToggle, summary, children, className = "" }: EditableRowProps) {
+    const ref = useRef<HTMLDivElement>(null)
+    // 上の行が閉じて位置がずれても、開いた行が見えるところに来るようにする
+    useEffect(() => {
+        if (isOpen) ref.current?.scrollIntoView({ block: "nearest" })
+    }, [isOpen])
+    return (
+        <div ref={ref} className={`rounded-lg border ${isOpen ? "border-blue-400" : ""} ${className}`}>
+            <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "閉じる" : "直す"}`} onClick={onToggle}
+                className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-50">
+                <span className="min-w-0 flex-1">{summary}</span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-700">
+                    {isOpen ? "閉じる" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
+                </span>
+            </button>
+            {isOpen && <div className="border-t p-3">{children}</div>}
+        </div>
+    )
+}
+
 interface StepCardProps {
     works: readonly ScheduleWork[]
     step: ScheduleStep
@@ -44,86 +77,102 @@ interface StepCardProps {
     /** 決まった時期（YYYY-MM か YYYY-MM-DD。未入力は空文字） */
     timing: string
     isCurrent: boolean
+    isOpen: boolean
     canRemove: boolean
+    onToggle: () => void
     onChange: (step: ScheduleStep) => void
     onSelectCurrent: () => void
     onRemove: () => void
 }
 
-function StepCard({ works, step, index, timing, isCurrent, canRemove, onChange, onSelectCurrent, onRemove }: StepCardProps) {
+function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, onToggle, onChange, onSelectCurrent, onRemove }: StepCardProps) {
     const name = `第${index + 1}回`
+    const change = scheduleStepChange(works, step)
+    const standard = standardScheduleStep(works, step)
 
     const changeTimingMode = (mode: ScheduleTiming["mode"]) => {
         // 月は今の月から選び直せるように入れておく。日は決め打ちできないので空から
         onChange({ ...step, timing: mode === "auto" ? { mode } : { mode, value: mode === "month" ? timing.slice(0, 7) : "" } })
     }
 
+    // 閉じているときは回・時期・内容だけ。作業は開いたときと紙で見る
+    const summary = (
+        <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="w-14 font-semibold">{name}</span>
+            <span className={`w-44 ${timing ? "text-slate-600" : "text-amber-800"}`}>{formatScheduleTiming(timing) || "時期が未入力"}</span>
+            <span className={`font-semibold ${step.title.trim() ? "" : "text-amber-800"}`}>{step.title.trim() || "内容が未入力"}</span>
+            {isCurrent && <span className="rounded bg-blue-100 px-1.5 text-xs text-blue-800">今回</span>}
+            {change && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">{change}</span>}
+        </span>
+    )
+
     return (
-        <li className={`rounded-lg border p-3 ${isCurrent ? "bg-blue-50" : "bg-white"}`}>
-            <div className="mb-2 flex items-center gap-3 text-sm">
-                <span className="font-semibold">{name}</span>
-                <span className="text-slate-600">{formatScheduleTiming(timing)}</span>
-                <label className="ml-auto flex min-h-9 cursor-pointer items-center gap-1.5">
-                    <input type="radio" name="scheduleCurrent" checked={isCurrent} onChange={onSelectCurrent} />今回
-                </label>
-                <Button type="button" variant="ghost" size="sm" className="!px-2" aria-label={`${name}を減らす`} disabled={!canRemove} onClick={onRemove}>
-                    <Trash2 className="h-4 w-4" />
-                </Button>
-            </div>
-            <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                    <p className="text-xs text-slate-600">内容</p>
-                    <SelectField aria-label={`${name}の内容`} value={step.workId} onChange={event => onChange(chooseScheduleWork(works, step, event.target.value))}>
-                        {WORK_GROUPS.map(group => {
-                            const groupWorks = works.filter(work => work.isStandard === group.isStandard)
-                            return groupWorks.length > 0 && (
-                                <optgroup key={group.label} label={group.label}>
-                                    {/* 選んでいる内容は、設定で名前が変わっていても紙に出る名前で見せる */}
-                                    {groupWorks.map(work => <option key={work.id} value={work.id}>{work.id === step.workId ? step.title : work.title}</option>)}
-                                </optgroup>
-                            )
-                        })}
-                        <option value="">その他（自由入力）</option>
-                    </SelectField>
-                    {!step.workId && (
-                        <Input aria-label={`${name}の内容（自由入力）`} placeholder="内容を入力" value={step.title} maxLength={40}
-                            onChange={event => onChange({ ...step, title: event.target.value })} />
-                    )}
-                </div>
-                <div className="space-y-1">
-                    <p className="text-xs text-slate-600">時期</p>
-                    <div className="flex gap-2">
-                        <SelectField aria-label={`${name}の時期の決め方`} value={step.timing.mode}
-                            onChange={event => changeTimingMode(event.target.value as ScheduleTiming["mode"])}>
-                            <option value="auto">{index === 0 ? "初回の月" : "前回の翌月"}</option>
-                            <option value="month">月を選ぶ</option>
-                            <option value="date">日付を選ぶ</option>
+        <li>
+            <EditableRow name={name} isOpen={isOpen} onToggle={onToggle} summary={summary} className={isCurrent ? "bg-blue-50" : "bg-white"}>
+                <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                        <p className="text-xs text-slate-600">内容</p>
+                        <SelectField aria-label={`${name}の内容`} value={step.workId} onChange={event => onChange(chooseScheduleWork(works, step, event.target.value))}>
+                            {WORK_GROUPS.map(group => {
+                                const groupWorks = works.filter(work => work.isStandard === group.isStandard)
+                                return groupWorks.length > 0 && (
+                                    <optgroup key={group.label} label={group.label}>
+                                        {/* 選んでいる内容は、設定で名前が変わっていても紙に出る名前で見せる */}
+                                        {groupWorks.map(work => <option key={work.id} value={work.id}>{work.id === step.workId ? step.title : work.title}</option>)}
+                                    </optgroup>
+                                )
+                            })}
+                            <option value="">その他（自由入力）</option>
                         </SelectField>
-                        {step.timing.mode !== "auto" && (
-                            <Input aria-label={`${name}の時期`} type={step.timing.mode} value={step.timing.value}
-                                onChange={event => onChange({ ...step, timing: { mode: step.timing.mode as "month" | "date", value: event.target.value } })} />
+                        {!step.workId && (
+                            <Input aria-label={`${name}の内容（自由入力）`} placeholder="内容を入力" value={step.title} maxLength={40}
+                                onChange={event => onChange({ ...step, title: event.target.value })} />
                         )}
                     </div>
+                    <div className="space-y-1">
+                        <p className="text-xs text-slate-600">時期</p>
+                        <div className="flex gap-2">
+                            <SelectField aria-label={`${name}の時期の決め方`} value={step.timing.mode}
+                                onChange={event => changeTimingMode(event.target.value as ScheduleTiming["mode"])}>
+                                <option value="auto">{index === 0 ? "初回の月" : "前回の翌月"}</option>
+                                <option value="month">月を選ぶ</option>
+                                <option value="date">日付を選ぶ</option>
+                            </SelectField>
+                            {step.timing.mode !== "auto" && (
+                                <Input aria-label={`${name}の時期`} type={step.timing.mode} value={step.timing.value}
+                                    onChange={event => onChange({ ...step, timing: { mode: step.timing.mode as "month" | "date", value: event.target.value } })} />
+                            )}
+                        </div>
+                    </div>
+                    {SIDES.map(side => (
+                        <fieldset key={side.key} className="min-w-0 space-y-1.5">
+                            <legend className="text-xs text-slate-600">{side.label}</legend>
+                            {scheduleTaskOptions(works, step, side.key).map(task => (
+                                <label key={task} className="flex cursor-pointer items-start gap-2 text-sm">
+                                    <InlineCheckbox checked={step[side.key].includes(task)} onChange={() => onChange(toggleScheduleTask(works, step, side.key, task))} />
+                                    {task}
+                                </label>
+                            ))}
+                            <Input aria-label={`${name}の${side.label}（自由入力）`} placeholder="ほかにあれば入力" value={step[side.other]} maxLength={40}
+                                onChange={event => onChange({ ...step, [side.other]: event.target.value })} />
+                        </fieldset>
+                    ))}
                 </div>
-                {SIDES.map(side => (
-                    <fieldset key={side.key} className="min-w-0 space-y-1.5">
-                        <legend className="text-xs text-slate-600">{side.label}</legend>
-                        {scheduleTaskOptions(works, step, side.key).map(task => (
-                            <label key={task} className="flex cursor-pointer items-start gap-2 text-sm">
-                                <InlineCheckbox checked={step[side.key].includes(task)} onChange={() => onChange(toggleScheduleTask(works, step, side.key, task))} />
-                                {task}
-                            </label>
-                        ))}
-                        <Input aria-label={`${name}の${side.label}（自由入力）`} placeholder="ほかにあれば入力" value={step[side.other]} maxLength={40}
-                            onChange={event => onChange({ ...step, [side.other]: event.target.value })} />
-                    </fieldset>
-                ))}
-            </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={isCurrent} onClick={onSelectCurrent}>{isCurrent ? "今回の印が付いています" : "今回の印を付ける"}</Button>
+                    {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange(standard)}>この回を標準に戻す</Button>}
+                    <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={!canRemove} onClick={onRemove}>
+                        <Trash2 className="mr-1 h-4 w-4" />この回を減らす
+                    </Button>
+                </div>
+            </EditableRow>
         </li>
     )
 }
 
 const MODAL_TITLE = "お客様にお渡しする工程表"
+/** 宛先と日付の行（回の id と重ならない印） */
+const HEADER_ROW = "#header"
 const MODAL_CLASS = "case-workspace max-w-4xl"
 
 const formatSavedAt = (iso: string) =>
@@ -187,6 +236,10 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     // 「標準工程に戻す」の直前の内容。次に何か直すまでは取り消せる
     const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string } | null>(null)
 
+    // 入力欄を開いている行。迷わないよう一度に1つだけ開く
+    const [openRow, setOpenRow] = useState<string | null>(null)
+    const toggleRow = (id: string) => setOpenRow(current => current === id ? null : id)
+
     const content: ScheduleContent = { addressee, startMonth, currentStepId: currentId, steps }
     const { isDirty, resetBaseline } = useUnsavedChanges(content)
     const [savedAt, setSavedAt] = useState(saved?.updatedAt ?? null)
@@ -214,6 +267,8 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     const warnings = [
         ...steps.flatMap((step, index) => step.title.trim() ? [] : [`第${index + 1}回の内容を入れてください。`]),
         ...scheduleTimingWarnings(timings, deadline),
+        ...(addressee.trim() ? [] : ["宛先を入れてください。"]),
+        ...(issueDate ? [] : ["発行日を入れてください。"]),
     ]
     const isMonthly = steps.every(step => step.timing.mode === "auto")
     const currentIndex = steps.findIndex(step => step.id === currentId)
@@ -228,6 +283,13 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
         setBeforeReset({ steps, currentId })
         setSteps(createDefaultScheduleSteps(works))
         setCurrentId(defaultCurrentId(startMonth))
+        setOpenRow(null)
+    }
+
+    const addStep = () => {
+        const id = randomId()
+        changeSteps(addScheduleStep(works, steps, id))
+        setOpenRow(id)
     }
 
     const undoReset = () => {
@@ -240,6 +302,7 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     const removeStep = (index: number) => {
         const next = steps.filter((_, at) => at !== index)
         changeSteps(next)
+        setOpenRow(null)
         if (steps[index].id === currentId) setCurrentId(next[Math.min(index, next.length - 1)].id)
     }
 
@@ -251,20 +314,29 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     return <>
         <Modal isOpen onClose={handleClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS}>
             <div className="space-y-4">
-                <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="scheduleAddressee">宛先</Label>
-                        <Input id="scheduleAddressee" value={addressee} maxLength={100} onChange={event => setAddressee(event.target.value)} />
+                <p className="text-sm text-slate-600">{canPrint && "このまま印刷できます。"}変えたいところだけ「直す」を押してください。</p>
+                <EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
+                    <span className="flex flex-wrap gap-x-6 gap-y-1">
+                        <span>宛先：{addressee.trim() || "未入力"}</span>
+                        <span>初回：{formatScheduleTiming(startMonth) || "未入力"}</span>
+                        <span>発行日：{formatWareki(issueDate) || "未入力"}</span>
+                    </span>
+                }>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="scheduleAddressee">宛先</Label>
+                            <Input id="scheduleAddressee" value={addressee} maxLength={100} onChange={event => setAddressee(event.target.value)} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="scheduleStart">初回の月</Label>
+                            <Input id="scheduleStart" type="month" value={startMonth} onChange={event => setStartMonth(event.target.value)} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label htmlFor="scheduleIssueDate">発行日</Label>
+                            <Input id="scheduleIssueDate" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} />
+                        </div>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="scheduleStart">初回の月</Label>
-                        <Input id="scheduleStart" type="month" value={startMonth} onChange={event => setStartMonth(event.target.value)} />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="scheduleIssueDate">発行日</Label>
-                        <Input id="scheduleIssueDate" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} />
-                    </div>
-                </div>
+                </EditableRow>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold">お打ち合わせ {steps.length}回{isMonthly && "（月1回）"}</p>
@@ -275,7 +347,7 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
                                 <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
                             </Button>}
                         <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS}
-                            onClick={() => changeSteps(addScheduleStep(works, steps, randomId()))}>
+                            onClick={addStep}>
                             <Plus className="mr-1 h-4 w-4" />1回増やす
                         </Button>
                     </div>
@@ -283,7 +355,8 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
 
                 <ol className="space-y-2">
                     {steps.map((step, index) => (
-                        <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId} canRemove={steps.length > 1}
+                        <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId}
+                            isOpen={openRow === step.id} onToggle={() => toggleRow(step.id)} canRemove={steps.length > 1}
                             onChange={next => changeSteps(steps.map(item => item.id === next.id ? next : item))}
                             onSelectCurrent={() => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}
