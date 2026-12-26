@@ -1,3 +1,5 @@
+import { nextTaxOfficeDay } from "@/lib/japanese-holidays"
+
 /** 申告期限 = 相続開始日 + N ヶ月 */
 const DECLARATION_DEADLINE_MONTHS = 10
 /** 赤色警告の閾値（日） */
@@ -6,16 +8,22 @@ const DEADLINE_URGENT_DAYS = 14
 const DEADLINE_WARNING_DAYS = 30
 
 /**
- * 相続開始日から申告期限（10ヶ月後の同じ日）を計算する。同じ日が無い月は月末にする（1/31 → 11/30）。
- * Date に月を足すだけだと翌月へ繰り上がり（12/1）、本当の期限より後の日を出してしまう。
+ * 相続開始日から申告期限を計算する（相続税法27条・国税通則法10条）。相続開始日＝死亡を知った日とみなす。
+ *
+ * 翌日から数えて10か月なので、ふつうは10か月後の同じ日。次の2つだけ月末になる。
+ * - 10か月後に同じ日が無い（1/30 → 11/30、4/29 → 2/28）
+ * - 相続開始日が月の末日（翌月1日から数えるため。9/30 → 7/31、2/28 → 12/31）
+ * その日が土日祝・12/29〜1/3 なら、休み明けの日まで延びる。
  */
 export function getDeadlineDate(dateOfDeath: string | Date): Date {
     const death = new Date(dateOfDeath)
-    const deadline = new Date(death)
-    deadline.setUTCMonth(deadline.getUTCMonth() + DECLARATION_DEADLINE_MONTHS)
-    // 日が変わった＝翌月へあふれたので、前の月の末日へ戻す
-    if (deadline.getUTCDate() !== death.getUTCDate()) deadline.setUTCDate(0)
-    return deadline
+    const year = death.getUTCFullYear()
+    const month = death.getUTCMonth()
+    const day = death.getUTCDate()
+    const lastDayOf = (offset: number) => new Date(Date.UTC(year, month + offset + 1, 0)).getUTCDate()
+    const dueLastDay = lastDayOf(DECLARATION_DEADLINE_MONTHS)
+    const dueDay = day === lastDayOf(0) ? dueLastDay : Math.min(day, dueLastDay)
+    return nextTaxOfficeDay(new Date(Date.UTC(year, month + DECLARATION_DEADLINE_MONTHS, dueDay)))
 }
 
 /** 期限までの残日数に基づくスタイルとバッジテキスト（常時返す） */

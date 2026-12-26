@@ -6,18 +6,18 @@ import { selectedCaseIdsSchema } from '@/types/validation';
 import { CASE_STATUS_OPTIONS, isDeadlineTracked } from '@/types/constants';
 
 describe('期限の絞り込み', () => {
-  it('DBへ投げる条件が、画面に出る期限と同じ案件を選ぶ（月末・閏年を含む）', () => {
-    for (const year of [2024, 2025, 2026]) {
+  it('DBへ投げる条件が、画面に出る期限と同じ案件を選ぶ（月末・閏年・連休を含む）', () => {
+    for (const year of [2019, 2024, 2025, 2026]) {
       for (let month = 0; month < 12; month++) {
-        for (const date of [1, 2, 28, 30, 31]) {
+        for (const date of [1, 2, 4, 7, 28, 30, 31]) {
           const today = new Date(Date.UTC(year, month, date));
           const start = new Date(today);
           start.setUTCMonth(start.getUTCMonth() - 10);
-          start.setUTCDate(start.getUTCDate() - 15);
+          start.setUTCDate(start.getUTCDate() - 30);
           for (const kind of ['soon', 'overdue'] as const) {
             const query = buildDeadlineCondition(kind, today);
             const ranges = query.OR as { dateOfDeath: { lt?: Date; gte?: Date } }[];
-            for (let offset = 0; offset < 65; offset++) {
+            for (let offset = 0; offset < 80; offset++) {
               const death = new Date(start.getTime() + offset * 86400000);
               const due = getDeadlineDate(death);
               const days = (due.getTime() - today.getTime()) / 86400000;

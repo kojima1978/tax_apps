@@ -36,10 +36,10 @@ describe("回数の増減", () => {
 })
 
 describe("申告期限", () => {
-    it("10か月後の同じ日。同じ日が無い月は月末", () => {
+    it("画面と同じ計算の期限（休みに当たれば休み明け）を返す", () => {
         expect(scheduleDeadline("2026-04-16T00:00:00.000Z")).toBe("2027-02-16")
-        expect(scheduleDeadline("2025-01-31")).toBe("2025-11-30")
-        expect(scheduleDeadline("2026-04-30")).toBe("2027-02-28")
+        expect(scheduleDeadline("2026-01-31")).toBe("2026-11-30")
+        expect(scheduleDeadline("2026-04-30")).toBe("2027-03-01")
         expect(scheduleDeadline("")).toBe("")
     })
     it("最後の回が期限の月を過ぎるときだけ注意を出す", () => {
