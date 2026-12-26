@@ -27,7 +27,7 @@ export function AppHeader() {
                     <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-slate-800">相続案件管理</span>
                 </div>
                 <nav aria-label="メインナビゲーション" className="ml-auto flex min-w-0 items-center gap-1 md:gap-2">
-                    {NAV_LINKS.map(({ href, label, icon: Icon }) => (
+                    {NAV_LINKS.filter(link => !link.sidebarOnly).map(({ href, label, icon: Icon }) => (
                         <Link
                             key={href}
                             href={href}
