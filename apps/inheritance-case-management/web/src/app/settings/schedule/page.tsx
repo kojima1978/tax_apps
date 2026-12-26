@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
+import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { Plus, RotateCcw, Save, Trash2 } from "lucide-react"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
 import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
@@ -96,6 +97,7 @@ function ScheduleStandardEditor({ saved }: { saved: ScheduleStandard }) {
     const [savedAt, setSavedAt] = useState(saved.updatedAt)
     const [openId, setOpenId] = useState<string | null>(null)
     const { isDirty, resetBaseline, baselineData } = useUnsavedChanges(works)
+    useLinkLeaveGuard(isDirty)
     // 成功・失敗の知らせは共通の設定（ClientLayout）が出す
     const save = useMutation({
         mutationFn: () => saveScheduleStandard(works, savedAt),

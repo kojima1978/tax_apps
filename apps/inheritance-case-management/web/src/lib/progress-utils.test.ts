@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProgressStep } from '@/types/shared';
 import {
   DEFAULT_PROGRESS_STEPS,
-  addVisitStep,
   copyScheduleToProgress,
-  getLastRoundIndex,
   progressStepLabel,
   removeProgressStep,
   splitRound,
@@ -23,28 +21,6 @@ describe('新しい案件の工程メモ', () => {
   });
 });
 
-describe('訪問の追加', () => {
-  it('新しい案件では、初回面談の次に2回目から足せる', () => {
-    const once = addVisitStep(newCase());
-    expect(names(once)).toEqual(['初回連絡', '初回面談', '2回目訪問']);
-    expect(once[2]).toMatchObject({ date: null, isDynamic: true });
-
-    const twice = addVisitStep(once);
-    expect(names(twice)).toEqual(['初回連絡', '初回面談', '2回目訪問', '3回目訪問']);
-  });
-
-  it('以前の案件では、2回目訪問の次に3回目を足し、後ろの工程は残す', () => {
-    const added = addVisitStep(oldCase());
-    expect(names(added)).toEqual(['初回連絡', '初回面談', '2回目訪問', '3回目訪問', '遺産分割協議完了']);
-  });
-
-  it('元の配列は書き換えない', () => {
-    const original = oldCase();
-    addVisitStep(original);
-    expect(original).toEqual(oldCase());
-  });
-});
-
 describe('訪問の削除', () => {
   it('残りの訪問を2回目から振り直し、日付は残す。元の配列は書き換えない', () => {
     const list = make('初回連絡', '初回面談', '2回目訪問', '3回目訪問', '遺産分割協議完了');
@@ -60,18 +36,6 @@ describe('画面に出す名前', () => {
   it('初回連絡を第0回、初回面談を第1回と数え、ほかの工程はそのまま', () => {
     expect(oldCase().map(progressStepLabel)).toEqual(['第0回 初回連絡', '第1回 初回面談', '第2回 訪問', '遺産分割協議完了']);
     expect(copyScheduleToProgress(newCase(), [{ id: 'a', title: '資料集め' }]).map(progressStepLabel)).toEqual(['第0回 初回連絡', '第1回 初回面談（資料集め）']);
-  });
-});
-
-describe('「1回増やす」の位置', () => {
-  it('最後の回の下。訪問が無ければ初回面談の下、工程表を写していればその最後の回の下', () => {
-    expect(getLastRoundIndex(newCase())).toBe(1);
-    expect(getLastRoundIndex(oldCase())).toBe(2);
-    expect(getLastRoundIndex(copyScheduleToProgress(oldCase(), [{ id: 'a', title: '' }, { id: 'b', title: '' }, { id: 'c', title: '' }]))).toBe(3);
-  });
-
-  it('どの回も無ければ出さない', () => {
-    expect(getLastRoundIndex(make('初回連絡'))).toBe(-1);
   });
 });
 

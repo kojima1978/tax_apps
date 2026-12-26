@@ -18,7 +18,7 @@ const SCHEDULE_STEP_PREFIX = "plan-";
 export const scheduleProgressId = (step: Pick<ScheduleStep, "id">): string => SCHEDULE_STEP_PREFIX + step.id;
 export const isScheduleProgress = (step: Pick<ProgressStep, "id">): boolean => step.id.startsWith(SCHEDULE_STEP_PREFIX);
 
-/** 手で足した訪問が何回目か。訪問でなければ null */
+/** 以前の案件に入っている訪問が何回目か。訪問でなければ null */
 const visitNumber = (step: ProgressStep): number | null => {
   const match = isScheduleProgress(step) ? null : step.name.match(VISIT_NAME);
   return match ? Number(match[1]) : null;
@@ -87,13 +87,6 @@ export function copyScheduleToProgress(progress: readonly ProgressStep[], schedu
   return [...result, ...queue];
 }
 
-/** 工程表を使っていない案件で、次の回の訪問を足した新しい配列を返す（訪問がまだ無ければ第2回から） */
-export function addVisitStep(steps: readonly ProgressStep[]): ProgressStep[] {
-  const last = Math.max(1, ...steps.map((step) => visitNumber(step) ?? 1));
-  const added: ProgressStep = { id: `step-visit-${Date.now()}`, name: `${last + 1}回目訪問`, date: null, isDynamic: true };
-  return steps.toSpliced(getLastRoundIndex(steps) + 1, 0, added);
-}
-
 /** 工程を1つ削除した新しい配列を返す。訪問を削除したときは、後ろの訪問の番号を1つずつ詰める */
 export function removeProgressStep(steps: readonly ProgressStep[], index: number): ProgressStep[] {
   const removed = visitNumber(steps[index]);
@@ -101,9 +94,4 @@ export function removeProgressStep(steps: readonly ProgressStep[], index: number
     const visit = visitNumber(step);
     return removed !== null && visit !== null && visit > removed ? { ...step, name: `${visit - 1}回目訪問` } : step;
   });
-}
-
-/** 最後の回の位置（「1回増やす」はこの下に出す）。初回面談も訪問も工程表の回も無ければ -1（出さない） */
-export function getLastRoundIndex(steps: readonly ProgressStep[]): number {
-  return steps.findLastIndex((step) => isScheduleProgress(step) || roundNumber(step) !== null);
 }

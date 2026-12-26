@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { flushSync } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
@@ -23,11 +23,10 @@ import { BasicInfoSection } from "./BasicInfoSection"
 import { FinancialSection } from "./FinancialSection"
 import { SectionPanel } from "@/components/ui/SectionPanel"
 import { DocumentExportModal } from "./DocumentExportModal"
-import { ScheduleSheetModal } from "./ScheduleSheetModal"
+import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
+import { ScheduleSection, type ScheduleSectionHandle } from "./ScheduleSection"
 import { AuditLogSection } from "./AuditLogSection"
-import { CalendarRange, ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
-import { copyScheduleToProgress } from "@/lib/progress-utils"
-import type { SavedSchedule } from "@/lib/schedule-plan"
+import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
 import { isConflictError, CONFLICT_MESSAGE } from "@/lib/error-utils"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import {
@@ -86,7 +85,11 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const [formData, setFormData] = useState<InheritanceCase>(() =>
         consumeCaseFormDraft(draftKey, initialData, isCreateMode) ?? initialData
     )
-    const { isDirty, resetBaseline, baselineData } = useUnsavedChanges(formData, initialData)
+    const { isDirty: isCaseDirty, resetBaseline, baselineData } = useUnsavedChanges(formData, initialData)
+    // 工程表は別の表に残すが、保存ボタンと離れるときの確認は案件と1つにまとめる
+    const scheduleRef = useRef<ScheduleSectionHandle>(null)
+    const [isScheduleDirty, setIsScheduleDirty] = useState(false)
+    const isDirty = isCaseDirty || isScheduleDirty
     const changedSections = useMemo(() => getChangedCaseSections(formData, baselineData), [formData, baselineData])
     const tabs = useMemo(() => getAvailableCaseDetailTabs(isCreateMode), [isCreateMode])
     // タブは URL に入れる（再読込・貼り付け・戻る／進むで同じタブが開く）。
@@ -126,7 +129,6 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const [showLeaveModal, setShowLeaveModal] = useState(false)
     const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
     const [showOtherActions, setShowOtherActions] = useState(false)
-    const [showSchedule, setShowSchedule] = useState<"open" | "add" | null>(null)
     const [exportDocType, setExportDocType] = useState<(typeof EXPORT_DOCUMENTS)[number]["type"] | null>(null)
     const {
         assignees,
@@ -170,34 +172,51 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     }
 
     /**
+     * 案件と、直した工程表をまとめて保存する。
      * openCreated: 新規登録のあと、その案件の詳細を開くか（別の画面へ移る途中の保存では開かない）
-     * data / message: 画面へ反映する前の内容をすぐ保存するとき（工程表を写したとき）に渡す
+     * withSchedule: 直していない工程表も残す（印刷して渡すとき）
      */
-    const doSave = async (openCreated = true, data = formData, message = "保存しました"): Promise<boolean> => {
+    const doSave = async (openCreated = true, withSchedule = false): Promise<boolean> => {
         setIsSaving(true)
         setSaveFailed(false)
         try {
+            const schedule = withSchedule || scheduleRef.current?.isDirty ? scheduleRef.current : null
+            const before = toProgressSteps(formData.progress ?? [])
+            const after = schedule?.copyTo(before) ?? before
+            const isCopied = JSON.stringify(after) !== JSON.stringify(before)
+            const data = isCopied ? { ...formData, progress: toProgressItems(after) } : formData
             const payload = getCaseApiPayload(data)
             if (isCreateMode) {
                 const created = await createCase(payload)
+                // 案件はもう登録できているので、工程表だけの失敗で登録し直させない
+                await schedule?.save(created.id).catch(e => {
+                    console.error(e)
+                    toast.error("案件は登録しましたが、工程表を保存できませんでした。進捗タブで工程表を直して、もう一度保存してください。")
+                })
                 await queryClient.invalidateQueries({ queryKey: CASES_QUERY_KEY })
                 discardCaseFormDraft(draftKey)
                 toast.success("新規登録しました")
                 // 履歴に空の登録画面を残さない（「戻る」で一覧へ帰れる）
                 if (openCreated) router.replace(`/${created.id}`)
                 return true
-            } else {
+            }
+            if (schedule) {
+                queryClient.setQueryData(schedulePlanQueryKey(data.id), await schedule.save(data.id))
+                // このあと案件の保存に失敗しても、写した分を未保存の変更として残す
+                setFormData(data)
+            }
+            if (!schedule || isCaseDirty || isCopied) {
                 const updatedAt = data.updatedAt ? new Date(data.updatedAt).toISOString() : undefined
                 const updated = await updateCase(data.id, payload, updatedAt)
                 await queryClient.invalidateQueries({ queryKey: CASES_QUERY_KEY })
                 setFormData(updated)
                 resetBaseline(updated)
-                setLastSavedAt(new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" }))
                 discardCaseFormDraft(draftKey)
-                setAuditRefreshKey(k => k + 1)
-                toast.success(message)
-                return true
             }
+            setLastSavedAt(new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" }))
+            setAuditRefreshKey(k => k + 1)
+            toast.success(isCopied ? "保存し、工程表の予定を工程メモにも写しました" : "保存しました")
+            return true
         } catch (e) {
             setSaveFailed(true)
             console.error(e)
@@ -212,32 +231,13 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         }
     }
 
-    /**
-     * 保存した工程表の予定を工程メモへ写す。ほかに直しかけの入力が無ければ、そのまま案件も保存する
-     * （工程表のあとに「変更を保存」を押し忘れて、写したものが消えないように）
-     */
-    const handleScheduleSaved = (saved: SavedSchedule, copyToProgress: boolean) => {
-        setAuditRefreshKey(k => k + 1)
-        queryClient.setQueryData(schedulePlanQueryKey(formData.id), saved)
-        const before = toProgressSteps(formData.progress ?? [])
-        const after = copyScheduleToProgress(before, saved.steps)
-        if (!copyToProgress || JSON.stringify(after) === JSON.stringify(before)) {
-            toast.success("工程表を保存しました")
-            return
-        }
-        const next = { ...formData, progress: toProgressItems(after) }
-        setFormData(next)
-        if (isDirty) toast.warning("工程表を保存しました。工程メモへ写した分は、ほかの変更と一緒に「変更を保存」で残ります。")
-        else void doSave(false, next, "工程表を保存し、工程メモにも写しました")
-    }
-
     /** 保存できない入力は、その欄があるタブへ切り替えてから知らせる */
     const focusInvalidInput = (sectionKey: string, focus?: () => void) => {
         flushSync(() => selectTab(getTabForSectionKey(sectionKey), { replaceHistory: true }))
         focus?.()
     }
 
-    const handleSave = async (openCreated = true): Promise<boolean> => {
+    const handleSave = async (openCreated = true, withSchedule = false): Promise<boolean> => {
         setShowCreateChecks(true)
         if (!formData.deceasedName || formData.deceasedName.trim() === "") {
             toast.warning("被相続人氏名を入力してください")
@@ -281,7 +281,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 setIsSaving(false)
             }
         }
-        return doSave(openCreated)
+        return doSave(openCreated, withSchedule)
     }
 
     const performNavigation = (href: string) => {
@@ -295,6 +295,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         if (isDirty) { setPendingNavigation(href); setShowLeaveModal(true) }
         else performNavigation(href)
     }
+    useLinkLeaveGuard(isDirty, navigate)
 
     const returnToPath = getCaseReturnPath(formData, isCreateMode, activeTab)
     const needsConfirmedFee = getNeedsConfirmedFee(formData)
@@ -321,17 +322,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     })
 
     return (
-        <div className="case-detail-readable space-y-3 text-sm" onClickCapture={event => {
-            const target = event.target
-            const anchor = target instanceof HTMLElement ? target.closest("a") : null
-            if (!anchor || !isDirty) return
-            const url = new URL(anchor.href)
-            if (url.origin !== location.origin || !url.pathname.startsWith("/itcm")) return
-            if (url.pathname === location.pathname && url.search === location.search) return
-            event.preventDefault(); event.stopPropagation()
-            const href = url.pathname.replace(/^\/itcm/, "") || "/"
-            setPendingNavigation(href + url.search + url.hash); setShowLeaveModal(true)
-        }}>
+        <div className="case-detail-readable space-y-3 text-sm">
             {isCreateMode ? (
                 <>
                     <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} />
@@ -389,7 +380,16 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             savedData={baselineData}
                             handleChange={handleChange}
                             setFormData={setFormData}
-                            onOpenSchedule={(addOne) => setShowSchedule(addOne ? "add" : "open")}
+                            scheduleSection={
+                                <ScheduleSection
+                                    ref={scheduleRef}
+                                    caseData={formData}
+                                    isActive={activeTab === "progress"}
+                                    isSaving={isBusy}
+                                    onDirtyChange={setIsScheduleDirty}
+                                    onSaveForPrint={() => handleSave(false, true)}
+                                />
+                            }
                         />
                     </SectionPanel>
                 </div>
@@ -488,14 +488,11 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             {/* 変更履歴は見るだけなので普段は出さない。ほかのタブに未保存の変更があるときは出す */}
             {(activeTab !== "history" || isDirty) && <StickyActionBar className="flex-wrap items-center gap-2 !p-3">
                 <span role="status" className={`mr-auto w-full text-xs sm:w-auto ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
-                    {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
+                    {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length + (isScheduleDirty ? 1 : 0)}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:flex-none">
                     {!isCreateMode && (
                         <>
-                            <Button variant="outline" className="hidden sm:inline-flex" aria-haspopup="dialog" onClick={() => setShowSchedule("open")} disabled={isBusy}>
-                                <CalendarRange className="mr-1.5 h-4 w-4" />工程表
-                            </Button>
                             {EXPORT_DOCUMENTS.map(item => (
                                 <Button key={item.type} variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
                                     <FileText className="mr-1.5 h-4 w-4" />{item.label}
@@ -549,9 +546,6 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             <Modal isOpen={showOtherActions} onClose={() => setShowOtherActions(false)} title="その他の操作">
                 <div className="grid gap-3">
                     {/* 広い画面では書類のボタンが操作バーに並んでいるので、ここには出さない */}
-                    <Button variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setShowSchedule("open") }}>
-                        <CalendarRange className="mr-2 h-4 w-4" />工程表
-                    </Button>
                     {EXPORT_DOCUMENTS.map(item => (
                         <Button key={item.type} variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
                             <FileText className="mr-2 h-4 w-4" />{item.label}
@@ -567,10 +561,6 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                     )}
                 </div>
             </Modal>
-
-            {showSchedule && (
-                <ScheduleSheetModal caseData={formData} addOnOpen={showSchedule === "add"} onClose={() => setShowSchedule(null)} onSaved={handleScheduleSaved} />
-            )}
 
             {exportDocType && (
                 <DocumentExportModal

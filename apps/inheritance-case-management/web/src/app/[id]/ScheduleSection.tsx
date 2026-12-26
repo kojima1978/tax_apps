@@ -1,15 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useImperativeHandle, useState, type Ref } from "react"
 import { createPortal, flushSync } from "react-dom"
-import { useMutation, useQuery } from "@tanstack/react-query"
-import { Plus, Printer, RotateCcw, Save } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { Plus, Printer, RotateCcw } from "lucide-react"
 import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
+import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
 import { Label } from "@/components/ui/Label"
-import { Modal } from "@/components/ui/Modal"
 import { SelectField } from "@/components/ui/SelectField"
 import { useToast } from "@/components/ui/Toast"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
@@ -28,7 +28,7 @@ import {
     scheduleTasks, scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
     type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
-import type { InheritanceCase } from "@/types/shared"
+import type { InheritanceCase, ProgressStep } from "@/types/shared"
 
 const OTHER_KEYS = { client: "clientOther", office: "officeOther" } as const
 
@@ -135,30 +135,40 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
 /** 刷る紙。draft はお客様と相談するための案（ご希望を書き込む欄つき）、final は決まった工程表 */
 type Paper = "draft" | "final"
 
-const MODAL_TITLE = "工程表（お客様用）"
+const SECTION_TITLE = "工程表（お客様用）"
 /** 宛先と日付の行（回の id と重ならない印） */
 const HEADER_ROW = "#header"
-const MODAL_CLASS = "case-workspace max-w-4xl"
 
 const formatSavedAt = (iso: string) =>
     new Date(iso).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
 
-interface ScheduleSheetProps {
+/** 案件の「変更を保存」から工程表も一緒に保存するための口 */
+export interface ScheduleSectionHandle {
+    isDirty: boolean
+    save: (caseId: number) => Promise<SavedSchedule>
+    /** 工程メモへ写した結果。写さない設定ならそのまま返す */
+    copyTo: (progress: ProgressStep[]) => ProgressStep[]
+}
+
+interface ScheduleSectionProps {
     caseData: InheritanceCase
-    /** 1回増やした状態で開く（工程メモの「1回増やす」から） */
-    addOnOpen?: boolean
-    onClose: () => void
-    /** copyToProgress: 社内の工程メモにも写すか */
-    onSaved?: (saved: SavedSchedule, copyToProgress: boolean) => void
+    /** 進捗のタブを開いているか。開くまでは読みに行かない */
+    isActive: boolean
+    isSaving: boolean
+    onDirtyChange: (isDirty: boolean) => void
+    /** 案件の「変更を保存」と同じ保存。工程表は直していなくても残す（渡した紙の控えになる） */
+    onSaveForPrint: () => Promise<boolean>
+    ref?: Ref<ScheduleSectionHandle>
 }
 
 /** 設定の標準工程と保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
-export function ScheduleSheetModal(props: ScheduleSheetProps) {
-    const { caseData, onClose } = props
+export function ScheduleSection(props: ScheduleSectionProps) {
+    const { caseData, isActive } = props
     const isRegistered = caseData.id > 0
     const standard = useQuery({
         queryKey: ["schedule-standard"],
         queryFn: getScheduleStandard,
+        enabled: isActive,
         gcTime: 0,
         staleTime: Infinity,
         retry: false,
@@ -166,7 +176,7 @@ export function ScheduleSheetModal(props: ScheduleSheetProps) {
     const schedule = useQuery({
         queryKey: ["case-schedule", caseData.id],
         queryFn: () => getCaseSchedule(caseData.id),
-        enabled: isRegistered,
+        enabled: isActive && isRegistered,
         gcTime: 0,
         staleTime: Infinity,
         retry: false,
@@ -175,19 +185,19 @@ export function ScheduleSheetModal(props: ScheduleSheetProps) {
     if (standard.data && isReady) return <ScheduleSheetEditor {...props} works={standard.data.works} saved={schedule.data ?? null} />
     const failed = [standard, schedule].filter(query => query.isError && !query.isFetching)
     return (
-        <Modal isOpen onClose={onClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS}>
+        <FoldSection title={SECTION_TITLE}>
             {failed.length > 0
                 ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
                     <p>工程表を読み込めませんでした。</p>
                     <Button type="button" variant="outline" size="sm" onClick={() => failed.forEach(query => query.refetch())}>もう一度読み込む</Button>
                 </div>
                 : <p role="status" className="py-8 text-center text-sm text-slate-600">読み込み中...</p>}
-        </Modal>
+        </FoldSection>
     )
 }
 
-/** お客様に渡す工程表（A4 縦）。「保存」で案件に残す。発行日だけは残さず、開くたびに今日から始める */
-function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, saved }: ScheduleSheetProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
+/** お客様に渡す工程表（A4 縦）。案件の「変更を保存」で一緒に残す。発行日だけは残さず、開くたびに今日から始める */
+function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint, ref, works, saved }: ScheduleSectionProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
     const toast = useToast()
     const today = todayIsoDate()
     const progress = toProgressSteps(caseData.progress ?? [])
@@ -196,50 +206,51 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
     const firstMonth = (firstMeetingDate || caseData.caseAddedDate || today).slice(0, 7)
     const [addressee, setAddressee] = useState(saved?.addressee ?? "相続人各位")
     const [issueDate, setIssueDate] = useState(today)
-    const [startMonth, setStartMonth] = useState(saved?.startMonth ?? firstMonth)
-    const [initialSteps] = useState(() => saved ? restoreScheduleSteps(works, saved.steps) : createDefaultScheduleSteps(works))
-    const [addedId] = useState(() => addOnOpen ? randomId() : null)
-    const [steps, setSteps] = useState(() => addedId ? addScheduleStep(works, initialSteps, addedId) : initialSteps)
+    // 決めていない間は null。工程メモに初回面談の日を入れたら、その月に付いていく（直したことにはしない）
+    const [chosenStartMonth, setStartMonth] = useState(saved?.startMonth ?? null)
+    const startMonth = chosenStartMonth ?? firstMonth
+    const [steps, setSteps] = useState(() => saved ? restoreScheduleSteps(works, saved.steps) : createDefaultScheduleSteps(works))
     // 今回の印は行に付ける（回を足したり消したりしても、選んだ回から動かない）
     const defaultCurrentId = (month: string): string => {
         const standard = standardScheduleWorks(works)
         return standard[currentScheduleIndex(month, today, standard.length)]?.id ?? ""
     }
-    const [currentId, setCurrentId] = useState(() => saved?.currentStepId ?? defaultCurrentId(firstMonth))
+    const [chosenCurrentId, setCurrentId] = useState(saved?.currentStepId ?? null)
+    const currentId = chosenCurrentId ?? defaultCurrentId(firstMonth)
     // 「標準工程に戻す」の直前の内容。次に何か直すまでは取り消せる
-    const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string } | null>(null)
+    const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string | null } | null>(null)
 
     const [paper, setPaper] = useState<Paper>("final")
 
     // 入力欄を開いている行。迷わないよう一度に1つだけ開く
-    const [openRow, setOpenRow] = useState<string | null>(addedId)
+    const [openRow, setOpenRow] = useState<string | null>(null)
     const toggleRow = (id: string) => setOpenRow(current => current === id ? null : id)
 
     const content: ScheduleContent = { addressee, startMonth, currentStepId: currentId, steps }
-    const { isDirty, resetBaseline } = useUnsavedChanges(content, { ...content, steps: initialSteps })
+    const { isDirty: isContentDirty, resetBaseline } = useUnsavedChanges({ ...content, startMonth: chosenStartMonth, currentStepId: chosenCurrentId })
     const [savedAt, setSavedAt] = useState(saved?.updatedAt ?? null)
     // 一度保存したのに写していない案件は、写さないと決めたものとして印を外して始める
-    const [copyToProgress, setCopyToProgress] = useState(!saved || progress.some(isScheduleProgress))
-    const needsCopy = copyToProgress && JSON.stringify(copyScheduleToProgress(progress, steps)) !== JSON.stringify(progress)
-    // 成功の知らせは工程メモの分とまとめて onSaved が、失敗は共通の設定（ClientLayout）が出す
-    const save = useMutation({
-        meta: { ownMessage: true },
-        mutationFn: (next: ScheduleContent) => saveCaseSchedule(caseData.id, next, savedAt),
-        onSuccess: (result, next) => {
-            setSavedAt(result.updatedAt)
-            resetBaseline(next)
-            onSaved?.(result, copyToProgress)
-        },
-    })
-    const isRegistered = caseData.id > 0
-    const saveStatus = !isRegistered ? "案件を登録すると、工程表を保存できます。"
-        : isDirty ? "保存していない変更があります。"
-        : savedAt ? `保存済み（${formatSavedAt(savedAt)}）` : "まだ保存していません（標準工程）。"
+    const hasCopy = progress.some(isScheduleProgress)
+    const [copyToProgress, setCopyToProgress] = useState(!saved || hasCopy)
+    // 保存済みの工程表をあとから写すことにしたときも、保存するものがある
+    const isDirty = isContentDirty || (savedAt !== null && copyToProgress && !hasCopy)
+    useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange])
 
-    const handleClose = () => {
-        if (isRegistered && isDirty && !confirm("工程表に保存していない変更があります。保存せずに閉じますか？")) return
-        onClose()
-    }
+    useImperativeHandle(ref, () => ({
+        isDirty,
+        save: async caseId => {
+            const result = await saveCaseSchedule(caseId, content, savedAt)
+            setSavedAt(result.updatedAt)
+            setStartMonth(content.startMonth)
+            setCurrentId(content.currentStepId)
+            resetBaseline(content)
+            return result
+        },
+        copyTo: current => copyToProgress ? copyScheduleToProgress(current, steps) : current,
+    }))
+
+    const isRegistered = caseData.id > 0
+    const saveStatus = isDirty ? "未保存の変更あり" : savedAt ? `保存済み（${formatSavedAt(savedAt)}）` : "標準工程のまま"
 
     const deadline = scheduleDeadline(caseData.dateOfDeath)
     const timings = resolveScheduleTimings(startMonth, steps)
@@ -262,7 +273,7 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
     }
 
     const resetSteps = () => {
-        setBeforeReset({ steps, currentId })
+        setBeforeReset({ steps, currentId: chosenCurrentId })
         setSteps(createDefaultScheduleSteps(works))
         setCurrentId(defaultCurrentId(startMonth))
         setOpenRow(null)
@@ -298,45 +309,16 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
     // お客様に渡した紙と案件の控えが食い違わないよう、保存できてから刷る
     const savesOnPrint = isRegistered && (isDirty || savedAt === null)
 
-    const footer = (
-        <div className="space-y-3">
-            {warnings.length > 0 && (
-                <ul role="alert" className="max-h-24 space-y-1 overflow-y-auto rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                    {warnings.map(warning => <li key={warning}>{warning}</li>)}
-                </ul>
-            )}
-            {isRegistered && (
-                <label className="flex cursor-pointer items-start gap-2 text-sm">
-                    <InlineCheckbox checked={copyToProgress} onChange={event => setCopyToProgress(event.target.checked)} />
-                    保存するとき、予定を工程メモ（社内用）にも写す
-                </label>
-            )}
-            <div className="flex flex-wrap items-center justify-end gap-2">
-                <p role="status" className={`mr-auto w-full text-xs sm:w-auto ${isRegistered && isDirty ? "text-amber-800" : "text-slate-600"}`}>{saveStatus}</p>
-                <Button type="button" variant="ghost" className="hidden sm:inline-flex" onClick={handleClose}>閉じる</Button>
-                <Button type="button" variant="outline" disabled={!isRegistered || save.isPending || (!isDirty && savedAt !== null && !needsCopy)} onClick={() => save.mutate(content)}>
-                    <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
-                </Button>
-                <Button type="button" disabled={!canPrint || save.isPending}
-                    onClick={() => savesOnPrint ? save.mutate(content, { onSuccess: () => handlePrint("final") }) : handlePrint("final")}>
-                    <Printer className="mr-1.5 h-4 w-4" />{savesOnPrint ? "保存して印刷" : "印刷"}
-                </Button>
-            </div>
-        </div>
-    )
+    const handlePrintFinal = async () => {
+        if (savesOnPrint && !await onSaveForPrint()) return
+        handlePrint("final")
+    }
 
     return <>
-        <Modal isOpen onClose={handleClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS} footer={footer}>
-            <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1 basis-72 text-sm text-slate-600">
-                        <p>{canPrint && "このまま印刷できます。"}変えたいところだけ「直す」を押してください。</p>
-                        <p>お客様と相談して決めるときは、先に「ご相談用」をお渡しします。</p>
-                    </div>
-                    <Button type="button" variant="outline" size="sm" disabled={!canPrint || save.isPending} onClick={() => handlePrint("draft")}>
-                        <Printer className="mr-1.5 h-4 w-4" />ご相談用を印刷
-                    </Button>
-                </div>
+        <FoldSection title={SECTION_TITLE} note={`全${steps.length}回${isMonthly ? "（月1回）" : ""}`}
+            trailing={<span role="status" className={isDirty ? "text-amber-800" : undefined}>{saveStatus}</span>}>
+            <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">変えたいところだけ「直す」を押してください。相談しながら決めるときは、先に「ご相談用」をお渡しします。</p>
                 <EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
@@ -360,8 +342,6 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
                     </div>
                 </EditableRow>
 
-                <p className="text-sm font-semibold">お打ち合わせ {steps.length}回{isMonthly && "（月1回）"}</p>
-
                 <ol className="space-y-2">
                     {steps.map((step, index) => (
                         <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId}
@@ -381,8 +361,26 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
                             <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
                         </Button>}
                 </div>
+
+                {warnings.length > 0 && (
+                    <ul role="alert" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                        {warnings.map(warning => <li key={warning}>{warning}</li>)}
+                    </ul>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+                    <label className="mr-auto flex cursor-pointer items-start gap-2 text-sm">
+                        <InlineCheckbox checked={copyToProgress} onChange={event => setCopyToProgress(event.target.checked)} />
+                        保存するとき、予定を工程メモにも写す
+                    </label>
+                    <Button type="button" variant="outline" disabled={!canPrint || isSaving} onClick={() => handlePrint("draft")}>
+                        <Printer className="mr-1.5 h-4 w-4" />ご相談用を印刷
+                    </Button>
+                    <Button type="button" variant="outline" disabled={!canPrint || isSaving} onClick={() => void handlePrintFinal()}>
+                        <Printer className="mr-1.5 h-4 w-4" />{savesOnPrint ? "保存して印刷" : "印刷"}
+                    </Button>
+                </div>
             </div>
-        </Modal>
+        </FoldSection>
         {createPortal(
             <section className="schedule-print-report">
                 <p className="schedule-print-date">{formatWareki(issueDate)}</p>

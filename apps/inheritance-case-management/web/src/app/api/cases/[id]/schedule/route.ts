@@ -24,7 +24,7 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
     }
     if (result === 'CONFLICT') {
       return NextResponse.json(
-        { error: 'ほかの画面で先に保存されています。工程表を閉じて開き直してください。', code: 'CONFLICT' },
+        { error: 'ほかの画面で先に保存されています。画面を再読み込みしてください。', code: 'CONFLICT' },
         { status: 409 }
       );
     }

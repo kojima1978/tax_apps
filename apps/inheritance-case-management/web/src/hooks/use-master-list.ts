@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useToast } from "@/components/ui/Toast"
+import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { parseError } from "@/hooks/use-error-handler"
 
 type SortOrder = "asc" | "desc"
@@ -152,6 +153,7 @@ export function useMasterList<T extends MasterListItem, C, U>(
         window.addEventListener('beforeunload', handleBeforeUnload)
         return () => window.removeEventListener('beforeunload', handleBeforeUnload)
     }, [isDirty])
+    useLinkLeaveGuard(isDirty)
 
     const handleSave = useCallback(async () => {
         setIsSaving(true)
