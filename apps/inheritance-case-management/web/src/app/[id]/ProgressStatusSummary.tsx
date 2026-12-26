@@ -52,39 +52,31 @@ function StatusButton({ value, selected, onSelect }: { value: InheritanceCase["s
 function MilestoneDate({
     field,
     label,
-    triggerStatus,
     value,
-    relevant,
     handleChange,
     onSet,
 }: {
     field: MilestoneDateField
     label: string
-    triggerStatus: string
     value: string
-    relevant: boolean
     handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void
     onSet: () => void
 }) {
     return (
-        <div className={cn("space-y-1", !relevant && "opacity-50")}>
+        <div className="space-y-1">
             <Label htmlFor={field} className="flex items-center gap-1.5 text-xs">
-                {label}日
-                {relevant
-                    ? <span className="text-gray-500">*</span>
-                    : <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">未到達</span>}
+                {label}日 <span className="text-gray-500">*</span>
             </Label>
             <div className="flex gap-2">
-                <Input id={field} name={field} type="date" value={value} onChange={handleChange} disabled={!relevant} />
+                <Input id={field} name={field} type="date" value={value} onChange={handleChange} />
                 {/* 入っている日付を押し間違いで上書きしないよう、空欄のときだけ出す */}
-                {relevant && !value && (
+                {!value && (
                     <Button type="button" variant="outline" size="sm" className="h-11 shrink-0" aria-label={`${label}日に今日を入れる`} onClick={onSet}>
                         <CalendarCheck className="mr-1.5 h-3.5 w-3.5" />
                         今日
                     </Button>
                 )}
             </div>
-            {!relevant && <p className="text-[11px] text-muted-foreground">{triggerStatus}で自動入力されます</p>}
         </div>
     )
 }
@@ -96,6 +88,8 @@ export function ProgressStatusSummary({
     setFormData,
 }: ProgressStatusSummaryProps) {
     const milestoneMemory = useRef(emptyMilestoneMemory())
+    const reached = MILESTONE_DATES.filter(({ field }) => isMilestoneTriggered(field, formData.status))
+    const upcoming = MILESTONE_DATES.filter(milestone => !reached.includes(milestone))
 
     const selectStatus = (status: InheritanceCase["status"]) => {
         const { patch, memory } = selectStatusWithMilestones({
@@ -137,20 +131,24 @@ export function ProgressStatusSummary({
                 <span className="text-[11px] text-muted-foreground">（申告済以降で有効）</span>
             </label>
 
-            <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
-                {MILESTONE_DATES.map(({ field, label, statuses }) => (
+            {reached.length > 0 && <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
+                {reached.map(({ field, label }) => (
                     <MilestoneDate
                         key={field}
                         field={field}
                         label={label}
-                        triggerStatus={statuses[0]}
                         value={(formData[field] as string | null) || ""}
-                        relevant={isMilestoneTriggered(field, formData.status)}
                         handleChange={handleChange}
                         onSet={() => setFormData(prev => ({ ...prev, [field]: todayIsoDate() }))}
                     />
                 ))}
-            </div>
+            </div>}
+            {/* 見送りは先へ進まないので、これから入る日付の案内は出さない */}
+            {upcoming.length > 0 && formData.status !== "見送り" && (
+                <p className={cn("mt-3 text-xs text-muted-foreground", reached.length === 0 && "border-t pt-3")}>
+                    {upcoming.map(({ label }) => `${label}日`).join("・")}は、ステータスを{upcoming.map(({ statuses }) => statuses[0]).join("・")}にすると入ります
+                </p>
+            )}
         </div>
     )
 }

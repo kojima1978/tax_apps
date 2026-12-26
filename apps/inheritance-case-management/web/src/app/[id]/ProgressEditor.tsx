@@ -7,8 +7,12 @@ import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
 import { getCaseSchedule } from "@/lib/api/cases"
-import { isScheduleProgress, progressStepLabel, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
-import { formatScheduleTiming, resolveScheduleTimings } from "@/lib/schedule-plan"
+import { isScheduleProgress, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { todayIsoDate } from "@/lib/date-utils"
+import { findNextStep, isTimingPast, planTimings } from "@/lib/next-plan"
+import { formatScheduleTiming } from "@/lib/schedule-plan"
+import { isDeadlineTracked } from "@/types/constants"
+import { NextPlanCard } from "./NextPlanCard"
 import { ProgressStatusSummary } from "./ProgressStatusSummary"
 import { ProgressStepRow } from "./ProgressStepRow"
 
@@ -45,31 +49,33 @@ export function ProgressEditor({
         queryFn: () => getCaseSchedule(formData.id),
         enabled: formData.id > 0 && hasPlan,
     })
-    const timings = schedule ? resolveScheduleTimings(schedule.startMonth, schedule.steps) : []
-    const plannedTimings = new Map(schedule?.steps.map((step, index) => [scheduleProgressId(step), formatScheduleTiming(timings[index])]))
+    const timings = schedule ? planTimings(schedule) : new Map<string, string>()
+    const plannedTiming = (step: ProgressStep) => formatScheduleTiming(timings.get(step.id) ?? "")
 
-    const nextStep = progress.find((step) => isScheduleProgress(step) && !step.date)
-    const nextTiming = nextStep && plannedTimings.get(nextStep.id)
-
-    const statusSummary = (
-        <ProgressStatusSummary
-            formData={formData}
-            savedData={savedData}
-            handleChange={handleChange}
-            setFormData={setFormData}
-        />
-    )
+    // 申告が済んだ案件・見送り・未分割では、次の予定も遅れも出さない（一覧と同じ）
+    const isActive = isDeadlineTracked(formData.status, formData.isUndivided)
+    const nextStep = isActive ? findNextStep(progress) : undefined
+    const isNextOverdue = !!nextStep && isTimingPast(timings.get(nextStep.id) ?? "", todayIsoDate())
+    const setStep = (next: ProgressStep) => onChange(progress.map(step => step.id === next.id ? next : step))
 
     return (
         <div className="space-y-4">
-            {statusSummary}
+            {isActive && (
+                <NextPlanCard progress={progress} nextStep={nextStep} timing={nextStep ? plannedTiming(nextStep) : ""} isOverdue={isNextOverdue} onChange={setStep} />
+            )}
+
+            <ProgressStatusSummary
+                formData={formData}
+                savedData={savedData}
+                handleChange={handleChange}
+                setFormData={setFormData}
+            />
 
             <p className="text-xs text-muted-foreground">工程表はお客様にお渡しする紙、工程メモは社内だけの記録です。回数や予定は工程表で変えます。</p>
 
             {scheduleSection}
 
-            <FoldSection title="工程メモ（社内用）" defaultOpen note={`${progress.length}件中${progress.filter(s => s.date).length}件完了`}
-                trailing={nextStep && `次の予定：${progressStepLabel(nextStep)}${nextTiming ? `（${nextTiming}）` : ""}`}>
+            <FoldSection title="工程メモ（社内用）" defaultOpen note={`${progress.length}件中${progress.filter(s => s.date).length}件完了`}>
                 {progress.length === 0 ? (
                     <div className="rounded-lg border bg-muted/30 py-6 text-center">
                         <p className="mb-2 text-sm text-muted-foreground">工程メモはまだありません</p>
@@ -79,15 +85,16 @@ export function ProgressEditor({
                     </div>
                 ) : (
                     <EditableRowList>
-                        {progress.map((step, index) => (
+                        {progress.map((step) => (
                             <ProgressStepRow
                                 key={step.id}
                                 step={step}
-                                planned={plannedTimings.get(step.id)}
+                                planned={plannedTiming(step)}
                                 isNext={step === nextStep}
+                                isOverdue={step === nextStep && isNextOverdue}
                                 isOpen={openId === step.id}
                                 onToggle={() => setOpenId(openId === step.id ? null : step.id)}
-                                onChange={(next) => onChange(progress.with(index, next))}
+                                onChange={setStep}
                             />
                         ))}
                     </EditableRowList>

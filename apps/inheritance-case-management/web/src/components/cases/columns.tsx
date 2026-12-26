@@ -146,7 +146,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第2列：時間管理（デッドライン） ───────────────────────
     {
         accessorKey: "dateOfDeath",
-        size: 189,
+        size: 173,
         header: "申告期限",
         cell: ({ row }) => {
             const c = row.original
@@ -180,7 +180,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第3列：フェーズと詳細進捗 ─────────────────────────────
     {
         accessorKey: "status",
-        size: 100,
+        size: 116,
         header: "進捗",
         cell: ({ row }) => {
             const c = row.original

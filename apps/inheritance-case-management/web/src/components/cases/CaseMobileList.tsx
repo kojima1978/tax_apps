@@ -7,6 +7,7 @@ import { calcBestGrossAmount } from "@/lib/case-amount-utils"
 import { formatCurrency } from "@/lib/analytics-utils"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import { isDeadlineTracked, isHandlingEnded } from "@/types/constants"
+import { NextPlanNote } from "./NextPlanNote"
 
 interface CaseMobileListProps {
     selectedIds: Set<number>
@@ -70,6 +71,10 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                         {formatDate(deadline)}
                                         {tracked && <span className={`mt-1 block w-fit rounded px-1.5 py-0.5 text-xs ${deadlineStatus.badgeClassName}`}>{deadlineStatus.badge}</span>}
                                     </dd>
+                                </div>}
+                                {shows("status") && tracked && caseItem.nextPlan && <div className="order-last col-span-2">
+                                    <dt className="text-xs text-muted-foreground">次の予定</dt>
+                                    <dd className="mt-1 font-medium"><NextPlanNote plan={caseItem.nextPlan} withPrefix={false} /></dd>
                                 </div>}
                                 {shows("assignee") && <div>
                                     <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">

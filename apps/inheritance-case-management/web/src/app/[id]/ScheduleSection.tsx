@@ -159,7 +159,6 @@ interface ScheduleSectionProps {
 /** 設定の標準工程と保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
 export function ScheduleSection(props: ScheduleSectionProps) {
     const { caseData, isActive } = props
-    const isRegistered = caseData.id > 0
     const standard = useQuery({
         queryKey: ["schedule-standard"],
         queryFn: getScheduleStandard,
@@ -171,13 +170,12 @@ export function ScheduleSection(props: ScheduleSectionProps) {
     const schedule = useQuery({
         queryKey: ["case-schedule", caseData.id],
         queryFn: () => getCaseSchedule(caseData.id),
-        enabled: isActive && isRegistered,
+        enabled: isActive,
         gcTime: 0,
         staleTime: Infinity,
         retry: false,
     })
-    const isReady = !isRegistered || schedule.data !== undefined
-    if (standard.data && isReady) return <ScheduleSheetEditor {...props} works={standard.data.works} saved={schedule.data ?? null} />
+    if (standard.data && schedule.data !== undefined) return <ScheduleSheetEditor {...props} works={standard.data.works} saved={schedule.data} />
     const failed = [standard, schedule].filter(query => query.isError && !query.isFetching)
     return (
         <FoldSection title={SECTION_TITLE}>
@@ -244,7 +242,6 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
         copyTo: current => copyToProgress ? copyScheduleToProgress(current, steps) : current,
     }))
 
-    const isRegistered = caseData.id > 0
     const saveStatus = isDirty ? "未保存の変更あり" : savedAt ? `保存済み（${formatSavedAt(savedAt)}）` : "標準工程のまま"
 
     const deadline = scheduleDeadline(caseData.dateOfDeath)
@@ -300,7 +297,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     }
 
     // お客様に渡した紙と案件の控えが食い違わないよう、保存できてから刷る
-    const savesOnPrint = isRegistered && (isDirty || savedAt === null)
+    const savesOnPrint = isDirty || savedAt === null
 
     const handlePrintFinal = async () => {
         if (savesOnPrint && !await onSaveForPrint()) return

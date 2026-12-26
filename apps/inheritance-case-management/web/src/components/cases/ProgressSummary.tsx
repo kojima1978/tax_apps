@@ -1,5 +1,6 @@
 import type { CaseListItem, CaseStatus } from "@/types/shared"
-import { STATUS_STYLES } from "@/types/constants"
+import { isDeadlineTracked, STATUS_STYLES } from "@/types/constants"
+import { NextPlanNote } from "./NextPlanNote"
 
 const STATUS_FLOW: readonly CaseStatus[] = ["見積前", "見積中", "受託", "手続中", "最終確認", "申告済", "請求済", "入金済"]
 
@@ -24,6 +25,9 @@ export function ProgressSummary({ caseData }: { caseData: CaseListItem }) {
                 <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
                     {reachedStages}/{STATUS_FLOW.length} 段階
                 </div>
+            )}
+            {caseData.nextPlan && isDeadlineTracked(caseData.status, caseData.isUndivided) && (
+                <div className="mt-1 text-[11px]"><NextPlanNote plan={caseData.nextPlan} /></div>
             )}
         </div>
     )

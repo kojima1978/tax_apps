@@ -30,16 +30,20 @@ export function CaseWorkspaceSummary({ data, onNavigate }: { data: InheritanceCa
     const actions = missing.filter(item => item.priority !== "review")
     const reviews = missing.filter(item => item.priority === "review")
     if (missing.length === 0) return null
+    const reviewList = (label: string) => (
+        <details><summary className="min-h-11 cursor-pointer py-2.5 text-sm text-muted-foreground">{label} · {reviews.length}項目</summary><div className="flex flex-wrap gap-1 pb-2">{reviews.map(item => <button key={item.label} type="button" className="min-h-11 rounded-md border bg-slate-50 px-2.5 text-sm hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onNavigate(item)}>{item.label} →</button>)}</div></details>
+    )
+    // 急ぎの不足が無ければ1行だけにして、入力欄を上に寄せる
+    if (actions.length === 0) return <div className="rounded-lg border bg-card px-3">{reviewList("入力チェック：確認事項")}</div>
     return (
         <div className="space-y-2 rounded-lg border bg-card p-3">
             <h2 className="text-sm font-semibold">入力チェック <span className="font-normal text-muted-foreground">{missing.length}項目を確認</span></h2>
             <div className="space-y-2" aria-label="入力不足の確認項目">
-                {actions.length > 0 && <div><p className="mb-1 text-sm font-medium text-amber-900">要対応 · {actions.length}項目</p><div className="flex flex-wrap gap-1">{actions.slice(0, 3).map(item => <button key={item.label} type="button" className="min-h-11 rounded-md border border-amber-200 bg-amber-50 px-2.5 text-sm text-amber-900 hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onNavigate(item)}>{item.label} →</button>)}</div>
+                <div><p className="mb-1 text-sm font-medium text-amber-900">要対応 · {actions.length}項目</p><div className="flex flex-wrap gap-1">{actions.slice(0, 3).map(item => <button key={item.label} type="button" className="min-h-11 rounded-md border border-amber-200 bg-amber-50 px-2.5 text-sm text-amber-900 hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onNavigate(item)}>{item.label} →</button>)}</div>
                     {actions.length > 3 && <details className="mt-1"><summary className="min-h-11 cursor-pointer py-2 text-sm text-amber-900">残り{actions.length - 3}項目を表示</summary><div className="flex flex-wrap gap-1">{actions.slice(3).map(item => <button key={item.label} type="button" className="min-h-11 rounded-md border border-amber-200 bg-amber-50 px-2.5 text-sm text-amber-900 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onNavigate(item)}>{item.label} →</button>)}</div></details>}
-                </div>}
-                {reviews.length > 0 && <details><summary className="min-h-11 cursor-pointer py-2 text-sm text-muted-foreground">確認事項 · {reviews.length}項目</summary><div className="flex flex-wrap gap-1">{reviews.map(item => <button key={item.label} type="button" className="min-h-11 rounded-md border bg-slate-50 px-2.5 text-sm hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onNavigate(item)}>{item.label} →</button>)}</div></details>}
+                </div>
+                {reviews.length > 0 && reviewList("確認事項")}
             </div>
-            <p className="text-xs text-muted-foreground">要対応を優先して表示しています。各項目から入力欄へ移動できます。</p>
         </div>
     )
 }

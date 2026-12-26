@@ -72,11 +72,11 @@ describe("resolveCaseDetailTab", () => {
         expect(resolveCaseDetailTab("nope")).toBe(DEFAULT_CASE_DETAIL_TAB)
     })
 
-    it("新規登録では変更履歴を選べない", () => {
+    it("新規登録は基本だけで、ほかのタブの URL でも基本を開く", () => {
         const available = getAvailableCaseDetailTabs(true)
-        expect(available.map(tab => tab.id)).toEqual(["basic", "progress", "money", "administrative", "expenses", "heirs", "relatedParties"])
+        expect(available.map(tab => tab.id)).toEqual(["basic"])
         expect(resolveCaseDetailTab("history", available)).toBe(DEFAULT_CASE_DETAIL_TAB)
-        expect(resolveCaseDetailTab("heirs", available)).toBe("heirs")
+        expect(resolveCaseDetailTab("heirs", available)).toBe(DEFAULT_CASE_DETAIL_TAB)
     })
 
     it("isCaseDetailTabId は型の番人", () => {

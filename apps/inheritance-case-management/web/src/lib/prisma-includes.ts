@@ -34,6 +34,9 @@ export const CASE_LIST_SELECT = {
   paidDate: true,
   assignee: { select: { id: true, name: true } },
   internalReferrer: { select: { id: true, name: true } },
+  // 「次の予定」を出すのに使う
+  progress: { select: { stepId: true, name: true, date: true }, orderBy: { sortOrder: 'asc' } },
+  schedule: { select: { startMonth: true, steps: true } },
 } satisfies Prisma.InheritanceCaseSelect;
 
 export const ASSIGNEE_INCLUDE = {

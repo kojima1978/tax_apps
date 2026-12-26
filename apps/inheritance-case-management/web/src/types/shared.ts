@@ -1,4 +1,5 @@
 import type { FeeCalcSnapshot } from '@/lib/estimate-calc';
+import type { NextPlan } from '@/lib/next-plan';
 
 // Case Status Types — 統合ステータス（受託判定・進み具合・対応状況を1つに統合）
 export type CaseStatus = '見積前' | '見積中' | '見送り' | '受託' | '手続中' | '最終確認' | '申告済' | '請求済' | '入金済';
@@ -219,6 +220,8 @@ export interface CaseListItem {
   internalReferrer?: Pick<Assignee, 'id' | 'name'> | null;
   /** 氏名検索で、被相続人ではなくこの相続人の名前が当たった（検索したときだけ） */
   matchedHeirNames?: string[];
+  /** 次の予定（工程表から工程メモへ予定を写した案件だけ） */
+  nextPlan?: NextPlan | null;
 }
 
 // Department Entity

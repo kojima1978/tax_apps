@@ -56,9 +56,9 @@ export function getTabForSectionAnchor(hash: string): CaseDetailTabId | null {
     return TAB_BY_ANCHOR.get(hash.replace(/^#/, "")) ?? null
 }
 
-/** 新規登録の画面には変更履歴が無い（まだ1度も保存していない） */
+/** 新規登録は「基本」だけ。ほかの区分は、登録して案件ができてから入れる */
 export function getAvailableCaseDetailTabs(isCreateMode: boolean): readonly CaseDetailTab[] {
-    return isCreateMode ? CASE_DETAIL_TABS.filter(tab => tab.id !== "history") : CASE_DETAIL_TABS
+    return isCreateMode ? CASE_DETAIL_TABS.filter(tab => tab.id === DEFAULT_CASE_DETAIL_TAB) : CASE_DETAIL_TABS
 }
 
 /** URL の `?tab=` を読む。知らない値・その画面に無いタブなら既定のタブ */

@@ -199,11 +199,6 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             const payload = getCaseApiPayload(data)
             if (isCreateMode) {
                 const created = await createCase(payload)
-                // 案件はもう登録できているので、工程表だけの失敗で登録し直させない
-                await schedule?.save(created.id).catch(e => {
-                    console.error(e)
-                    toast.error("案件は登録しましたが、工程表を保存できませんでした。進捗タブで工程表を直して、もう一度保存してください。")
-                })
                 await queryClient.invalidateQueries({ queryKey: CASES_QUERY_KEY })
                 discardCaseFormDraft(draftKey)
                 toast.success("新規登録しました")
@@ -325,7 +320,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         }
     }
 
-    const tabPanelProps = (tab: CaseDetailTabId) => ({
+    // 新規登録は「基本」だけでタブを出さないので、タブの枠としては扱わない
+    const tabPanelProps = (tab: CaseDetailTabId) => isCreateMode ? {} : ({
         id: getCaseTabPanelId(tab),
         role: "tabpanel",
         "aria-labelledby": getCaseTabButtonId(tab),
@@ -339,7 +335,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                     <CaseBrowseNavigation id={formData.id} tab={activeTab} disabled={isSaving} onNavigate={navigate} />
                     <div className="mb-2 border-b pb-2">
                         <h1 className="text-xl font-bold tracking-tight">新規案件登録</h1>
-                        <p className="text-xs text-muted-foreground">氏名と相続開始日があれば登録できます。ほかの項目は登録後にも入力できます。</p>
+                        <p className="text-xs text-muted-foreground">氏名と相続開始日があれば登録できます。進捗・報酬・相続人などは、登録したあとに入れます。</p>
                     </div>
                 </>
             ) : (
@@ -349,7 +345,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 </>
             )}
 
-            <CaseTabNavigation tabs={tabs} activeTab={activeTab} onSelect={selectTab} />
+            {!isCreateMode && <CaseTabNavigation tabs={tabs} activeTab={activeTab} onSelect={selectTab} />}
 
             {/* 新規登録は、まだ何も入れていない画面で不足を並べない。登録を押して足りなかったときから出す */}
             {(!isCreateMode || showCreateChecks) && <CaseWorkspaceSummary data={formData} onNavigate={navigateToMissingInput} />}
@@ -387,6 +383,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                         <ProgressEditor
                             progress={toProgressSteps(formData.progress ?? [])}
                             onChange={(steps) => setFormData(prev => ({ ...prev, progress: toProgressItems(steps, prev.progress) }))}
+            {!isCreateMode && <>
                             formData={formData}
                             savedData={baselineData}
                             handleChange={handleChange}
@@ -447,7 +444,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             expenses={toExpenses(formData.expenses || [])}
                             deceasedName={formData.deceasedName}
                             heirs={formData.heirs || []}
-                            hasUnsavedChanges={isDirty || isCreateMode}
+                            hasUnsavedChanges={isDirty}
                             onChange={(expenses) => setFormData(prev => ({ ...prev, expenses: toExpenseItems(expenses) }))}
                         />
                     </SectionPanel>
@@ -482,19 +479,18 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 </div>
             </div>
 
-            {!isCreateMode && (
-                <div {...tabPanelProps("history")} className="space-y-3">
-                    <div id={CASE_SECTION_ANCHORS.auditLog} className="scroll-mt-28">
-                        <AuditLogSection
-                            caseId={formData.id}
-                            assignees={assignees}
-                            referrers={referrers}
-                            isActive={activeTab === "history"}
-                            refreshKey={auditRefreshKey}
-                        />
-                    </div>
+            <div {...tabPanelProps("history")} className="space-y-3">
+                <div id={CASE_SECTION_ANCHORS.auditLog} className="scroll-mt-28">
+                    <AuditLogSection
+                        caseId={formData.id}
+                        assignees={assignees}
+                        referrers={referrers}
+                        isActive={activeTab === "history"}
+                        refreshKey={auditRefreshKey}
+                    />
                 </div>
-            )}
+            </div>
+            </>}
 
             {/* 変更履歴は見るだけなので普段は出さない。ほかのタブに未保存の変更があるときは出す */}
             {(activeTab !== "history" || isDirty) && <StickyActionBar className="items-center gap-2 !p-3">

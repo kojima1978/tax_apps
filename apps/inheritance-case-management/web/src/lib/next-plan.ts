@@ -1,0 +1,43 @@
+import type { ProgressStep } from "@/types/shared"
+import { isScheduleProgress, progressStepLabel, scheduleProgressId } from "./progress-utils"
+import { resolveScheduleTimings, type ScheduleStep } from "./schedule-plan"
+
+/** 案件一覧に出す「次の予定」。timing は `YYYY-MM`（月だけ）か `YYYY-MM-DD`。未入力は空文字 */
+export interface NextPlan {
+    label: string
+    timing: string
+}
+
+/** 次に進める工程。工程表から写した回があればその中で、無ければ全体で、まだ完了していない最初の行 */
+export function findNextStep<T extends Pick<ProgressStep, "id" | "date">>(progress: readonly T[]): T | undefined {
+    const planned = progress.filter(isScheduleProgress)
+    return (planned.length > 0 ? planned : progress).find(step => !step.date)
+}
+
+/** 予定の時期を過ぎたか。月だけの予定は、その月が終わるまで過ぎたことにしない */
+export const isTimingPast = (timing: string, today: string): boolean =>
+    timing !== "" && timing < today.slice(0, timing.length)
+
+/** 一覧に出す短い時期。`2026-11` → `11月ごろ`、`2027-01-15` → `1月15日`。今年でなければ年を付ける */
+export function formatShortTiming(timing: string, today: string): string {
+    const [year, month, day] = timing.split("-").map(Number)
+    if (!month) return ""
+    const prefix = timing.slice(0, 4) === today.slice(0, 4) ? "" : `${year}年`
+    return prefix + (day ? `${month}月${day}日` : `${month}月ごろ`)
+}
+
+/** 工程表の回と、工程メモの行の id を対応させた予定の時期 */
+export function planTimings(schedule: { startMonth: string; steps: readonly ScheduleStep[] }): Map<string, string> {
+    const timings = resolveScheduleTimings(schedule.startMonth, schedule.steps)
+    return new Map(schedule.steps.map((step, index) => [scheduleProgressId(step), timings[index]]))
+}
+
+/** 一覧に出す次の予定。工程表から予定を写していない案件と、予定が全部済んだ案件は null */
+export function resolveNextPlan(
+    progress: readonly ProgressStep[],
+    schedule: { startMonth: string; steps: readonly ScheduleStep[] } | null,
+): NextPlan | null {
+    if (!schedule || !progress.some(isScheduleProgress)) return null
+    const step = findNextStep(progress)
+    return step ? { label: progressStepLabel(step), timing: planTimings(schedule).get(step.id) ?? "" } : null
+}

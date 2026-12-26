@@ -15,6 +15,8 @@ import {
   toSpecialAdditionCreateData,
 } from '@/lib/prisma-includes';
 import type { CaseListItem, CaseStatus } from '@/types/shared';
+import { resolveNextPlan } from '@/lib/next-plan';
+import type { ScheduleStep } from '@/lib/schedule-plan';
 import { CASE_STATUS_OPTIONS, MILESTONE_DATES, isMilestoneTriggered } from '@/types/constants';
 import { diffScalar, writeAuditLog } from './audit-service';
 import { todayDate } from './case-date-utils';
@@ -55,6 +57,10 @@ function serializeCaseListItem(caseItem: CaseListRecord): CaseListItem {
     paidDate: toDateStr(caseItem.paidDate),
     assignee: caseItem.assignee,
     internalReferrer: caseItem.internalReferrer,
+    nextPlan: resolveNextPlan(
+      caseItem.progress.map(({ stepId, name, date }) => ({ id: stepId, name, date: toDateStr(date) })),
+      caseItem.schedule && { startMonth: caseItem.schedule.startMonth, steps: caseItem.schedule.steps as unknown as ScheduleStep[] },
+    ),
   };
 }
 
