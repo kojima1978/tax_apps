@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { MAX_SUMMARY_LENGTH } from './constants';
 import { normalizePostalCodeDigits } from '@/lib/postal-code-format';
 import { isRealIsoDate } from '@/lib/japanese-era';
+import { MAX_SCHEDULE_STEPS } from '@/lib/schedule-plan';
 
 /** 入力された郵便番号を 7 桁数字に正規化 + バリデート（空 OR 7 桁数字のみ許可） */
 const postalCodeSchema = z
@@ -132,6 +133,38 @@ export const updateCaseSchema = createCaseSchema.partial().extend({
 export const caseIdParamSchema = z.object({
   id: z.coerce.number().int('無効なID形式です'),
 });
+
+// 工程表。書きかけでも残せるよう、内容や時期の未入力（空文字）は通す（印刷は画面が止める）
+const scheduleMonth = z.string().refine(v => v === '' || isRealIsoDate(`${v}-01`), '月の形式が正しくありません（YYYY-MM）');
+const scheduleText = z.string().max(40, '工程表の文字は40文字以内で入力してください');
+const scheduleTaskList = z.array(z.string().min(1).max(100)).max(20);
+const scheduleStepSchema = z.object({
+  id: z.string().min(1).max(100),
+  workId: z.string().max(100),
+  title: scheduleText,
+  client: scheduleTaskList,
+  office: scheduleTaskList,
+  clientOther: scheduleText,
+  officeOther: scheduleText,
+  timing: z.discriminatedUnion('mode', [
+    z.object({ mode: z.literal('auto') }),
+    z.object({ mode: z.literal('month'), value: scheduleMonth }),
+    z.object({ mode: z.literal('date'), value: z.literal('').or(isoDate()) }),
+  ]),
+});
+
+export const saveCaseScheduleSchema = z.object({
+  addressee: z.string().max(100, '宛先は100文字以内で入力してください'),
+  startMonth: scheduleMonth,
+  currentStepId: z.string(),
+  steps: z.array(scheduleStepSchema).min(1).max(MAX_SCHEDULE_STEPS),
+  /** 開いたときの版。まだ保存していなければ null */
+  updatedAt: z.string().nullable(),
+})
+  .refine(v => new Set(v.steps.map(step => step.id)).size === v.steps.length, '回の番号が重複しています')
+  .refine(v => v.steps.some(step => step.id === v.currentStepId), '「今回」に当たる回がありません');
+
+export type SaveCaseScheduleInput = z.infer<typeof saveCaseScheduleSchema>;
 
 // Assignee Schemas
 export const createAssigneeSchema = z.object({

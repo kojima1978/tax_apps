@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, DEFAULT_SCHEDULE_WORK_IDS,
-    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, SCHEDULE_WORKS, scheduleDeadline,
-    scheduleTasks, scheduleTimingWarnings, toggleScheduleTask, type ScheduleTiming,
+    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, SCHEDULE_WORKS, scheduleDeadline,
+    scheduleTaskOptions, scheduleTasks, scheduleTimingWarnings, toggleScheduleTask, type ScheduleTiming,
 } from "./schedule-plan"
 
 const stepsWith = (...timings: ScheduleTiming[]) =>
@@ -80,6 +80,26 @@ describe("標準の作業", () => {
         expect(step.client).toEqual(["署名と実印の押印", "印鑑証明書のご用意"])
         step = toggleScheduleTask(step, "client", "内容のご確認")
         expect(scheduleTasks({ ...step, clientOther: " 委任状 " }, "client")).toEqual(["内容のご確認", "署名と実印の押印", "印鑑証明書のご用意", "委任状"])
+    })
+})
+
+describe("保存した工程表を開く", () => {
+    const [first] = createDefaultScheduleSteps()
+    it("保存したまま開けば、標準工程は標準工程のまま", () => {
+        const saved = JSON.parse(JSON.stringify(createDefaultScheduleSteps()))
+        expect(restoreScheduleSteps(saved)).toEqual(createDefaultScheduleSteps())
+        expect(isDefaultSchedule(restoreScheduleSteps(saved))).toBe(true)
+    })
+    it("登録から外れた作業も、印を外すまで残る", () => {
+        const step = { ...first, client: ["前の版の作業", ...first.client] }
+        expect(scheduleTaskOptions(step, "client").at(-1)).toBe("前の版の作業")
+        const toggled = toggleScheduleTask(step, "client", first.client[0])
+        expect(toggled.client).toContain("前の版の作業")
+        expect(toggleScheduleTask(toggled, "client", "前の版の作業").client).not.toContain("前の版の作業")
+    })
+    it("内容の名前は今の登録に合わせ、登録から消えた内容は自由入力として残す", () => {
+        expect(restoreScheduleSteps([{ ...first, title: "前の名前" }])[0].title).toBe(first.title)
+        expect(restoreScheduleSteps([{ ...first, workId: "removed", title: "前の名前" }])[0]).toMatchObject({ workId: "", title: "前の名前" })
     })
 })
 

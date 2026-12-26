@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { createPortal } from "react-dom"
-import { CalendarRange, Plus, Printer, RotateCcw, Trash2 } from "lucide-react"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { CalendarRange, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
@@ -10,6 +11,8 @@ import { Label } from "@/components/ui/Label"
 import { Modal } from "@/components/ui/Modal"
 import { SelectField } from "@/components/ui/SelectField"
 import { useToast } from "@/components/ui/Toast"
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
+import { getCaseSchedule, saveCaseSchedule } from "@/lib/api/cases"
 import { todayIsoDate } from "@/lib/date-utils"
 import { exportFileName } from "@/lib/export-filename"
 import { formatWareki } from "@/lib/japanese-era"
@@ -17,8 +20,8 @@ import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, DEFAULT_SCHEDULE_WORK_IDS,
-    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, SCHEDULE_WORKS, scheduleDeadline, scheduleTaskOptions,
-    scheduleTasks, scheduleTimingWarnings, toggleScheduleTask, type ScheduleStep, type ScheduleTiming,
+    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, SCHEDULE_WORKS, scheduleDeadline, scheduleTaskOptions,
+    scheduleTasks, scheduleTimingWarnings, toggleScheduleTask, type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming,
 } from "@/lib/schedule-plan"
 import type { InheritanceCase } from "@/types/shared"
 
@@ -99,7 +102,7 @@ function StepCard({ step, index, timing, isCurrent, canRemove, onChange, onSelec
                 {SIDES.map(side => (
                     <fieldset key={side.key} className="min-w-0 space-y-1.5">
                         <legend className="text-xs text-slate-600">{side.label}</legend>
-                        {scheduleTaskOptions(step.workId, side.key).map(task => (
+                        {scheduleTaskOptions(step, side.key).map(task => (
                             <label key={task} className="flex cursor-pointer items-start gap-2 text-sm">
                                 <InlineCheckbox checked={step[side.key].includes(task)} onChange={() => onChange(toggleScheduleTask(step, side.key, task))} />
                                 {task}
@@ -114,21 +117,80 @@ function StepCard({ step, index, timing, isCurrent, canRemove, onChange, onSelec
     )
 }
 
-/** お客様に渡す工程表（A4 縦）。ここで直した内容は案件には保存しない */
-function ScheduleSheetModal({ caseData, onClose }: { caseData: InheritanceCase; onClose: () => void }) {
+const MODAL_TITLE = "お客様にお渡しする工程表"
+const MODAL_CLASS = "case-workspace max-w-4xl"
+
+const formatSavedAt = (iso: string) =>
+    new Date(iso).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+
+interface ScheduleSheetProps {
+    caseData: InheritanceCase
+    onClose: () => void
+    onSaved?: () => void
+}
+
+/** 保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
+function ScheduleSheetModal(props: ScheduleSheetProps) {
+    const { caseData, onClose } = props
+    const isRegistered = caseData.id > 0
+    const { data: saved, isError, isFetching, refetch } = useQuery({
+        queryKey: ["case-schedule", caseData.id],
+        queryFn: () => getCaseSchedule(caseData.id),
+        enabled: isRegistered,
+        gcTime: 0,
+        staleTime: Infinity,
+        retry: false,
+    })
+    if (!isRegistered || saved !== undefined) return <ScheduleSheetEditor {...props} saved={saved ?? null} />
+    return (
+        <Modal isOpen onClose={onClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS}>
+            {isError && !isFetching
+                ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+                    <p>保存した工程表を読み込めませんでした。</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>もう一度読み込む</Button>
+                </div>
+                : <p role="status" className="py-8 text-center text-sm text-slate-600">読み込み中...</p>}
+        </Modal>
+    )
+}
+
+/** お客様に渡す工程表（A4 縦）。「保存」で案件に残す。発行日だけは残さず、開くたびに今日から始める */
+function ScheduleSheetEditor({ caseData, onClose, onSaved, saved }: ScheduleSheetProps & { saved: SavedSchedule | null }) {
     const toast = useToast()
     const today = todayIsoDate()
     const firstMonth = (caseData.caseAddedDate || today).slice(0, 7)
-    const [addressee, setAddressee] = useState("相続人各位")
+    const [addressee, setAddressee] = useState(saved?.addressee ?? "相続人各位")
     const [issueDate, setIssueDate] = useState(today)
-    const [startMonth, setStartMonth] = useState(firstMonth)
-    const [steps, setSteps] = useState(createDefaultScheduleSteps)
+    const [startMonth, setStartMonth] = useState(saved?.startMonth ?? firstMonth)
+    const [steps, setSteps] = useState(() => saved ? restoreScheduleSteps(saved.steps) : createDefaultScheduleSteps())
     // 今回の印は行に付ける（回を足したり消したりしても、選んだ回から動かない）
     const defaultCurrentId = (month: string): string =>
         DEFAULT_SCHEDULE_WORK_IDS[currentScheduleIndex(month, today, DEFAULT_SCHEDULE_WORK_IDS.length)] ?? ""
-    const [currentId, setCurrentId] = useState(() => defaultCurrentId(firstMonth))
+    const [currentId, setCurrentId] = useState(() => saved?.currentStepId ?? defaultCurrentId(firstMonth))
     // 「標準工程に戻す」の直前の内容。次に何か直すまでは取り消せる
     const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string } | null>(null)
+
+    const content: ScheduleContent = { addressee, startMonth, currentStepId: currentId, steps }
+    const { isDirty, resetBaseline } = useUnsavedChanges(content)
+    const [savedAt, setSavedAt] = useState(saved?.updatedAt ?? null)
+    // 成功・失敗の知らせは共通の設定（ClientLayout）が出す
+    const save = useMutation({
+        mutationFn: (next: ScheduleContent) => saveCaseSchedule(caseData.id, next, savedAt),
+        onSuccess: (result, next) => {
+            setSavedAt(result.updatedAt)
+            resetBaseline(next)
+            onSaved?.()
+        },
+    })
+    const isRegistered = caseData.id > 0
+    const saveStatus = !isRegistered ? "案件を登録すると、工程表を保存できます。"
+        : isDirty ? "保存していない変更があります。"
+        : savedAt ? `保存済み（${formatSavedAt(savedAt)}）` : "まだ保存していません（標準工程）。"
+
+    const handleClose = () => {
+        if (isRegistered && isDirty && !confirm("工程表に保存していない変更があります。保存せずに閉じますか？")) return
+        onClose()
+    }
 
     const deadline = scheduleDeadline(caseData.dateOfDeath)
     const timings = resolveScheduleTimings(startMonth, steps)
@@ -170,12 +232,12 @@ function ScheduleSheetModal({ caseData, onClose }: { caseData: InheritanceCase; 
     }
 
     return <>
-        <Modal isOpen onClose={onClose} title="お客様にお渡しする工程表" panelClassName="case-workspace max-w-4xl">
+        <Modal isOpen onClose={handleClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS}>
             <div className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
                         <Label htmlFor="scheduleAddressee">宛先</Label>
-                        <Input id="scheduleAddressee" value={addressee} onChange={event => setAddressee(event.target.value)} />
+                        <Input id="scheduleAddressee" value={addressee} maxLength={100} onChange={event => setAddressee(event.target.value)} />
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="scheduleStart">初回の月</Label>
@@ -217,8 +279,11 @@ function ScheduleSheetModal({ caseData, onClose }: { caseData: InheritanceCase; 
                 )}
 
                 <div className="flex flex-wrap items-center justify-end gap-3">
-                    <p className="mr-auto text-xs text-slate-600">ここで直した内容は、閉じると標準工程に戻ります（案件には保存されません）。</p>
-                    <Button type="button" variant="ghost" onClick={onClose}>閉じる</Button>
+                    <p role="status" className={`mr-auto text-xs ${isRegistered && isDirty ? "text-amber-800" : "text-slate-600"}`}>{saveStatus}</p>
+                    <Button type="button" variant="ghost" onClick={handleClose}>閉じる</Button>
+                    <Button type="button" variant="outline" disabled={!isRegistered || save.isPending || (!isDirty && savedAt !== null)} onClick={() => save.mutate(content)}>
+                        <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
+                    </Button>
                     <Button type="button" disabled={!canPrint} onClick={handlePrint}><Printer className="mr-1.5 h-4 w-4" />印刷</Button>
                 </div>
             </div>
@@ -256,12 +321,12 @@ function ScheduleSheetModal({ caseData, onClose }: { caseData: InheritanceCase; 
     </>
 }
 
-export function ScheduleSheetButton({ caseData }: { caseData: InheritanceCase }) {
+export function ScheduleSheetButton({ caseData, onSaved }: Omit<ScheduleSheetProps, "onClose">) {
     const [isOpen, setIsOpen] = useState(false)
     return <>
         <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={() => setIsOpen(true)}>
             <CalendarRange className="mr-1.5 h-4 w-4" />お客様用の工程表
         </Button>
-        {isOpen && <ScheduleSheetModal caseData={caseData} onClose={() => setIsOpen(false)} />}
+        {isOpen && <ScheduleSheetModal caseData={caseData} onSaved={onSaved} onClose={() => setIsOpen(false)} />}
     </>
 }

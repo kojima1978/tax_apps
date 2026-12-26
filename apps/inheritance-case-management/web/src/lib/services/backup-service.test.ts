@@ -7,7 +7,7 @@ const { tx } = vi.hoisted(() => {
   const models = [
     'administrativeFeeItem', 'department', 'company', 'companyBranch', 'assignee', 'referrer',
     'heirPerson', 'relatedPartyPerson', 'inheritanceCase', 'caseHeir', 'caseRelatedParty',
-    'caseProgress', 'caseExpense', 'caseSpecialAddition', 'caseAdministrativeFee', 'auditLog',
+    'caseProgress', 'caseExpense', 'caseSpecialAddition', 'caseAdministrativeFee', 'caseSchedule', 'auditLog',
   ];
   const tx: Record<string, unknown> = { $executeRawUnsafe: vi.fn() };
   for (const name of models) {
@@ -70,7 +70,7 @@ describe('JSON バックアップの対象テーブル', () => {
   });
 });
 
-describe('restoreBackup の遺産整理の料金表・明細', () => {
+describe('restoreBackup の、旧形式に無いテーブル', () => {
   const feeItem = {
     id: 1, category: '戸籍収集', categoryOrder: 0, name: '戸籍謄本', unitPrice: 3000,
     note: null, sortOrder: 0, active: true,
@@ -93,6 +93,33 @@ describe('restoreBackup の遺産整理の料金表・明細', () => {
     }
     model('administrativeFeeItem').findMany.mockResolvedValue([{ ...feeItem, id: 5 }]);
     model('caseAdministrativeFee').findMany.mockResolvedValue([fee(1, 10, 5), fee(2, 99, 5)]);
+    model('caseSchedule').findMany.mockResolvedValue([]);
+  });
+
+  const cases = [{ id: 10, deceasedName: '検証', dateOfDeath: '2026-01-01', fiscalYear: 2026, status: '受託',
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }];
+  const schedule = (id: number, caseId: number) => ({
+    id, caseId, addressee: '相続人各位', startMonth: '2026-12', currentStepId: 'a', steps: [{ id: 'a' }],
+    createdAt: new Date('2026-12-26T00:00:00.000Z'), updatedAt: new Date('2026-12-26T00:00:00.000Z'),
+  });
+  const createdSchedules = () => model('caseSchedule').createMany.mock.calls.flatMap(([arg]) => arg.data);
+
+  it('工程表を含まない旧形式では、復元後にも同じ番号の案件がある工程表だけ残す', async () => {
+    model('caseSchedule').findMany.mockResolvedValue([schedule(1, 10), schedule(2, 99)]);
+    const counts = await restoreBackup({ ...baseData, cases });
+    expect(model('caseSchedule').deleteMany).toHaveBeenCalled();
+    expect(createdSchedules()).toEqual([schedule(1, 10)]);
+    expect(counts.caseSchedules).toBe(1);
+  });
+
+  it('工程表を含む形式では、ファイルの内容に入れ替える（空なら空にする）', async () => {
+    model('caseSchedule').findMany.mockResolvedValue([schedule(1, 10)]);
+    const saved = JSON.parse(JSON.stringify(schedule(5, 10)));
+    await restoreBackup({ ...baseData, cases, caseSchedules: [saved] });
+    expect(createdSchedules()).toEqual([schedule(5, 10)]);
+    model('caseSchedule').createMany.mockClear();
+    await restoreBackup({ ...baseData, cases, caseSchedules: [] });
+    expect(createdSchedules()).toEqual([]);
   });
 
   it('旧形式（2つのキーが無い）は料金表を消さず、復元後に無い案件の明細は入れ直さない', async () => {
@@ -106,15 +133,11 @@ describe('restoreBackup の遺産整理の料金表・明細', () => {
   });
 
   it('旧形式でも、同じ番号の案件がある明細は料金表への参照ごと残る', async () => {
-    const cases = [{ id: 10, deceasedName: '検証', dateOfDeath: '2026-01-01', fiscalYear: 2026, status: '受託',
-      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }];
     await restoreBackup({ ...baseData, cases });
     expect(createdFees()).toEqual([fee(1, 10, 5)]);
   });
 
   it('新形式は料金表を入れ替え、無くなった料金表を指す明細は自由行（feeItemId = null）にする', async () => {
-    const cases = [{ id: 10, deceasedName: '検証', dateOfDeath: '2026-01-01', fiscalYear: 2026, status: '受託',
-      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }];
     const counts = await restoreBackup({
       ...baseData, cases,
       administrativeFeeItems: [feeItem],

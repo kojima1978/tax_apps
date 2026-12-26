@@ -16,6 +16,7 @@ export const BACKUP_TABLES = [
   { key: 'caseExpenses', label: '立替経費' },
   { key: 'caseSpecialAdditions', label: '特別業務報酬額' },
   { key: 'caseAdministrativeFees', label: '遺産整理の明細' },
+  { key: 'caseSchedules', label: 'お客様用の工程表' },
   { key: 'auditLogs', label: '操作履歴' },
 ] as const;
 
@@ -35,6 +36,7 @@ export interface BackupData {
     relatedPartyPersons: unknown[];
     administrativeFeeItems?: unknown[];
     caseAdministrativeFees?: unknown[];
+    caseSchedules?: unknown[];
     cases: unknown[];
     caseHeirs: unknown[];
     caseRelatedParties: unknown[];
@@ -67,6 +69,7 @@ export const backupDataSchema = z.object({
     // 欠落（旧形式・現在値を保持）と空配列（明示的に空へ復元）を区別する。
     administrativeFeeItems: z.array(z.unknown()).optional(),
     caseAdministrativeFees: z.array(z.unknown()).optional(),
+    caseSchedules: z.array(z.unknown()).optional(),
     cases: z.array(z.unknown()),
     caseHeirs: z.array(z.unknown()),
     caseRelatedParties: z.array(z.unknown()).optional().default([]),

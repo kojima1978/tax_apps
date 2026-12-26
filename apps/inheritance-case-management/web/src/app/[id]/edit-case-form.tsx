@@ -363,6 +363,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             savedData={baselineData}
                             handleChange={handleChange}
                             setFormData={setFormData}
+                            onScheduleSaved={() => setAuditRefreshKey(k => k + 1)}
                         />
                     </SectionPanel>
                 </div>

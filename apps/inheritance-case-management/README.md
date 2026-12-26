@@ -98,11 +98,12 @@
 - 複数工程に今日の日付を一括設定
 - 進捗日付とステータスの整合性を保存時にチェック
 - 進捗に応じたステータス変更を提案
-- 「お客様用の工程表」で、申告までのおおまかな流れを A4 縦に印刷（標準工程は1枚。回数や作業が多いと2枚。画面で直した内容は案件に保存しない）
+- 「お客様用の工程表」で、申告までのおおまかな流れを A4 縦に印刷（標準工程は1枚。回数や作業が多いと2枚。直した内容は「保存」で案件ごとに残る）
   - お打ち合わせは月1回、標準は5回。案件ごとに1〜10回で増減できる。標準の回数を変えるときは `lib/schedule-plan.ts` の `DEFAULT_SCHEDULE_WORK_IDS` の行を増減し、使い方の本文の回数も直す
   - `DEFAULT_SCHEDULE_WORK_IDS` は会社としての標準工程。「標準工程に戻す」でいつでもこの並びに戻せる（初回の月・宛先・発行日は残す。直後は取り消せる）
   - 各回の内容は登録済みの作業（同じファイルの `SCHEDULE_WORKS`）から選び、お客様・当事務所の作業は印で選ぶ。候補に無いものは自由入力
   - 各回の時期は「前回の翌月（初回は初回の月）」「月を選ぶ」「日付を選ぶ」から選ぶ。途中を変えると後ろの回もそこから月1回で続く
+  - 保存先は `CaseSchedule`（案件1件に0か1件）。発行日は残さず毎回今日。案件本体とは別に保存し、ほかの画面が先に保存していれば 409 で止める
   - 刷る申告期限は画面と同じ `lib/deadline-utils.ts` の `getDeadlineDate`
 
 ### 報酬・見積・売上
@@ -214,11 +215,11 @@
 
 ### バックアップ・リストア（画面）
 
-- JSON 形式で業務データの全テーブル（遺産整理の料金表・明細を含む）をバックアップ。対象外は社員台帳の同期記録（`StaffDirectorySyncRun`）だけ
+- JSON 形式で業務データの全テーブル（遺産整理の料金表・明細、お客様用の工程表を含む）をバックアップ。対象外は社員台帳の同期記録（`StaffDirectorySyncRun`）だけ
 - BOM 付き UTF-8 で出力
 - リストア前プレビュー
 - トランザクション内で全削除、再挿入、シーケンスリセット
-- 古いバックアップ形式への互換対応。遺産整理の料金表・明細を含まない旧形式（2026-11 より前）は、料金表を今の内容のまま残し、明細は同じ番号の案件があるものだけ残す
+- 古いバックアップ形式への互換対応。遺産整理の料金表・明細を含まない旧形式（2026-11 より前）は、料金表を今の内容のまま残し、明細は同じ番号の案件があるものだけ残す。工程表を含まない旧形式（2026-12-26 より前）も、今の工程表のうち同じ番号の案件があるものだけ残す
 - テーブルを足したら `web/src/types/backup.ts` の `BACKUP_TABLES` と `backup-service.ts` の `TABLE_DEFS` にも足す（`backup-service.test.ts` が schema のモデル・列との食い違いで落ちる）
 
 ### 操作説明書（画面内）
@@ -463,6 +464,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 | `GET /itcm/api/health` | ヘルスチェック（DB に繋がらなければ 503、ログに `[health] DB に接続できません:`） |
 | `/itcm/api/cases` | 案件一覧、作成 |
 | `/itcm/api/cases/[id]` | 案件詳細、更新、削除 |
+| `/itcm/api/cases/[id]/schedule` | お客様用の工程表の取得、保存 |
 | `/itcm/api/cases/bulk-upsert` | CSV取込用の一括作成/更新 |
 | `/itcm/api/cases/bulk-delete` | フィルター条件に一致する案件の一括削除 |
 | `GET /itcm/api/cases/duplicates` | 被相続人の氏名・フリガナで既存案件を照合（上位10件と総数） |
@@ -492,6 +494,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 | `CaseExpense` | 立替金 |
 | `AdministrativeFeeItem` | 遺産整理業務の料金表（マスタ） |
 | `CaseAdministrativeFee` | 案件ごとの遺産整理業務の明細 |
+| `CaseSchedule` | 案件ごとのお客様用の工程表 |
 | `CaseSpecialAddition` | 特別業務報酬額 |
 | `CaseHeir` | 案件と相続人マスタの紐付け |
 | `CaseRelatedParty` | 案件と関係者マスタの紐付け |
@@ -526,6 +529,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 - `CaseExpense.caseId` -> `InheritanceCase`
 - `CaseAdministrativeFee.caseId` -> `InheritanceCase`
 - `CaseAdministrativeFee.feeItemId` -> `AdministrativeFeeItem`（料金表の行を消しても明細は残る＝`SetNull`）
+- `CaseSchedule.caseId` -> `InheritanceCase`（1対1）
 - `CaseSpecialAddition.caseId` -> `InheritanceCase`
 
 ## 関連ファイル

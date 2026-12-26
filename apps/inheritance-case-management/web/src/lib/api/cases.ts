@@ -1,6 +1,7 @@
 import { apiClient } from './client';
 import type { CaseListItem, InheritanceCase, PaginatedResponse, AuditLogEntry } from '@/types/shared';
 import type { CreateCaseInput, UpdateCaseInput, ListQueryInput } from '@/types/validation';
+import type { SavedSchedule, ScheduleContent } from '@/lib/schedule-plan';
 import type { KPIData } from '@/lib/kpi-utils';
 import type { CaseDuplicateInput, CaseDuplicateResult } from '@/lib/case-duplicates';
 
@@ -149,6 +150,18 @@ export async function getAllCases(
   }
 
   return allCases;
+}
+
+/** 案件に保存した工程表。まだ保存していなければ null */
+export async function getCaseSchedule(caseId: number): Promise<SavedSchedule | null> {
+  return apiClient<SavedSchedule | null>(`/cases/${caseId}/schedule`, { cache: 'no-store' });
+}
+
+export async function saveCaseSchedule(caseId: number, content: ScheduleContent, updatedAt: string | null): Promise<SavedSchedule> {
+  return apiClient<SavedSchedule>(`/cases/${caseId}/schedule`, {
+    method: 'PUT',
+    body: JSON.stringify({ ...content, updatedAt }),
+  });
 }
 
 export async function getCaseAuditLogs(caseId: number): Promise<AuditLogEntry[]> {

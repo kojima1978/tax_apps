@@ -335,6 +335,21 @@ export const TABLE_DEFS = [
     seqTable: 'CaseAdministrativeFee',
   },
   {
+    key: 'caseSchedules' as const,
+    model: (tx: TxClient) => tx.caseSchedule,
+    map: (r: Rec) => ({
+      id: r.id as number,
+      caseId: r.caseId as number,
+      addressee: r.addressee as string,
+      startMonth: r.startMonth as string,
+      currentStepId: r.currentStepId as string,
+      steps: r.steps,
+      createdAt: new Date(r.createdAt as string),
+      updatedAt: new Date(r.updatedAt as string),
+    }),
+    seqTable: 'CaseSchedule',
+  },
+  {
     key: 'auditLogs' as const,
     model: (tx: TxClient) => tx.auditLog,
     map: (a: Rec) => ({
@@ -358,9 +373,10 @@ interface TableDef {
 }
 
 export async function exportBackup() {
-  const [administrativeFeeItems, caseAdministrativeFees] = await Promise.all([
+  const [administrativeFeeItems, caseAdministrativeFees, caseSchedules] = await Promise.all([
     prisma.administrativeFeeItem.findMany(),
     prisma.caseAdministrativeFee.findMany(),
+    prisma.caseSchedule.findMany(),
   ]);
   const [departments, companies, companyBranches, assignees, referrers, heirPersons, relatedPartyPersons, cases, caseHeirs, caseRelatedParties, caseProgress, caseExpenses, caseSpecialAdditions, auditLogs] = await Promise.all([
     prisma.department.findMany(),
@@ -391,6 +407,7 @@ export async function exportBackup() {
     data: {
       administrativeFeeItems: administrativeFeeItems.map(serializeTimestamps),
       caseAdministrativeFees,
+      caseSchedules: caseSchedules.map(serializeTimestamps),
       departments: departments.map(serializeTimestamps),
       companies: companies.map(serializeTimestamps),
       companyBranches: companyBranches.map(serializeTimestamps),
@@ -450,6 +467,13 @@ async function resolveAdministrativeFees(tx: TxClient, data: Record<string, Rec[
   };
 }
 
+/** 工程表が無い旧形式のバックアップ（2026-12-26 より前）は、復元後にも同じ ID の案件があるものだけ今の DB から引き継ぐ */
+async function resolveSchedules(tx: TxClient, data: Record<string, Rec[] | undefined>): Promise<Rec[]> {
+  if (data.caseSchedules) return data.caseSchedules;
+  const caseIds = new Set((data.cases ?? []).map(row => row.id));
+  return (await tx.caseSchedule.findMany()).filter(row => caseIds.has(row.caseId));
+}
+
 export async function restoreBackup(data: Record<string, Rec[] | undefined>) {
   return prisma.$transaction(
     async (tx: TxClient) => {
@@ -458,7 +482,9 @@ export async function restoreBackup(data: Record<string, Rec[] | undefined>) {
         ...data,
         administrativeFeeItems: feeItems,
         caseAdministrativeFees: fees,
+        caseSchedules: await resolveSchedules(tx, data),
       };
+      await tx.caseSchedule.deleteMany();
       await tx.caseAdministrativeFee.deleteMany();
       await tx.auditLog.deleteMany();
       await tx.caseSpecialAddition.deleteMany();

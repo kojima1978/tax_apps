@@ -5,7 +5,7 @@ import { gregorianToWareki, formatWareki, isRealIsoDate } from "@/lib/japanese-e
  * お客様に渡す「おおまかな工程表」の中身。
  *
  * 選べる標準の作業は SCHEDULE_WORKS、はじめに並べる回は DEFAULT_SCHEDULE_WORK_IDS の2つだけで決まる
- * （画面・印刷はこれに従う）。お打ち合わせは月1回が基本で、案件ごとの変更は画面で行う。
+ * （画面・印刷はこれに従う）。お打ち合わせは月1回が基本で、案件ごとの変更は画面で行い、案件に保存する。
  */
 export interface ScheduleWork {
     id: string
@@ -90,13 +90,30 @@ export interface ScheduleStep {
     timing: ScheduleTiming
 }
 
+/** 案件に保存する工程表の中身（発行日は毎回今日から始めるので持たない） */
+export interface ScheduleContent {
+    addressee: string
+    /** 初回の月（YYYY-MM） */
+    startMonth: string
+    /** 「今回」の回の id */
+    currentStepId: string
+    steps: ScheduleStep[]
+}
+
+export interface SavedSchedule extends ScheduleContent {
+    updatedAt: string
+}
+
 /** おおまかな流れとして渡せる上限（作業が多いと印刷は2枚になる） */
 export const MAX_SCHEDULE_STEPS = 10
 
 const findWork = (workId: string) => SCHEDULE_WORKS.find(work => work.id === workId)
 
-/** その回の作業の候補 */
-export const scheduleTaskOptions = (workId: string, side: ScheduleSide): readonly string[] => findWork(workId)?.[side].tasks ?? []
+/** その回の作業の候補。登録から外した作業も、保存済みの工程表で印が付いていれば後ろに残す */
+export function scheduleTaskOptions(step: Pick<ScheduleStep, "workId" | ScheduleSide>, side: ScheduleSide): string[] {
+    const tasks = findWork(step.workId)?.[side].tasks ?? []
+    return [...tasks, ...step[side].filter(task => !tasks.includes(task))]
+}
 
 /** 内容を選び直した回。作業はその内容の標準に入れ替え、時期はそのまま。空文字なら自由入力の空の回にする */
 export function chooseScheduleWork(step: Pick<ScheduleStep, "id" | "timing">, workId: string): ScheduleStep {
@@ -111,6 +128,19 @@ export function chooseScheduleWork(step: Pick<ScheduleStep, "id" | "timing">, wo
 export const createDefaultScheduleSteps = (): ScheduleStep[] =>
     DEFAULT_SCHEDULE_WORK_IDS.map(id => chooseScheduleWork({ id, timing: { mode: "auto" } }, id))
 
+/**
+ * 保存した回を画面の形に戻す。保存した後に登録（SCHEDULE_WORKS）が変わっても画面と紙が食い違わないよう、
+ * 内容の名前は今の登録に合わせ、登録から消えた内容は自由入力として名前を残す
+ */
+export const restoreScheduleSteps = (steps: readonly ScheduleStep[]): ScheduleStep[] => steps.map(step => {
+    const work = findWork(step.workId)
+    return {
+        id: step.id, timing: step.timing.mode === "auto" ? { mode: "auto" } : { mode: step.timing.mode, value: step.timing.value },
+        workId: work?.id ?? "", title: work?.title ?? step.title,
+        client: step.client, office: step.office, clientOther: step.clientOther, officeOther: step.officeOther,
+    }
+})
+
 /** 標準工程から変えていないか（内容・作業・時期・並び） */
 export const isDefaultSchedule = (steps: readonly ScheduleStep[]): boolean =>
     JSON.stringify(steps.map(step => chosenParts(step))) === JSON.stringify(createDefaultScheduleSteps().map(step => chosenParts(step)))
@@ -121,7 +151,7 @@ const chosenParts = (step: ScheduleStep) =>
 /** 作業の印を付け外しする。並びは付けた順ではなく候補の順 */
 export function toggleScheduleTask(step: ScheduleStep, side: ScheduleSide, task: string): ScheduleStep {
     const selected = step[side].includes(task) ? step[side].filter(item => item !== task) : [...step[side], task]
-    return { ...step, [side]: scheduleTaskOptions(step.workId, side).filter(item => selected.includes(item)) }
+    return { ...step, [side]: scheduleTaskOptions(step, side).filter(item => selected.includes(item)) }
 }
 
 /** 紙に刷る作業（印を付けたもの＋自由入力） */

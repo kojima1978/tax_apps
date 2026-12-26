@@ -19,6 +19,7 @@ interface ProgressEditorProps {
     savedData: InheritanceCase
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
+    onScheduleSaved: () => void
 }
 
 export function ProgressEditor({
@@ -28,6 +29,7 @@ export function ProgressEditor({
     savedData,
     handleChange,
     setFormData,
+    onScheduleSaved,
 }: ProgressEditorProps) {
     const {
         sensors, stepIds, checkedIds,
@@ -53,7 +55,7 @@ export function ProgressEditor({
             {statusSummary}
 
             <div className="flex justify-end">
-                <ScheduleSheetButton caseData={formData} />
+                <ScheduleSheetButton caseData={formData} onSaved={onScheduleSaved} />
             </div>
 
             <details className="group rounded-lg border bg-card/50 p-3">

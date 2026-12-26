@@ -70,6 +70,8 @@ export const AUDIT_FIELDS: Record<string, AuditFieldDef> = {
     progress: { label: '進捗管理', kind: 'relation' },
     expenses: { label: '立替金', kind: 'relation' },
     specialAdditions: { label: '特別業務報酬', kind: 'relation' },
+    administrativeFees: { label: '遺産整理業務の明細', kind: 'relation' },
+    schedule: { label: 'お客様用の工程表', kind: 'relation' },
 }
 
 export function getAuditFieldLabel(field: string): string {

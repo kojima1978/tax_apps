@@ -56,6 +56,7 @@ model InheritanceCase {
   expenses          CaseExpense[]
   specialAdditions  CaseSpecialAddition[]
   administrativeFees CaseAdministrativeFee[]
+  schedule          CaseSchedule?
 
   // Audit fields
   createdBy         String?
@@ -291,6 +292,20 @@ model CaseExpense {
 
   @@index([caseId])
   @@index([caseId, sortOrder])
+}
+
+// お客様に渡す工程表（案件1件に0か1件）。中身の形は src/lib/schedule-plan.ts の ScheduleStep
+// 案件本体に列を足さないのは、工程表の保存で案件の updatedAt（同時編集の検知に使う）を動かさないため
+model CaseSchedule {
+  id            Int             @id @default(autoincrement())
+  caseId        Int             @unique
+  case          InheritanceCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  addressee     String          @db.VarChar(100) // 宛先
+  startMonth    String          @db.VarChar(7) // 初回の月（YYYY-MM。空文字は未入力）
+  currentStepId String          @db.VarChar(100) // 「今回」の回の id
+  steps         Json            // ScheduleStep[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 }
 
 model CaseSpecialAddition {

@@ -85,6 +85,7 @@ function BackupContent() {
   const caseCount = backupData?.data.cases.length ?? 0
   const previewTotal = backupData ? getBackupDataTotal(backupData.data) : 0
   const confirmValid = confirmInput === String(caseCount)
+  const lacksSchedules = !!backupData && backupData.data.caseSchedules === undefined
   const isLegacyBackup = !!backupData && (backupData.data.administrativeFeeItems === undefined || backupData.data.caseAdministrativeFees === undefined)
 
   return (
@@ -184,6 +185,9 @@ function BackupContent() {
                 <p>リストアを実行すると、現在の全データが削除され、アップロードしたデータに置き換わります。</p>
                 {isLegacyBackup && (
                   <p>このファイルは遺産整理の料金表・明細を含まない旧形式です。料金表は今の内容を残し、明細は同じ番号の案件があるものだけ残します。</p>
+                )}
+                {lacksSchedules && (
+                  <p>このファイルはお客様用の工程表を含まない旧形式です。今の工程表は、同じ番号の案件があるものだけ残します。</p>
                 )}
               </div>
             </div>
