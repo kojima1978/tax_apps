@@ -41,7 +41,7 @@ export default function PapersPage() {
 
     const papers = [
         { title: "初回面談シート", icon: ClipboardList, description: "A4 2枚。ご家族・遺言・財産などを、お客様と一緒に確かめます。", print: () => interview.print() },
-        { title: "工程表（ご相談用）", icon: CalendarDays, description: "A4 1枚。標準の進め方をお見せして、ご希望を書き込みます。", print: () => void printSchedule(), disabled: isLoading },
+        { title: "工程表（ご相談用）", icon: CalendarDays, description: "A4 2枚。1枚目で標準の進め方をお見せして、2枚目にご希望を書き込みます。", print: () => void printSchedule(), disabled: isLoading },
     ]
 
     return <>

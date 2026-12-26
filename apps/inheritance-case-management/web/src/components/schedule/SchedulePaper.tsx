@@ -5,7 +5,7 @@ import { formatScheduleTiming, SCHEDULE_SIDES, scheduleStepTitle, scheduleTasks,
 /** 刷る紙。draft はお客様と相談するための案（ご希望を書き込む欄つき）、final は決まった工程表 */
 export type PaperKind = "draft" | "final"
 
-/** ご相談用の紙で、表の下に書き込んでもらう欄 */
+/** ご相談用の紙の2枚目で、書き込んでもらう欄 */
 const WISHES = ["お打ち合わせの場所", "ご都合のよい曜日・時間", "気がかりなこと・ご要望"]
 
 export interface SchedulePaperProps {
@@ -24,9 +24,12 @@ export interface SchedulePaperProps {
     currentIndex?: number
 }
 
+/** ご相談用の1枚目で、各回の行が分け合う高さ（mm）。回数が少ないほど、書き込む余白が広くなる */
+const DRAFT_ROWS_HEIGHT = 150
+
 const Blank = () => <span className="schedule-print-blank" />
 
-/** お客様に渡す工程表の紙面（A4 縦） */
+/** お客様に渡す工程表の紙面（A4 縦）。ご相談用は2枚で、1枚目が進め方の表、2枚目がご希望の書き込み欄 */
 export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, deadline, assigneeName, steps, timings, currentIndex = -1 }: SchedulePaperProps) {
     const isDraft = kind === "draft"
     // 相談の段階では、どこまで進んだかの印は刷らない
@@ -39,7 +42,7 @@ export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, d
     ].filter(row => isDraft || row.value)
 
     return (
-        <section className="schedule-print-report">
+        <section className={`schedule-print-report${isDraft ? " schedule-print-draft" : ""}`}>
             <p className="schedule-print-date">{formatWareki(issueDate)}</p>
             <p className="schedule-print-addressee">{addressee || <><Blank /> 様</>}</p>
             <h1>相続税の申告までの{isDraft ? "進め方（ご相談用）" : "流れ"}</h1>
@@ -55,11 +58,15 @@ export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, d
                 ? <p>これは進め方の一例です。回数・時期・内容は、ご希望をうかがいながら一緒に決めてまいります。申告と納付の期限だけは、法律で決まっています。</p>
                 : <p>お打ち合わせは{isMonthly && "月1回、"}全{steps.length}回ほどを目安に進めてまいります。</p>}
             <table>
-                <colgroup>{(isDraft ? ["10%", "18%", "19%", "24%", "29%"] : ["10%", "20%", "20%", "25%", "25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
+                <colgroup>{(isDraft ? ["9%", "19%", "22%", "24%", "26%"] : ["10%", "20%", "20%", "25%", "25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
                 <thead><tr>{(isDraft ? ["回", "時期の目安", "内容", SCHEDULE_SIDES[0].label, "ご希望・ご都合"] : ["回", "時期", "内容", ...SCHEDULE_SIDES.map(side => side.label)]).map(label => <th key={label}>{label}</th>)}</tr></thead>
                 <tbody>
                     {steps.map((step, index) => (
-                        <tr key={step.id} className={index === printedCurrentIndex ? "schedule-print-current" : undefined}>
+                        <tr
+                            key={step.id}
+                            className={index === printedCurrentIndex ? "schedule-print-current" : undefined}
+                            style={isDraft ? { height: `${DRAFT_ROWS_HEIGHT / steps.length}mm` } : undefined}
+                        >
                             <th>第{index + 1}回{index === printedCurrentIndex && <span>今回</span>}</th>
                             <td>{formatScheduleTiming(timings[index])}</td>
                             <td className="schedule-print-title">{scheduleStepTitle(step, index)}</td>
@@ -71,9 +78,11 @@ export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, d
                 </tbody>
             </table>
             {isDraft
-                ? <dl className="schedule-print-wishes">
-                    {WISHES.map(wish => <div key={wish}><dt>{wish}</dt><dd /></div>)}
-                </dl>
+                ? <div className="schedule-print-wishes">
+                    <h2>ご希望をお聞かせください</h2>
+                    <p>決まっていないところは、空けたままで結構です。</p>
+                    <dl>{WISHES.map(wish => <div key={wish}><dt>{wish}</dt><dd /></div>)}</dl>
+                </div>
                 : <p className="schedule-print-note">回数と時期は目安です。ご都合やお話し合いの進み具合に合わせて変えられますので、いつでもご相談ください。</p>}
         </section>
     )

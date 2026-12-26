@@ -130,6 +130,8 @@ body {
 /* 操作説明書（/help）の印刷: ヘッダー・目次・印刷ボタンを落として A4 縦に通しで出す */
 @media print {
   @page { size: A4 portrait; margin: 14mm 12mm; }
+  /* 右端の罫線が用紙の描画範囲から外れて消えないよう、わずかに内側へ寄せる */
+  .expense-print-report, .schedule-print-report, .interview-print-report { padding-right: 0.5mm; }
   body.printing-expenses > :not(.expense-print-report) { display: none !important; }
   body.printing-expenses { background: white; color: black; }
   body.printing-expenses .expense-print-report { display: block; font-size: 10pt; line-height: 1.6; }
@@ -170,10 +172,14 @@ body {
   .schedule-print-report .schedule-print-note { font-size: 10pt; }
   /* ご相談用の書き込み欄（下線は名前などがまだ分からないとき） */
   .schedule-print-report .schedule-print-blank { display: inline-block; width: 60mm; height: 7mm; border-bottom: 1px solid black; vertical-align: baseline; }
-  .schedule-print-report .schedule-print-wishes div { display: flex; min-height: 13mm; border: 1px solid #888; border-top-width: 0; break-inside: avoid; }
-  .schedule-print-report .schedule-print-wishes div:first-child { border-top-width: 1px; }
-  .schedule-print-report .schedule-print-wishes div:last-child { min-height: 24mm; }
-  .schedule-print-report .schedule-print-wishes dt { width: 50mm; flex-shrink: 0; padding: 2.5mm 2mm; border-right: 1px solid #888; font-size: 10.5pt; }
+  /* ご相談用は2枚。1枚目の表は字を少し大きく、2枚目は手書きしやすい高さの枠にする */
+  .schedule-print-draft th, .schedule-print-draft td { font-size: 11pt; }
+  .schedule-print-draft .schedule-print-wishes { break-before: page; }
+  .schedule-print-draft h2 { margin-bottom: 4mm; font-size: 16pt; font-weight: bold; }
+  .schedule-print-draft dl > div { break-inside: avoid; }
+  .schedule-print-draft .schedule-print-wishes dt { margin-top: 8mm; font-size: 12pt; font-weight: bold; }
+  .schedule-print-draft .schedule-print-wishes dd { height: 42mm; margin-top: 2mm; border: 1px solid #888; }
+  .schedule-print-draft .schedule-print-wishes div:last-child dd { height: 90mm; }
   /* 初回面談シート（A4 縦2枚。印を付ける欄と、手書きできる高さの枠） */
   body.printing-interview > :not(.interview-print-report) { display: none !important; }
   body.printing-interview { background: white; color: black; }

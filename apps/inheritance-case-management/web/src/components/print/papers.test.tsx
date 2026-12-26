@@ -36,6 +36,11 @@ describe("工程表の空欄", () => {
         expect(blanks({ ...blank, addressee: "見本　一郎 様", deceasedName: "見本　太郎" })).toBe(2)
     })
 
+    it("書き込み欄の2枚目が付くのは、ご相談用だけ", () => {
+        expect(renderToStaticMarkup(<SchedulePaperSheet {...blank} />)).toContain("ご希望をお聞かせください")
+        expect(renderToStaticMarkup(<SchedulePaperSheet {...blank} kind="final" />)).not.toContain("ご希望をお聞かせください")
+    })
+
     it("決まった工程表は、空の行を省く", () => {
         const html = renderToStaticMarkup(<SchedulePaperSheet {...blank} kind="final" addressee="見本　一郎 様" />)
         expect(html).not.toContain("schedule-print-blank")
