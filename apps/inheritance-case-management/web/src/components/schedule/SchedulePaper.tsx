@@ -1,6 +1,8 @@
 import { createPortal } from "react-dom"
+import { PrintCompany } from "@/components/print/PrintCompany"
 import { formatWareki } from "@/lib/japanese-era"
 import { formatScheduleTiming, SCHEDULE_SIDES, scheduleStepTitle, scheduleTasks, type ScheduleStep } from "@/lib/schedule-plan"
+import { useCompanyInfo, type CompanyInfo } from "@/shared/staff-directory/company"
 
 /** 刷る紙。draft はお客様と相談するための案（ご希望を書き込む欄つき）、final は決まった工程表 */
 export type PaperKind = "draft" | "final"
@@ -30,7 +32,7 @@ const DRAFT_ROWS_HEIGHT = 150
 const Blank = () => <span className="schedule-print-blank" />
 
 /** お客様に渡す工程表の紙面（A4 縦）。ご相談用は2枚で、1枚目が進め方の表、2枚目がご希望の書き込み欄 */
-export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, deadline, assigneeName, steps, timings, currentIndex = -1 }: SchedulePaperProps) {
+export function SchedulePaperSheet({ company, kind, issueDate, addressee, deceasedName, deadline, assigneeName, steps, timings, currentIndex = -1 }: SchedulePaperProps & { company: CompanyInfo }) {
     const isDraft = kind === "draft"
     // 相談の段階では、どこまで進んだかの印は刷らない
     const printedCurrentIndex = isDraft ? -1 : currentIndex
@@ -44,6 +46,7 @@ export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, d
     return (
         <section className={`schedule-print-report${isDraft ? " schedule-print-draft" : ""}`}>
             <p className="schedule-print-date">{formatWareki(issueDate)}</p>
+            <PrintCompany company={company} />
             <p className="schedule-print-addressee">{addressee || <><Blank /> 様</>}</p>
             <h1>相続税の申告までの{isDraft ? "進め方（ご相談用）" : "流れ"}</h1>
             <dl className="schedule-print-summary">
@@ -88,5 +91,8 @@ export function SchedulePaperSheet({ kind, issueDate, addressee, deceasedName, d
     )
 }
 
-/** 紙面を body 直下に置く（printReport がほかの要素を消して、これだけを刷る） */
-export const SchedulePaper = (props: SchedulePaperProps) => createPortal(<SchedulePaperSheet {...props} />, document.body)
+/** 紙面を body 直下に置く（printReport がほかの要素を消して、これだけを刷る）。会社は選んであるものを載せる */
+export function SchedulePaper(props: SchedulePaperProps) {
+    const { company } = useCompanyInfo()
+    return createPortal(<SchedulePaperSheet {...props} company={company} />, document.body)
+}

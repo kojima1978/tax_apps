@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/Button"
 import { StickyActionBar } from "@/components/ui/StickyActionBar"
+import { useCompanyInfo } from "@/shared/staff-directory/company"
 import type { InheritanceCase } from "@/types/shared"
 import { createCase, updateCase, getCaseDuplicates } from "@/lib/api/cases"
 import type { CaseDuplicateResult } from "@/lib/case-duplicates"
@@ -23,6 +24,7 @@ import { BasicInfoSection } from "./BasicInfoSection"
 import { FinancialSection } from "./FinancialSection"
 import { SectionPanel } from "@/components/ui/SectionPanel"
 import { DocumentExportModal } from "./DocumentExportModal"
+import { CompanySelect } from "@/components/print/CompanySelect"
 import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-print"
 import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { ScheduleSection, type ScheduleSectionHandle } from "./ScheduleSection"
@@ -151,7 +153,11 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
 
     // 初回面談シートは画面の入力のまま刷る（紙は控えではないので保存を求めない）
     const { print: printInterviewSheet, paper: interviewPaper } = useInterviewSheetPrint()
-    const handleInterviewPrint = () => printInterviewSheet({
+    const { companies } = useCompanyInfo()
+    const [showInterviewPrint, setShowInterviewPrint] = useState(false)
+    // 会社が1つだけなら選ぶことが無いので、そのまま印刷画面を開く
+    const handleInterviewPrint = () => companies.length > 1 ? setShowInterviewPrint(true) : printInterview()
+    const printInterview = () => printInterviewSheet({
         deceasedName: formData.deceasedName,
         deceasedNameKana: formData.deceasedNameKana ?? "",
         dateOfDeath: formData.dateOfDeath,
@@ -377,13 +383,13 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 </div>
             </div>
 
+            {!isCreateMode && <>
             <div {...tabPanelProps("progress")} className="space-y-3">
                 <div id={CASE_SECTION_ANCHORS.progress} className="scroll-mt-28">
                     <SectionPanel title="進捗管理" icon={ListChecks} compact>
                         <ProgressEditor
                             progress={toProgressSteps(formData.progress ?? [])}
                             onChange={(steps) => setFormData(prev => ({ ...prev, progress: toProgressItems(steps, prev.progress) }))}
-            {!isCreateMode && <>
                             formData={formData}
                             savedData={baselineData}
                             handleChange={handleChange}
@@ -573,6 +579,16 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             <p className="text-xs text-muted-foreground">押すと確認が出ます。削除した案件は元に戻せません。</p>
                         </div>
                     )}
+                </div>
+            </Modal>
+
+            <Modal isOpen={showInterviewPrint} onClose={() => setShowInterviewPrint(false)} title="初回面談シートの印刷">
+                <CompanySelect id="interviewCompany" />
+                <div className="mt-6 flex justify-end gap-3">
+                    <Button variant="outline" onClick={() => setShowInterviewPrint(false)}>キャンセル</Button>
+                    <Button onClick={() => { setShowInterviewPrint(false); printInterview() }}>
+                        <Printer className="mr-1.5 h-4 w-4" />印刷
+                    </Button>
                 </div>
             </Modal>
 

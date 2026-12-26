@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useState, type Ref } from "react"
 import { flushSync } from "react-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Plus, Printer, RotateCcw, Undo2 } from "lucide-react"
+import { CompanySelect } from "@/components/print/CompanySelect"
 import { EditableRow, EditableRowList, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { FoldSection } from "@/components/schedule/FoldSection"
 import { SchedulePaper, type PaperKind } from "@/components/schedule/SchedulePaper"
@@ -29,6 +30,7 @@ import {
     scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
     type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
+import { useCompanyInfo } from "@/shared/staff-directory/company"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
 
 const OTHER_KEYS = { client: "clientOther", office: "officeOther" } as const
@@ -197,6 +199,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     // 第1回＝初回面談なので、済んだ日が工程メモにあればその月から始める
     const firstMeetingDate = progress.find(step => step.name === FIRST_MEETING_NAME)?.date
     const firstMonth = (firstMeetingDate || caseData.caseAddedDate || today).slice(0, 7)
+    const { company } = useCompanyInfo()
     const [addressee, setAddressee] = useState(saved?.addressee ?? "相続人各位")
     const [issueDate, setIssueDate] = useState(today)
     // 決めていない間は null。工程メモに初回面談の日を入れたら、その月に付いていく（直したことにはしない）
@@ -309,18 +312,20 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
             trailing={<span role="status" className={isDirty ? "text-amber-800" : undefined}>{saveStatus}</span>}>
             <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">変えたいところだけ「直す」を押してください。相談しながら決めるときは、先に「ご相談用」をお渡しします。</p>
-                <EditableRowList header={<EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
+                <EditableRowList header={<EditableRow name="宛先・会社・日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
+                        <span>会社：{company.name}</span>
                         <span>初回：{formatScheduleTiming(startMonth) || "未入力"}</span>
                         <span>発行日：{formatWareki(issueDate) || "未入力"}</span>
                     </span>
                 }>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="scheduleAddressee">宛先</Label>
                             <Input id="scheduleAddressee" value={addressee} maxLength={100} onChange={event => setAddressee(event.target.value)} />
                         </div>
+                        <CompanySelect id="scheduleCompany" />
                         <div className="space-y-1.5">
                             <Label htmlFor="scheduleStart">初回の月</Label>
                             <Input id="scheduleStart" type="month" value={startMonth} onChange={event => setStartMonth(event.target.value)} />

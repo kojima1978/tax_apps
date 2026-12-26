@@ -2,6 +2,8 @@ import type { ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { formatWareki } from "@/lib/japanese-era"
 import { scheduleDeadline } from "@/lib/schedule-plan"
+import { useCompanyInfo, type CompanyInfo } from "@/shared/staff-directory/company"
+import { PrintCompany } from "./PrintCompany"
 
 /** 案件から分かっていること。空の欄は手書き用に空けて刷る */
 export interface InterviewSheetData {
@@ -69,12 +71,13 @@ const Fields = ({ rows }: { rows: readonly { label: string; value?: ReactNode; w
 )
 
 /** 初回面談で一緒に確かめる紙（A4 縦2枚。1枚目はご家族、2枚目は財産） */
-export function InterviewSheetPages({ data }: { data: InterviewSheetData }) {
+export function InterviewSheetPages({ company, data }: { company: CompanyInfo; data: InterviewSheetData }) {
     const deadline = scheduleDeadline(data.dateOfDeath)
     const familyRows = Array.from({ length: Math.max(FAMILY_ROWS, data.heirs.length + 1) }, (_, index) => data.heirs[index])
     return (
         <section className="interview-print-report">
             <div className="interview-print-page">
+                <PrintCompany company={company} />
                 <h1>初回面談シート</h1>
                 <p className="interview-print-lead">相続税の申告に必要なことを、一緒に確かめるための用紙です。分かるところだけで結構です。</p>
                 <Fields rows={[{ label: "面談日" }, { label: "担当", value: data.assigneeName }]} />
@@ -145,5 +148,8 @@ export function InterviewSheetPages({ data }: { data: InterviewSheetData }) {
     )
 }
 
-/** 紙面を body 直下に置く（printReport がほかの要素を消して、これだけを刷る） */
-export const InterviewSheet = ({ data }: { data: InterviewSheetData }) => createPortal(<InterviewSheetPages data={data} />, document.body)
+/** 紙面を body 直下に置く（printReport がほかの要素を消して、これだけを刷る）。会社は選んであるものを載せる */
+export function InterviewSheet({ data }: { data: InterviewSheetData }) {
+    const { company } = useCompanyInfo()
+    return createPortal(<InterviewSheetPages company={company} data={data} />, document.body)
+}

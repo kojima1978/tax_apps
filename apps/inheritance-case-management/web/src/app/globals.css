@@ -132,6 +132,10 @@ body {
   @page { size: A4 portrait; margin: 14mm 12mm; }
   /* 右端の罫線が用紙の描画範囲から外れて消えないよう、わずかに内側へ寄せる */
   .expense-print-report, .schedule-print-report, .interview-print-report { padding-right: 0.5mm; }
+  /* お客様に渡す紙の差出人（右上の会社名と住所） */
+  .print-company { text-align: right; font-size: 9.5pt; line-height: 1.4; overflow-wrap: anywhere; }
+  body.printing-interview .print-company { margin-bottom: 2mm; }
+  .print-company .print-company-name { font-size: 11pt; font-weight: bold; }
   body.printing-expenses > :not(.expense-print-report) { display: none !important; }
   body.printing-expenses { background: white; color: black; }
   body.printing-expenses .expense-print-report { display: block; font-size: 10pt; line-height: 1.6; }
@@ -173,7 +177,7 @@ body {
   /* ご相談用の書き込み欄（下線は名前などがまだ分からないとき） */
   .schedule-print-report .schedule-print-blank { display: inline-block; width: 60mm; height: 7mm; border-bottom: 1px solid black; vertical-align: baseline; }
   /* ご相談用は2枚。1枚目の表は字を少し大きく、2枚目は手書きしやすい高さの枠にする */
-  .schedule-print-draft th, .schedule-print-draft td { font-size: 11pt; }
+  .schedule-print-draft th, .schedule-print-draft td { padding-block: 1.5mm; font-size: 11pt; }
   .schedule-print-draft .schedule-print-wishes { break-before: page; }
   .schedule-print-draft h2 { margin-bottom: 4mm; font-size: 16pt; font-weight: bold; }
   .schedule-print-draft dl > div { break-inside: avoid; }
