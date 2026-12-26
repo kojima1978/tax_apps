@@ -10,11 +10,13 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** 本文が長くても下端に出しておく操作（保存・印刷など） */
+  footer?: React.ReactNode;
   panelClassName?: string;
   bodyClassName?: string;
 }
 
-export function Modal({ isOpen, onClose, title, children, panelClassName, bodyClassName }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, footer, panelClassName, bodyClassName }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const pointerDownOnOverlay = useRef(false);
   const titleId = React.useId();
@@ -104,6 +106,7 @@ export function Modal({ isOpen, onClose, title, children, panelClassName, bodyCl
           </Button>
         </div>
         <div className={cn("overflow-y-auto bg-white p-4", bodyClassName)} style={{ backgroundColor: "#ffffff" }}>{children}</div>
+        {footer && <div className="shrink-0 border-t border-slate-200 bg-white p-4">{footer}</div>}
       </div>
     </div>,
     document.body,

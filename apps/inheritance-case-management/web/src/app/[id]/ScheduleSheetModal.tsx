@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { CalendarRange, ChevronDown, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
+import { ChevronDown, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
@@ -58,11 +58,11 @@ function EditableRow({ name, isOpen, onToggle, summary, children, className = ""
     }, [isOpen])
     return (
         <div ref={ref} className={`rounded-lg border ${isOpen ? "border-blue-400" : ""} ${className}`}>
-            <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "閉じる" : "直す"}`} onClick={onToggle}
+            <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
                 className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-50">
                 <span className="min-w-0 flex-1">{summary}</span>
                 <span className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-700">
-                    {isOpen ? "閉じる" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
+                    {isOpen ? "たたむ" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
                 </span>
             </button>
             {isOpen && <div className="border-t p-3">{children}</div>}
@@ -97,10 +97,10 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
 
     // 閉じているときは回・時期・内容だけ。作業は開いたときと紙で見る
     const summary = (
-        <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span className="w-14 font-semibold">{name}</span>
-            <span className={`w-44 ${timing ? "text-slate-600" : "text-amber-800"}`}>{formatScheduleTiming(timing) || "時期が未入力"}</span>
-            <span className={`font-semibold ${step.title.trim() ? "" : "text-amber-800"}`}>{step.title.trim() || "内容が未入力"}</span>
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-x-4">
+            <span className="font-semibold sm:w-14">{name}</span>
+            <span className={`sm:w-44 ${timing ? "text-slate-600" : "text-amber-800"}`}>{formatScheduleTiming(timing) || "時期が未入力"}</span>
+            <span className={`order-last w-full font-semibold sm:order-none sm:w-auto ${step.title.trim() ? "" : "text-amber-800"}`}>{step.title.trim() || "内容が未入力"}</span>
             {isCurrent && <span className="rounded bg-blue-100 px-1.5 text-xs text-blue-800">今回</span>}
             {change && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">{change}</span>}
         </span>
@@ -185,7 +185,7 @@ interface ScheduleSheetProps {
 }
 
 /** 設定の標準工程と保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
-function ScheduleSheetModal(props: ScheduleSheetProps) {
+export function ScheduleSheetModal(props: ScheduleSheetProps) {
     const { caseData, onClose } = props
     const isRegistered = caseData.id > 0
     const standard = useQuery({
@@ -311,8 +311,32 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
         if (!printReport("printing-schedule", title)) toast.error("印刷画面を開けませんでした。再度お試しください。")
     }
 
+    // 直した内容は、お客様に渡した紙と案件の控えが食い違わないよう、保存できてから刷る
+    const savesOnPrint = isRegistered && isDirty
+
+    const footer = (
+        <div className="space-y-3">
+            {warnings.length > 0 && (
+                <ul role="alert" className="max-h-24 space-y-1 overflow-y-auto rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {warnings.map(warning => <li key={warning}>{warning}</li>)}
+                </ul>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2">
+                <p role="status" className={`mr-auto w-full text-xs sm:w-auto ${isRegistered && isDirty ? "text-amber-800" : "text-slate-600"}`}>{saveStatus}</p>
+                <Button type="button" variant="ghost" className="hidden sm:inline-flex" onClick={handleClose}>閉じる</Button>
+                <Button type="button" variant="outline" disabled={!isRegistered || save.isPending || (!isDirty && savedAt !== null)} onClick={() => save.mutate(content)}>
+                    <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
+                </Button>
+                <Button type="button" disabled={!canPrint || save.isPending}
+                    onClick={() => savesOnPrint ? save.mutate(content, { onSuccess: handlePrint }) : handlePrint()}>
+                    <Printer className="mr-1.5 h-4 w-4" />{savesOnPrint ? "保存して印刷" : "印刷"}
+                </Button>
+            </div>
+        </div>
+    )
+
     return <>
-        <Modal isOpen onClose={handleClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS}>
+        <Modal isOpen onClose={handleClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS} footer={footer}>
             <div className="space-y-4">
                 <p className="text-sm text-slate-600">{canPrint && "このまま印刷できます。"}変えたいところだけ「直す」を押してください。</p>
                 <EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
@@ -361,21 +385,6 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
                             onSelectCurrent={() => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}
                 </ol>
-
-                {warnings.length > 0 && (
-                    <ul role="alert" className="space-y-1 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                        {warnings.map(warning => <li key={warning}>{warning}</li>)}
-                    </ul>
-                )}
-
-                <div className="flex flex-wrap items-center justify-end gap-3">
-                    <p role="status" className={`mr-auto text-xs ${isRegistered && isDirty ? "text-amber-800" : "text-slate-600"}`}>{saveStatus}</p>
-                    <Button type="button" variant="ghost" onClick={handleClose}>閉じる</Button>
-                    <Button type="button" variant="outline" disabled={!isRegistered || save.isPending || (!isDirty && savedAt !== null)} onClick={() => save.mutate(content)}>
-                        <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
-                    </Button>
-                    <Button type="button" disabled={!canPrint} onClick={handlePrint}><Printer className="mr-1.5 h-4 w-4" />印刷</Button>
-                </div>
             </div>
         </Modal>
         {createPortal(
@@ -408,15 +417,5 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
                 <p className="schedule-print-note">回数と時期は目安です。財産の内容やお話し合いの進み具合により、増減することがあります。</p>
             </section>, document.body,
         )}
-    </>
-}
-
-export function ScheduleSheetButton({ caseData, onSaved }: Omit<ScheduleSheetProps, "onClose">) {
-    const [isOpen, setIsOpen] = useState(false)
-    return <>
-        <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={() => setIsOpen(true)}>
-            <CalendarRange className="mr-1.5 h-4 w-4" />お客様用の工程表
-        </Button>
-        {isOpen && <ScheduleSheetModal caseData={caseData} onSaved={onSaved} onClose={() => setIsOpen(false)} />}
     </>
 }

@@ -23,8 +23,9 @@ import { BasicInfoSection } from "./BasicInfoSection"
 import { FinancialSection } from "./FinancialSection"
 import { SectionPanel } from "@/components/ui/SectionPanel"
 import { DocumentExportModal } from "./DocumentExportModal"
+import { ScheduleSheetModal } from "./ScheduleSheetModal"
 import { AuditLogSection } from "./AuditLogSection"
-import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
+import { CalendarRange, ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
 import { isConflictError, CONFLICT_MESSAGE } from "@/lib/error-utils"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import {
@@ -123,6 +124,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const [showLeaveModal, setShowLeaveModal] = useState(false)
     const [pendingNavigation, setPendingNavigation] = useState<string | null>(null)
     const [showOtherActions, setShowOtherActions] = useState(false)
+    const [showSchedule, setShowSchedule] = useState(false)
     const [exportDocType, setExportDocType] = useState<(typeof EXPORT_DOCUMENTS)[number]["type"] | null>(null)
     const {
         assignees,
@@ -363,7 +365,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             savedData={baselineData}
                             handleChange={handleChange}
                             setFormData={setFormData}
-                            onScheduleSaved={() => setAuditRefreshKey(k => k + 1)}
+                            onOpenSchedule={() => setShowSchedule(true)}
                         />
                     </SectionPanel>
                 </div>
@@ -464,9 +466,12 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 <span role="status" className={`mr-auto w-full text-xs sm:w-auto ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
                     {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>
-                <div className="flex min-w-0 flex-1 justify-end gap-2 sm:flex-none">
+                <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:flex-none">
                     {!isCreateMode && (
                         <>
+                            <Button variant="outline" className="hidden sm:inline-flex" aria-haspopup="dialog" onClick={() => setShowSchedule(true)} disabled={isBusy}>
+                                <CalendarRange className="mr-1.5 h-4 w-4" />工程表
+                            </Button>
                             {EXPORT_DOCUMENTS.map(item => (
                                 <Button key={item.type} variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
                                     <FileText className="mr-1.5 h-4 w-4" />{item.label}
@@ -520,6 +525,9 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             <Modal isOpen={showOtherActions} onClose={() => setShowOtherActions(false)} title="その他の操作">
                 <div className="grid gap-3">
                     {/* 広い画面では書類のボタンが操作バーに並んでいるので、ここには出さない */}
+                    <Button variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setShowSchedule(true) }}>
+                        <CalendarRange className="mr-2 h-4 w-4" />工程表
+                    </Button>
                     {EXPORT_DOCUMENTS.map(item => (
                         <Button key={item.type} variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
                             <FileText className="mr-2 h-4 w-4" />{item.label}
@@ -535,6 +543,10 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                     )}
                 </div>
             </Modal>
+
+            {showSchedule && (
+                <ScheduleSheetModal caseData={formData} onClose={() => setShowSchedule(false)} onSaved={() => setAuditRefreshKey(k => k + 1)} />
+            )}
 
             {exportDocType && (
                 <DocumentExportModal

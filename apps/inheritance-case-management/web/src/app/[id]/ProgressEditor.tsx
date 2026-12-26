@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronRight } from "lucide-react"
+import { CalendarRange, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { SetTodayButton } from "@/components/ui/SetTodayButton"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
@@ -9,7 +9,6 @@ import { useProgressSteps } from "@/hooks/use-progress-steps"
 import { DndContext, closestCenter } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { ProgressStatusSummary } from "./ProgressStatusSummary"
-import { ScheduleSheetButton } from "./ScheduleSheetButton"
 import { SortableProgressStep } from "./SortableProgressStep"
 
 interface ProgressEditorProps {
@@ -19,7 +18,7 @@ interface ProgressEditorProps {
     savedData: InheritanceCase
     handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
-    onScheduleSaved: () => void
+    onOpenSchedule: () => void
 }
 
 export function ProgressEditor({
@@ -29,7 +28,7 @@ export function ProgressEditor({
     savedData,
     handleChange,
     setFormData,
-    onScheduleSaved,
+    onOpenSchedule,
 }: ProgressEditorProps) {
     const {
         sensors, stepIds, checkedIds,
@@ -57,7 +56,9 @@ export function ProgressEditor({
             {statusSummary}
 
             <div className="flex justify-end">
-                <ScheduleSheetButton caseData={formData} onSaved={onScheduleSaved} />
+                <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={onOpenSchedule}>
+                    <CalendarRange className="mr-1.5 h-4 w-4" />お客様用の工程表
+                </Button>
             </div>
 
             <details className="group rounded-lg border bg-card/50 p-3">
