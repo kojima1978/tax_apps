@@ -117,7 +117,7 @@ body {
   outline-offset: 2px;
 }
 
-.expense-print-report, .schedule-print-report { display: none; }
+.expense-print-report, .schedule-print-report, .interview-print-report { display: none; }
 
 .heir-editor { --primary: #1d4ed8; --input: #cbd5e1; --muted: #f1f5f9; --muted-foreground: #475569; }
 .heir-editor :where(input, select, button) { min-height: 44px; }
@@ -170,11 +170,39 @@ body {
   .schedule-print-report .schedule-print-current > * { border-top: 2px solid black; border-bottom: 2px solid black; }
   .schedule-print-report .schedule-print-current th span { display: block; }
   .schedule-print-report .schedule-print-note { font-size: 10pt; }
-  /* ご相談用の書き込み欄 */
+  /* ご相談用の書き込み欄（下線は名前などがまだ分からないとき） */
+  .schedule-print-report .schedule-print-blank { display: inline-block; width: 60mm; height: 7mm; border-bottom: 1px solid black; vertical-align: baseline; }
   .schedule-print-report .schedule-print-wishes div { display: flex; min-height: 13mm; border: 1px solid #888; border-top-width: 0; break-inside: avoid; }
   .schedule-print-report .schedule-print-wishes div:first-child { border-top-width: 1px; }
   .schedule-print-report .schedule-print-wishes div:last-child { min-height: 24mm; }
   .schedule-print-report .schedule-print-wishes dt { width: 50mm; flex-shrink: 0; padding: 2.5mm 2mm; border-right: 1px solid #888; font-size: 10.5pt; }
+  /* 初回面談シート（A4 縦2枚。印を付ける欄と、手書きできる高さの枠） */
+  body.printing-interview > :not(.interview-print-report) { display: none !important; }
+  body.printing-interview { background: white; color: black; }
+  body.printing-interview .interview-print-report { display: block; font-size: 10.5pt; line-height: 1.4; }
+  .interview-print-report .interview-print-page + .interview-print-page { break-before: page; }
+  .interview-print-report h1 { text-align: center; font-size: 18pt; font-weight: bold; }
+  .interview-print-report .interview-print-lead { margin: 2mm 0 3mm; text-align: center; }
+  .interview-print-report h2 { margin: 4.5mm 0 1.5mm; font-size: 12pt; font-weight: bold; break-after: avoid; }
+  .interview-print-report .interview-print-page > h2:first-child { margin-top: 0; }
+  .interview-print-report .interview-print-fields { display: grid; grid-template-columns: 1fr 1fr; border: solid #888; border-width: 1px 0 0 1px; }
+  .interview-print-report .interview-print-fields > div { display: flex; min-height: 9mm; border: solid #888; border-width: 0 1px 1px 0; break-inside: avoid; }
+  .interview-print-report .interview-print-fields > .interview-print-wide { grid-column: 1 / -1; }
+  .interview-print-report .interview-print-fields dt { display: flex; align-items: center; width: 33mm; flex-shrink: 0; padding: 1mm 2mm; border-right: 1px solid #888; background: #eee; font-size: 9.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .interview-print-report .interview-print-fields dd { flex: 1; min-width: 0; align-self: center; padding: 1mm 2mm; overflow-wrap: anywhere; }
+  .interview-print-report small { display: block; font-size: 9pt; }
+  .interview-print-report table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .interview-print-report tr { break-inside: avoid; }
+  .interview-print-report th, .interview-print-report td { height: 8mm; padding: 1mm 2mm; border: 1px solid #888; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+  .interview-print-report th { height: 7mm; background: #eee; font-size: 9.5pt; font-weight: bold; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .interview-print-report .interview-print-group ~ tr td { height: 10mm; }
+  /* 記入の案内は、上から書けるように隅へ小さく置く */
+  .interview-print-report .interview-print-hint { vertical-align: top; color: #555; font-size: 8pt; }
+  .interview-print-report .interview-print-line { margin-top: 2mm; }
+  .interview-print-report .interview-print-choice { display: inline-block; margin-right: 4mm; }
+  .interview-print-report .interview-print-choice:last-child { margin-right: 0; }
+  .interview-print-report .interview-print-choice::before { content: ""; display: inline-block; width: 3.5mm; height: 3.5mm; margin-right: 1.5mm; border: 1px solid black; vertical-align: -0.5mm; }
+  .interview-print-report .interview-print-free { height: 30mm; border: 1px solid #888; }
   /* 画面の下地（main）は印刷では無地・高さの下限なしに戻す */
   main { min-height: 0; background: none; }
   body:has(.help-doc) header, body:has(.help-doc) aside.no-print { display: none; }

@@ -23,10 +23,11 @@ import { BasicInfoSection } from "./BasicInfoSection"
 import { FinancialSection } from "./FinancialSection"
 import { SectionPanel } from "@/components/ui/SectionPanel"
 import { DocumentExportModal } from "./DocumentExportModal"
+import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-print"
 import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { ScheduleSection, type ScheduleSectionHandle } from "./ScheduleSection"
 import { AuditLogSection } from "./AuditLogSection"
-import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
+import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, Printer, ScrollText, Trash2 } from "lucide-react"
 import { isConflictError, CONFLICT_MESSAGE } from "@/lib/error-utils"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import {
@@ -147,6 +148,16 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams])
+
+    // 初回面談シートは画面の入力のまま刷る（紙は控えではないので保存を求めない）
+    const { print: printInterviewSheet, paper: interviewPaper } = useInterviewSheetPrint()
+    const handleInterviewPrint = () => printInterviewSheet({
+        deceasedName: formData.deceasedName,
+        deceasedNameKana: formData.deceasedNameKana ?? "",
+        dateOfDeath: formData.dateOfDeath,
+        assigneeName: assignees.find(item => item.id === formData.assigneeId)?.name ?? "",
+        heirs: (formData.heirs ?? []).map(heir => ({ name: heir.person.name, relationship: heir.relationship, dateOfBirth: heir.person.dateOfBirth ?? "" })),
+    })
 
     const [isSaving, setIsSaving] = useState(false)
     const [duplicateConfirmation, setDuplicateConfirmation] = useState<CaseDuplicateResult | null>(null)
@@ -493,6 +504,9 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:flex-none">
                     {!isCreateMode && (
                         <>
+                            <Button variant="outline" className="hidden sm:inline-flex" onClick={handleInterviewPrint} disabled={isBusy}>
+                                <Printer className="mr-1.5 h-4 w-4" />面談シート
+                            </Button>
                             {EXPORT_DOCUMENTS.map(item => (
                                 <Button key={item.type} variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
                                     <FileText className="mr-1.5 h-4 w-4" />{item.label}
@@ -546,6 +560,9 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             <Modal isOpen={showOtherActions} onClose={() => setShowOtherActions(false)} title="その他の操作">
                 <div className="grid gap-3">
                     {/* 広い画面では書類のボタンが操作バーに並んでいるので、ここには出さない */}
+                    <Button variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); handleInterviewPrint() }}>
+                        <Printer className="mr-2 h-4 w-4" />面談シート
+                    </Button>
                     {EXPORT_DOCUMENTS.map(item => (
                         <Button key={item.type} variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
                             <FileText className="mr-2 h-4 w-4" />{item.label}
@@ -561,6 +578,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                     )}
                 </div>
             </Modal>
+
+            {interviewPaper}
 
             {exportDocType && (
                 <DocumentExportModal

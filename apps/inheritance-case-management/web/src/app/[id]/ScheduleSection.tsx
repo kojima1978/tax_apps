@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useImperativeHandle, useState, type Ref } from "react"
-import { createPortal, flushSync } from "react-dom"
+import { flushSync } from "react-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Plus, Printer, RotateCcw, Undo2 } from "lucide-react"
 import { EditableRow, EditableRowList, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { FoldSection } from "@/components/schedule/FoldSection"
+import { SchedulePaper, type PaperKind } from "@/components/schedule/SchedulePaper"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
@@ -25,15 +26,12 @@ import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
     formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resolveScheduleTimings, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
-    scheduleTasks, scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
+    scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
     type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
 
 const OTHER_KEYS = { client: "clientOther", office: "officeOther" } as const
-
-/** ご相談用の紙で、表の下に書き込んでもらう欄 */
-const WISHES = ["お打ち合わせの場所", "ご都合のよい曜日・時間", "気がかりなこと・ご要望"]
 
 const WORK_GROUPS = [
     { label: "標準工程", isStandard: true },
@@ -132,9 +130,6 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
     )
 }
 
-/** 刷る紙。draft はお客様と相談するための案（ご希望を書き込む欄つき）、final は決まった工程表 */
-type Paper = "draft" | "final"
-
 const SECTION_TITLE = "工程表（お客様用）"
 /** 宛先と日付の行（回の id と重ならない印） */
 const HEADER_ROW = "#header"
@@ -220,7 +215,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     // 「標準工程に戻す」と「削除」の直前の内容。次に何か直すまでは取り消せる
     const [undo, setUndo] = useState<{ label: string; steps: ScheduleStep[]; currentId: string | null } | null>(null)
 
-    const [paper, setPaper] = useState<Paper>("final")
+    const [paper, setPaper] = useState<PaperKind>("final")
 
     // 入力欄を開いている行。迷わないよう一度に1つだけ開く
     const [openRow, setOpenRow] = useState<string | null>(null)
@@ -262,9 +257,6 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     ]
     const isMonthly = steps.every(step => step.timing.mode === "auto")
     const currentIndex = steps.findIndex(step => step.id === currentId)
-    const isDraft = paper === "draft"
-    // 相談の段階では、どこまで進んだかの印は刷らない
-    const printedCurrentIndex = isDraft ? -1 : currentIndex
     const canPrint = Boolean(issueDate && addressee.trim()) && timings.every(formatScheduleTiming) && steps.every(step => step.title.trim())
 
     const changeSteps = (next: ScheduleStep[]) => {
@@ -300,7 +292,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
         if (steps[index].id === currentId) setCurrentId(next[Math.min(index, next.length - 1)].id)
     }
 
-    const handlePrint = (kind: Paper) => {
+    const handlePrint = (kind: PaperKind) => {
         // 紙の中身を差し替え終えてから印刷画面を開く
         flushSync(() => setPaper(kind))
         const title = exportFileName([caseData.deceasedName, kind === "draft" ? "工程表（ご相談用）" : "工程表"], "pdf").replace(/\.pdf$/, "")
@@ -381,41 +373,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                 </div>
             </div>
         </FoldSection>
-        {createPortal(
-            <section className="schedule-print-report">
-                <p className="schedule-print-date">{formatWareki(issueDate)}</p>
-                <p className="schedule-print-addressee">{addressee}</p>
-                <h1>相続税の申告までの{isDraft ? "進め方（ご相談用）" : "流れ"}</h1>
-                <dl className="schedule-print-summary">
-                    {caseData.deceasedName && <div><dt>被相続人</dt><dd>{caseData.deceasedName} 様</dd></div>}
-                    {deadline && <div><dt>申告と納付の期限</dt><dd className="schedule-print-deadline">{formatWareki(deadline)}</dd></div>}
-                    {caseData.assignee?.name && <div><dt>担当</dt><dd>{caseData.assignee.name}</dd></div>}
-                </dl>
-                {isDraft
-                    ? <p>これは進め方の一例です。回数・時期・内容は、ご希望をうかがいながら一緒に決めてまいります。{deadline && "申告と納付の期限だけは、法律で決まっています。"}</p>
-                    : <p>お打ち合わせは{isMonthly && "月1回、"}全{steps.length}回ほどを目安に進めてまいります。</p>}
-                <table>
-                    <colgroup>{(isDraft ? ["10%", "18%", "19%", "24%", "29%"] : ["10%", "20%", "20%", "25%", "25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-                    <thead><tr>{(isDraft ? ["回", "時期の目安", "内容", SCHEDULE_SIDES[0].label, "ご希望・ご都合"] : ["回", "時期", "内容", ...SCHEDULE_SIDES.map(side => side.label)]).map(label => <th key={label}>{label}</th>)}</tr></thead>
-                    <tbody>
-                        {steps.map((step, index) => (
-                            <tr key={step.id} className={index === printedCurrentIndex ? "schedule-print-current" : undefined}>
-                                <th>第{index + 1}回{index === printedCurrentIndex && <span>今回</span>}</th>
-                                <td>{formatScheduleTiming(timings[index])}</td>
-                                <td className="schedule-print-title">{scheduleStepTitle(step, index)}</td>
-                                {SCHEDULE_SIDES.map(side => isDraft && side.key === "office" ? <td key={side.key} /> : (
-                                    <td key={side.key}>{scheduleTasks(step, side.key).map((task, at) => <p key={at} className="schedule-print-task">{task}</p>)}</td>
-                                ))}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-                {isDraft
-                    ? <dl className="schedule-print-wishes">
-                        {WISHES.map(wish => <div key={wish}><dt>{wish}</dt><dd /></div>)}
-                    </dl>
-                    : <p className="schedule-print-note">回数と時期は目安です。ご都合やお話し合いの進み具合に合わせて変えられますので、いつでもご相談ください。</p>}
-            </section>, document.body,
-        )}
+        <SchedulePaper kind={paper} issueDate={issueDate} addressee={addressee} deceasedName={caseData.deceasedName} deadline={deadline}
+            assigneeName={caseData.assignee?.name ?? ""} steps={steps} timings={timings} currentIndex={currentIndex} />
     </>
 }
