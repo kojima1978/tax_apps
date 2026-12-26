@@ -219,14 +219,16 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const handleScheduleSaved = (saved: SavedSchedule, copyToProgress: boolean) => {
         setAuditRefreshKey(k => k + 1)
         queryClient.setQueryData(schedulePlanQueryKey(formData.id), saved)
-        if (!copyToProgress) return
         const before = toProgressSteps(formData.progress ?? [])
         const after = copyScheduleToProgress(before, saved.steps)
-        if (JSON.stringify(after) === JSON.stringify(before)) return
+        if (!copyToProgress || JSON.stringify(after) === JSON.stringify(before)) {
+            toast.success("工程表を保存しました")
+            return
+        }
         const next = { ...formData, progress: toProgressItems(after) }
         setFormData(next)
-        if (isDirty) toast.warning("工程メモに写しました。ほかの変更と一緒に「変更を保存」を押してください。")
-        else void doSave(false, next, "工程メモにも写しました")
+        if (isDirty) toast.warning("工程表を保存しました。工程メモへ写した分は、ほかの変更と一緒に「変更を保存」で残ります。")
+        else void doSave(false, next, "工程表を保存し、工程メモにも写しました")
     }
 
     /** 保存できない入力は、その欄があるタブへ切り替えてから知らせる */

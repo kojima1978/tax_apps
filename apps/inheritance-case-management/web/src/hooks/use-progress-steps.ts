@@ -1,6 +1,5 @@
-import { useState, useMemo, useCallback } from "react"
+import { useMemo, useCallback } from "react"
 import type { ProgressStep } from "@/types/shared"
-import { todayIsoDate } from "@/lib/date-utils"
 import {
     PointerSensor,
     KeyboardSensor,
@@ -16,8 +15,6 @@ interface UseProgressStepsOptions {
 }
 
 export function useProgressSteps({ steps, onChange }: UseProgressStepsOptions) {
-    const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set())
-
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -34,21 +31,6 @@ export function useProgressSteps({ steps, onChange }: UseProgressStepsOptions) {
         onChange(updated)
     }, [steps, onChange])
 
-    const toggleCheck = useCallback((stepId: string) => {
-        setCheckedIds((prev) => {
-            const next = new Set(prev)
-            if (next.has(stepId)) next.delete(stepId)
-            else next.add(stepId)
-            return next
-        })
-    }, [])
-
-    const setTodayForChecked = useCallback(() => {
-        const today = todayIsoDate()
-        onChange(steps.map((s) => (checkedIds.has(s.id) ? { ...s, date: today } : s)))
-        setCheckedIds(new Set())
-    }, [steps, checkedIds, onChange])
-
     const handleDragEnd = useCallback((event: DragEndEvent) => {
         const { active, over } = event
         if (!over || active.id === over.id) return
@@ -60,10 +42,7 @@ export function useProgressSteps({ steps, onChange }: UseProgressStepsOptions) {
     return {
         sensors,
         stepIds,
-        checkedIds,
         handleStepChange,
-        toggleCheck,
-        setTodayForChecked,
         handleDragEnd,
     }
 }

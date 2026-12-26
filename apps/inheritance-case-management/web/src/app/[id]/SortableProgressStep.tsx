@@ -1,9 +1,9 @@
-import { GripVertical, Plus, Trash2 } from "lucide-react"
+import { CalendarCheck, GripVertical, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
-import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
 import { cn } from "@/lib/utils"
-import { toWareki } from "@/lib/analytics-utils"
+import { todayIsoDate } from "@/lib/date-utils"
+import { formatWareki } from "@/lib/japanese-era"
 import type { ProgressStep } from "@/types/shared"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
@@ -15,8 +15,6 @@ interface SortableProgressStepProps {
     index: number
     isLast: boolean
     showAddVisit: boolean
-    checked: boolean
-    onToggle: () => void
     onStepChange: (index: number, field: "date" | "memo", value: string) => void
     onDelete: (index: number) => void
     onAddVisit: (index: number) => void
@@ -28,8 +26,6 @@ export function SortableProgressStep({
     index,
     isLast,
     showAddVisit,
-    checked,
-    onToggle,
     onStepChange,
     onDelete,
     onAddVisit,
@@ -46,72 +42,65 @@ export function SortableProgressStep({
             {!isLast && <div className="absolute left-[17px] top-12 bottom-0 w-0.5 bg-border" />}
             <div
                 className={cn(
-                    "absolute left-[7px] top-6 h-4 w-4 rounded-full border-2 transition-colors",
+                    "absolute left-[7px] top-[23px] h-4 w-4 rounded-full border-2 transition-colors",
                     isCompleted ? "border-black bg-black" : "border-muted-foreground/40 bg-background",
                 )}
             />
-            <div className="pb-4">
+            <div className="pb-2">
+                {/* 広い画面は1行。狭い画面は名前の下に入力欄を回す */}
                 <div
                     className={cn(
-                        "rounded-lg border bg-card/60 p-3 transition-colors",
-                        checked && "border-primary/60 bg-primary/5",
+                        "flex flex-wrap items-center gap-2 rounded-lg border bg-card/60 p-2 transition-colors",
                         isDragging && "shadow-md",
                     )}
                 >
-                    <div className="mb-3 flex items-start gap-2">
-                        <button
-                            type="button"
-                            aria-label={`${step.name}をドラッグして順序変更`}
-                            className="flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground active:cursor-grabbing"
-                            {...attributes}
-                            {...listeners}
-                        >
-                            <GripVertical className="h-4 w-4" />
-                        </button>
-                        <label className="flex min-h-11 flex-1 cursor-pointer items-start gap-3 rounded-md px-1 py-1.5">
-                            <InlineCheckbox
-                                checked={checked}
-                                onChange={onToggle}
-                                className="rounded border-gray-300 accent-primary"
-                                aria-label={`${step.name}を一括日付設定の対象にする`}
-                            />
-                            <span className="min-w-0 flex-1">
-                                <span className="flex flex-wrap items-center gap-2">
-                                    <span className="font-semibold text-sm">{step.name}</span>
-                                    {planned && <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">予定 {planned}</span>}
-                                    {step.date && (
-                                        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                                            完了 {toWareki(step.date)}
-                                        </span>
-                                    )}
-                                </span>
-                            </span>
-                        </label>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-10 w-10 shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-                            onClick={() => onDelete(index)}
-                            aria-label={`${step.name}を削除`}
-                        >
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
+                    <button
+                        type="button"
+                        aria-label={`${step.name}をドラッグして順序変更`}
+                        className="flex h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/50 transition-colors hover:bg-muted hover:text-muted-foreground active:cursor-grabbing"
+                        {...attributes}
+                        {...listeners}
+                    >
+                        <GripVertical className="h-4 w-4" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-semibold">{step.name}</p>
+                        {(planned || step.date) && (
+                            <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                                {planned && <span className="whitespace-nowrap">予定 {planned}</span>}
+                                {step.date && <span className="whitespace-nowrap">完了 {formatWareki(step.date)}</span>}
+                            </p>
+                        )}
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-[minmax(150px,0.75fr)_minmax(0,1fr)]">
+                    <div className="order-last grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[160px_auto_minmax(0,1fr)] lg:order-none lg:w-3/5">
                         <Input
                             type="date"
                             value={step.date || ""}
                             onChange={(e) => onStepChange(index, "date", e.target.value)}
                             aria-label={`${step.name}の完了日`}
                         />
+                        <Button type="button" variant="outline" size="sm" className="h-11" disabled={isCompleted}
+                            onClick={() => onStepChange(index, "date", todayIsoDate())} aria-label={`${step.name}の完了日に今日を入れる`}>
+                            <CalendarCheck className="mr-1.5 h-3.5 w-3.5" />今日
+                        </Button>
                         <Input
+                            className="col-span-2 sm:col-span-1"
                             placeholder="備考（場所、結果など）"
                             value={step.memo || ""}
                             onChange={(e) => onStepChange(index, "memo", e.target.value)}
                             aria-label={`${step.name}の備考`}
                         />
                     </div>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                        onClick={() => onDelete(index)}
+                        aria-label={`${step.name}を削除`}
+                    >
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
                 </div>
                 {showAddVisit && (
                     <div className="pt-2 pl-4">

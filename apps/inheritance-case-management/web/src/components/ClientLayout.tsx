@@ -19,8 +19,9 @@ function QueryClientWrapper({ children }: { children: React.ReactNode }) {
       onError: (error) => {
         toast.error(error instanceof Error ? error.message : "操作に失敗しました");
       },
-      onSuccess: () => {
-        toast.success("保存しました");
+      // 画面側でまとめて知らせる保存は meta.ownMessage を付ける（同じ操作の知らせを2つ重ねない）
+      onSuccess: (_data, _variables, _result, mutation) => {
+        if (!mutation.meta?.ownMessage) toast.success("保存しました");
       },
     }),
     defaultOptions: {

@@ -250,8 +250,9 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     const progress = toProgressSteps(caseData.progress ?? [])
     const [copyToProgress, setCopyToProgress] = useState(!saved || progress.some(isScheduleProgress))
     const needsCopy = copyToProgress && JSON.stringify(copyScheduleToProgress(progress, steps)) !== JSON.stringify(progress)
-    // 成功・失敗の知らせは共通の設定（ClientLayout）が出す
+    // 成功の知らせは工程メモの分とまとめて onSaved が、失敗は共通の設定（ClientLayout）が出す
     const save = useMutation({
+        meta: { ownMessage: true },
         mutationFn: (next: ScheduleContent) => saveCaseSchedule(caseData.id, next, savedAt),
         onSuccess: (result, next) => {
             setSavedAt(result.updatedAt)
