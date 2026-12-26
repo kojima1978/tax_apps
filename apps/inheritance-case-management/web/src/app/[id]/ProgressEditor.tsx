@@ -6,7 +6,7 @@ import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
 import { getCaseSchedule } from "@/lib/api/cases"
-import { isScheduleProgress, progressStepLabel, removeProgressStep, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { isScheduleProgress, progressStepLabel, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
 import { formatScheduleTiming, resolveScheduleTimings } from "@/lib/schedule-plan"
 import { ProgressStatusSummary } from "./ProgressStatusSummary"
 import { ProgressStepRow } from "./ProgressStepRow"
@@ -50,15 +50,6 @@ export function ProgressEditor({
     const nextStep = progress.find((step) => isScheduleProgress(step) && !step.date)
     const nextTiming = nextStep && plannedTimings.get(nextStep.id)
 
-    const handleDeleteStep = (index: number) => {
-        const { date, memo } = progress[index]
-        const record = date || memo?.trim() ? "\n入力した完了日と備考も消えます。" : ""
-        const plan = plannedTimings.has(progress[index].id) ? "\n工程表（お客様用）の回数は減りません（減らすときは、工程表で回を「削除」してください）。" : ""
-        // 消えて困るものが無い行は、聞かずに消す（保存するまでは確定しない）
-        if ((record || plan) && !confirm(`工程メモから「${progressStepLabel(progress[index])}」を削除しますか？${record}${plan}`)) return
-        onChange(removeProgressStep(progress, index))
-    }
-
     const statusSummary = (
         <ProgressStatusSummary
             formData={formData}
@@ -93,13 +84,9 @@ export function ProgressEditor({
                                 step={step}
                                 planned={plannedTimings.get(step.id)}
                                 isNext={step === nextStep}
-                                index={index}
-                                count={progress.length}
                                 isOpen={openId === step.id}
                                 onToggle={() => setOpenId(openId === step.id ? null : step.id)}
                                 onChange={(next) => onChange(progress.with(index, next))}
-                                onMove={(to) => onChange(progress.toSpliced(index, 1).toSpliced(to, 0, step))}
-                                onRemove={() => handleDeleteStep(index)}
                             />
                         ))}
                     </ol>

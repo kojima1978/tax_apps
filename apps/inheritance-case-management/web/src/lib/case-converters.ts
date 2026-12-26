@@ -12,10 +12,14 @@ export function toProgressSteps(items: CaseProgressItem[]): ProgressStep[] {
   }));
 }
 
-/** API 入力の ProgressStep[] → DB 形状の CaseProgressItem[] */
-export function toProgressItems(steps: ProgressStep[]): CaseProgressItem[] {
+/**
+ * API 入力の ProgressStep[] → DB 形状の CaseProgressItem[]。
+ * existing の同じ工程に重ねる（id や項目の順が変わると、元に戻しても「未保存」のままになる）
+ */
+export function toProgressItems(steps: ProgressStep[], existing: readonly CaseProgressItem[] = []): CaseProgressItem[] {
+  const items = new Map(existing.map((item) => [item.stepId, item]));
   return steps.map((s, i) => ({
-    id: 0,
+    ...(items.get(s.id) ?? { id: 0 }),
     stepId: s.id,
     name: s.name,
     sortOrder: i,

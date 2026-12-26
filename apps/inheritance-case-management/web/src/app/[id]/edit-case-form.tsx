@@ -184,7 +184,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             const before = toProgressSteps(formData.progress ?? [])
             const after = schedule?.copyTo(before) ?? before
             const isCopied = JSON.stringify(after) !== JSON.stringify(before)
-            const data = isCopied ? { ...formData, progress: toProgressItems(after) } : formData
+            const data = isCopied ? { ...formData, progress: toProgressItems(after, formData.progress) } : formData
             const payload = getCaseApiPayload(data)
             if (isCreateMode) {
                 const created = await createCase(payload)
@@ -375,7 +375,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                     <SectionPanel title="進捗管理" icon={ListChecks} badge={formData.status} compact>
                         <ProgressEditor
                             progress={toProgressSteps(formData.progress ?? [])}
-                            onChange={(steps) => setFormData(prev => ({ ...prev, progress: toProgressItems(steps) }))}
+                            onChange={(steps) => setFormData(prev => ({ ...prev, progress: toProgressItems(steps, prev.progress) }))}
                             formData={formData}
                             savedData={baselineData}
                             handleChange={handleChange}

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgressStep } from '@/types/shared';
+import { toProgressItems, toProgressSteps } from './case-converters';
 import {
   DEFAULT_PROGRESS_STEPS,
   copyScheduleToProgress,
   progressStepLabel,
-  removeProgressStep,
   splitRound,
 } from './progress-utils';
 
@@ -21,32 +21,10 @@ describe('新しい案件の工程メモ', () => {
   });
 });
 
-describe('訪問の削除', () => {
-  it('残りの訪問を2回目から振り直し、日付は残す。元の配列は書き換えない', () => {
-    const list = make('初回連絡', '初回面談', '2回目訪問', '3回目訪問', '遺産分割協議完了');
-    list[3].date = '2026-05-01';
-    const removed = removeProgressStep(list, 2);
-    expect(names(removed)).toEqual(['初回連絡', '初回面談', '2回目訪問', '遺産分割協議完了']);
-    expect(removed[2].date).toBe('2026-05-01');
-    expect(list[3].name).toBe('3回目訪問');
-  });
-});
-
 describe('画面に出す名前', () => {
   it('初回連絡を第0回、初回面談を第1回と数え、ほかの工程はそのまま', () => {
     expect(oldCase().map(progressStepLabel)).toEqual(['第0回 初回連絡', '第1回 初回面談', '第2回 訪問', '遺産分割協議完了']);
     expect(copyScheduleToProgress(newCase(), [{ id: 'a', title: '資料集め' }]).map(progressStepLabel)).toEqual(['第0回 初回連絡', '第1回 初回面談（資料集め）']);
-  });
-});
-
-describe('工程の削除', () => {
-  it('訪問でない工程を消しても、訪問の番号は変えない', () => {
-    const list = make('初回連絡', '3回目訪問', '遺産分割協議完了');
-    expect(names(removeProgressStep(list, 2))).toEqual(['初回連絡', '3回目訪問']);
-  });
-
-  it('消した訪問より前の番号は変えない', () => {
-    expect(names(removeProgressStep(make('6回目訪問', '7回目訪問', '8回目訪問'), 1))).toEqual(['6回目訪問', '7回目訪問']);
   });
 });
 
@@ -135,5 +113,15 @@ describe('splitRound', () => {
   it('どの回でもない工程は内容だけ', () => {
     expect(splitRound('遺産分割協議完了')).toEqual({ round: '', title: '遺産分割協議完了' });
     expect(splitRound('第3回訪問')).toEqual({ round: '', title: '第3回訪問' });
+  });
+});
+
+describe('工程メモの入力を案件の形へ戻す', () => {
+  it('完了日を入れて取り消すと、元とまったく同じ形に戻る（「未保存」が残らない）', () => {
+    const items = [{ id: 12, stepId: 'step-1', name: '初回連絡', sortOrder: 0, date: null, memo: '', isDynamic: false }];
+    const edited = toProgressItems(toProgressSteps(items).map((s) => ({ ...s, date: '2026-12-26' })), items);
+    expect(edited[0]).toMatchObject({ id: 12, date: '2026-12-26' });
+    const undone = toProgressItems(toProgressSteps(edited).map((s) => ({ ...s, date: null })), edited);
+    expect(JSON.stringify(undone)).toBe(JSON.stringify(items));
   });
 });

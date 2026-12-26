@@ -181,7 +181,7 @@ export default function ScheduleStandardPage() {
         <div className="container mx-auto max-w-4xl px-4 py-10">
             <h1 className="mb-2 text-xl font-bold">標準工程</h1>
             <p className="mb-5 text-sm leading-relaxed text-slate-600">
-                工程表（お客様用）で選べる内容です。印を付けた内容が、上から順に標準工程になります。変えたいところだけ「直す」を押してください。変更は、これから作る工程表と「標準工程に戻す」に使われ、保存済みの工程表は変わりません。
+                「第N回」の付いた内容が、上から順に工程表（お客様用）の標準工程になります。変えたいところだけ「直す」を押してください。保存済みの工程表は変わりません。
             </p>
             {data ? <ScheduleStandardEditor saved={data} />
                 : isError && !isFetching ? <MasterLoadError label="標準工程" message={error.message} onReload={() => refetch()} />

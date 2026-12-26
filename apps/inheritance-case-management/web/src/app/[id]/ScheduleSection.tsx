@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useState, type Ref } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { useQuery } from "@tanstack/react-query"
-import { Plus, Printer, RotateCcw } from "lucide-react"
+import { Plus, Printer, RotateCcw, Undo2 } from "lucide-react"
 import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
@@ -124,7 +124,7 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                     ))}
                 </div>
                 <RowActions name={name} canRemove={canRemove} onRemove={onRemove}>
-                    <Button type="button" variant="outline" size="sm" disabled={isCurrent} onClick={onSelectCurrent}>{isCurrent ? "今回の印が付いています" : "今回の印を付ける"}</Button>
+                    {!isCurrent && <Button type="button" variant="outline" size="sm" onClick={onSelectCurrent}>今回の印を付ける</Button>}
                     {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange(standard)}>この回を標準に戻す</Button>}
                 </RowActions>
             </EditableRow>
@@ -217,8 +217,8 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     }
     const [chosenCurrentId, setCurrentId] = useState(saved?.currentStepId ?? null)
     const currentId = chosenCurrentId ?? defaultCurrentId(firstMonth)
-    // 「標準工程に戻す」の直前の内容。次に何か直すまでは取り消せる
-    const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string | null } | null>(null)
+    // 「標準工程に戻す」と「削除」の直前の内容。次に何か直すまでは取り消せる
+    const [undo, setUndo] = useState<{ label: string; steps: ScheduleStep[]; currentId: string | null } | null>(null)
 
     const [paper, setPaper] = useState<Paper>("final")
 
@@ -269,11 +269,11 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
 
     const changeSteps = (next: ScheduleStep[]) => {
         setSteps(next)
-        setBeforeReset(null)
+        setUndo(null)
     }
 
     const resetSteps = () => {
-        setBeforeReset({ steps, currentId: chosenCurrentId })
+        setUndo({ label: "戻す前の内容にする", steps, currentId: chosenCurrentId })
         setSteps(createDefaultScheduleSteps(works))
         setCurrentId(defaultCurrentId(startMonth))
         setOpenRow(null)
@@ -285,16 +285,17 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
         setOpenRow(id)
     }
 
-    const undoReset = () => {
-        if (!beforeReset) return
-        setSteps(beforeReset.steps)
-        setCurrentId(beforeReset.currentId)
-        setBeforeReset(null)
+    const applyUndo = () => {
+        if (!undo) return
+        setSteps(undo.steps)
+        setCurrentId(undo.currentId)
+        setUndo(null)
     }
 
     const removeStep = (index: number) => {
         const next = steps.filter((_, at) => at !== index)
-        changeSteps(next)
+        setSteps(next)
+        setUndo({ label: `第${index + 1}回の削除を取り消す`, steps, currentId: chosenCurrentId })
         setOpenRow(null)
         if (steps[index].id === currentId) setCurrentId(next[Math.min(index, next.length - 1)].id)
     }
@@ -355,11 +356,12 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                     <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS} onClick={addStep}>
                         <Plus className="mr-1 h-4 w-4" />1回増やす
                     </Button>
-                    {beforeReset
-                        ? <Button type="button" variant="outline" size="sm" onClick={undoReset}>戻す前の内容にする</Button>
-                        : <Button type="button" variant="outline" size="sm" disabled={isDefaultSchedule(works, steps)} onClick={resetSteps}>
-                            <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
-                        </Button>}
+                    {undo && <Button type="button" variant="outline" size="sm" onClick={applyUndo}>
+                        <Undo2 className="mr-1 h-4 w-4" />{undo.label}
+                    </Button>}
+                    {!isDefaultSchedule(works, steps) && <Button type="button" variant="outline" size="sm" onClick={resetSteps}>
+                        <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
+                    </Button>}
                 </div>
 
                 {warnings.length > 0 && (

@@ -86,12 +86,3 @@ export function copyScheduleToProgress(progress: readonly ProgressStep[], schedu
   });
   return [...result, ...queue];
 }
-
-/** 工程を1つ削除した新しい配列を返す。訪問を削除したときは、後ろの訪問の番号を1つずつ詰める */
-export function removeProgressStep(steps: readonly ProgressStep[], index: number): ProgressStep[] {
-  const removed = visitNumber(steps[index]);
-  return steps.toSpliced(index, 1).map((step) => {
-    const visit = visitNumber(step);
-    return removed !== null && visit !== null && visit > removed ? { ...step, name: `${visit - 1}回目訪問` } : step;
-  });
-}

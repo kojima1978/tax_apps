@@ -62,7 +62,7 @@ interface RowSummaryProps {
     missingTiming?: string
     title: string
     badges?: readonly (RowBadge | false | null | undefined)[]
-    /** 2行目に添える控え */
+    /** 下に添える控え。長いものは2行まで見せる */
     note?: string
 }
 
@@ -79,7 +79,7 @@ export function RowSummary({ round, timing, missingTiming, title, badges = [], n
                 <span className={`order-last w-full break-words font-semibold sm:order-none sm:w-auto ${title.trim() ? "" : "text-amber-800"}`}>{title.trim() || "内容が未入力"}</span>
                 {badges.map(badge => badge && <span key={badge.label} className={`rounded px-1.5 text-xs ${BADGE_TONES[badge.tone]}`}>{badge.label}</span>)}
             </span>
-            {note && <span className="mt-1 block break-words text-xs text-slate-600">{note}</span>}
+            {note && <span className="mt-1 line-clamp-2 whitespace-pre-line break-words text-xs text-slate-600">{note}</span>}
         </>
     )
 }
