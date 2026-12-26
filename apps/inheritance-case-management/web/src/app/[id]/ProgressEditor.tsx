@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { EditableRowList } from "@/components/schedule/EditableRow"
 import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
@@ -77,7 +78,7 @@ export function ProgressEditor({
                         </Button>
                     </div>
                 ) : (
-                    <ol className="space-y-2">
+                    <EditableRowList>
                         {progress.map((step, index) => (
                             <ProgressStepRow
                                 key={step.id}
@@ -89,7 +90,7 @@ export function ProgressEditor({
                                 onChange={(next) => onChange(progress.with(index, next))}
                             />
                         ))}
-                    </ol>
+                    </EditableRowList>
                 )}
             </FoldSection>
         </div>

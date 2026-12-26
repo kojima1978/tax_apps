@@ -4,6 +4,26 @@ import { Button } from "@/components/ui/Button"
 
 // 工程表（お客様用）・工程メモ（社内用）・標準工程の3画面で、行の見せ方と操作をそろえるための部品
 
+interface EditableRowListProps {
+    /** 一覧の先頭に置く、並びに含めない行（宛先と日付など） */
+    header?: ReactNode
+    /** 行（li） */
+    children: ReactNode
+}
+
+/** 行をまとめる枠。1件ずつ枠で囲まず、1つの枠の中を線で区切る */
+export function EditableRowList({ header, children }: EditableRowListProps) {
+    return (
+        <div className="overflow-clip rounded-lg border bg-white">
+            {header}
+            <ol className={`divide-y ${header ? "border-t" : ""}`}>{children}</ol>
+        </div>
+    )
+}
+
+// 一覧の枠で切れないよう、選択中の線は内側に引く
+const INNER_OUTLINE = "focus-visible:!outline-offset-[-2px]"
+
 interface EditableRowProps {
     /** 何を直す行か（読み上げ用） */
     name: string
@@ -27,21 +47,23 @@ export function EditableRow({ name, isOpen, onToggle, summary, action, children,
         if (isOpen) ref.current?.scrollIntoView({ block: "nearest" })
     }, [isOpen])
     return (
-        <div ref={ref} className={`scroll-mb-24 scroll-mt-20 rounded-lg border ${isOpen ? "!border-blue-400" : ""} ${isHighlighted ? "bg-blue-50" : "bg-white"}`}>
-            <div className="flex flex-wrap items-center rounded-lg hover:bg-slate-50">
+        <div ref={ref} className={`scroll-mb-24 scroll-mt-20 border-l-4 ${isOpen ? "!border-l-blue-600" : isHighlighted ? "!border-l-blue-50" : "!border-l-transparent"}`}>
+            <div className={`flex ${isHighlighted ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                 <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
-                    className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-left text-sm">
+                    className={`min-w-0 flex-1 py-2.5 pl-2 pr-0 text-left sm:pr-3 text-sm ${INNER_OUTLINE}`}>
                     {summary}
                 </button>
-                {/* 狭い画面では内容を押しつぶさないよう次の段へ送る */}
-                {action && <div className="order-last w-full px-3 pb-2.5 sm:order-none sm:w-auto sm:p-0">{action}</div>}
-                {/* 左の行と同じ働き。開かずに押せるボタンの有無で位置がずれないよう、いつも右端に置く */}
-                <button type="button" tabIndex={-1} aria-hidden="true" onClick={onToggle}
-                    className="inline-flex w-22 shrink-0 items-center justify-end gap-1 self-stretch pr-3 text-sm font-medium text-blue-700">
-                    {isOpen ? "たたむ" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
-                </button>
+                {/* 狭い画面では「直す」の下に重ねて、行の高さを抑える */}
+                <div className="flex shrink-0 flex-col-reverse items-end justify-center sm:flex-row sm:items-center">
+                    {action && <div className="pb-2 pr-3 sm:p-0">{action}</div>}
+                    {/* 左の行と同じ働き。開かずに押せるボタンの有無で位置がずれないよう、いつも右端に置く */}
+                    <button type="button" tabIndex={-1} aria-hidden="true" onClick={onToggle}
+                        className="inline-flex min-h-11 w-22 items-center justify-end gap-1 pr-3 text-sm font-medium text-blue-700 sm:self-stretch">
+                        {isOpen ? "たたむ" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
+                    </button>
+                </div>
             </div>
-            {isOpen && <div className="border-t p-3">{children}</div>}
+            {isOpen && <div className="border-t pb-4 pl-2 pr-3 pt-3">{children}</div>}
         </div>
     )
 }

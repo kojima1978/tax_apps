@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { Plus, RotateCcw, Save, Trash2 } from "lucide-react"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
-import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
+import { EditableRow, EditableRowList, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { Button } from "@/components/ui/Button"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
 import { Input } from "@/components/ui/Input"
@@ -65,7 +65,7 @@ function WorkRow({ work, index, count, standardNumber, isOpen, onToggleOpen, onC
     const name = work.title.trim() || `${index + 1}番目の内容`
     return (
         <li>
-            <EditableRow name={name} isOpen={isOpen} onToggle={onToggleOpen} isHighlighted={work.isStandard}
+            <EditableRow name={name} isOpen={isOpen} onToggle={onToggleOpen}
                 summary={<RowSummary round={standardNumber ? `第${standardNumber}回` : ""} title={work.title} badges={[
                     !work.isStandard && { label: "必要に応じて", tone: "slate" },
                     { label: `作業 ${work.client.length + work.office.length}件`, tone: "slate" },
@@ -132,14 +132,14 @@ function ScheduleStandardEditor({ saved }: { saved: ScheduleStandard }) {
                 <p>{standard.map(work => work.title.trim() || "（名前なし）").join(" → ") || "まだ選ばれていません。"}</p>
             </section>
 
-            <ol className="space-y-2">
+            <EditableRowList>
                 {works.map((work, index) => (
                     <WorkRow key={work.id} work={work} index={index} count={works.length} standardNumber={standard.indexOf(work) + 1} isOpen={openId === work.id}
                         onToggleOpen={() => setOpenId(openId === work.id ? null : work.id)}
                         onChange={next => setWorks(replaceAt(works, index, next))}
                         onMove={to => move(index, to)} onRemove={() => setWorks(removeAt(works, index))} />
                 ))}
-            </ol>
+            </EditableRowList>
 
             <div className="mt-3 flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" disabled={works.length >= MAX_SCHEDULE_WORKS} onClick={add}>

@@ -4,7 +4,7 @@ import { useEffect, useImperativeHandle, useState, type Ref } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Plus, Printer, RotateCcw, Undo2 } from "lucide-react"
-import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
+import { EditableRow, EditableRowList, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
@@ -320,7 +320,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
             trailing={<span role="status" className={isDirty ? "text-amber-800" : undefined}>{saveStatus}</span>}>
             <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">変えたいところだけ「直す」を押してください。相談しながら決めるときは、先に「ご相談用」をお渡しします。</p>
-                <EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
+                <EditableRowList header={<EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
                         <span>初回：{formatScheduleTiming(startMonth) || "未入力"}</span>
@@ -341,16 +341,14 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                             <Input id="scheduleIssueDate" type="date" value={issueDate} onChange={event => setIssueDate(event.target.value)} />
                         </div>
                     </div>
-                </EditableRow>
-
-                <ol className="space-y-2">
+                </EditableRow>}>
                     {steps.map((step, index) => (
                         <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId}
                             isOpen={openRow === step.id} onToggle={() => toggleRow(step.id)} canRemove={steps.length > 1}
                             onChange={next => changeSteps(steps.map(item => item.id === next.id ? next : item))}
                             onSelectCurrent={() => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}
-                </ol>
+                </EditableRowList>
 
                 <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS} onClick={addStep}>
