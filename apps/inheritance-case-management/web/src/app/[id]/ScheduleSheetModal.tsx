@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { ChevronDown, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
+import { Plus, Printer, RotateCcw, Save } from "lucide-react"
+import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
@@ -23,16 +24,13 @@ import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
-    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
+    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resolveScheduleTimings, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
     scheduleTasks, scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
     type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import type { InheritanceCase } from "@/types/shared"
 
-const SIDES = [
-    { key: "client", other: "clientOther", label: "お客様" },
-    { key: "office", other: "officeOther", label: "当事務所" },
-] as const
+const OTHER_KEYS = { client: "clientOther", office: "officeOther" } as const
 
 /** ご相談用の紙で、表の下に書き込んでもらう欄 */
 const WISHES = ["お打ち合わせの場所", "ご都合のよい曜日・時間", "気がかりなこと・ご要望"]
@@ -41,39 +39,6 @@ const WORK_GROUPS = [
     { label: "標準工程", isStandard: true },
     { label: "必要に応じて", isStandard: false },
 ]
-
-interface EditableRowProps {
-    /** 何を直す行か（読み上げ用） */
-    name: string
-    isOpen: boolean
-    onToggle: () => void
-    /** 閉じているときに見せる中身 */
-    summary: ReactNode
-    /** 開いたときに出す入力欄 */
-    children: ReactNode
-    className?: string
-}
-
-/** ふだんは要点を1行で見せ、押した行だけ入力欄を開く */
-function EditableRow({ name, isOpen, onToggle, summary, children, className = "" }: EditableRowProps) {
-    const ref = useRef<HTMLDivElement>(null)
-    // 上の行が閉じて位置がずれても、開いた行が見えるところに来るようにする
-    useEffect(() => {
-        if (isOpen) ref.current?.scrollIntoView({ block: "nearest" })
-    }, [isOpen])
-    return (
-        <div ref={ref} className={`rounded-lg border ${isOpen ? "border-blue-400" : ""} ${className}`}>
-            <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
-                className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-50">
-                <span className="min-w-0 flex-1">{summary}</span>
-                <span className="inline-flex shrink-0 items-center gap-1 font-medium text-blue-700">
-                    {isOpen ? "たたむ" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
-                </span>
-            </button>
-            {isOpen && <div className="border-t p-3">{children}</div>}
-        </div>
-    )
-}
 
 interface StepCardProps {
     works: readonly ScheduleWork[]
@@ -102,18 +67,13 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
 
     // 閉じているときは回・時期・内容だけ。作業は開いたときと紙で見る
     const summary = (
-        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-x-4">
-            <span className="font-semibold sm:w-14">{name}</span>
-            <span className={`sm:w-44 ${timing ? "text-slate-600" : "text-amber-800"}`}>{formatScheduleTiming(timing) || "時期が未入力"}</span>
-            <span className={`order-last w-full font-semibold sm:order-none sm:w-auto ${step.title.trim() ? "" : "text-amber-800"}`}>{step.title.trim() ? scheduleStepTitle(step, index) : "内容が未入力"}</span>
-            {isCurrent && <span className="rounded bg-blue-100 px-1.5 text-xs text-blue-800">今回</span>}
-            {change && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900">{change}</span>}
-        </span>
+        <RowSummary round={name} timing={formatScheduleTiming(timing)} missingTiming="時期が未入力" title={step.title.trim() && scheduleStepTitle(step, index)}
+            badges={[isCurrent && { label: "今回", tone: "blue" }, change && { label: change, tone: "amber" }]} />
     )
 
     return (
         <li>
-            <EditableRow name={name} isOpen={isOpen} onToggle={onToggle} summary={summary} className={isCurrent ? "bg-blue-50" : "bg-white"}>
+            <EditableRow name={name} isOpen={isOpen} onToggle={onToggle} summary={summary} isHighlighted={isCurrent}>
                 <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                     <div className="space-y-1">
                         <p className="text-xs text-slate-600">内容</p>
@@ -149,7 +109,7 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                             )}
                         </div>
                     </div>
-                    {SIDES.map(side => (
+                    {SCHEDULE_SIDES.map(side => (
                         <fieldset key={side.key} className="min-w-0 space-y-1.5">
                             <legend className="text-xs text-slate-600">{side.label}</legend>
                             {scheduleTaskOptions(works, step, side.key).map(task => (
@@ -158,18 +118,15 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                                     {task}
                                 </label>
                             ))}
-                            <Input aria-label={`${name}の${side.label}（自由入力）`} placeholder="ほかにあれば入力" value={step[side.other]} maxLength={40}
-                                onChange={event => onChange({ ...step, [side.other]: event.target.value })} />
+                            <Input aria-label={`${name}の${side.label}（自由入力）`} placeholder="ほかにあれば入力" value={step[OTHER_KEYS[side.key]]} maxLength={40}
+                                onChange={event => onChange({ ...step, [OTHER_KEYS[side.key]]: event.target.value })} />
                         </fieldset>
                     ))}
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <RowActions name={name} canRemove={canRemove} onRemove={onRemove}>
                     <Button type="button" variant="outline" size="sm" disabled={isCurrent} onClick={onSelectCurrent}>{isCurrent ? "今回の印が付いています" : "今回の印を付ける"}</Button>
                     {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange(standard)}>この回を標準に戻す</Button>}
-                    <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={!canRemove} onClick={onRemove}>
-                        <Trash2 className="mr-1 h-4 w-4" />この回を減らす
-                    </Button>
-                </div>
+                </RowActions>
             </EditableRow>
         </li>
     )
@@ -178,7 +135,7 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
 /** 刷る紙。draft はお客様と相談するための案（ご希望を書き込む欄つき）、final は決まった工程表 */
 type Paper = "draft" | "final"
 
-const MODAL_TITLE = "お客様にお渡しする工程表"
+const MODAL_TITLE = "工程表（お客様用）"
 /** 宛先と日付の行（回の id と重ならない印） */
 const HEADER_ROW = "#header"
 const MODAL_CLASS = "case-workspace max-w-4xl"
@@ -191,7 +148,7 @@ interface ScheduleSheetProps {
     /** 1回増やした状態で開く（工程メモの「1回増やす」から） */
     addOnOpen?: boolean
     onClose: () => void
-    /** copyToProgress: 所内の工程メモにも写すか */
+    /** copyToProgress: 社内の工程メモにも写すか */
     onSaved?: (saved: SavedSchedule, copyToProgress: boolean) => void
 }
 
@@ -351,7 +308,7 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
             {isRegistered && (
                 <label className="flex cursor-pointer items-start gap-2 text-sm">
                     <InlineCheckbox checked={copyToProgress} onChange={event => setCopyToProgress(event.target.checked)} />
-                    保存するとき、予定を所内の工程メモにも写す
+                    保存するとき、予定を工程メモ（社内用）にも写す
                 </label>
             )}
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -403,20 +360,7 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
                     </div>
                 </EditableRow>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">お打ち合わせ {steps.length}回{isMonthly && "（月1回）"}</p>
-                    <div className="flex flex-wrap gap-2">
-                        {beforeReset
-                            ? <Button type="button" variant="outline" size="sm" onClick={undoReset}>戻す前の内容にする</Button>
-                            : <Button type="button" variant="outline" size="sm" disabled={isDefaultSchedule(works, steps)} onClick={resetSteps}>
-                                <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
-                            </Button>}
-                        <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS}
-                            onClick={addStep}>
-                            <Plus className="mr-1 h-4 w-4" />1回増やす
-                        </Button>
-                    </div>
-                </div>
+                <p className="text-sm font-semibold">お打ち合わせ {steps.length}回{isMonthly && "（月1回）"}</p>
 
                 <ol className="space-y-2">
                     {steps.map((step, index) => (
@@ -426,6 +370,17 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
                             onSelectCurrent={() => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}
                 </ol>
+
+                <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS} onClick={addStep}>
+                        <Plus className="mr-1 h-4 w-4" />1回増やす
+                    </Button>
+                    {beforeReset
+                        ? <Button type="button" variant="outline" size="sm" onClick={undoReset}>戻す前の内容にする</Button>
+                        : <Button type="button" variant="outline" size="sm" disabled={isDefaultSchedule(works, steps)} onClick={resetSteps}>
+                            <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
+                        </Button>}
+                </div>
             </div>
         </Modal>
         {createPortal(
@@ -443,14 +398,14 @@ function ScheduleSheetEditor({ caseData, addOnOpen, onClose, onSaved, works, sav
                     : <p>お打ち合わせは{isMonthly && "月1回、"}全{steps.length}回ほどを目安に進めてまいります。</p>}
                 <table>
                     <colgroup>{(isDraft ? ["10%", "18%", "19%", "24%", "29%"] : ["10%", "20%", "20%", "25%", "25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-                    <thead><tr>{(isDraft ? ["回", "時期の目安", "内容", "お客様", "ご希望・ご都合"] : ["回", "時期", "内容", "お客様", "当事務所"]).map(label => <th key={label}>{label}</th>)}</tr></thead>
+                    <thead><tr>{(isDraft ? ["回", "時期の目安", "内容", SCHEDULE_SIDES[0].label, "ご希望・ご都合"] : ["回", "時期", "内容", ...SCHEDULE_SIDES.map(side => side.label)]).map(label => <th key={label}>{label}</th>)}</tr></thead>
                     <tbody>
                         {steps.map((step, index) => (
                             <tr key={step.id} className={index === printedCurrentIndex ? "schedule-print-current" : undefined}>
                                 <th>第{index + 1}回{index === printedCurrentIndex && <span>今回</span>}</th>
                                 <td>{formatScheduleTiming(timings[index])}</td>
                                 <td className="schedule-print-title">{scheduleStepTitle(step, index)}</td>
-                                {SIDES.map(side => isDraft && side.key === "office" ? <td key={side.key} /> : (
+                                {SCHEDULE_SIDES.map(side => isDraft && side.key === "office" ? <td key={side.key} /> : (
                                     <td key={side.key}>{scheduleTasks(step, side.key).map((task, at) => <p key={at} className="schedule-print-task">{task}</p>)}</td>
                                 ))}
                             </tr>

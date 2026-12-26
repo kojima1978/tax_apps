@@ -7,6 +7,7 @@ import {
   getLastRoundIndex,
   progressStepLabel,
   removeProgressStep,
+  splitRound,
 } from './progress-utils';
 
 const make = (...list: string[]): ProgressStep[] => list.map((name, i) => ({ id: `s${i}`, name, date: null }));
@@ -159,5 +160,16 @@ describe('工程表から工程メモへ写す', () => {
     const next = copyScheduleToProgress(copied, schedule('b'));
     expect(names(next)).toEqual(['初回連絡', '第1回 初回面談（bの打合せ）']);
     expect(next[1].date).toBe('2026-12-01');
+  });
+});
+
+describe('splitRound', () => {
+  it('「第N回」と内容に分ける', () => {
+    expect(splitRound('第0回 初回連絡')).toEqual({ round: '第0回', title: '初回連絡' });
+    expect(splitRound('第12回 訪問')).toEqual({ round: '第12回', title: '訪問' });
+  });
+  it('どの回でもない工程は内容だけ', () => {
+    expect(splitRound('遺産分割協議完了')).toEqual({ round: '', title: '遺産分割協議完了' });
+    expect(splitRound('第3回訪問')).toEqual({ round: '', title: '第3回訪問' });
   });
 });

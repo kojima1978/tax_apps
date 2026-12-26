@@ -2,23 +2,20 @@
 
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { ChevronDown, ChevronRight, ChevronUp, Plus, RotateCcw, Save, Trash2 } from "lucide-react"
+import { Plus, RotateCcw, Save, Trash2 } from "lucide-react"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
+import { EditableRow, RowActions, RowSummary } from "@/components/schedule/EditableRow"
 import { Button } from "@/components/ui/Button"
+import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
 import { Input } from "@/components/ui/Input"
 import { StickyActionBar } from "@/components/ui/StickyActionBar"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { getScheduleStandard, saveScheduleStandard } from "@/lib/api/schedule-standard"
 import { randomId } from "@/lib/random-id"
 import {
-    INITIAL_SCHEDULE_WORKS, MAX_SCHEDULE_WORK_TASKS, MAX_SCHEDULE_WORKS, scheduleWorksErrors, standardScheduleWorks,
-    type ScheduleSide, type ScheduleStandard, type ScheduleWork, type ScheduleWorkTask,
+    INITIAL_SCHEDULE_WORKS, MAX_SCHEDULE_WORK_TASKS, MAX_SCHEDULE_WORKS, SCHEDULE_SIDES, scheduleWorksErrors, standardScheduleWorks,
+    type ScheduleStandard, type ScheduleWork, type ScheduleWorkTask,
 } from "@/lib/schedule-plan"
-
-const SIDES: { key: ScheduleSide; label: string }[] = [
-    { key: "client", label: "お客様" },
-    { key: "office", label: "当事務所" },
-]
 
 const replaceAt = <T,>(items: readonly T[], index: number, item: T): T[] => items.map((current, at) => at === index ? item : current)
 const removeAt = <T,>(items: readonly T[], index: number): T[] => items.filter((_, at) => at !== index)
@@ -26,10 +23,10 @@ const removeAt = <T,>(items: readonly T[], index: number): T[] => items.filter((
 function TaskList({ workName, label, tasks, onChange }: { workName: string; label: string; tasks: ScheduleWorkTask[]; onChange: (tasks: ScheduleWorkTask[]) => void }) {
     return (
         <fieldset className="min-w-0 space-y-2">
-            <legend className="text-sm font-semibold">{label}の作業</legend>
+            <legend className="text-sm font-semibold">{label}</legend>
             {tasks.length > 0 && <p className="text-xs text-slate-600">印を付けた作業は、この内容を選ぶと最初から入ります。</p>}
             {tasks.map((task, index) => {
-                const name = `${workName}の${label}の作業${index + 1}`
+                const name = `${workName}の${label}${index + 1}`
                 return (
                     <div key={index} className="flex items-center gap-2">
                         <input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`${name}を最初から入れる`} checked={task.standard}
@@ -42,7 +39,7 @@ function TaskList({ workName, label, tasks, onChange }: { workName: string; labe
                     </div>
                 )
             })}
-            <Button type="button" variant="outline" size="sm" aria-label={`${workName}の${label}の作業を追加`} disabled={tasks.length >= MAX_SCHEDULE_WORK_TASKS}
+            <Button type="button" variant="outline" size="sm" aria-label={`${workName}の${label}を追加`} disabled={tasks.length >= MAX_SCHEDULE_WORK_TASKS}
                 onClick={() => onChange([...tasks, { name: "", standard: true }])}>
                 <Plus className="mr-1 h-4 w-4" />作業を追加
             </Button>
@@ -66,37 +63,30 @@ interface WorkRowProps {
 function WorkRow({ work, index, count, standardNumber, isOpen, onToggleOpen, onChange, onMove, onRemove }: WorkRowProps) {
     const name = work.title.trim() || `${index + 1}番目の内容`
     return (
-        <li className={`rounded-lg border p-3 ${work.isStandard ? "bg-blue-50/60" : "bg-white"}`}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <label className="flex min-h-9 w-24 shrink-0 cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" className="h-4 w-4" aria-label={`${name}を標準工程に入れる`} checked={work.isStandard}
-                        onChange={event => onChange({ ...work, isStandard: event.target.checked })} />
-                    {standardNumber ? `第${standardNumber}回` : "入れない"}
-                </label>
-                <Input aria-label={`${index + 1}番目の内容の名前`} className="min-w-40 flex-1" placeholder="内容を入力" value={work.title} maxLength={40}
-                    onChange={event => onChange({ ...work, title: event.target.value })} />
-                <div className="ml-auto flex shrink-0 items-center">
-                    <Button type="button" variant="ghost" size="sm" className="!px-2" aria-expanded={isOpen} aria-label={`${name}の作業`} onClick={onToggleOpen}>
-                        {isOpen ? <ChevronDown className="mr-1 h-4 w-4" /> : <ChevronRight className="mr-1 h-4 w-4" />}作業 {work.client.length + work.office.length}件
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" className="!px-2" aria-label={`${name}を上へ`} disabled={index === 0} onClick={() => onMove(index - 1)}>
-                        <ChevronUp className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" className="!px-2" aria-label={`${name}を下へ`} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
-                        <ChevronDown className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" className="!px-2" aria-label={`${name}を削除`} disabled={count === 1} onClick={onRemove}>
-                        <Trash2 className="h-4 w-4" />
-                    </Button>
+        <li>
+            <EditableRow name={name} isOpen={isOpen} onToggle={onToggleOpen} isHighlighted={work.isStandard}
+                summary={<RowSummary round={standardNumber ? `第${standardNumber}回` : ""} title={work.title} badges={[
+                    !work.isStandard && { label: "必要に応じて", tone: "slate" },
+                    { label: `作業 ${work.client.length + work.office.length}件`, tone: "slate" },
+                ]} />}>
+                <div className="space-y-4">
+                    <div className="space-y-1">
+                        <p className="text-xs text-slate-600">内容</p>
+                        <Input aria-label={`${index + 1}番目の内容の名前`} placeholder="内容を入力" value={work.title} maxLength={40}
+                            onChange={event => onChange({ ...work, title: event.target.value })} />
+                    </div>
+                    <label className="flex w-fit cursor-pointer items-start gap-2 text-sm">
+                        <InlineCheckbox checked={work.isStandard} onChange={event => onChange({ ...work, isStandard: event.target.checked })} />
+                        標準工程に入れる
+                    </label>
+                    <div className="grid gap-5 md:grid-cols-2">
+                        {SCHEDULE_SIDES.map(side => (
+                            <TaskList key={side.key} workName={name} label={side.label} tasks={work[side.key]} onChange={tasks => onChange({ ...work, [side.key]: tasks })} />
+                        ))}
+                    </div>
                 </div>
-            </div>
-            {isOpen && (
-                <div className="mt-3 grid gap-5 border-t pt-3 md:grid-cols-2">
-                    {SIDES.map(side => (
-                        <TaskList key={side.key} workName={name} label={side.label} tasks={work[side.key]} onChange={tasks => onChange({ ...work, [side.key]: tasks })} />
-                    ))}
-                </div>
-            )}
+                <RowActions name={name} move={{ index, count, onMove }} canRemove={count > 1} onRemove={onRemove} />
+            </EditableRow>
         </li>
     )
 }
@@ -189,7 +179,7 @@ export default function ScheduleStandardPage() {
         <div className="container mx-auto max-w-4xl px-4 py-10">
             <h1 className="mb-2 text-xl font-bold">標準工程</h1>
             <p className="mb-5 text-sm leading-relaxed text-slate-600">
-                お客様用の工程表で選べる内容です。印を付けた内容が、上から順に標準工程になります。変更は、これから作る工程表と「標準工程に戻す」に使われ、保存済みの工程表は変わりません。
+                工程表（お客様用）で選べる内容です。印を付けた内容が、上から順に標準工程になります。変えたいところだけ「直す」を押してください。変更は、これから作る工程表と「標準工程に戻す」に使われ、保存済みの工程表は変わりません。
             </p>
             {data ? <ScheduleStandardEditor saved={data} />
                 : isError && !isFetching ? <MasterLoadError label="標準工程" message={error.message} onReload={() => refetch()} />

@@ -1,0 +1,117 @@
+import { useEffect, useRef, type ReactNode } from "react"
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/Button"
+
+// 工程表（お客様用）・工程メモ（社内用）・標準工程の3画面で、行の見せ方と操作をそろえるための部品
+
+interface EditableRowProps {
+    /** 何を直す行か（読み上げ用） */
+    name: string
+    isOpen: boolean
+    onToggle: () => void
+    /** 閉じているときに見せる中身 */
+    summary: ReactNode
+    /** 開かずに押せるボタン */
+    action?: ReactNode
+    /** 開いたときに出す入力欄 */
+    children: ReactNode
+    /** 今の回・次の予定など、目を留めてほしい行 */
+    isHighlighted?: boolean
+}
+
+/** ふだんは要点を1行で見せ、押した行だけ入力欄を開く */
+export function EditableRow({ name, isOpen, onToggle, summary, action, children, isHighlighted = false }: EditableRowProps) {
+    const ref = useRef<HTMLDivElement>(null)
+    // 上の行が閉じて位置がずれても、開いた行が見えるところに来るようにする
+    useEffect(() => {
+        if (isOpen) ref.current?.scrollIntoView({ block: "nearest" })
+    }, [isOpen])
+    return (
+        <div ref={ref} className={`scroll-mb-24 scroll-mt-20 rounded-lg border ${isOpen ? "!border-blue-400" : ""} ${isHighlighted ? "bg-blue-50" : "bg-white"}`}>
+            <div className="flex flex-wrap items-center rounded-lg hover:bg-slate-50">
+                <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
+                    className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-left text-sm">
+                    {summary}
+                </button>
+                {/* 狭い画面では内容を押しつぶさないよう次の段へ送る */}
+                {action && <div className="order-last w-full px-3 pb-2.5 sm:order-none sm:w-auto sm:p-0">{action}</div>}
+                {/* 左の行と同じ働き。開かずに押せるボタンの有無で位置がずれないよう、いつも右端に置く */}
+                <button type="button" tabIndex={-1} aria-hidden="true" onClick={onToggle}
+                    className="inline-flex w-22 shrink-0 items-center justify-end gap-1 self-stretch pr-3 text-sm font-medium text-blue-700">
+                    {isOpen ? "たたむ" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
+                </button>
+            </div>
+            {isOpen && <div className="border-t p-3">{children}</div>}
+        </div>
+    )
+}
+
+const BADGE_TONES = { blue: "bg-blue-100 text-blue-800", amber: "bg-amber-100 text-amber-900", slate: "bg-slate-200 text-slate-800" }
+
+export interface RowBadge {
+    label: string
+    tone: keyof typeof BADGE_TONES
+}
+
+interface RowSummaryProps {
+    /** 「第N回」。どの回でもない行は空文字 */
+    round: string
+    /** 時期。時期を持たない画面では渡さない */
+    timing?: string
+    /** 時期が空のときの注意 */
+    missingTiming?: string
+    title: string
+    badges?: readonly (RowBadge | false | null | undefined)[]
+    /** 2行目に添える控え */
+    note?: string
+}
+
+/** 閉じた行の中身。どの画面でも「回・時期・内容・印」の順に並べる */
+export function RowSummary({ round, timing, missingTiming, title, badges = [], note }: RowSummaryProps) {
+    const shownTiming = timing || missingTiming
+    return (
+        <>
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-x-4">
+                <span className={`font-semibold sm:inline sm:w-14 ${round ? "" : "hidden"}`}>{round}</span>
+                {timing !== undefined && (
+                    <span className={`sm:inline sm:w-44 ${shownTiming ? "" : "hidden"} ${timing ? "text-slate-600" : "text-amber-800"}`}>{shownTiming}</span>
+                )}
+                <span className={`order-last w-full break-words font-semibold sm:order-none sm:w-auto ${title.trim() ? "" : "text-amber-800"}`}>{title.trim() || "内容が未入力"}</span>
+                {badges.map(badge => badge && <span key={badge.label} className={`rounded px-1.5 text-xs ${BADGE_TONES[badge.tone]}`}>{badge.label}</span>)}
+            </span>
+            {note && <span className="mt-1 block break-words text-xs text-slate-600">{note}</span>}
+        </>
+    )
+}
+
+interface RowActionsProps {
+    name: string
+    /** 並べ替えできる画面だけ渡す。上端・下端では押せない */
+    move?: { index: number; count: number; onMove: (to: number) => void }
+    canRemove?: boolean
+    onRemove: () => void
+    /** その画面だけの操作（左に並ぶ） */
+    children?: ReactNode
+}
+
+/** 開いた行の下に並べる操作。並べ替えと削除は、どの画面でも右端に置く */
+export function RowActions({ name, move, canRemove = true, onRemove, children }: RowActionsProps) {
+    return (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+            {children}
+            <div className="ml-auto flex flex-wrap items-center">
+                {move && <>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`${name}を上へ`} disabled={move.index === 0} onClick={() => move.onMove(move.index - 1)}>
+                        <ChevronUp className="mr-1 h-4 w-4" />上へ
+                    </Button>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`${name}を下へ`} disabled={move.index === move.count - 1} onClick={() => move.onMove(move.index + 1)}>
+                        <ChevronDown className="mr-1 h-4 w-4" />下へ
+                    </Button>
+                </>}
+                <Button type="button" variant="ghost" size="sm" aria-label={`${name}を削除`} disabled={!canRemove} onClick={onRemove}>
+                    <Trash2 className="mr-1 h-4 w-4" />削除
+                </Button>
+            </div>
+        </div>
+    )
+}

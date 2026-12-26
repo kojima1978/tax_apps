@@ -13,7 +13,7 @@ export const DEFAULT_PROGRESS_STEPS: readonly ProgressStep[] = [
 
 const VISIT_NAME = /^(\d+)回目訪問$/;
 
-/** お客様用の工程表から写した工程の id。工程表の回の id と対応させ、写し直しても同じ行に重ねる */
+/** 工程表（お客様用）から写した工程の id。工程表の回の id と対応させ、写し直しても同じ行に重ねる */
 const SCHEDULE_STEP_PREFIX = "plan-";
 export const scheduleProgressId = (step: Pick<ScheduleStep, "id">): string => SCHEDULE_STEP_PREFIX + step.id;
 export const isScheduleProgress = (step: Pick<ProgressStep, "id">): boolean => step.id.startsWith(SCHEDULE_STEP_PREFIX);
@@ -36,6 +36,12 @@ export function progressStepLabel(step: ProgressStep): string {
   if (step.name === FIRST_MEETING_NAME) return `第1回 ${step.name}`;
   const visit = visitNumber(step);
   return visit === null ? step.name : `第${visit}回 訪問`;
+}
+
+/** 画面に出す名前を「第N回」と内容に分ける。どの回でもなければ round は空文字 */
+export function splitRound(label: string): { round: string; title: string } {
+  const round = label.match(/^第\d+回(?= )/)?.[0] ?? "";
+  return { round, title: label.slice(round.length).trim() };
 }
 
 const canMerge = (a: ProgressStep, b: ProgressStep) => !a.date || !b.date || a.date === b.date;

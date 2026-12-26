@@ -93,6 +93,12 @@ export const INITIAL_SCHEDULE_WORKS: readonly ScheduleWork[] = [
 
 export type ScheduleSide = "client" | "office"
 
+/** 作業の欄の見出し。だれが行うことかを、紙・画面・設定とも同じ言葉で書く */
+export const SCHEDULE_SIDES: readonly { key: ScheduleSide; label: string }[] = [
+    { key: "client", label: "お客様が行うこと" },
+    { key: "office", label: "当事務所が行うこと" },
+]
+
 /** auto = 初回は「初回の月」、2回目からは前の回の翌月 */
 export type ScheduleTiming = { mode: "auto" } | { mode: "month" | "date"; value: string }
 

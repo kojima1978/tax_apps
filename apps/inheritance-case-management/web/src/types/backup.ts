@@ -17,7 +17,7 @@ export const BACKUP_TABLES = [
   { key: 'caseExpenses', label: '立替経費' },
   { key: 'caseSpecialAdditions', label: '特別業務報酬額' },
   { key: 'caseAdministrativeFees', label: '遺産整理の明細' },
-  { key: 'caseSchedules', label: 'お客様用の工程表' },
+  { key: 'caseSchedules', label: '工程表（お客様用）' },
   { key: 'auditLogs', label: '操作履歴' },
 ] as const;
 

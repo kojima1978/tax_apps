@@ -29,7 +29,7 @@ export const SETTINGS_MENU: readonly SettingsMenuItem[] = [
     { href: "/settings/administrative-fees", group: "fees", title: "遺産整理料金表", navLabel: "料金表", icon: ScrollText,
         description: "遺産整理業務の手続きと料金を登録・編集します（Excel の出力・取込つき）。", action: "料金表を管理" },
     { href: "/settings/schedule", group: "schedule", title: "標準工程", icon: CalendarRange,
-        description: "お客様用の工程表で選べる内容と作業、会社の標準工程の並びを登録・編集します。", action: "標準工程を管理" },
+        description: "工程表（お客様用）で選べる内容と作業、会社の標準工程の並びを登録・編集します。", action: "標準工程を管理" },
     { href: "/settings/heir-persons", group: "persons", title: "相続人", icon: Contact,
         description: "相続人の氏名・生年月日・電話番号・住所を登録・編集します。", action: "相続人の情報を管理" },
     { href: "/settings/related-party-persons", group: "persons", title: "関係者", icon: Briefcase,
