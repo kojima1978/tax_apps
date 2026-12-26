@@ -13,15 +13,17 @@ import { SelectField } from "@/components/ui/SelectField"
 import { useToast } from "@/components/ui/Toast"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { getCaseSchedule, saveCaseSchedule } from "@/lib/api/cases"
+import { getScheduleStandard } from "@/lib/api/schedule-standard"
 import { todayIsoDate } from "@/lib/date-utils"
 import { exportFileName } from "@/lib/export-filename"
 import { formatWareki } from "@/lib/japanese-era"
 import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
-    addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, DEFAULT_SCHEDULE_WORK_IDS,
-    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, SCHEDULE_WORKS, scheduleDeadline, scheduleTaskOptions,
-    scheduleTasks, scheduleTimingWarnings, toggleScheduleTask, type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming,
+    addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
+    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleTaskOptions,
+    scheduleTasks, scheduleTimingWarnings, standardScheduleWorks, toggleScheduleTask,
+    type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import type { InheritanceCase } from "@/types/shared"
 
@@ -30,13 +32,13 @@ const SIDES = [
     { key: "office", other: "officeOther", label: "当事務所" },
 ] as const
 
-const isStandardWork = (id: string) => (DEFAULT_SCHEDULE_WORK_IDS as readonly string[]).includes(id)
 const WORK_GROUPS = [
-    { label: "標準工程", works: SCHEDULE_WORKS.filter(work => isStandardWork(work.id)) },
-    { label: "必要に応じて", works: SCHEDULE_WORKS.filter(work => !isStandardWork(work.id)) },
+    { label: "標準工程", isStandard: true },
+    { label: "必要に応じて", isStandard: false },
 ]
 
 interface StepCardProps {
+    works: readonly ScheduleWork[]
     step: ScheduleStep
     index: number
     /** 決まった時期（YYYY-MM か YYYY-MM-DD。未入力は空文字） */
@@ -48,7 +50,7 @@ interface StepCardProps {
     onRemove: () => void
 }
 
-function StepCard({ step, index, timing, isCurrent, canRemove, onChange, onSelectCurrent, onRemove }: StepCardProps) {
+function StepCard({ works, step, index, timing, isCurrent, canRemove, onChange, onSelectCurrent, onRemove }: StepCardProps) {
     const name = `第${index + 1}回`
 
     const changeTimingMode = (mode: ScheduleTiming["mode"]) => {
@@ -71,12 +73,16 @@ function StepCard({ step, index, timing, isCurrent, canRemove, onChange, onSelec
             <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                 <div className="space-y-1">
                     <p className="text-xs text-slate-600">内容</p>
-                    <SelectField aria-label={`${name}の内容`} value={step.workId} onChange={event => onChange(chooseScheduleWork(step, event.target.value))}>
-                        {WORK_GROUPS.map(group => (
-                            <optgroup key={group.label} label={group.label}>
-                                {group.works.map(work => <option key={work.id} value={work.id}>{work.title}</option>)}
-                            </optgroup>
-                        ))}
+                    <SelectField aria-label={`${name}の内容`} value={step.workId} onChange={event => onChange(chooseScheduleWork(works, step, event.target.value))}>
+                        {WORK_GROUPS.map(group => {
+                            const groupWorks = works.filter(work => work.isStandard === group.isStandard)
+                            return groupWorks.length > 0 && (
+                                <optgroup key={group.label} label={group.label}>
+                                    {/* 選んでいる内容は、設定で名前が変わっていても紙に出る名前で見せる */}
+                                    {groupWorks.map(work => <option key={work.id} value={work.id}>{work.id === step.workId ? step.title : work.title}</option>)}
+                                </optgroup>
+                            )
+                        })}
                         <option value="">その他（自由入力）</option>
                     </SelectField>
                     {!step.workId && (
@@ -102,9 +108,9 @@ function StepCard({ step, index, timing, isCurrent, canRemove, onChange, onSelec
                 {SIDES.map(side => (
                     <fieldset key={side.key} className="min-w-0 space-y-1.5">
                         <legend className="text-xs text-slate-600">{side.label}</legend>
-                        {scheduleTaskOptions(step, side.key).map(task => (
+                        {scheduleTaskOptions(works, step, side.key).map(task => (
                             <label key={task} className="flex cursor-pointer items-start gap-2 text-sm">
-                                <InlineCheckbox checked={step[side.key].includes(task)} onChange={() => onChange(toggleScheduleTask(step, side.key, task))} />
+                                <InlineCheckbox checked={step[side.key].includes(task)} onChange={() => onChange(toggleScheduleTask(works, step, side.key, task))} />
                                 {task}
                             </label>
                         ))}
@@ -129,11 +135,18 @@ interface ScheduleSheetProps {
     onSaved?: () => void
 }
 
-/** 保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
+/** 設定の標準工程と保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
 function ScheduleSheetModal(props: ScheduleSheetProps) {
     const { caseData, onClose } = props
     const isRegistered = caseData.id > 0
-    const { data: saved, isError, isFetching, refetch } = useQuery({
+    const standard = useQuery({
+        queryKey: ["schedule-standard"],
+        queryFn: getScheduleStandard,
+        gcTime: 0,
+        staleTime: Infinity,
+        retry: false,
+    })
+    const schedule = useQuery({
         queryKey: ["case-schedule", caseData.id],
         queryFn: () => getCaseSchedule(caseData.id),
         enabled: isRegistered,
@@ -141,13 +154,15 @@ function ScheduleSheetModal(props: ScheduleSheetProps) {
         staleTime: Infinity,
         retry: false,
     })
-    if (!isRegistered || saved !== undefined) return <ScheduleSheetEditor {...props} saved={saved ?? null} />
+    const isReady = !isRegistered || schedule.data !== undefined
+    if (standard.data && isReady) return <ScheduleSheetEditor {...props} works={standard.data.works} saved={schedule.data ?? null} />
+    const failed = [standard, schedule].filter(query => query.isError && !query.isFetching)
     return (
         <Modal isOpen onClose={onClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS}>
-            {isError && !isFetching
+            {failed.length > 0
                 ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-                    <p>保存した工程表を読み込めませんでした。</p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>もう一度読み込む</Button>
+                    <p>工程表を読み込めませんでした。</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => failed.forEach(query => query.refetch())}>もう一度読み込む</Button>
                 </div>
                 : <p role="status" className="py-8 text-center text-sm text-slate-600">読み込み中...</p>}
         </Modal>
@@ -155,17 +170,19 @@ function ScheduleSheetModal(props: ScheduleSheetProps) {
 }
 
 /** お客様に渡す工程表（A4 縦）。「保存」で案件に残す。発行日だけは残さず、開くたびに今日から始める */
-function ScheduleSheetEditor({ caseData, onClose, onSaved, saved }: ScheduleSheetProps & { saved: SavedSchedule | null }) {
+function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: ScheduleSheetProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
     const toast = useToast()
     const today = todayIsoDate()
     const firstMonth = (caseData.caseAddedDate || today).slice(0, 7)
     const [addressee, setAddressee] = useState(saved?.addressee ?? "相続人各位")
     const [issueDate, setIssueDate] = useState(today)
     const [startMonth, setStartMonth] = useState(saved?.startMonth ?? firstMonth)
-    const [steps, setSteps] = useState(() => saved ? restoreScheduleSteps(saved.steps) : createDefaultScheduleSteps())
+    const [steps, setSteps] = useState(() => saved ? restoreScheduleSteps(works, saved.steps) : createDefaultScheduleSteps(works))
     // 今回の印は行に付ける（回を足したり消したりしても、選んだ回から動かない）
-    const defaultCurrentId = (month: string): string =>
-        DEFAULT_SCHEDULE_WORK_IDS[currentScheduleIndex(month, today, DEFAULT_SCHEDULE_WORK_IDS.length)] ?? ""
+    const defaultCurrentId = (month: string): string => {
+        const standard = standardScheduleWorks(works)
+        return standard[currentScheduleIndex(month, today, standard.length)]?.id ?? ""
+    }
     const [currentId, setCurrentId] = useState(() => saved?.currentStepId ?? defaultCurrentId(firstMonth))
     // 「標準工程に戻す」の直前の内容。次に何か直すまでは取り消せる
     const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string } | null>(null)
@@ -209,7 +226,7 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, saved }: ScheduleShee
 
     const resetSteps = () => {
         setBeforeReset({ steps, currentId })
-        setSteps(createDefaultScheduleSteps())
+        setSteps(createDefaultScheduleSteps(works))
         setCurrentId(defaultCurrentId(startMonth))
     }
 
@@ -254,11 +271,11 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, saved }: ScheduleShee
                     <div className="flex flex-wrap gap-2">
                         {beforeReset
                             ? <Button type="button" variant="outline" size="sm" onClick={undoReset}>戻す前の内容にする</Button>
-                            : <Button type="button" variant="outline" size="sm" disabled={isDefaultSchedule(steps)} onClick={resetSteps}>
+                            : <Button type="button" variant="outline" size="sm" disabled={isDefaultSchedule(works, steps)} onClick={resetSteps}>
                                 <RotateCcw className="mr-1 h-4 w-4" />標準工程に戻す
                             </Button>}
                         <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS}
-                            onClick={() => changeSteps(addScheduleStep(steps, randomId()))}>
+                            onClick={() => changeSteps(addScheduleStep(works, steps, randomId()))}>
                             <Plus className="mr-1 h-4 w-4" />1回増やす
                         </Button>
                     </div>
@@ -266,7 +283,7 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, saved }: ScheduleShee
 
                 <ol className="space-y-2">
                     {steps.map((step, index) => (
-                        <StepCard key={step.id} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId} canRemove={steps.length > 1}
+                        <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId} canRemove={steps.length > 1}
                             onChange={next => changeSteps(steps.map(item => item.id === next.id ? next : item))}
                             onSelectCurrent={() => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}

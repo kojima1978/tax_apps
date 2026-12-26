@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { MAX_SUMMARY_LENGTH } from './constants';
 import { normalizePostalCodeDigits } from '@/lib/postal-code-format';
 import { isRealIsoDate } from '@/lib/japanese-era';
-import { MAX_SCHEDULE_STEPS } from '@/lib/schedule-plan';
+import { MAX_SCHEDULE_STEPS, MAX_SCHEDULE_WORK_TASKS, MAX_SCHEDULE_WORKS, scheduleWorksErrors } from '@/lib/schedule-plan';
 
 /** 入力された郵便番号を 7 桁数字に正規化 + バリデート（空 OR 7 桁数字のみ許可） */
 const postalCodeSchema = z
@@ -165,6 +165,24 @@ export const saveCaseScheduleSchema = z.object({
   .refine(v => v.steps.some(step => step.id === v.currentStepId), '「今回」に当たる回がありません');
 
 export type SaveCaseScheduleInput = z.infer<typeof saveCaseScheduleSchema>;
+
+// 会社の標準工程（設定）。名前の空欄・重複と標準の回数は、画面と同じ scheduleWorksErrors で見る
+const scheduleWorkTasks = z.array(z.object({ name: scheduleText.trim(), standard: z.boolean() })).max(MAX_SCHEDULE_WORK_TASKS);
+export const saveScheduleStandardSchema = z.object({
+  works: z.array(z.object({
+    id: z.string().min(1).max(100),
+    title: scheduleText.trim(),
+    isStandard: z.boolean(),
+    client: scheduleWorkTasks,
+    office: scheduleWorkTasks,
+  })).min(1).max(MAX_SCHEDULE_WORKS)
+    .refine(works => new Set(works.map(work => work.id)).size === works.length, '内容の番号が重複しています')
+    .superRefine((works, ctx) => scheduleWorksErrors(works).forEach(message => ctx.addIssue({ code: z.ZodIssueCode.custom, message }))),
+  /** 開いたときの版。まだ保存していなければ null */
+  updatedAt: z.string().nullable(),
+});
+
+export type SaveScheduleStandardInput = z.infer<typeof saveScheduleStandardSchema>;
 
 // Assignee Schemas
 export const createAssigneeSchema = z.object({

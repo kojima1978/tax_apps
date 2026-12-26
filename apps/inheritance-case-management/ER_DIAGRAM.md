@@ -231,6 +231,13 @@ erDiagram
         DateTime updatedAt
     }
 
+    ScheduleStandard {
+        Int id PK
+        Json works
+        DateTime createdAt
+        DateTime updatedAt
+    }
+
     AuditLog {
         Int id PK
         String entity
@@ -287,6 +294,7 @@ erDiagram
 - 相続人と関係者は役割固有項目と管理画面が異なるため、`HeirPerson`と`RelatedPartyPerson`に意図的に分離しています。
 - `CaseAdministrativeFee`は料金表の値を写して持ちます（`category` / `name` / `unitPrice`）。料金表を後から直しても登録済み案件の金額は動かず、`feeItemId`は出どころの控えです。遺産整理業務の合計は税理士報酬（`feeAmount`）とは別建てで、売上集計には混ぜません。
 - `CaseSchedule.steps`は各回の内容・作業・時期の配列です（形は`web/src/lib/schedule-plan.ts`の`ScheduleStep`）。案件本体の列にしないのは、工程表の保存で案件の`updatedAt`（同時編集の検知に使う）を動かさないためです。
+- `ScheduleStandard`は会社の標準工程で、全体で1行だけ持ちます（`works`の形は同じファイルの`ScheduleWork`）。工程表は内容の名前と作業を写して持つので、外部キーは無く、標準工程を変えても保存済みの工程表は動きません。
 - 年計表は`paidDate`（入金日）を計上月として集計します。
 - 案件一覧は`fiscalYear`＋（`status` / `assigneeId` / `internalReferrerId`）＋`dateOfDeath`の複合索引で引きます（`InheritanceCase_list_*_idx`）。
 - Mermaidの属性欄では任意項目も型名のみで表記しています。NULL可否・既定値・索引の正確な定義はPrismaスキーマを参照してください。

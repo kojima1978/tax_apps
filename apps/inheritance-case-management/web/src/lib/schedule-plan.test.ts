@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest"
 import {
-    addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, DEFAULT_SCHEDULE_WORK_IDS,
-    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, SCHEDULE_WORKS, scheduleDeadline,
-    scheduleTaskOptions, scheduleTasks, scheduleTimingWarnings, toggleScheduleTask, type ScheduleTiming,
+    addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
+    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline,
+    scheduleTaskOptions, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
+const WORKS = INITIAL_SCHEDULE_WORKS
 const stepsWith = (...timings: ScheduleTiming[]) =>
-    timings.map((timing, index) => chooseScheduleWork({ id: String(index), timing }, "extra"))
+    timings.map((timing, index) => chooseScheduleWork(WORKS, { id: String(index), timing }, "extra"))
 const auto: ScheduleTiming = { mode: "auto" }
 
 describe("工程表の時期", () => {
@@ -44,8 +45,8 @@ describe("時期の選び方", () => {
 
 describe("標準の作業", () => {
     it("はじめの回はすべて登録済みの作業で、名前と作業が入っている", () => {
-        const steps = createDefaultScheduleSteps()
-        expect(steps.map(step => step.workId)).toEqual([...DEFAULT_SCHEDULE_WORK_IDS])
+        const steps = createDefaultScheduleSteps(WORKS)
+        expect(steps.map(step => step.workId)).toEqual(["documents", "valuation", "division", "review", "filing"])
         for (const step of steps) {
             expect(step.title).not.toBe("")
             expect(scheduleTasks(step, "client").length).toBeGreaterThan(0)
@@ -53,66 +54,90 @@ describe("標準の作業", () => {
         }
     })
     it("標準工程から変えたかどうかが分かり、元の選び方に戻せば標準と見なす", () => {
-        const steps = createDefaultScheduleSteps()
-        expect(isDefaultSchedule(steps)).toBe(true)
-        expect(isDefaultSchedule(addScheduleStep(steps, "extra"))).toBe(false)
-        expect(isDefaultSchedule(steps.map((step, i) => i ? step : { ...step, timing: { mode: "month", value: "2027-01" } }))).toBe(false)
-        const off = toggleScheduleTask(steps[0], "office", "内容の確認")
-        expect(isDefaultSchedule([off, ...steps.slice(1)])).toBe(false)
-        expect(isDefaultSchedule([toggleScheduleTask(off, "office", "内容の確認"), ...steps.slice(1)])).toBe(true)
+        const steps = createDefaultScheduleSteps(WORKS)
+        expect(isDefaultSchedule(WORKS, steps)).toBe(true)
+        expect(isDefaultSchedule(WORKS, addScheduleStep(WORKS, steps, "extra"))).toBe(false)
+        expect(isDefaultSchedule(WORKS, steps.map((step, i) => i ? step : { ...step, timing: { mode: "month", value: "2027-01" } }))).toBe(false)
+        const off = toggleScheduleTask(WORKS, steps[0], "office", "内容の確認")
+        expect(isDefaultSchedule(WORKS, [off, ...steps.slice(1)])).toBe(false)
+        expect(isDefaultSchedule(WORKS, [toggleScheduleTask(WORKS, off, "office", "内容の確認"), ...steps.slice(1)])).toBe(true)
     })
-    it("登録に重複や、候補より多い標準の数が無い", () => {
-        expect(new Set(SCHEDULE_WORKS.map(work => work.id)).size).toBe(SCHEDULE_WORKS.length)
-        for (const { client, office } of SCHEDULE_WORKS) for (const side of [client, office]) {
-            expect(new Set(side.tasks).size).toBe(side.tasks.length)
-            expect(side.standard).toBeLessThanOrEqual(side.tasks.length)
-        }
+    it("設定で並び・標準の印・作業を変えると、はじめの回と「標準に戻す」の判定がそれに従う", () => {
+        const works: ScheduleWork[] = [
+            { id: "b", title: "申告", isStandard: true, client: [{ name: "納付", standard: false }], office: [{ name: "提出", standard: true }] },
+            { id: "x", title: "任意", isStandard: false, client: [], office: [] },
+            { id: "a", title: "準備", isStandard: true, client: [], office: [] },
+        ]
+        const steps = createDefaultScheduleSteps(works)
+        expect(steps.map(step => [step.title, step.client, step.office])).toEqual([["申告", [], ["提出"]], ["準備", [], []]])
+        expect(isDefaultSchedule(works, steps)).toBe(true)
+        expect(isDefaultSchedule(WORKS, steps)).toBe(false)
+        expect(addScheduleStep(works, steps, "new")[1]).toMatchObject({ id: "new", workId: "", title: "" })
     })
     it("内容を選び直すと作業が入れ替わり、時期は残る", () => {
-        const step = { ...chooseScheduleWork({ id: "a", timing: { mode: "month", value: "2027-05" } }, "documents"), clientOther: "メモ" }
-        const next = chooseScheduleWork(step, "filing")
+        const step = { ...chooseScheduleWork(WORKS, { id: "a", timing: { mode: "month", value: "2027-05" } }, "documents"), clientOther: "メモ" }
+        const next = chooseScheduleWork(WORKS, step, "filing")
         expect(next).toMatchObject({ id: "a", title: "申告と納付", client: ["相続税の納付"], clientOther: "", timing: { mode: "month", value: "2027-05" } })
-        expect(chooseScheduleWork(step, "")).toMatchObject({ workId: "", title: "", client: [], office: [] })
+        expect(chooseScheduleWork(WORKS, step, "")).toMatchObject({ workId: "", title: "", client: [], office: [] })
     })
     it("作業の付け外しは候補の順に並び、自由入力は最後に付く", () => {
-        let step = chooseScheduleWork({ id: "a", timing: auto }, "agreement")
-        step = toggleScheduleTask(step, "client", "内容のご確認")
+        let step = chooseScheduleWork(WORKS, { id: "a", timing: auto }, "agreement")
+        step = toggleScheduleTask(WORKS, step, "client", "内容のご確認")
         expect(step.client).toEqual(["署名と実印の押印", "印鑑証明書のご用意"])
-        step = toggleScheduleTask(step, "client", "内容のご確認")
+        step = toggleScheduleTask(WORKS, step, "client", "内容のご確認")
         expect(scheduleTasks({ ...step, clientOther: " 委任状 " }, "client")).toEqual(["内容のご確認", "署名と実印の押印", "印鑑証明書のご用意", "委任状"])
     })
 })
 
 describe("保存した工程表を開く", () => {
-    const [first] = createDefaultScheduleSteps()
+    const [first] = createDefaultScheduleSteps(WORKS)
     it("保存したまま開けば、標準工程は標準工程のまま", () => {
-        const saved = JSON.parse(JSON.stringify(createDefaultScheduleSteps()))
-        expect(restoreScheduleSteps(saved)).toEqual(createDefaultScheduleSteps())
-        expect(isDefaultSchedule(restoreScheduleSteps(saved))).toBe(true)
+        const saved = JSON.parse(JSON.stringify(createDefaultScheduleSteps(WORKS)))
+        expect(restoreScheduleSteps(WORKS, saved)).toEqual(createDefaultScheduleSteps(WORKS))
+        expect(isDefaultSchedule(WORKS, restoreScheduleSteps(WORKS, saved))).toBe(true)
     })
     it("登録から外れた作業も、印を外すまで残る", () => {
         const step = { ...first, client: ["前の版の作業", ...first.client] }
-        expect(scheduleTaskOptions(step, "client").at(-1)).toBe("前の版の作業")
-        const toggled = toggleScheduleTask(step, "client", first.client[0])
+        expect(scheduleTaskOptions(WORKS, step, "client").at(-1)).toBe("前の版の作業")
+        const toggled = toggleScheduleTask(WORKS, step, "client", first.client[0])
         expect(toggled.client).toContain("前の版の作業")
-        expect(toggleScheduleTask(toggled, "client", "前の版の作業").client).not.toContain("前の版の作業")
+        expect(toggleScheduleTask(WORKS, toggled, "client", "前の版の作業").client).not.toContain("前の版の作業")
     })
-    it("内容の名前は今の登録に合わせ、登録から消えた内容は自由入力として残す", () => {
-        expect(restoreScheduleSteps([{ ...first, title: "前の名前" }])[0].title).toBe(first.title)
-        expect(restoreScheduleSteps([{ ...first, workId: "removed", title: "前の名前" }])[0]).toMatchObject({ workId: "", title: "前の名前" })
+    it("設定で名前を変えても保存した名前のまま残し、登録から消えた内容は自由入力として残す", () => {
+        expect(restoreScheduleSteps(WORKS, [{ ...first, title: "前の名前" }])[0]).toMatchObject({ workId: first.workId, title: "前の名前" })
+        expect(restoreScheduleSteps(WORKS, [{ ...first, workId: "removed", title: "前の名前" }])[0]).toMatchObject({ workId: "", title: "前の名前" })
+    })
+})
+
+describe("設定の標準工程の検査", () => {
+    const edit = (patch: Partial<ScheduleWork>) => WORKS.map((work, index) => index === 0 ? { ...work, ...patch } : work)
+    it("初期の内容はそのまま保存できる", () => {
+        expect(scheduleWorksErrors(WORKS)).toEqual([])
+        expect(new Set(WORKS.map(work => work.id)).size).toBe(WORKS.length)
+    })
+    it("名前の空欄・重複、作業の空欄・重複を知らせる", () => {
+        expect(scheduleWorksErrors(edit({ title: " " }))).toEqual(["1番目の内容の名前を入れてください。"])
+        expect(scheduleWorksErrors(edit({ title: "資料集め " }))).toEqual(["「資料集め」が2つあります。名前を変えてください。"])
+        expect(scheduleWorksErrors(edit({ client: [{ name: "", standard: true }, { name: "", standard: true }] }))).toEqual(["「初回のご説明」のお客様に、空の作業があります。"])
+        expect(scheduleWorksErrors(edit({ office: [{ name: "確認", standard: true }, { name: "確認 ", standard: false }] }))).toEqual(["「初回のご説明」の当事務所に、同じ作業が2つあります。"])
+    })
+    it("標準工程は1回から10回まで", () => {
+        expect(scheduleWorksErrors(WORKS.map(work => ({ ...work, isStandard: false })))).toHaveLength(1)
+        expect(scheduleWorksErrors(WORKS.map(work => ({ ...work, isStandard: true })))).toEqual([])
+        expect(scheduleWorksErrors([...WORKS, { id: "z", title: "もう1つ", isStandard: false, client: [], office: [] }].map(work => ({ ...work, isStandard: true })))[0]).toContain("いま11回")
     })
 })
 
 describe("回数の増減", () => {
     it("足した回は最後の回の手前に入る", () => {
-        const steps = addScheduleStep(createDefaultScheduleSteps(), "extra")
-        expect(steps).toHaveLength(DEFAULT_SCHEDULE_WORK_IDS.length + 1)
+        const steps = addScheduleStep(WORKS, createDefaultScheduleSteps(WORKS), "extra")
+        expect(steps).toHaveLength(standardScheduleWorks(WORKS).length + 1)
         expect(steps.at(-2)?.id).toBe("extra")
         expect(steps.at(-1)?.id).toBe("filing")
     })
     it("上限を超えて足さない", () => {
-        let steps = createDefaultScheduleSteps()
-        for (let i = 0; i < 20; i++) steps = addScheduleStep(steps, `extra-${i}`)
+        let steps = createDefaultScheduleSteps(WORKS)
+        for (let i = 0; i < 20; i++) steps = addScheduleStep(WORKS, steps, `extra-${i}`)
         expect(steps).toHaveLength(MAX_SCHEDULE_STEPS)
     })
 })

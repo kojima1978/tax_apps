@@ -45,6 +45,17 @@ export const BACKUP_EXCLUDED_MODELS = ['StaffDirectorySyncRun'] as const;
 
 export const TABLE_DEFS = [
   {
+    key: 'scheduleStandards' as const,
+    model: (tx: TxClient) => tx.scheduleStandard,
+    map: (r: Rec) => ({
+      id: r.id as number,
+      works: r.works as object,
+      createdAt: new Date(r.createdAt as string),
+      updatedAt: new Date(r.updatedAt as string),
+    }),
+    seqTable: 'ScheduleStandard',
+  },
+  {
     key: 'administrativeFeeItems' as const,
     model: (tx: TxClient) => tx.administrativeFeeItem,
     map: (r: Rec) => ({
@@ -373,10 +384,11 @@ interface TableDef {
 }
 
 export async function exportBackup() {
-  const [administrativeFeeItems, caseAdministrativeFees, caseSchedules] = await Promise.all([
+  const [administrativeFeeItems, caseAdministrativeFees, caseSchedules, scheduleStandards] = await Promise.all([
     prisma.administrativeFeeItem.findMany(),
     prisma.caseAdministrativeFee.findMany(),
     prisma.caseSchedule.findMany(),
+    prisma.scheduleStandard.findMany(),
   ]);
   const [departments, companies, companyBranches, assignees, referrers, heirPersons, relatedPartyPersons, cases, caseHeirs, caseRelatedParties, caseProgress, caseExpenses, caseSpecialAdditions, auditLogs] = await Promise.all([
     prisma.department.findMany(),
@@ -408,6 +420,7 @@ export async function exportBackup() {
       administrativeFeeItems: administrativeFeeItems.map(serializeTimestamps),
       caseAdministrativeFees,
       caseSchedules: caseSchedules.map(serializeTimestamps),
+      scheduleStandards: scheduleStandards.map(serializeTimestamps),
       departments: departments.map(serializeTimestamps),
       companies: companies.map(serializeTimestamps),
       companyBranches: companyBranches.map(serializeTimestamps),
@@ -478,11 +491,14 @@ export async function restoreBackup(data: Record<string, Rec[] | undefined>) {
   return prisma.$transaction(
     async (tx: TxClient) => {
       const { keepFeeItems, feeItems, fees } = await resolveAdministrativeFees(tx, data);
+      // 標準工程が無い旧形式のバックアップでは、今の標準工程をそのまま残す
+      const keepStandards = data.scheduleStandards === undefined;
       const restoreData: Record<string, Rec[] | undefined> = {
         ...data,
         administrativeFeeItems: feeItems,
         caseAdministrativeFees: fees,
         caseSchedules: await resolveSchedules(tx, data),
+        scheduleStandards: data.scheduleStandards ?? await tx.scheduleStandard.findMany(),
       };
       await tx.caseSchedule.deleteMany();
       await tx.caseAdministrativeFee.deleteMany();
@@ -494,6 +510,7 @@ export async function restoreBackup(data: Record<string, Rec[] | undefined>) {
       await tx.caseHeir.deleteMany();
       await tx.inheritanceCase.deleteMany();
       if (!keepFeeItems) await tx.administrativeFeeItem.deleteMany();
+      if (!keepStandards) await tx.scheduleStandard.deleteMany();
       await tx.relatedPartyPerson.deleteMany();
       await tx.heirPerson.deleteMany();
       await tx.referrer.deleteMany();
@@ -504,6 +521,7 @@ export async function restoreBackup(data: Record<string, Rec[] | undefined>) {
 
       for (const def of TABLE_DEFS as unknown as TableDef[]) {
         if (def.key === 'administrativeFeeItems' && keepFeeItems) continue;
+        if (def.key === 'scheduleStandards' && keepStandards) continue;
         const rows = restoreData[def.key] ?? [];
         if (rows.length > 0) {
           await def.model(tx).createMany({ data: rows.map(def.map) });

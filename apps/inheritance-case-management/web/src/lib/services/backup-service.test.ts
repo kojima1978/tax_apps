@@ -7,7 +7,7 @@ const { tx } = vi.hoisted(() => {
   const models = [
     'administrativeFeeItem', 'department', 'company', 'companyBranch', 'assignee', 'referrer',
     'heirPerson', 'relatedPartyPerson', 'inheritanceCase', 'caseHeir', 'caseRelatedParty',
-    'caseProgress', 'caseExpense', 'caseSpecialAddition', 'caseAdministrativeFee', 'caseSchedule', 'auditLog',
+    'caseProgress', 'caseExpense', 'caseSpecialAddition', 'caseAdministrativeFee', 'caseSchedule', 'scheduleStandard', 'auditLog',
   ];
   const tx: Record<string, unknown> = { $executeRawUnsafe: vi.fn() };
   for (const name of models) {
@@ -94,6 +94,7 @@ describe('restoreBackup の、旧形式に無いテーブル', () => {
     model('administrativeFeeItem').findMany.mockResolvedValue([{ ...feeItem, id: 5 }]);
     model('caseAdministrativeFee').findMany.mockResolvedValue([fee(1, 10, 5), fee(2, 99, 5)]);
     model('caseSchedule').findMany.mockResolvedValue([]);
+    model('scheduleStandard').findMany.mockResolvedValue([]);
   });
 
   const cases = [{ id: 10, deceasedName: '検証', dateOfDeath: '2026-01-01', fiscalYear: 2026, status: '受託',
@@ -120,6 +121,21 @@ describe('restoreBackup の、旧形式に無いテーブル', () => {
     model('caseSchedule').createMany.mockClear();
     await restoreBackup({ ...baseData, cases, caseSchedules: [] });
     expect(createdSchedules()).toEqual([]);
+  });
+
+  it('標準工程は、含まない旧形式なら今の内容を残し、含む形式なら入れ替える（空なら初期の内容へ戻る）', async () => {
+    const standard = { id: 1, works: [{ id: 'a' }], createdAt: new Date('2026-12-26T00:00:00.000Z'), updatedAt: new Date('2026-12-26T00:00:00.000Z') };
+    const { deleteMany, createMany, findMany } = model('scheduleStandard');
+    findMany.mockResolvedValue([standard]);
+    expect((await restoreBackup({ ...baseData, cases })).scheduleStandards).toBe(1);
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
+    await restoreBackup({ ...baseData, cases, scheduleStandards: [JSON.parse(JSON.stringify({ ...standard, id: 4 }))] });
+    expect(deleteMany).toHaveBeenCalledTimes(1);
+    expect(createMany).toHaveBeenCalledWith({ data: [{ ...standard, id: 4 }] });
+    await restoreBackup({ ...baseData, cases, scheduleStandards: [] });
+    expect(deleteMany).toHaveBeenCalledTimes(2);
+    expect(createMany).toHaveBeenCalledTimes(1);
   });
 
   it('旧形式（2つのキーが無い）は料金表を消さず、復元後に無い案件の明細は入れ直さない', async () => {

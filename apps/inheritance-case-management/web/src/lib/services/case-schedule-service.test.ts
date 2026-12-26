@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createDefaultScheduleSteps } from '@/lib/schedule-plan';
+import { createDefaultScheduleSteps, INITIAL_SCHEDULE_WORKS } from '@/lib/schedule-plan';
 
 const { tx } = vi.hoisted(() => ({
   tx: {
@@ -13,7 +13,7 @@ vi.mock('@/lib/prisma', () => ({
 }));
 import { saveCaseSchedule } from './case-schedule-service';
 
-const steps = createDefaultScheduleSteps();
+const steps = createDefaultScheduleSteps(INITIAL_SCHEDULE_WORKS);
 const content = { addressee: '相続人各位', startMonth: '2026-12', currentStepId: steps[0].id, steps };
 const row = (updatedAt: string) => ({ ...content, updatedAt: new Date(updatedAt) });
 const V1 = '2026-12-26T00:00:00.000Z';

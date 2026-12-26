@@ -4,72 +4,89 @@ import { gregorianToWareki, formatWareki, isRealIsoDate } from "@/lib/japanese-e
 /**
  * お客様に渡す「おおまかな工程表」の中身。
  *
- * 選べる標準の作業は SCHEDULE_WORKS、はじめに並べる回は DEFAULT_SCHEDULE_WORK_IDS の2つだけで決まる
- * （画面・印刷はこれに従う）。お打ち合わせは月1回が基本で、案件ごとの変更は画面で行い、案件に保存する。
+ * 選べる内容と会社の標準工程は ScheduleWork[] の並び1つで決まる（isStandard の内容を並び順に並べたものが標準工程）。
+ * 設定の「標準工程」で直して DB（ScheduleStandard）に残す。まだ保存していないあいだは INITIAL_SCHEDULE_WORKS を使う。
+ * お打ち合わせは月1回が基本で、案件ごとの変更は工程表の画面で行い、案件に保存する。
  */
 export interface ScheduleWork {
     id: string
     title: string
-    /** お客様にしていただくこと・当事務所が行うこと。standard は選んだときに最初から印が付く数（先頭から） */
-    client: { tasks: readonly string[]; standard: number }
-    office: { tasks: readonly string[]; standard: number }
+    /** 標準工程に並べるか */
+    isStandard: boolean
+    /** お客様にしていただくこと・当事務所が行うこと */
+    client: ScheduleWorkTask[]
+    office: ScheduleWorkTask[]
 }
 
-export const SCHEDULE_WORKS: readonly ScheduleWork[] = [
+/** 作業の候補。standard は内容を選んだときに最初から印が付くもの */
+export interface ScheduleWorkTask {
+    name: string
+    standard: boolean
+}
+
+/** 設定に保存した標準工程。まだ保存していなければ works は初期の内容、updatedAt は null */
+export interface ScheduleStandard {
+    works: ScheduleWork[]
+    updatedAt: string | null
+}
+
+/** 先頭から standardCount 件を標準の作業にする */
+const tasks = (names: string[], standardCount: number): ScheduleWorkTask[] =>
+    names.map((name, index) => ({ name, standard: index < standardCount }))
+
+/** 設定で直す前の、はじめの登録（設定の「初期の内容に戻す」もここに戻す） */
+export const INITIAL_SCHEDULE_WORKS: readonly ScheduleWork[] = [
     {
-        id: "kickoff", title: "初回のご説明",
-        client: { tasks: ["ご家族と財産の状況のお知らせ", "遺言書の有無のご確認", "ご契約の手続き"], standard: 2 },
-        office: { tasks: ["申告の流れのご説明", "必要な資料のご案内", "お見積りのご提示"], standard: 2 },
+        id: "kickoff", title: "初回のご説明", isStandard: false,
+        client: tasks(["ご家族と財産の状況のお知らせ", "遺言書の有無のご確認", "ご契約の手続き"], 2),
+        office: tasks(["申告の流れのご説明", "必要な資料のご案内", "お見積りのご提示"], 2),
     },
     {
-        id: "documents", title: "資料集め",
-        client: { tasks: ["戸籍・通帳・保険などの資料のご用意", "不動産の資料のご用意", "過去の贈与の資料のご用意", "葬儀費用・債務の資料のご用意"], standard: 1 },
-        office: { tasks: ["必要な資料のご案内", "内容の確認", "残高証明書などの取得のお手伝い"], standard: 2 },
+        id: "documents", title: "資料集め", isStandard: true,
+        client: tasks(["戸籍・通帳・保険などの資料のご用意", "不動産の資料のご用意", "過去の贈与の資料のご用意", "葬儀費用・債務の資料のご用意"], 1),
+        office: tasks(["必要な資料のご案内", "内容の確認", "残高証明書などの取得のお手伝い"], 2),
     },
     {
-        id: "final-income-tax", title: "準確定申告",
-        client: { tasks: ["亡くなった年の収入・医療費などの資料のご用意", "内容のご確認", "所得税の納付"], standard: 2 },
-        office: { tasks: ["準確定申告書の作成", "準確定申告書の提出"], standard: 2 },
+        id: "final-income-tax", title: "準確定申告", isStandard: false,
+        client: tasks(["亡くなった年の収入・医療費などの資料のご用意", "内容のご確認", "所得税の納付"], 2),
+        office: tasks(["準確定申告書の作成", "準確定申告書の提出"], 2),
     },
     {
-        id: "valuation", title: "財産の評価",
-        client: { tasks: ["追加の資料やご質問へのご回答", "土地・建物の現地確認のお立ち会い"], standard: 1 },
-        office: { tasks: ["土地・株式などの評価", "財産の一覧の作成", "土地・建物の現地確認", "預貯金の動きの確認"], standard: 2 },
+        id: "valuation", title: "財産の評価", isStandard: true,
+        client: tasks(["追加の資料やご質問へのご回答", "土地・建物の現地確認のお立ち会い"], 1),
+        office: tasks(["土地・株式などの評価", "財産の一覧の作成", "土地・建物の現地確認", "預貯金の動きの確認"], 2),
     },
     {
-        id: "division", title: "分け方の話し合い",
-        client: { tasks: ["ご家族での話し合い", "分け方のご希望のお知らせ"], standard: 1 },
-        office: { tasks: ["税額の試算とご説明", "分け方ごとの税額の比較", "次の相続を見すえたご説明"], standard: 1 },
+        id: "division", title: "分け方の話し合い", isStandard: true,
+        client: tasks(["ご家族での話し合い", "分け方のご希望のお知らせ"], 1),
+        office: tasks(["税額の試算とご説明", "分け方ごとの税額の比較", "次の相続を見すえたご説明"], 1),
     },
     {
-        id: "agreement", title: "遺産分割協議書の作成",
-        client: { tasks: ["内容のご確認", "署名と実印の押印", "印鑑証明書のご用意"], standard: 3 },
-        office: { tasks: ["遺産分割協議書の案の作成", "内容のご説明"], standard: 2 },
+        id: "agreement", title: "遺産分割協議書の作成", isStandard: false,
+        client: tasks(["内容のご確認", "署名と実印の押印", "印鑑証明書のご用意"], 3),
+        office: tasks(["遺産分割協議書の案の作成", "内容のご説明"], 2),
     },
     {
-        id: "review", title: "申告書の確認",
-        client: { tasks: ["内容のご確認", "納税資金のご準備", "マイナンバーなどの確認書類のご用意"], standard: 2 },
-        office: { tasks: ["申告書の作成とご説明", "納付書のご用意"], standard: 1 },
+        id: "review", title: "申告書の確認", isStandard: true,
+        client: tasks(["内容のご確認", "納税資金のご準備", "マイナンバーなどの確認書類のご用意"], 2),
+        office: tasks(["申告書の作成とご説明", "納付書のご用意"], 1),
     },
     {
-        id: "filing", title: "申告と納付",
-        client: { tasks: ["相続税の納付"], standard: 1 },
-        office: { tasks: ["申告書の提出", "控えのお渡し", "お預かりした資料のご返却"], standard: 2 },
+        id: "filing", title: "申告と納付", isStandard: true,
+        client: tasks(["相続税の納付"], 1),
+        office: tasks(["申告書の提出", "控えのお渡し", "お預かりした資料のご返却"], 2),
     },
     {
-        id: "transfer", title: "名義変更の手続き",
-        client: { tasks: ["不動産の名義変更（相続登記）", "預貯金・株式などの名義変更や解約"], standard: 2 },
-        office: { tasks: ["手続きのご案内", "司法書士など専門家のご紹介"], standard: 1 },
+        id: "transfer", title: "名義変更の手続き", isStandard: false,
+        client: tasks(["不動産の名義変更（相続登記）", "預貯金・株式などの名義変更や解約"], 2),
+        office: tasks(["手続きのご案内", "司法書士など専門家のご紹介"], 1),
     },
     {
-        id: "extra", title: "追加のお打ち合わせ",
-        client: { tasks: ["追加の資料やご質問へのご回答"], standard: 1 },
-        office: { tasks: ["内容の確認とご説明"], standard: 1 },
+        id: "extra", title: "追加のお打ち合わせ", isStandard: false,
+        client: tasks(["追加の資料やご質問へのご回答"], 1),
+        office: tasks(["内容の確認とご説明"], 1),
     },
 ]
-
-/** 会社としての標準工程（はじめに並べる回。「標準工程に戻す」もこの並びに戻す）。標準の回数を減らすときはここの行を減らす */
-export const DEFAULT_SCHEDULE_WORK_IDS = ["documents", "valuation", "division", "review", "filing"] as const
 
 export type ScheduleSide = "client" | "office"
 
@@ -78,7 +95,7 @@ export type ScheduleTiming = { mode: "auto" } | { mode: "month" | "date"; value:
 
 export interface ScheduleStep {
     id: string
-    /** SCHEDULE_WORKS の id。空文字は自由入力 */
+    /** ScheduleWork の id。空文字は自由入力 */
     workId: string
     title: string
     /** 印を付けた作業 */
@@ -107,62 +124,68 @@ export interface SavedSchedule extends ScheduleContent {
 /** おおまかな流れとして渡せる上限（作業が多いと印刷は2枚になる） */
 export const MAX_SCHEDULE_STEPS = 10
 
-const findWork = (workId: string) => SCHEDULE_WORKS.find(work => work.id === workId)
+/** 設定に登録できる内容と、お客様・当事務所それぞれの作業の上限 */
+export const MAX_SCHEDULE_WORKS = 30
+export const MAX_SCHEDULE_WORK_TASKS = 10
+
+type Works = readonly ScheduleWork[]
+
+/** 標準工程に並べる内容（並び順） */
+export const standardScheduleWorks = (works: Works): ScheduleWork[] => works.filter(work => work.isStandard)
+
+const findWork = (works: Works, workId: string) => works.find(work => work.id === workId)
 
 /** その回の作業の候補。登録から外した作業も、保存済みの工程表で印が付いていれば後ろに残す */
-export function scheduleTaskOptions(step: Pick<ScheduleStep, "workId" | ScheduleSide>, side: ScheduleSide): string[] {
-    const tasks = findWork(step.workId)?.[side].tasks ?? []
-    return [...tasks, ...step[side].filter(task => !tasks.includes(task))]
+export function scheduleTaskOptions(works: Works, step: Pick<ScheduleStep, "workId" | ScheduleSide>, side: ScheduleSide): string[] {
+    const names = (findWork(works, step.workId)?.[side] ?? []).map(task => task.name)
+    return [...names, ...step[side].filter(name => !names.includes(name))]
 }
 
-/** 内容を選び直した回。作業はその内容の標準に入れ替え、時期はそのまま。空文字なら自由入力の空の回にする */
-export function chooseScheduleWork(step: Pick<ScheduleStep, "id" | "timing">, workId: string): ScheduleStep {
-    const work = findWork(workId)
-    const standard = (side: ScheduleSide) => work ? work[side].tasks.slice(0, work[side].standard) : []
+/** 内容を選び直した回。作業はその内容の標準に入れ替え、時期はそのまま。登録に無ければ自由入力の空の回にする */
+export function chooseScheduleWork(works: Works, step: Pick<ScheduleStep, "id" | "timing">, workId: string): ScheduleStep {
+    const work = findWork(works, workId)
+    const standard = (side: ScheduleSide) => (work?.[side] ?? []).filter(task => task.standard).map(task => task.name)
     return {
         id: step.id, timing: step.timing, workId: work?.id ?? "", title: work?.title ?? "",
         client: standard("client"), office: standard("office"), clientOther: "", officeOther: "",
     }
 }
 
-export const createDefaultScheduleSteps = (): ScheduleStep[] =>
-    DEFAULT_SCHEDULE_WORK_IDS.map(id => chooseScheduleWork({ id, timing: { mode: "auto" } }, id))
+export const createDefaultScheduleSteps = (works: Works): ScheduleStep[] =>
+    standardScheduleWorks(works).map(({ id }) => chooseScheduleWork(works, { id, timing: { mode: "auto" } }, id))
 
 /**
- * 保存した回を画面の形に戻す。保存した後に登録（SCHEDULE_WORKS）が変わっても画面と紙が食い違わないよう、
- * 内容の名前は今の登録に合わせ、登録から消えた内容は自由入力として名前を残す
+ * 保存した回を画面の形に戻す。お渡しした紙と食い違わないよう、設定を後から変えても名前と作業は保存したまま残す。
+ * 登録から消えた内容は自由入力として扱う
  */
-export const restoreScheduleSteps = (steps: readonly ScheduleStep[]): ScheduleStep[] => steps.map(step => {
-    const work = findWork(step.workId)
-    return {
-        id: step.id, timing: step.timing.mode === "auto" ? { mode: "auto" } : { mode: step.timing.mode, value: step.timing.value },
-        workId: work?.id ?? "", title: work?.title ?? step.title,
-        client: step.client, office: step.office, clientOther: step.clientOther, officeOther: step.officeOther,
-    }
-})
+export const restoreScheduleSteps = (works: Works, steps: readonly ScheduleStep[]): ScheduleStep[] => steps.map(step => ({
+    id: step.id, timing: step.timing.mode === "auto" ? { mode: "auto" } : { mode: step.timing.mode, value: step.timing.value },
+    workId: findWork(works, step.workId)?.id ?? "", title: step.title,
+    client: step.client, office: step.office, clientOther: step.clientOther, officeOther: step.officeOther,
+}))
 
 /** 標準工程から変えていないか（内容・作業・時期・並び） */
-export const isDefaultSchedule = (steps: readonly ScheduleStep[]): boolean =>
-    JSON.stringify(steps.map(step => chosenParts(step))) === JSON.stringify(createDefaultScheduleSteps().map(step => chosenParts(step)))
+export const isDefaultSchedule = (works: Works, steps: readonly ScheduleStep[]): boolean =>
+    JSON.stringify(steps.map(chosenParts)) === JSON.stringify(createDefaultScheduleSteps(works).map(chosenParts))
 
 const chosenParts = (step: ScheduleStep) =>
     [step.workId, step.title, step.client, step.office, step.clientOther, step.officeOther, step.timing]
 
 /** 作業の印を付け外しする。並びは付けた順ではなく候補の順 */
-export function toggleScheduleTask(step: ScheduleStep, side: ScheduleSide, task: string): ScheduleStep {
+export function toggleScheduleTask(works: Works, step: ScheduleStep, side: ScheduleSide, task: string): ScheduleStep {
     const selected = step[side].includes(task) ? step[side].filter(item => item !== task) : [...step[side], task]
-    return { ...step, [side]: scheduleTaskOptions(step, side).filter(item => selected.includes(item)) }
+    return { ...step, [side]: scheduleTaskOptions(works, step, side).filter(item => selected.includes(item)) }
 }
 
 /** 紙に刷る作業（印を付けたもの＋自由入力） */
 export const scheduleTasks = (step: ScheduleStep, side: ScheduleSide): string[] =>
     [...step[side], step[`${side}Other`].trim()].filter(Boolean)
 
-/** 最後の回（申告と納付）の手前に1回足す */
-export function addScheduleStep(steps: readonly ScheduleStep[], id: string): ScheduleStep[] {
+/** 最後の回（申告と納付）の手前に1回足す。「追加のお打ち合わせ」が設定から消えていれば自由入力の回にする */
+export function addScheduleStep(works: Works, steps: readonly ScheduleStep[], id: string): ScheduleStep[] {
     if (steps.length >= MAX_SCHEDULE_STEPS) return [...steps]
     const at = Math.max(steps.length - 1, 0)
-    return [...steps.slice(0, at), chooseScheduleWork({ id, timing: { mode: "auto" } }, "extra"), ...steps.slice(at)]
+    return [...steps.slice(0, at), chooseScheduleWork(works, { id, timing: { mode: "auto" } }, "extra"), ...steps.slice(at)]
 }
 
 const monthIndex = (yearMonth: string): number | null => {
@@ -244,4 +267,25 @@ export function scheduleTimingWarnings(timings: readonly string[], deadline: str
         warnings.push(`第${late + 1}回（${formatScheduleTiming(timings[late])}）が申告期限（${formatWareki(deadline)}）を過ぎます。申告より後の手続きでなければ、回数か時期を見直してください。`)
     }
     return warnings
+}
+
+/** 設定の標準工程を保存できない理由（画面とサーバーが同じ判定を使う）。問題がなければ空 */
+export function scheduleWorksErrors(works: Works): string[] {
+    const errors: string[] = []
+    const titles = works.map(work => work.title.trim())
+    titles.forEach((title, index) => {
+        const label = title ? `「${title}」` : `${index + 1}番目の内容`
+        if (!title) errors.push(`${label}の名前を入れてください。`)
+        else if (titles.indexOf(title) !== index) errors.push(`${label}が2つあります。名前を変えてください。`)
+        for (const [side, sideLabel] of [["client", "お客様"], ["office", "当事務所"]] as const) {
+            const names = works[index][side].map(task => task.name.trim())
+            if (names.includes("")) errors.push(`${label}の${sideLabel}に、空の作業があります。`)
+            const filled = names.filter(Boolean)
+            if (new Set(filled).size !== filled.length) errors.push(`${label}の${sideLabel}に、同じ作業が2つあります。`)
+        }
+    })
+    const count = standardScheduleWorks(works).length
+    if (count === 0) errors.push("標準工程に入れる内容を1つ以上選んでください。")
+    if (count > MAX_SCHEDULE_STEPS) errors.push(`標準工程に入れられるのは${MAX_SCHEDULE_STEPS}回までです（いま${count}回）。`)
+    return errors
 }

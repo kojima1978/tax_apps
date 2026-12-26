@@ -86,6 +86,7 @@ function BackupContent() {
   const previewTotal = backupData ? getBackupDataTotal(backupData.data) : 0
   const confirmValid = confirmInput === String(caseCount)
   const lacksSchedules = !!backupData && backupData.data.caseSchedules === undefined
+  const lacksStandards = !!backupData && backupData.data.scheduleStandards === undefined
   const isLegacyBackup = !!backupData && (backupData.data.administrativeFeeItems === undefined || backupData.data.caseAdministrativeFees === undefined)
 
   return (
@@ -188,6 +189,9 @@ function BackupContent() {
                 )}
                 {lacksSchedules && (
                   <p>このファイルはお客様用の工程表を含まない旧形式です。今の工程表は、同じ番号の案件があるものだけ残します。</p>
+                )}
+                {lacksStandards && (
+                  <p>このファイルは標準工程を含まない旧形式です。今の標準工程をそのまま残します。</p>
                 )}
               </div>
             </div>

@@ -9,6 +9,7 @@ export const BACKUP_TABLES = [
   { key: 'heirPersons', label: '相続人マスタ' },
   { key: 'relatedPartyPersons', label: '関係者マスタ' },
   { key: 'administrativeFeeItems', label: '遺産整理業務料金表' },
+  { key: 'scheduleStandards', label: '標準工程' },
   { key: 'cases', label: '案件' },
   { key: 'caseHeirs', label: '案件相続人' },
   { key: 'caseRelatedParties', label: '案件関係者' },
@@ -37,6 +38,7 @@ export interface BackupData {
     administrativeFeeItems?: unknown[];
     caseAdministrativeFees?: unknown[];
     caseSchedules?: unknown[];
+    scheduleStandards?: unknown[];
     cases: unknown[];
     caseHeirs: unknown[];
     caseRelatedParties: unknown[];
@@ -70,6 +72,7 @@ export const backupDataSchema = z.object({
     administrativeFeeItems: z.array(z.unknown()).optional(),
     caseAdministrativeFees: z.array(z.unknown()).optional(),
     caseSchedules: z.array(z.unknown()).optional(),
+    scheduleStandards: z.array(z.unknown()).optional(),
     cases: z.array(z.unknown()),
     caseHeirs: z.array(z.unknown()),
     caseRelatedParties: z.array(z.unknown()).optional().default([]),

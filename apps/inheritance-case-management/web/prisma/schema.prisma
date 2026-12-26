@@ -308,6 +308,15 @@ model CaseSchedule {
   updatedAt     DateTime        @updatedAt
 }
 
+// お客様用の工程表で選べる内容と会社の標準工程（全体で1行）。形は src/lib/schedule-plan.ts の ScheduleWork[]
+// 行が無いあいだはアプリの初期の内容（INITIAL_SCHEDULE_WORKS）を使う
+model ScheduleStandard {
+  id        Int      @id @default(autoincrement())
+  works     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model CaseSpecialAddition {
   id          Int             @id @default(autoincrement())
   caseId      Int
