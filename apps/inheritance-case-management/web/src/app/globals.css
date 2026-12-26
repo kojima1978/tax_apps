@@ -170,6 +170,11 @@ body {
   .schedule-print-report .schedule-print-current > * { border-top: 2px solid black; border-bottom: 2px solid black; }
   .schedule-print-report .schedule-print-current th span { display: block; }
   .schedule-print-report .schedule-print-note { font-size: 10pt; }
+  /* ご相談用の書き込み欄 */
+  .schedule-print-report .schedule-print-wishes div { display: flex; min-height: 13mm; border: 1px solid #888; border-top-width: 0; break-inside: avoid; }
+  .schedule-print-report .schedule-print-wishes div:first-child { border-top-width: 1px; }
+  .schedule-print-report .schedule-print-wishes div:last-child { min-height: 24mm; }
+  .schedule-print-report .schedule-print-wishes dt { width: 50mm; flex-shrink: 0; padding: 2.5mm 2mm; border-right: 1px solid #888; font-size: 10.5pt; }
   /* 画面の下地（main）は印刷では無地・高さの下限なしに戻す */
   main { min-height: 0; background: none; }
   body:has(.help-doc) header, body:has(.help-doc) aside.no-print { display: none; }

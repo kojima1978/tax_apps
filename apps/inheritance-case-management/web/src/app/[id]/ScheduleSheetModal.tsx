@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { createPortal } from "react-dom"
+import { createPortal, flushSync } from "react-dom"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ChevronDown, Plus, Printer, RotateCcw, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
@@ -33,6 +33,9 @@ const SIDES = [
     { key: "client", other: "clientOther", label: "お客様" },
     { key: "office", other: "officeOther", label: "当事務所" },
 ] as const
+
+/** ご相談用の紙で、表の下に書き込んでもらう欄 */
+const WISHES = ["お打ち合わせの場所", "ご都合のよい曜日・時間", "気がかりなこと・ご要望"]
 
 const WORK_GROUPS = [
     { label: "標準工程", isStandard: true },
@@ -172,6 +175,9 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
     )
 }
 
+/** 刷る紙。draft はお客様と相談するための案（ご希望を書き込む欄つき）、final は決まった工程表 */
+type Paper = "draft" | "final"
+
 const MODAL_TITLE = "お客様にお渡しする工程表"
 /** 宛先と日付の行（回の id と重ならない印） */
 const HEADER_ROW = "#header"
@@ -239,6 +245,8 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     // 「標準工程に戻す」の直前の内容。次に何か直すまでは取り消せる
     const [beforeReset, setBeforeReset] = useState<{ steps: ScheduleStep[]; currentId: string } | null>(null)
 
+    const [paper, setPaper] = useState<Paper>("final")
+
     // 入力欄を開いている行。迷わないよう一度に1つだけ開く
     const [openRow, setOpenRow] = useState<string | null>(null)
     const toggleRow = (id: string) => setOpenRow(current => current === id ? null : id)
@@ -280,6 +288,9 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     ]
     const isMonthly = steps.every(step => step.timing.mode === "auto")
     const currentIndex = steps.findIndex(step => step.id === currentId)
+    const isDraft = paper === "draft"
+    // 相談の段階では、どこまで進んだかの印は刷らない
+    const printedCurrentIndex = isDraft ? -1 : currentIndex
     const canPrint = Boolean(issueDate && addressee.trim()) && timings.every(formatScheduleTiming) && steps.every(step => step.title.trim())
 
     const changeSteps = (next: ScheduleStep[]) => {
@@ -314,8 +325,10 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
         if (steps[index].id === currentId) setCurrentId(next[Math.min(index, next.length - 1)].id)
     }
 
-    const handlePrint = () => {
-        const title = exportFileName([caseData.deceasedName, "工程表"], "pdf").replace(/\.pdf$/, "")
+    const handlePrint = (kind: Paper) => {
+        // 紙の中身を差し替え終えてから印刷画面を開く
+        flushSync(() => setPaper(kind))
+        const title = exportFileName([caseData.deceasedName, kind === "draft" ? "工程表（ご相談用）" : "工程表"], "pdf").replace(/\.pdf$/, "")
         if (!printReport("printing-schedule", title)) toast.error("印刷画面を開けませんでした。再度お試しください。")
     }
 
@@ -342,7 +355,7 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
                     <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
                 </Button>
                 <Button type="button" disabled={!canPrint || save.isPending}
-                    onClick={() => savesOnPrint ? save.mutate(content, { onSuccess: handlePrint }) : handlePrint()}>
+                    onClick={() => savesOnPrint ? save.mutate(content, { onSuccess: () => handlePrint("final") }) : handlePrint("final")}>
                     <Printer className="mr-1.5 h-4 w-4" />{savesOnPrint ? "保存して印刷" : "印刷"}
                 </Button>
             </div>
@@ -352,7 +365,15 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     return <>
         <Modal isOpen onClose={handleClose} title={MODAL_TITLE} panelClassName={MODAL_CLASS} footer={footer}>
             <div className="space-y-4">
-                <p className="text-sm text-slate-600">{canPrint && "このまま印刷できます。"}変えたいところだけ「直す」を押してください。</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1 basis-72 text-sm text-slate-600">
+                        <p>{canPrint && "このまま印刷できます。"}変えたいところだけ「直す」を押してください。</p>
+                        <p>お客様と相談して決めるときは、先に「ご相談用」をお渡しします。</p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" disabled={!canPrint || save.isPending} onClick={() => handlePrint("draft")}>
+                        <Printer className="mr-1.5 h-4 w-4" />ご相談用を印刷
+                    </Button>
+                </div>
                 <EditableRow name="宛先と日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
@@ -405,30 +426,36 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
             <section className="schedule-print-report">
                 <p className="schedule-print-date">{formatWareki(issueDate)}</p>
                 <p className="schedule-print-addressee">{addressee}</p>
-                <h1>相続税の申告までの流れ</h1>
+                <h1>相続税の申告までの{isDraft ? "進め方（ご相談用）" : "流れ"}</h1>
                 <dl className="schedule-print-summary">
                     {caseData.deceasedName && <div><dt>被相続人</dt><dd>{caseData.deceasedName} 様</dd></div>}
                     {deadline && <div><dt>申告と納付の期限</dt><dd className="schedule-print-deadline">{formatWareki(deadline)}</dd></div>}
                     {caseData.assignee?.name && <div><dt>担当</dt><dd>{caseData.assignee.name}</dd></div>}
                 </dl>
-                <p>お打ち合わせは{isMonthly && "月1回、"}全{steps.length}回ほどを目安に進めてまいります。</p>
+                {isDraft
+                    ? <p>これは進め方の一例です。回数・時期・内容は、ご希望をうかがいながら一緒に決めてまいります。{deadline && "申告と納付の期限だけは、法律で決まっています。"}</p>
+                    : <p>お打ち合わせは{isMonthly && "月1回、"}全{steps.length}回ほどを目安に進めてまいります。</p>}
                 <table>
-                    <colgroup>{["10%", "20%", "20%", "25%", "25%"].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
-                    <thead><tr>{["回", "時期", "内容", "お客様", "当事務所"].map(label => <th key={label}>{label}</th>)}</tr></thead>
+                    <colgroup>{(isDraft ? ["10%", "18%", "19%", "24%", "29%"] : ["10%", "20%", "20%", "25%", "25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
+                    <thead><tr>{(isDraft ? ["回", "時期の目安", "内容", "お客様", "ご希望・ご都合"] : ["回", "時期", "内容", "お客様", "当事務所"]).map(label => <th key={label}>{label}</th>)}</tr></thead>
                     <tbody>
                         {steps.map((step, index) => (
-                            <tr key={step.id} className={index === currentIndex ? "schedule-print-current" : undefined}>
-                                <th>第{index + 1}回{index === currentIndex && <span>今回</span>}</th>
+                            <tr key={step.id} className={index === printedCurrentIndex ? "schedule-print-current" : undefined}>
+                                <th>第{index + 1}回{index === printedCurrentIndex && <span>今回</span>}</th>
                                 <td>{formatScheduleTiming(timings[index])}</td>
                                 <td className="schedule-print-title">{step.title}</td>
-                                {SIDES.map(side => (
+                                {SIDES.map(side => isDraft && side.key === "office" ? <td key={side.key} /> : (
                                     <td key={side.key}>{scheduleTasks(step, side.key).map((task, at) => <p key={at} className="schedule-print-task">{task}</p>)}</td>
                                 ))}
                             </tr>
                         ))}
                     </tbody>
                 </table>
-                <p className="schedule-print-note">回数と時期は目安です。財産の内容やお話し合いの進み具合により、増減することがあります。</p>
+                {isDraft
+                    ? <dl className="schedule-print-wishes">
+                        {WISHES.map(wish => <div key={wish}><dt>{wish}</dt><dd /></div>)}
+                    </dl>
+                    : <p className="schedule-print-note">回数と時期は目安です。ご都合やお話し合いの進み具合に合わせて変えられますので、いつでもご相談ください。</p>}
             </section>, document.body,
         )}
     </>
