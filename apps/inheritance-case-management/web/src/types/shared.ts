@@ -91,7 +91,7 @@ export interface CaseSpecialAdditionItem {
   amount: number;
 }
 
-interface PersonBase {
+export interface PersonBase {
   id: number;
   name: string;
   nameKana: string;

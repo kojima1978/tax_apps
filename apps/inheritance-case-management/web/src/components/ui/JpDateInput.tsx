@@ -83,7 +83,7 @@ function WarekiDateFields({ value, onChange, id, className, disabled, defaultEra
                         setEraCode(v)
                         commitWareki(v, eraYear, month, day)
                     }}
-                    className="h-11 min-w-22 shrink-0 rounded-md border-2 border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-11 min-w-22 shrink-0 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                     {JAPANESE_ERAS.map(e => (
                         <option key={e.code} value={e.code}>{e.label}</option>

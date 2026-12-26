@@ -2,7 +2,6 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { Network } from "lucide-react"
 import { MasterReturnLink } from "@/components/master-list/MasterReturnLink"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
 import { parseError } from "@/hooks/use-error-handler"
@@ -226,12 +225,7 @@ function ReferralSourcesContent() {
         <div className="container mx-auto py-10 max-w-4xl px-4">
             <MasterReturnLink returnTo={returnTo} />
 
-            <div className="flex items-center gap-3 mb-6">
-                <div className="p-2.5 rounded-lg bg-white text-black border border-black/10">
-                    <Network className="h-6 w-6" />
-                </div>
-                <h1 className="text-xl font-bold">紹介元</h1>
-            </div>
+            <h1 className="mb-5 text-xl font-bold">紹介元</h1>
 
             {loadError && (
                 <div className="mb-6">

@@ -250,8 +250,7 @@ export function MasterListPage<T extends MasterListItem>({
                 <Button
                     onClick={onSave}
                     disabled={isSaving || !isDirty}
-                    variant="outline"
-                    className={`min-w-[120px] font-bold shadow-sm ${isDirty ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`}
+                    className="min-w-[120px]"
                 >
                     {isSaving ? "処理中..." : "変更を保存"}
                 </Button>

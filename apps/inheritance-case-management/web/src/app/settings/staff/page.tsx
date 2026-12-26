@@ -10,7 +10,6 @@ import type { Department, Assignee } from "@/types/shared"
 import { getDepartments } from "@/lib/api/departments"
 import { getAssignees } from "@/lib/api/assignees"
 import { getStaffDirectorySync, resyncStaffDirectory, type StaffDirectorySyncResult } from "@/lib/api/staff-directory"
-import { Users } from "lucide-react"
 import { StaffDirectoryNotice } from "./StaffDirectoryNotice"
 import { StaffGroupList } from "./StaffGroupList"
 import { StaffToolbar } from "./StaffToolbar"
@@ -103,12 +102,7 @@ function StaffContent() {
         <div className="container mx-auto py-10 max-w-3xl px-4">
             <MasterReturnLink returnTo={returnTo} />
 
-            <div className="flex items-center gap-3 mb-6">
-                <div className="p-2.5 rounded-lg bg-white text-black border border-black/10">
-                    <Users className="h-6 w-6" />
-                </div>
-                <h1 className="text-xl font-bold">担当者</h1>
-            </div>
+            <h1 className="mb-5 text-xl font-bold">担当者</h1>
 
             <StaffDirectoryNotice sync={sync} onResync={handleResync} />
 

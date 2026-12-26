@@ -54,7 +54,7 @@ export function FileSelectStep({ fileError, onFileSelect }: FileSelectStepProps)
   return (
     <div className="space-y-4">
       <div
-        className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+        className={`border border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
           isDragging
             ? "border-primary bg-primary/5"
             : "border-muted-foreground/30 hover:border-primary/50"

@@ -156,11 +156,11 @@ function ScheduleStandardEditor({ saved }: { saved: ScheduleStandard }) {
                 </ul>
             )}
 
-            <StickyActionBar className="flex-wrap items-center">
-                <p role="status" className={`mr-auto text-sm ${isDirty ? "font-bold text-amber-800" : "text-slate-600"}`}>
-                    {isDirty ? "保存していない変更があります。" : savedAt ? "保存済みです。" : "初期の内容のままです。"}
+            <StickyActionBar className="items-center gap-2 !p-3">
+                <p role="status" className={`min-w-0 flex-1 text-sm ${isDirty ? "text-amber-800" : "text-slate-600"}`}>
+                    {isDirty ? "未保存" : savedAt ? "保存済み" : "初期の内容のまま"}
                 </p>
-                <Button type="button" variant="ghost" disabled={!isDirty} onClick={() => setWorks(baselineData)}>変更を取り消す</Button>
+                <Button type="button" variant="ghost" className="!px-3" disabled={!isDirty} onClick={() => setWorks(baselineData)}>変更を取り消す</Button>
                 <Button type="button" disabled={!isDirty || errors.length > 0} onClick={() => save.mutate()}>
                     <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
                 </Button>

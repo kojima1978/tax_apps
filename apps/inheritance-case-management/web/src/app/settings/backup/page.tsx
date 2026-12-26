@@ -91,10 +91,10 @@ function BackupContent() {
 
   return (
     <div className="container mx-auto py-10 max-w-2xl px-4">
-      <h1 className="text-xl font-bold mb-8">バックアップ / リストア</h1>
+      <h1 className="mb-5 text-xl font-bold">バックアップ / リストア</h1>
 
       {/* Export Section */}
-      <section className="border rounded-xl p-6 mb-6">
+      <section className="border rounded-xl bg-white p-6 mb-6">
         <h2 className="text-lg font-semibold mb-2">エクスポート</h2>
         <p className="text-sm text-muted-foreground mb-4">
           全データをJSON形式でダウンロードします。バックアップや別環境への移行に使用できます。
@@ -106,7 +106,7 @@ function BackupContent() {
       </section>
 
       {/* Import Section */}
-      <section className="border rounded-xl p-6">
+      <section className="border rounded-xl bg-white p-6">
         <h2 className="text-lg font-semibold mb-2">リストア</h2>
         <p className="text-sm text-muted-foreground mb-4">
           エクスポートしたJSONファイルからデータを復元します。
@@ -117,7 +117,7 @@ function BackupContent() {
           type="button"
           aria-label="バックアップのJSONファイルを選択"
           disabled={restoring}
-          className={`block w-full border-2 border-dashed rounded-lg p-6 sm:p-8 text-center cursor-pointer transition-colors mb-4 ${
+          className={`block w-full border border-dashed rounded-lg p-6 sm:p-8 text-center cursor-pointer transition-colors mb-4 ${
             dragging ? "border-primary bg-primary/5" : "border-muted-foreground/30 hover:border-primary/50"
           }`}
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}

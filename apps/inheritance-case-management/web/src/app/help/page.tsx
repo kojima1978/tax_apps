@@ -57,7 +57,7 @@ export default function HelpPage() {
         <div className="help-doc mx-auto max-w-5xl px-4 py-6 lg:py-10">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-900">操作説明書</h1>
+                    <h1 className="text-xl font-bold tracking-tight text-slate-900">操作説明書</h1>
                     <p className="mt-2 text-sm leading-relaxed text-slate-600">相続案件管理の使い方をまとめたものです。印刷すれば紙の手順書としても使えます。</p>
                 </div>
                 <button

@@ -383,7 +383,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
 
             <div {...tabPanelProps("progress")} className="space-y-3">
                 <div id={CASE_SECTION_ANCHORS.progress} className="scroll-mt-28">
-                    <SectionPanel title="進捗管理" icon={ListChecks} badge={formData.status} compact>
+                    <SectionPanel title="進捗管理" icon={ListChecks} compact>
                         <ProgressEditor
                             progress={toProgressSteps(formData.progress ?? [])}
                             onChange={(steps) => setFormData(prev => ({ ...prev, progress: toProgressItems(steps, prev.progress) }))}
@@ -497,11 +497,11 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             )}
 
             {/* 変更履歴は見るだけなので普段は出さない。ほかのタブに未保存の変更があるときは出す */}
-            {(activeTab !== "history" || isDirty) && <StickyActionBar className="flex-wrap items-center gap-2 !p-3">
-                <span role="status" className={`mr-auto w-full text-xs sm:w-auto ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
+            {(activeTab !== "history" || isDirty) && <StickyActionBar className="items-center gap-2 !p-3">
+                <span role="status" className={`min-w-0 flex-1 text-xs ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
                     {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length + (isScheduleDirty ? 1 : 0)}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>
-                <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2 sm:flex-none">
+                <div className="flex shrink-0 justify-end gap-2">
                     {!isCreateMode && (
                         <>
                             <Button variant="outline" className="hidden sm:inline-flex" onClick={handleInterviewPrint} disabled={isBusy}>

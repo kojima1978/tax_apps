@@ -54,7 +54,7 @@ export function MultiSelectDropdown({ placeholder, ariaLabel, options, selected,
                                     type="checkbox"
                                     checked={checked}
                                     onChange={() => toggle(val)}
-                                    className="h-4 w-4 rounded border-2 border-gray-400 accent-primary bg-white appearance-auto"
+                                    className="h-4 w-4 rounded border border-gray-400 accent-primary bg-white appearance-auto"
                                 />
                                 {optLabel}
                             </label>

@@ -9,7 +9,7 @@ const SelectField = React.forwardRef<HTMLSelectElement, SelectFieldProps>(
     ({ className, wrapperClassName, children, ...props }, ref) => {
         return (
             <div className={cn(
-                "select-field flex h-11 w-full items-center rounded-lg border-2 border-input bg-background px-3 py-0 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:h-10",
+                "select-field flex h-11 w-full items-center rounded-lg border border-input bg-background px-3 py-0 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:h-10",
                 wrapperClassName,
             )}>
                 <select

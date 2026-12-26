@@ -86,9 +86,7 @@ body {
   color: #0f172a;
 }
 :where(.case-workspace) :where([class*="border"]) { border-color: #e2e8f0; }
-.case-workspace .border-2 { border-width: 1px; }
 .case-workspace :where(button, summary, select, input[type="checkbox"]) { cursor: pointer; }
-.case-workspace :where(button) { box-shadow: none; }
 .case-workspace :where(thead) { background: #f1f5f9; }
 .case-workspace tr[data-state="selected"] { background: #eff6ff; }
 .case-list-readable :where(td) { padding-block: 12px; }

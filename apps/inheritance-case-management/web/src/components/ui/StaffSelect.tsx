@@ -125,7 +125,7 @@ export function StaffSelect({ id, label, value, assignees, onChange, placeholder
                 setOpen(false)
             }}
         >
-            <div className="flex h-11 w-full items-center gap-2 rounded-lg border-2 border-input bg-background px-3 py-0 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:h-10">
+            <div className="flex h-11 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 py-0 text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 sm:h-10">
                 <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <input
                     ref={inputRef}
