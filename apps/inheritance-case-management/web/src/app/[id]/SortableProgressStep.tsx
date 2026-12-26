@@ -10,6 +10,8 @@ import { CSS } from "@dnd-kit/utilities"
 
 interface SortableProgressStepProps {
     step: ProgressStep
+    /** 工程表の予定の時期（工程表から写した工程だけ） */
+    planned?: string
     index: number
     isLast: boolean
     showAddVisit: boolean
@@ -22,6 +24,7 @@ interface SortableProgressStepProps {
 
 export function SortableProgressStep({
     step,
+    planned,
     index,
     isLast,
     showAddVisit,
@@ -75,26 +78,25 @@ export function SortableProgressStep({
                             <span className="min-w-0 flex-1">
                                 <span className="flex flex-wrap items-center gap-2">
                                     <span className="font-semibold text-sm">{step.name}</span>
+                                    {planned && <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">予定 {planned}</span>}
                                     {step.date && (
                                         <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
-                                            {toWareki(step.date)}
+                                            完了 {toWareki(step.date)}
                                         </span>
                                     )}
                                 </span>
                             </span>
                         </label>
-                        {step.isDynamic && (
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-10 w-10 shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-                                onClick={() => onDelete(index)}
-                                aria-label={`${step.name}を削除`}
-                            >
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
-                        )}
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-10 w-10 shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                            onClick={() => onDelete(index)}
+                            aria-label={`${step.name}を削除`}
+                        >
+                            <Trash2 className="h-4 w-4" />
+                        </Button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-[minmax(150px,0.75fr)_minmax(0,1fr)]">
                         <Input

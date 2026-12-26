@@ -17,6 +17,8 @@ import { getScheduleStandard } from "@/lib/api/schedule-standard"
 import { todayIsoDate } from "@/lib/date-utils"
 import { exportFileName } from "@/lib/export-filename"
 import { formatWareki } from "@/lib/japanese-era"
+import { toProgressSteps } from "@/lib/case-converters"
+import { copyScheduleToProgress, isScheduleProgress } from "@/lib/progress-utils"
 import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
@@ -181,7 +183,8 @@ const formatSavedAt = (iso: string) =>
 interface ScheduleSheetProps {
     caseData: InheritanceCase
     onClose: () => void
-    onSaved?: () => void
+    /** copyToProgress: 所内の工程メモにも写すか */
+    onSaved?: (saved: SavedSchedule, copyToProgress: boolean) => void
 }
 
 /** 設定の標準工程と保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
@@ -243,13 +246,17 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
     const content: ScheduleContent = { addressee, startMonth, currentStepId: currentId, steps }
     const { isDirty, resetBaseline } = useUnsavedChanges(content)
     const [savedAt, setSavedAt] = useState(saved?.updatedAt ?? null)
+    // 一度保存したのに写していない案件は、写さないと決めたものとして印を外して始める
+    const progress = toProgressSteps(caseData.progress ?? [])
+    const [copyToProgress, setCopyToProgress] = useState(!saved || progress.some(isScheduleProgress))
+    const needsCopy = copyToProgress && JSON.stringify(copyScheduleToProgress(progress, steps)) !== JSON.stringify(progress)
     // 成功・失敗の知らせは共通の設定（ClientLayout）が出す
     const save = useMutation({
         mutationFn: (next: ScheduleContent) => saveCaseSchedule(caseData.id, next, savedAt),
         onSuccess: (result, next) => {
             setSavedAt(result.updatedAt)
             resetBaseline(next)
-            onSaved?.()
+            onSaved?.(result, copyToProgress)
         },
     })
     const isRegistered = caseData.id > 0
@@ -311,8 +318,8 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
         if (!printReport("printing-schedule", title)) toast.error("印刷画面を開けませんでした。再度お試しください。")
     }
 
-    // 直した内容は、お客様に渡した紙と案件の控えが食い違わないよう、保存できてから刷る
-    const savesOnPrint = isRegistered && isDirty
+    // お客様に渡した紙と案件の控えが食い違わないよう、保存できてから刷る
+    const savesOnPrint = isRegistered && (isDirty || savedAt === null)
 
     const footer = (
         <div className="space-y-3">
@@ -321,10 +328,16 @@ function ScheduleSheetEditor({ caseData, onClose, onSaved, works, saved }: Sched
                     {warnings.map(warning => <li key={warning}>{warning}</li>)}
                 </ul>
             )}
+            {isRegistered && (
+                <label className="flex cursor-pointer items-start gap-2 text-sm">
+                    <InlineCheckbox checked={copyToProgress} onChange={event => setCopyToProgress(event.target.checked)} />
+                    保存するとき、予定を所内の工程メモにも写す
+                </label>
+            )}
             <div className="flex flex-wrap items-center justify-end gap-2">
                 <p role="status" className={`mr-auto w-full text-xs sm:w-auto ${isRegistered && isDirty ? "text-amber-800" : "text-slate-600"}`}>{saveStatus}</p>
                 <Button type="button" variant="ghost" className="hidden sm:inline-flex" onClick={handleClose}>閉じる</Button>
-                <Button type="button" variant="outline" disabled={!isRegistered || save.isPending || (!isDirty && savedAt !== null)} onClick={() => save.mutate(content)}>
+                <Button type="button" variant="outline" disabled={!isRegistered || save.isPending || (!isDirty && savedAt !== null && !needsCopy)} onClick={() => save.mutate(content)}>
                     <Save className="mr-1.5 h-4 w-4" />{save.isPending ? "保存中..." : "保存"}
                 </Button>
                 <Button type="button" disabled={!canPrint || save.isPending}

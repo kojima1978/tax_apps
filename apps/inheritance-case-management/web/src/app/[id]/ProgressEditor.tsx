@@ -1,15 +1,21 @@
 "use client"
 
+import { useQuery } from "@tanstack/react-query"
 import { CalendarRange, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { SetTodayButton } from "@/components/ui/SetTodayButton"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
-import { addVisitStep, getAddVisitIndex, removeVisitStep, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { getCaseSchedule } from "@/lib/api/cases"
+import { addVisitStep, getAddVisitIndex, isScheduleProgress, removeProgressStep, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { formatScheduleTiming, resolveScheduleTimings } from "@/lib/schedule-plan"
 import { useProgressSteps } from "@/hooks/use-progress-steps"
 import { DndContext, closestCenter } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { ProgressStatusSummary } from "./ProgressStatusSummary"
 import { SortableProgressStep } from "./SortableProgressStep"
+
+/** 工程表の予定の時期を引くための写し。工程表の画面とは鍵を分ける（あちらは開くたびに最新を読む） */
+export const schedulePlanQueryKey = (caseId: number) => ["case-schedule-plan", caseId]
 
 interface ProgressEditorProps {
     progress: ProgressStep[]
@@ -37,9 +43,20 @@ export function ProgressEditor({
 
     const addVisitIndex = getAddVisitIndex(progress)
 
+    // 予定の時期は写さずに工程表から引く（工程表を直せば、ここも同じ時期になる）
+    const { data: schedule } = useQuery({
+        queryKey: schedulePlanQueryKey(formData.id),
+        queryFn: () => getCaseSchedule(formData.id),
+        enabled: formData.id > 0 && progress.some(isScheduleProgress),
+    })
+    const timings = schedule ? resolveScheduleTimings(schedule.startMonth, schedule.steps) : []
+    const plannedTimings = new Map(schedule?.steps.map((step, index) => [scheduleProgressId(step), formatScheduleTiming(timings[index])]))
+
     const handleDeleteStep = (index: number) => {
-        if (!confirm("この訪問日時を削除してもよろしいですか？")) return
-        onChange(removeVisitStep(progress, index))
+        const { name, date, memo } = progress[index]
+        const record = date || memo?.trim() ? "\n入力した完了日と備考も消えます。" : ""
+        if (!confirm(`工程メモから「${name}」を削除しますか？${record}`)) return
+        onChange(removeProgressStep(progress, index))
     }
 
     const statusSummary = (
@@ -55,18 +72,19 @@ export function ProgressEditor({
         <div className="space-y-4">
             {statusSummary}
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">工程表を保存すると、予定を下の工程メモにも写せます。</p>
                 <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" onClick={onOpenSchedule}>
                     <CalendarRange className="mr-1.5 h-4 w-4" />お客様用の工程表
                 </Button>
             </div>
 
-            <details className="group rounded-lg border bg-card/50 p-3">
+            <details open className="group rounded-lg border bg-card/50 p-3">
                 <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold">
                     <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
-                    工程メモ（任意・手続中の進捗）
+                    工程メモ（所内用）
                     <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        {progress.filter(s => s.date).length}/{progress.length}
+                        {progress.length}件中{progress.filter(s => s.date).length}件完了
                     </span>
                 </summary>
 
@@ -92,6 +110,7 @@ export function ProgressEditor({
                                         <SortableProgressStep
                                             key={step.id}
                                             step={step}
+                                            planned={plannedTimings.get(step.id)}
                                             index={index}
                                             isLast={index === progress.length - 1}
                                             showAddVisit={index === addVisitIndex}

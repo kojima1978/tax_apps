@@ -14,7 +14,7 @@ import { toProgressSteps, toProgressItems, toExpenses, toExpenseItems, toAdminis
 import { CASES_QUERY_KEY } from "@/hooks/use-cases"
 import { useToast } from "@/components/ui/Toast"
 import { Modal } from "@/components/ui/Modal"
-import { ProgressEditor } from "./ProgressEditor"
+import { ProgressEditor, schedulePlanQueryKey } from "./ProgressEditor"
 import { ExpenseEditor } from "./ExpenseEditor"
 import { AdministrativeFeeEditor } from "./AdministrativeFeeEditor"
 import { HeirListEditor } from "./HeirListEditor"
@@ -26,6 +26,8 @@ import { DocumentExportModal } from "./DocumentExportModal"
 import { ScheduleSheetModal } from "./ScheduleSheetModal"
 import { AuditLogSection } from "./AuditLogSection"
 import { CalendarRange, ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, ScrollText, Trash2 } from "lucide-react"
+import { copyScheduleToProgress } from "@/lib/progress-utils"
+import type { SavedSchedule } from "@/lib/schedule-plan"
 import { isConflictError, CONFLICT_MESSAGE } from "@/lib/error-utils"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import {
@@ -167,12 +169,15 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         saveCaseFormDraft(draftKey, formData, isCreateMode)
     }
 
-    /** openCreated: 新規登録のあと、その案件の詳細を開くか（別の画面へ移る途中の保存では開かない） */
-    const doSave = async (openCreated = true): Promise<boolean> => {
+    /**
+     * openCreated: 新規登録のあと、その案件の詳細を開くか（別の画面へ移る途中の保存では開かない）
+     * data / message: 画面へ反映する前の内容をすぐ保存するとき（工程表を写したとき）に渡す
+     */
+    const doSave = async (openCreated = true, data = formData, message = "保存しました"): Promise<boolean> => {
         setIsSaving(true)
         setSaveFailed(false)
         try {
-            const payload = getCaseApiPayload(formData)
+            const payload = getCaseApiPayload(data)
             if (isCreateMode) {
                 const created = await createCase(payload)
                 await queryClient.invalidateQueries({ queryKey: CASES_QUERY_KEY })
@@ -182,15 +187,15 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 if (openCreated) router.replace(`/${created.id}`)
                 return true
             } else {
-                const updatedAt = formData.updatedAt ? new Date(formData.updatedAt).toISOString() : undefined
-                const updated = await updateCase(formData.id, payload, updatedAt)
+                const updatedAt = data.updatedAt ? new Date(data.updatedAt).toISOString() : undefined
+                const updated = await updateCase(data.id, payload, updatedAt)
                 await queryClient.invalidateQueries({ queryKey: CASES_QUERY_KEY })
                 setFormData(updated)
                 resetBaseline(updated)
                 setLastSavedAt(new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" }))
                 discardCaseFormDraft(draftKey)
                 setAuditRefreshKey(k => k + 1)
-                toast.success("保存しました")
+                toast.success(message)
                 return true
             }
         } catch (e) {
@@ -205,6 +210,23 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         } finally {
             setIsSaving(false)
         }
+    }
+
+    /**
+     * 保存した工程表の予定を工程メモへ写す。ほかに直しかけの入力が無ければ、そのまま案件も保存する
+     * （工程表のあとに「変更を保存」を押し忘れて、写したものが消えないように）
+     */
+    const handleScheduleSaved = (saved: SavedSchedule, copyToProgress: boolean) => {
+        setAuditRefreshKey(k => k + 1)
+        queryClient.setQueryData(schedulePlanQueryKey(formData.id), saved)
+        if (!copyToProgress) return
+        const before = toProgressSteps(formData.progress ?? [])
+        const after = copyScheduleToProgress(before, saved.steps)
+        if (JSON.stringify(after) === JSON.stringify(before)) return
+        const next = { ...formData, progress: toProgressItems(after) }
+        setFormData(next)
+        if (isDirty) toast.warning("工程メモに写しました。ほかの変更と一緒に「変更を保存」を押してください。")
+        else void doSave(false, next, "工程メモにも写しました")
     }
 
     /** 保存できない入力は、その欄があるタブへ切り替えてから知らせる */
@@ -545,7 +567,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             </Modal>
 
             {showSchedule && (
-                <ScheduleSheetModal caseData={formData} onClose={() => setShowSchedule(false)} onSaved={() => setAuditRefreshKey(k => k + 1)} />
+                <ScheduleSheetModal caseData={formData} onClose={() => setShowSchedule(false)} onSaved={handleScheduleSaved} />
             )}
 
             {exportDocType && (
