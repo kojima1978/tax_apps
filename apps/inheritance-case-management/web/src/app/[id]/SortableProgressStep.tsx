@@ -2,7 +2,6 @@ import { GripVertical, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
-import { shouldShowAddVisit } from "@/lib/progress-utils"
 import { cn } from "@/lib/utils"
 import { toWareki } from "@/lib/analytics-utils"
 import type { ProgressStep } from "@/types/shared"
@@ -12,7 +11,8 @@ import { CSS } from "@dnd-kit/utilities"
 interface SortableProgressStepProps {
     step: ProgressStep
     index: number
-    progress: ProgressStep[]
+    isLast: boolean
+    showAddVisit: boolean
     checked: boolean
     onToggle: () => void
     onStepChange: (index: number, field: "date" | "memo", value: string) => void
@@ -23,7 +23,8 @@ interface SortableProgressStepProps {
 export function SortableProgressStep({
     step,
     index,
-    progress,
+    isLast,
+    showAddVisit,
     checked,
     onToggle,
     onStepChange,
@@ -32,7 +33,6 @@ export function SortableProgressStep({
 }: SortableProgressStepProps) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id })
     const isCompleted = !!step.date
-    const isLast = index === progress.length - 1
 
     return (
         <div
@@ -111,7 +111,7 @@ export function SortableProgressStep({
                         />
                     </div>
                 </div>
-                {shouldShowAddVisit(progress, step, index) && (
+                {showAddVisit && (
                     <div className="pt-2 pl-4">
                         <Button type="button" variant="outline" size="sm" onClick={() => onAddVisit(index)}>
                             <Plus className="mr-1.5 h-3.5 w-3.5" />

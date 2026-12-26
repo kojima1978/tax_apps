@@ -25,14 +25,6 @@ export function useProgressSteps({ steps, onChange }: UseProgressStepsOptions) {
 
     const stepIds = useMemo(() => steps.map((s) => s.id), [steps])
 
-    const handleDateChange = useCallback((stepId: string, date: string) => {
-        onChange(steps.map((s) => (s.id === stepId ? { ...s, date: date || null } : s)))
-    }, [steps, onChange])
-
-    const handleMemoChange = useCallback((stepId: string, memo: string) => {
-        onChange(steps.map((s) => (s.id === stepId ? { ...s, memo } : s)))
-    }, [steps, onChange])
-
     const handleStepChange = useCallback((index: number, field: "date" | "memo", value: string) => {
         const updated = [...steps]
         updated[index] = {
@@ -57,8 +49,6 @@ export function useProgressSteps({ steps, onChange }: UseProgressStepsOptions) {
         setCheckedIds(new Set())
     }, [steps, checkedIds, onChange])
 
-    const resetChecked = useCallback(() => setCheckedIds(new Set()), [])
-
     const handleDragEnd = useCallback((event: DragEndEvent) => {
         const { active, over } = event
         if (!over || active.id === over.id) return
@@ -71,12 +61,9 @@ export function useProgressSteps({ steps, onChange }: UseProgressStepsOptions) {
         sensors,
         stepIds,
         checkedIds,
-        handleDateChange,
-        handleMemoChange,
         handleStepChange,
         toggleCheck,
         setTodayForChecked,
-        resetChecked,
         handleDragEnd,
     }
 }

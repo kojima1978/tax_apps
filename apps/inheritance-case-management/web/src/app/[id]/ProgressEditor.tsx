@@ -4,7 +4,7 @@ import { ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { SetTodayButton } from "@/components/ui/SetTodayButton"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
-import { addVisitStep, removeVisitStep, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { addVisitStep, getAddVisitIndex, removeVisitStep, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
 import { useProgressSteps } from "@/hooks/use-progress-steps"
 import { DndContext, closestCenter } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
@@ -35,6 +35,8 @@ export function ProgressEditor({
         sensors, stepIds, checkedIds,
         handleStepChange, toggleCheck, setTodayForChecked, handleDragEnd,
     } = useProgressSteps({ steps: progress, onChange })
+
+    const addVisitIndex = getAddVisitIndex(progress)
 
     const handleDeleteStep = (index: number) => {
         if (!confirm("この訪問日時を削除してもよろしいですか？")) return
@@ -90,7 +92,8 @@ export function ProgressEditor({
                                             key={step.id}
                                             step={step}
                                             index={index}
-                                            progress={progress}
+                                            isLast={index === progress.length - 1}
+                                            showAddVisit={index === addVisitIndex}
                                             checked={checkedIds.has(step.id)}
                                             onToggle={() => toggleCheck(step.id)}
                                             onStepChange={handleStepChange}

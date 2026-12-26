@@ -15,8 +15,6 @@ const COMPANY_DEPTS = ['営業部','信託部','法人部','資産運用部','�
 const DEFAULT_STEPS = [
   { stepId: 'step-1', name: '初回連絡' },
   { stepId: 'step-2', name: '初回面談' },
-  { stepId: 'step-3', name: '2回目訪問' },
-  { stepId: 'step-4', name: '遺産分割（済）' },
 ];
 
 function rand(min: number, max: number): number {
