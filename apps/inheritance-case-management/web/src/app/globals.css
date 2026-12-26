@@ -147,7 +147,7 @@ body {
   .expense-print-report .expense-print-total > * { border-top: 3px double black; border-bottom: 0; font-weight: bold; }
   /* 法人ごとの小計（合計の下に「うち …」で並べる。合計より控えめに） */
   .expense-print-report .expense-print-subtotal > * { border-bottom: 0; padding-top: 0.5mm; padding-bottom: 0.5mm; font-weight: normal; }
-  /* お客様に渡す工程表（A4 縦1枚） */
+  /* お客様に渡す工程表（A4 縦。標準工程で1枚） */
   body.printing-schedule > :not(.schedule-print-report) { display: none !important; }
   body.printing-schedule { background: white; color: black; }
   body.printing-schedule .schedule-print-report { display: block; font-size: 11pt; line-height: 1.6; }
@@ -164,6 +164,8 @@ body {
   .schedule-print-report th { font-weight: bold; }
   .schedule-print-report thead { background: #eee; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .schedule-print-report .schedule-print-title { font-weight: bold; }
+  .schedule-print-report .schedule-print-task { padding-left: 1em; text-indent: -1em; }
+  .schedule-print-report .schedule-print-task::before { content: "・"; }
   .schedule-print-report .schedule-print-current { background: #e8eef7; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .schedule-print-report .schedule-print-current > * { border-top: 2px solid black; border-bottom: 2px solid black; }
   .schedule-print-report .schedule-print-current th span { display: block; }
