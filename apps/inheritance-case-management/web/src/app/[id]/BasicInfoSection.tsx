@@ -76,7 +76,12 @@ export function BasicInfoSection({
                 </div>
 
                 <div className="space-y-1.5">
-                    <Label htmlFor="assigneeId" className="text-xs">担当者</Label>
+                    <div className="mb-0 flex h-5.5 items-center justify-between">
+                        <Label htmlFor="assigneeId" className="text-xs">担当者</Label>
+                        <Link href={`/settings/staff?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="inline-flex min-h-9 items-center text-[11px] text-muted-foreground hover:underline hover:text-primary">
+                            担当者を追加・編集
+                        </Link>
+                    </div>
                     <StaffSelect
                         id="assigneeId"
                         label="担当者"
@@ -86,11 +91,6 @@ export function BasicInfoSection({
                         quick
                         onChange={(value) => setFormData(prev => ({ ...prev, assigneeId: value ? Number(value) : null }))}
                     />
-                    <div className="text-right text-[11px]">
-                        <Link href={`/settings/staff?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="inline-flex min-h-9 items-center text-muted-foreground hover:underline hover:text-primary">
-                            担当者を追加・編集
-                        </Link>
-                    </div>
                 </div>
 
                 <ReferrerToggleSelect

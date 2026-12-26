@@ -131,7 +131,7 @@ export function ProgressStatusSummary({
                 <span className="text-[11px] text-muted-foreground">（申告済以降で有効）</span>
             </label>
 
-            {reached.length > 0 && <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
+            {reached.length > 0 && <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
                 {reached.map(({ field, label }) => (
                     <MilestoneDate
                         key={field}

@@ -7,7 +7,7 @@ export function NextPlanNote({ plan, withPrefix = true }: { plan: NextPlan; with
     const timing = formatShortTiming(plan.timing, today)
     return (
         <>
-            <span className="block break-words">{withPrefix && "次："}{plan.label}{timing && `（${timing}）`}</span>
+            <span className="block break-words">{withPrefix && "次："}{plan.label}{timing && <span className="whitespace-nowrap">（{timing}）</span>}</span>
             {isTimingPast(plan.timing, today) && <span className="mt-0.5 block font-medium text-amber-800">予定を過ぎています</span>}
         </>
     )

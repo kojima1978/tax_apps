@@ -50,15 +50,15 @@ export function EditableRow({ name, isOpen, onToggle, summary, action, children,
         <div ref={ref} className={`scroll-mb-24 scroll-mt-20 border-l-4 ${isOpen ? "!border-l-blue-600" : isHighlighted ? "!border-l-blue-50" : "!border-l-transparent"}`}>
             <div className={`flex ${isHighlighted ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                 <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
-                    className={`min-w-0 flex-1 py-2.5 pl-2 pr-0 text-left sm:pr-3 text-sm ${INNER_OUTLINE}`}>
+                    className={`flex min-w-0 flex-1 flex-col justify-start py-3 pl-2 text-left text-sm sm:justify-center sm:py-2.5 sm:pr-3 ${INNER_OUTLINE}`}>
                     {summary}
                 </button>
-                {/* 狭い画面では「直す」の下に重ねて、行の高さを抑える */}
-                <div className="flex shrink-0 flex-col-reverse items-end justify-center sm:flex-row sm:items-center">
+                {/* 狭い画面では1行目の右に「直す」、2行目の右に押せるボタンをそろえて並べる */}
+                <div className="flex shrink-0 flex-col-reverse items-end justify-end sm:flex-row sm:items-center">
                     {action && <div className="pb-2 pr-3 sm:p-0">{action}</div>}
                     {/* 左の行と同じ働き。開かずに押せるボタンの有無で位置がずれないよう、いつも右端に置く */}
                     <button type="button" tabIndex={-1} aria-hidden="true" onClick={onToggle}
-                        className="inline-flex min-h-11 w-22 items-center justify-end gap-1 pr-3 text-sm font-medium text-blue-700 sm:self-stretch">
+                        className="inline-flex min-h-11 w-20 items-center justify-end gap-1 pr-3 text-sm font-medium text-blue-700 sm:self-stretch">
                         {isOpen ? "たたむ" : "直す"}<ChevronDown className={`h-4 w-4 ${isOpen ? "rotate-180" : ""}`} />
                     </button>
                 </div>
@@ -99,7 +99,7 @@ export function RowSummary({ round, timing, missingTiming, title, badges = [], n
                     <span className={`sm:inline sm:w-44 ${shownTiming ? "" : "hidden"} ${timing ? "text-slate-600" : "text-amber-800"}`}>{shownTiming}</span>
                 )}
                 <span className={`order-last w-full break-words font-semibold sm:order-none sm:w-auto ${title.trim() ? "" : "text-amber-800"}`}>{title.trim() || "内容が未入力"}</span>
-                {badges.map(badge => badge && <span key={badge.label} className={`rounded px-1.5 text-xs ${BADGE_TONES[badge.tone]}`}>{badge.label}</span>)}
+                {badges.map(badge => badge && <span key={badge.label} className={`order-last rounded px-1.5 text-xs sm:order-none ${BADGE_TONES[badge.tone]}`}>{badge.label}</span>)}
             </span>
             {note && <span className="mt-1 line-clamp-2 whitespace-pre-line break-words text-xs text-slate-600">{note}</span>}
         </>

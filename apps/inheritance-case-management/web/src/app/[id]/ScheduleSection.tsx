@@ -329,7 +329,8 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                 <EditableRowList header={<EditableRow name="宛先・会社・日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
-                        <span>会社：{company.name}</span>
+                        {/* 会社名の途中で折り返さない */}
+                        <span>会社：<span className="inline-block">{company.name}</span></span>
                         <span>初回：{formatScheduleTiming(startMonth) || "未入力"}</span>
                         <span>発行日：{formatWareki(issueDate) || "未入力"}</span>
                     </span>
