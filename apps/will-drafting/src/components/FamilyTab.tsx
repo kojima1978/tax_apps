@@ -1,29 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Plus, Table2 } from 'lucide-react';
+import { MAX_PERSONS, PARENT_OF } from '@/src/lib/family-entry';
 import { ageOn } from '@/src/lib/dates';
 import { moveRow, personUses, removePerson, replaceById } from '@/src/lib/edit';
 import { formatFraction } from '@/src/lib/fraction';
 import { emptyPerson, METHODS, RELATIONS, STATUSES, type CaseBody, type Person, type Relation } from '@/src/lib/schema';
 import { AssigneePicker } from '@/src/shared/staff-directory/AssigneePicker';
 import { useCase } from './case-context';
+import { BulkFamilyModal } from './BulkFamilyModal';
 import { FoldAll, FoldCard } from './FoldCard';
 import { useOpenCards, type OpenCards } from './open-cards';
 import { FamilyDiagram } from './FamilyDiagram';
 import { CheckField, DateField, FractionField, optionsOf, Section, SelectField, TextField } from './fields';
 import { newId } from '@/src/lib/new-id';
 
-const LABEL_CHOICES: Record<Relation, string[]> = {
-  spouse: ['妻', '夫'],
-  child: ['長男', '長女', '二男', '二女', '三男', '三女', '養子', '養女'],
-  descendant: ['孫', 'ひ孫'],
-  parent: ['父', '母'],
-  grandparent: ['祖父', '祖母'],
-  sibling: ['兄', '姉', '弟', '妹'],
-  nephew: ['甥', '姪'],
-};
-/** 「親にあたる人」に選べる続柄 */
-const PARENT_OF: Partial<Record<Relation, Relation[]>> = { descendant: ['child', 'descendant'], nephew: ['sibling'], parent: ['grandparent'] };
 const SPECIAL: { key: keyof CaseBody['special']; label: string }[] = [
   { key: 'dual', label: '二重の相続資格がある（孫を養子にしている など）' },
   { key: 'fetus', label: '胎児がいる' },
@@ -36,59 +28,77 @@ export function FamilyTab() {
   const { body, heirs, today, checks, edit } = useCase();
   const cards = useOpenCards(body.persons.map(anchorOf), (anchor) => checks.some((item) => item.anchor === anchor && item.level === 'fix'));
   const [picking, setPicking] = useState(false);
+  const [bulk, setBulk] = useState<'relatives' | 'others' | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
+  useEffect(() => {
+    if (window.location.hash === '#capacity') setAdminOpen(true);
+  }, []);
   const { testator } = body;
+  const notarial = body.method === 'notarial';
   const setTestator = (patch: Partial<CaseBody['testator']>) => edit((current) => ({ ...current, testator: { ...current.testator, ...patch } }));
   const add = (kind: Person['kind'], relation: Relation | null) => {
+    if (body.persons.length >= MAX_PERSONS) return;
     const person = emptyPerson(newId(), kind, relation);
     edit((current) => ({ ...current, persons: [...current.persons, person] }));
-    cards.openNew(anchorOf(person));
+    cards.openNew(anchorOf(person), true);
   };
   const relatives = body.persons.filter((person) => person.kind === 'relative');
   const others = body.persons.filter((person) => person.kind !== 'relative');
   const age = ageOn(testator.birthDate, today);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_480px]">
+    <div className="simple-workspace">
+      <div className="asset-overview"><div><h1>家族関係を登録する</h1><p>ご本人とご家族の情報を、わかるところから入力してください。</p></div><div className="asset-total"><span>登録済みの親族</span><strong>{relatives.length}人</strong><a href="#manual" className="text-sm underline">相続人と割合を見る（{heirs.heirs.length}人）</a></div></div>
+      <div className="grid gap-4">
       <div className="min-w-0">
-        <Section id="testator" title="遺言者">
-          <div className="flex flex-wrap gap-3">
+        <Section id="testator" title="ご本人（遺言者）">
+          <div className="family-inline-fields asset-inline-fields" style={{ gridTemplateColumns: notarial ? '1.15fr 1.15fr 1fr 1.7fr 1fr .8fr' : '1.15fr 1.15fr 1fr 1.7fr 1fr' }}>
             <TextField label="氏名" required name value={testator.name} onChange={(name) => setTestator({ name })} chars={14} max={100} />
             <TextField label="フリガナ" name value={testator.kana} onChange={(kana) => setTestator({ kana })} chars={14} max={100} />
-            <DateField label={`生年月日${age === null ? '' : `（${age}歳）`}`} value={testator.birthDate} onChange={(birthDate) => setTestator({ birthDate })} />
-            <TextField label="職業" value={testator.occupation} onChange={(occupation) => setTestator({ occupation })} chars={10} max={60} />
+            <CompactDate label={`生年月日${age === null ? '' : `（${age}歳）`}`} value={testator.birthDate} onChange={(birthDate) => setTestator({ birthDate })} />
             <TextField label="住所" value={testator.address} onChange={(address) => setTestator({ address })} chars={32} />
-            <TextField label="本籍" value={testator.domicile} onChange={(domicile) => setTestator({ domicile })} chars={28} />
+            <SelectField label="遺言書の方式" value={body.method} options={optionsOf(METHODS)} onChange={(method) => edit((current) => ({ ...current, method }))} />
+            {notarial && <TextField label="職業" value={testator.occupation} onChange={(occupation) => setTestator({ occupation })} chars={10} max={60} />}
           </div>
-          <div className="mt-3 flex flex-wrap items-end gap-3">
+          <details className="optional-details mt-3" open={adminOpen} onToggle={(event) => setAdminOpen(event.currentTarget.open)}>
+            <summary>{notarial ? '本籍・案件の管理情報' : '職業・本籍・案件の管理情報'}</summary>
+            <div className="flex flex-wrap items-end gap-3">
+              {!notarial && <TextField label="職業" value={testator.occupation} onChange={(occupation) => setTestator({ occupation })} chars={10} max={60} />}
+              <TextField label="本籍" value={testator.domicile} onChange={(domicile) => setTestator({ domicile })} chars={28} />
             <div><span className="label">担当者</span><button type="button" className="btn" onClick={() => setPicking(true)}>{body.staffName || '社員台帳から選ぶ'}</button></div>
-            <SelectField label="方式" value={body.method} options={optionsOf(METHODS)} onChange={(method) => edit((current) => ({ ...current, method }))} />
             <SelectField label="状態" value={body.status} options={optionsOf(STATUSES)} onChange={(status) => edit((current) => ({ ...current, status }))} />
             <DateField label="作成予定日" value={body.plannedDate} onChange={(plannedDate) => edit((current) => ({ ...current, plannedDate }))} />
           </div>
           <div id="capacity" className="mt-2"><CheckField label="判断能力（診断書・面談の記録が要るか）を検討した" checked={body.capacityReviewed} onChange={(capacityReviewed) => edit((current) => ({ ...current, capacityReviewed }))} /></div>
+          </details>
         </Section>
 
         <Section id="relatives" title="親族" action={<FoldAll cards={cards} count={body.persons.length} />}>
-          <p className="hint mb-3">氏名は戸籍のとおりに入れます。亡くなった方も、その子が代わりに相続することがあるため入れてください。</p>
-          {relatives.map((person) => <PersonCard key={person.id} person={person} group={relatives} cards={cards} />)}
-          <div className="add-row"><span className="hint">追加する</span>
-            {(Object.keys(RELATIONS) as Relation[]).map((relation) => <button key={relation} type="button" className="btn btn-small" onClick={() => add('relative', relation)}>＋{RELATIONS[relation]}</button>)}
+          <p className="hint mb-3">氏名は戸籍のとおりに入れます。亡くなった方も、その子が代わりに相続することがあるため入れてください。{notarial && ' 生年月日・住所・職業は、公証役場への関係者一覧に反映されます。'}</p>
+          <div className="asset-add-row">
+            {(['spouse', 'child'] as const).map((relation) => <button key={relation} type="button" className="btn btn-main" disabled={body.persons.length >= MAX_PERSONS} onClick={() => add('relative', relation)}><Plus size={17} aria-hidden />{RELATIONS[relation]}を追加</button>)}
+            <button type="button" className="btn" disabled={relatives.length === 0 && body.persons.length >= MAX_PERSONS} onClick={() => setBulk('relatives')}><Table2 size={17} aria-hidden />親族をまとめて入力</button>
           </div>
+          {relatives.map((person) => <PersonCard key={person.id} person={person} group={relatives} cards={cards} />)}
+          <details className="optional-details mt-3"><summary>その他の親族を追加</summary><div className="asset-add-row mt-0">
+            {(Object.keys(RELATIONS) as Relation[]).filter((relation) => relation !== 'spouse' && relation !== 'child').map((relation) => <button key={relation} type="button" className="btn btn-main" disabled={body.persons.length >= MAX_PERSONS} onClick={() => add('relative', relation)}><Plus size={17} aria-hidden />{RELATIONS[relation]}を追加</button>)}
+          </div></details>
         </Section>
 
         <Section title="親族以外で財産を渡す相手">
-          {others.map((person) => <PersonCard key={person.id} person={person} group={others} cards={cards} />)}
-          <div className="add-row"><span className="hint">追加する</span>
-            <button type="button" className="btn btn-small" onClick={() => add('other', null)}>＋個人</button>
-            <button type="button" className="btn btn-small" onClick={() => add('corporation', null)}>＋法人・団体</button>
+          <div className="asset-add-row">
+            <button type="button" className="btn btn-main" disabled={body.persons.length >= MAX_PERSONS} onClick={() => add('other', null)}><Plus size={17} aria-hidden />個人を追加</button>
+            <button type="button" className="btn btn-main" disabled={body.persons.length >= MAX_PERSONS} onClick={() => add('corporation', null)}><Plus size={17} aria-hidden />法人・団体を追加</button>
+            <button type="button" className="btn" disabled={others.length === 0 && body.persons.length >= MAX_PERSONS} onClick={() => setBulk('others')}><Table2 size={17} aria-hidden />まとめて入力</button>
           </div>
+          {others.map((person) => <PersonCard key={person.id} person={person} group={others} cards={cards} />)}
         </Section>
       </div>
 
       <div className="min-w-0">
-        <div className="xl:sticky xl:top-[calc(var(--case-header)+16px)]">
+        <div className={`grid items-start gap-4 ${relatives.length > 6 ? '' : 'min-[1000px]:grid-cols-2'}`}>
           <Section title="相続関係図">
-            <FamilyDiagram body={body} heirs={heirs} />
+            <div className="overflow-x-auto" role="region" aria-label="相続関係図の表示" tabIndex={0}><FamilyDiagram body={body} heirs={heirs} maxWidth={relatives.length > 6 ? 'none' : undefined} /></div>
             <p className="hint mt-2">太枠が相続人、点線は亡くなった方です。</p>
           </Section>
           <Section id="manual" title="相続人と割合">
@@ -101,15 +111,21 @@ export function FamilyTab() {
                   const person = body.persons.find((entry) => entry.id === heir.personId);
                   return <tr key={heir.personId}><td>{person?.relationLabel}　{person?.name || '氏名未入力'}{heir.representing && <span className="hint">（代襲）</span>}</td><td className="num">{formatFraction(heir.share)}</td><td className="num">{heir.reserve.n === 0n ? 'なし' : formatFraction(heir.reserve)}</td></tr>;
                 })}{heirs.heirs.length === 0 && <tr><td colSpan={3} className="text-slate-500">相続人がまだいません</td></tr>}</tbody></table>}
-            <div className="mt-3 flex flex-col">{SPECIAL.map(({ key, label }) => <CheckField key={key} label={label} checked={body.special[key]} onChange={(checked) => edit((current) => ({ ...current, special: { ...current.special, [key]: checked } }))} />)}</div>
+            <details className="optional-details mt-3"><summary>特別な家族事情{SPECIAL.some(({ key }) => body.special[key]) && '（設定あり）'}</summary><div className="flex flex-col">{SPECIAL.map(({ key, label }) => <CheckField key={key} label={label} checked={body.special[key]} onChange={(checked) => edit((current) => ({ ...current, special: { ...current.special, [key]: checked } }))} />)}</div></details>
           </Section>
         </div>
       </div>
+      </div>
+      {bulk && <BulkFamilyModal relatives={bulk === 'relatives'} onClose={() => setBulk(null)} />}
       <AssigneePicker open={picking} onClose={() => setPicking(false)} subject={body.testator.name}
         current={body.staffId ? { staffId: Number(body.staffId), name: body.staffName } : null}
         onPick={(assignee) => edit((current) => ({ ...current, staffId: assignee ? String(assignee.staffId) : '', staffName: assignee?.name ?? '' }))} />
     </div>
   );
+}
+
+function CompactDate({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="min-w-0"><span className="label">{label}</span><input type="date" className="input" aria-label={label} max="9999-12-31" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }
 
 /** 自動で判定できない家族のとき。割合を入れた人だけが相続人になる */
@@ -139,7 +155,8 @@ function PersonCard({ person, group, cards }: { person: Person; group: Person[];
   const parentRelations = relation ? PARENT_OF[relation] : undefined;
   const parents = body.persons.filter((entry) => entry.id !== person.id && entry.relation && parentRelations?.includes(entry.relation));
   const corporation = person.kind === 'corporation';
-  const age = ageOn(person.birthDate, person.deceased && person.deathDate ? person.deathDate : today);
+  const notarial = body.method === 'notarial';
+  const age = person.deceased && person.deathDate === '' ? null : ageOn(person.birthDate, person.deceased ? person.deathDate : today);
   const kind = relation ? RELATIONS[relation] : corporation ? '法人・団体' : '個人';
   const title = [person.relationLabel, person.name || (corporation ? '名称未入力' : '氏名未入力')].filter(Boolean).join('　');
   const ageText = age === null ? '' : `${person.deceased ? '享年 ' : ''}${age}歳`;
@@ -158,28 +175,29 @@ function PersonCard({ person, group, cards }: { person: Person; group: Person[];
     <FoldCard anchor={anchorOf(person)} cards={cards} kind={kind} title={title} first={group[0] === person} last={group.at(-1) === person} onMove={move} onRemove={removeThis}
       facts={[ageText, person.deceased && '亡くなっている', person.adopted && '養子', person.halfBlood && '父母の一方だけが同じ', person.excluded && '欠格・廃除', person.address]}
       notice={warning && <p className="notice" role="alert">{warning}</p>}>
-      <div className="flex flex-wrap gap-3">
-        <TextField label={relation ? '続柄' : '関係'} value={person.relationLabel} onChange={(relationLabel) => set({ relationLabel })} chars={7} max={40} list={relation ? LABEL_CHOICES[relation] : undefined} placeholder={relation ? '' : '友人'} />
-        <TextField label={corporation ? '名称' : '氏名'} required name={!corporation} value={person.name} onChange={(name) => set({ name })} chars={14} max={100} />
-        <TextField label="フリガナ" name={!corporation} value={person.kana} onChange={(kana) => set({ kana })} chars={14} max={100} />
-        {parentRelations && (relation !== 'parent' || parents.length > 0) && <SelectField label="親にあたる人" value={person.parentPersonId ?? ''} empty="選んでください" options={parents.map((entry) => ({ value: entry.id, label: `${entry.relationLabel} ${entry.name || '氏名未入力'}` }))} onChange={(id) => set({ parentPersonId: id || null })} />}
-        {!corporation && <DateField label={`生年月日${ageText && `（${ageText}）`}`} value={person.birthDate} onChange={(birthDate) => set({ birthDate })} />}
-        <div className="flex max-w-full flex-wrap items-end gap-1">
-          <TextField label={corporation ? '主たる事務所の所在地' : '住所'} value={person.address} onChange={(address) => set({ address })} chars={30} />
-          {person.kind === 'relative' && !person.deceased && person.address === '' && body.testator.address !== '' && <button type="button" className="btn" onClick={() => set({ address: body.testator.address })}>遺言者と同じ</button>}
+      <div className="family-inline-fields asset-inline-fields" style={{ gridTemplateColumns: corporation ? '.8fr 1.2fr 1.2fr 2fr' : notarial ? '.8fr 1.15fr 1.15fr 1fr 1.8fr .78fr .7fr' : '.8fr 1.2fr 1.2fr 1fr 1.8fr .7fr' }}>
+        <TextField label={relation ? '続柄' : '関係'} value={person.relationLabel} onChange={(relationLabel) => set({ relationLabel })} max={40} placeholder={relation ? '長男' : '友人'} />
+        <TextField label={corporation ? '名称' : '氏名'} required name={!corporation} value={person.name} onChange={(name) => set({ name })} max={100} />
+        <TextField label="フリガナ" name={!corporation} value={person.kana} onChange={(kana) => set({ kana })} max={100} />
+        {!corporation && <CompactDate label={`生年月日${ageText && `（${ageText}）`}`} value={person.birthDate} onChange={(birthDate) => set({ birthDate })} />}
+        <div className="min-w-0">
+          <div className="family-address-label"><span className="label">{corporation ? '主たる事務所の所在地' : '住所'}</span>{person.kind === 'relative' && !person.deceased && person.address === '' && body.testator.address !== '' && <button type="button" className="family-same-address" onClick={() => set({ address: body.testator.address })}>遺言者と同じ</button>}</div>
+          <TextField hideLabel label={corporation ? '主たる事務所の所在地' : '住所'} value={person.address} onChange={(address) => set({ address })} max={200} />
         </div>
-        {!corporation && <TextField label="職業" value={person.occupation} onChange={(occupation) => set({ occupation })} chars={9} max={60} />}
+        {notarial && !corporation && <TextField label="職業" value={person.occupation} onChange={(occupation) => set({ occupation })} max={60} />}
+        {!corporation && <div><span className="label">死亡</span><CheckField label="亡くなっている" checked={person.deceased} onChange={(deceased) => set({ deceased, deathDate: deceased ? person.deathDate : '' })} /></div>}
       </div>
-      {!corporation && (
-        <div className="mt-1 flex flex-wrap items-end gap-x-5">
-          <CheckField label="亡くなっている" checked={person.deceased} onChange={(deceased) => set({ deceased, deathDate: deceased ? person.deathDate : '' })} />
-          {person.deceased && <DateField label="死亡日" value={person.deathDate} onChange={(deathDate) => set({ deathDate })} />}
+      {(parentRelations && (relation !== 'parent' || parents.length > 0) || person.deceased) && <div className="mt-3 flex flex-wrap items-end gap-3">
+        {parentRelations && (relation !== 'parent' || parents.length > 0) && <SelectField label="親にあたる人" value={person.parentPersonId ?? ''} empty="選んでください" options={parents.map((entry) => ({ value: entry.id, label: `${entry.relationLabel} ${entry.name || '氏名未入力'}` }))} onChange={(id) => set({ parentPersonId: id || null })} />}
+        {person.deceased && <DateField label="死亡日" value={person.deathDate} onChange={(deathDate) => set({ deathDate })} />}
+      </div>}
+      {!corporation && (!notarial || relation) && <details className="optional-details mt-3"><summary>{notarial ? '養子縁組などの詳しい情報' : '職業・養子縁組などの詳しい情報'}{(person.adopted || person.halfBlood || person.excluded) && '（設定あり）'}</summary><div className="flex flex-wrap items-end gap-3">
+          {!notarial && <TextField label="職業" value={person.occupation} onChange={(occupation) => set({ occupation })} chars={9} max={60} />}
           {(relation === 'child' || relation === 'descendant') && <CheckField label="養子" checked={person.adopted} onChange={(adopted) => set({ adopted, adoptedOn: adopted ? person.adoptedOn : '' })} />}
           {person.adopted && <DateField label="養子縁組日" value={person.adoptedOn} onChange={(adoptedOn) => set({ adoptedOn })} />}
           {relation === 'sibling' && <CheckField label="父母の一方だけが同じ" checked={person.halfBlood} onChange={(halfBlood) => set({ halfBlood })} />}
           {relation && <CheckField label="欠格・廃除" checked={person.excluded} onChange={(excluded) => set({ excluded })} />}
-        </div>
-      )}
+        </div></details>}
     </FoldCard>
   );
 }

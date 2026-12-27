@@ -90,6 +90,26 @@ describe('相続関係図', () => {
     relative('gg', 'descendant', { parentPersonId: 'g2' }), relative('lost', 'descendant'), relative('f', 'parent', { parentPersonId: 'gf' }), relative('m', 'parent'), relative('gf', 'grandparent'),
     relative('s1', 'sibling'), relative('s2', 'sibling'), relative('n1', 'nephew', { parentPersonId: 's1' }), relative('n2', 'nephew', { parentPersonId: 's1' }), relative('n3', 'nephew', { parentPersonId: 's2' }),
   ];
+  it('夫婦の二重線の中央から、1人の子へまっすぐ線が伸びる', () => {
+    const tree = layoutFamily({ persons: [relative('sp', 'spouse'), relative('c', 'child')] });
+    const pair = tree.lines.find((line) => line.double)!;
+    const child = tree.nodes.find((node) => node.id === 'c')!;
+    const center = (pair.points[0][0] + pair.points[1][0]) / 2;
+    const line = tree.lines.find((entry) => !entry.double)!;
+    expect(line.points[0]).toEqual([center, pair.points[0][1]]);
+    expect(child.x + NODE.width / 2).toBe(center);
+    expect(line.points.every(([x]) => x === center)).toBe(true);
+  });
+  it('子が複数いても共通の起点から分岐し、配偶者がいない場合は本人から伸びる', () => {
+    const children = [relative('c1', 'child'), relative('c2', 'child'), relative('c3', 'child')];
+    const tree = layoutFamily({ persons: [relative('sp', 'spouse'), ...children] });
+    const pair = tree.lines.find((line) => line.double)!;
+    const center = (pair.points[0][0] + pair.points[1][0]) / 2;
+    for (const line of tree.lines.filter((entry) => !entry.double)) expect(line.points[0]).toEqual([center, pair.points[0][1]]);
+    const single = layoutFamily({ persons: children });
+    const testator = single.nodes.find((node) => node.id === '#testator')!;
+    for (const line of single.lines) expect(line.points[0]).toEqual([testator.x + NODE.width / 2, testator.y + NODE.height]);
+  });
   it.each([['全員', people], ['配偶者だけ', people.slice(0, 1)], ['だれもいない', []], ['父母と子', people.filter((person) => ['f', 'm', 'c1'].includes(person.id)).map((person) => ({ ...person, parentPersonId: null }))]])('%s: 全員が重ならずに図の中へ入る', (_name, persons) => {
     const tree = layoutFamily({ persons });
     expect(tree.nodes).toHaveLength(persons.length + 1);

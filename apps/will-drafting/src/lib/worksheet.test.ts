@@ -17,7 +17,8 @@ describe('相談シート', () => {
     body.dispositions = body.dispositions.filter((item) => item.id !== 'd3');
     const { rows } = make(body);
     expect(rows.map((row) => row.key)).toEqual(['home', 'bank', 'stock', 'whole']);
-    expect(rows[1]!.who.slice(0, 2)).toEqual(['☑ 甲野　花子 1／4', '☑ 甲野　一郎 3／4']);
+    expect(rows[1]!.who).toEqual(['☑ 甲野　花子 1／4', '☑ 甲野　一郎 3／4']);
+    expect(rows[1]!.how).toEqual(['☑ そのまま渡す']);
     expect(rows[1]!.how[0]).toBe('☑ そのまま渡す');
     expect(rows[2]!.who.every((text) => text.startsWith('□') && text.includes('／'))).toBe(true);
     expect(rows[2]!.how[0]).toBe('□ そのまま渡す');
@@ -55,6 +56,7 @@ describe('相談シート', () => {
     const how = make(body).rows[0]!.how.join();
     expect(how).toContain('☑ 甲野　花子が乙山　幸子へ5,000,000円を払う');
     expect(how).toContain('お墓の手入れ');
+    expect(how).toContain('6か月以内');
     expect(shareYen(null, body.dispositions[1], 'hanako')).toBe('');
     expect(shareYen(20_000_000, body.dispositions[1], 'hanako')).toContain('500万円');
   });

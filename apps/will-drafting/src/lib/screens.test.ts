@@ -5,7 +5,9 @@ import { neighborTabs, tabMark } from './case-tabs';
 import { groupByTitle, type CheckItem } from './checks';
 import { moveRow, removeAsset, removePerson, restoreRemoved, setWholeMode } from './edit';
 import { exampleCase, relative } from './sample';
-import { emptyCaseBody, findBrokenReference, type CaseBody } from './schema';
+import { emptyActor, emptyCaseBody, findBrokenReference, type CaseBody } from './schema';
+import { determineHeirs } from './heirs';
+import { notarialMissingDetails, summaryContent } from './print-content';
 
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 
@@ -90,5 +92,38 @@ describe('一覧の絞り込み', () => {
   });
   it('担当者の選択肢は、未設定を最後に件数つきで出す', () => {
     expect(staffOptions(rows)).toEqual([{ value: '架空　職員', label: '架空　職員（1）' }, { value: NO_STAFF, label: '未設定（1）' }]);
+  });
+});
+
+
+describe('公正証書の関係者一覧で空欄の項目', () => {
+  it('登録済みの人と外部の遺言執行者をそれぞれの入力画面へ案内する', () => {
+    const body = exampleCase();
+    body.testator.occupation = '';
+    body.provisions.executor.primary = { ...emptyActor(), name: '架空　執行者' };
+    const missing = notarialMissingDetails(body, determineHeirs(body));
+    expect(missing).toContainEqual({ key: 'testator', name: body.testator.name, fields: ['職業'], tab: 'family', anchor: 'testator' });
+    expect(missing.find((entry) => entry.key === 'ichiro')).toMatchObject({ fields: ['住所', '職業'], tab: 'family', anchor: 'person-ichiro' });
+    expect(missing.find((entry) => entry.key === '遺言執行者')).toMatchObject({ fields: ['生年月日', '住所', '職業'], tab: 'allocation', anchor: 'executor' });
+  });
+  it('法人には生年月日や職業の入力を求めない', () => {
+    const body = exampleCase();
+    body.provisions.executor.primary = { ...emptyActor(), name: '架空法人', isCorporation: true };
+    expect(notarialMissingDetails(body, determineHeirs(body)).find((entry) => entry.key === '遺言執行者')?.fields).toEqual(['所在地']);
+    body.provisions.executor.primary.address = '架空町1番地';
+    expect(notarialMissingDetails(body, determineHeirs(body)).find((entry) => entry.key === '遺言執行者')).toBeUndefined();
+  });
+});
+
+describe('説明資料の代償金', () => {
+  it('財産・支払う人・受け取る人・金額・期限を載せる', () => {
+    const body = exampleCase();
+    body.dispositions[0].obligations = [{ id: 'o', kind: 'compensation', payerId: 'hanako', payeeId: 'ichiro', amount: 10000000, months: 12, content: '' }];
+    const result = summaryContent(body, []);
+    expect(result.conditions[0].what).toBe(result.rows[0].what);
+    expect(result.conditions[0].text).toContain(body.persons.find((person) => person.id === 'hanako')!.name);
+    expect(result.conditions[0].text).toContain(body.persons.find((person) => person.id === 'ichiro')!.name);
+    expect(result.conditions[0].text).toContain('10,000,000円');
+    expect(result.conditions[0].text).toContain('12か月以内');
   });
 });

@@ -13,8 +13,9 @@ import type { CaseBody, Disposition, Person, Share } from './schema';
 export const WORKSHEET_TITLE = '分け方の相談シート';
 /** 表の列の幅（mm）。印刷と Word が同じ幅を使う。A4 横の本文幅 273mm */
 export const WORKSHEET_WIDTHS = [12, 91, 32, 66, 72];
-const BLANK_GUIDE = '受け取る人の□に印を付け、2人以上のときは（　）に割合を書いてください。預貯金は「1,000万円」「残り」のように、金額でも書けます。決まらない財産は空欄のままでかまいません。';
-const FILLED_GUIDE = 'ご相談で決めた内容です。印のない欄は、まだ決まっていません。';
+export const WORKSHEET_MANY_WIDTHS = [12, 65, 30, 106, 60];
+const BLANK_GUIDE = '受け取る人の□に印を付け、2人以上のときは（　）に割合を書いてください。預貯金は「1,000万円」「残り」のように、金額でも書けます。代償金は、財産を受け取る人がほかの方へ払うお金です。決まらない財産は空欄のままでかまいません。';
+const FILLED_GUIDE = 'ご相談で決めた内容です。未決定の財産には、候補と書き込み欄を残しています。';
 /** 財産の聞き漏れを書き足すための空の行 */
 const EXTRA_ROWS = 3;
 
@@ -25,6 +26,15 @@ export function receivers(body: CaseBody): Person[] {
 }
 
 export interface WorksheetRow { key: string; /** 種類の見出し。その種類の最初の行にだけ入れる */ group?: string; number: string; what: string; value: string; who: string[]; how: string[] }
+export function worksheetGroups(rows: WorksheetRow[]) {
+  const groups: { title: string; rows: WorksheetRow[] }[] = [];
+  for (const row of rows) {
+    if (row.group || row.key === 'whole' || groups.length === 0) groups.push({ title: row.group ?? 'まとめて渡す財産', rows: [] });
+    groups.at(-1)!.rows.push(row);
+  }
+  return groups;
+}
+
 export interface Worksheet {
   /** 表の前に置く案内 */
   guide: string;
@@ -65,7 +75,8 @@ export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolea
   const chosen = (id: string | null, undecided: string) => id === null ? undecided : body.persons.find((person) => person.id === id)?.name || '氏名未入力';
   const who = (item: Disposition | undefined, deposit = false) => {
     const shares = filled ? activeShares(item) : [];
-    return persons.map((person) => {
+    const shown = shares.length > 0 ? persons.filter((person) => shares.some((share) => share.personId === person.id)) : persons;
+    return shown.map((person) => {
       const share = shares.find((entry) => entry.personId === person.id);
       const part = share ? shareLabel(item, share, '／') : shares.length > 0 ? '' : deposit ? '（　　　　　）' : '（　　／　　）';
       return `${mark(share !== undefined)} ${person.name || '氏名未入力'}${part && ` ${part}`}`;
@@ -76,10 +87,10 @@ export function worksheet(body: CaseBody, reserve: ReserveResult, filled: boolea
     const money = decided?.obligations.filter((entry) => entry.kind === 'compensation') ?? [];
     const burden = decided?.obligations.filter((entry) => entry.kind === 'burden') ?? [];
     return [
-      ...(sellable ? [`${mark(decided?.mode === 'individual')} そのまま渡す`, `${mark(decided?.mode === 'liquidate')} 売って分ける`] : []),
-      ...(money.length === 0 ? ['□ 代わりにお金を払う（　　　　　　）'] : money.map((entry) =>
-        `☑ ${chosen(entry.payerId, '（払う人は未定）')}が${chosen(entry.payeeId, '（受け取る人は未定）')}へ${entry.amount === null ? 'お金（金額は未定）' : yenText(entry.amount)}を払う`)),
-      ...(burden.length === 0 ? ['□ お願いごとを付ける（　　　　　　）'] : burden.map((entry) => `☑ ${chosen(entry.payerId, '（相手は未定）')}にお願いすること: ${entry.content || '（未定）'}`)),
+      ...(sellable ? decided ? [decided.mode === 'liquidate' ? '☑ 売って分ける' : '☑ そのまま渡す'] : ['□ そのまま渡す', '□ 売って分ける'] : []),
+      ...(money.length === 0 ? (decided ? [] : ['□ 代償金（　　　　）']) : money.map((entry) =>
+        `☑ ${chosen(entry.payerId, '（払う人は未定）')}が${chosen(entry.payeeId, '（受け取る人は未定）')}へ${entry.amount === null ? 'お金（金額は未定）' : yenText(entry.amount)}を払う${entry.months ? `（相続開始から${entry.months}か月以内）` : ''}`)),
+      ...(burden.length === 0 ? (decided ? [] : ['□ お願いごと（　　　　）']) : burden.map((entry) => `☑ ${chosen(entry.payerId, '（相手は未定）')}にお願いすること: ${entry.content || '（未定）'}`)),
     ];
   };
   const whole = wholeDisposition(body);

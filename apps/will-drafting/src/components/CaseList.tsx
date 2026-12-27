@@ -113,8 +113,7 @@ export function CaseList() {
             </tbody>
           </table>
         </div>
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="hint">全案件の控え</span>
+        <details className="optional-details mt-6"><summary>バックアップ・復元</summary><div className="mt-3 flex flex-wrap items-center gap-2">
           <a className="btn btn-small" href={`${API_BASE}/backup/`}>JSON で書き出す</a>
           <button type="button" className="btn btn-small" onClick={() => file.current?.click()}>JSON から戻す</button>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(event) => {
@@ -122,7 +121,7 @@ export function CaseList() {
             event.target.value = '';
             if (selected) void restore(selected);
           }} />
-        </div>
+        </div></details>
         <p className="hint mt-4">このアプリは下書きと確認を助けるものです。内容の適法性・妥当性は、弁護士などの専門家が確かめてください。</p>
       </main>
       {creating && <NewCase existing={cases ?? []} onClose={() => setCreating(false)} onCreated={(id) => router.push(`/cases/${id}/family`)} />}
@@ -135,6 +134,7 @@ const compact = (name: string) => normalizePersonNameSpacing(name).replace(/[\s�
 function NewCase({ existing, onClose, onCreated }: { existing: CaseSummary[]; onClose: () => void; onCreated: (id: string) => void }) {
   const [name, setName] = useState('');
   const [kana, setKana] = useState('');
+  const [method, setMethod] = useState<CaseBody['method']>('undecided');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const same = compact(name) === '' ? [] : existing.filter((entry) => compact(entry.name) === compact(name));
@@ -142,7 +142,7 @@ function NewCase({ existing, onClose, onCreated }: { existing: CaseSummary[]; on
     setBusy(true);
     try {
       const empty = emptyCaseBody();
-      const body: CaseBody = { ...empty, testator: { ...empty.testator, name, kana } };
+      const body: CaseBody = { ...empty, method, testator: { ...empty.testator, name, kana } };
       onCreated((await api<CaseRecord>('/cases', 'POST', body)).id);
     } catch (failure) {
       setError(messageOf(failure));
@@ -154,6 +154,7 @@ function NewCase({ existing, onClose, onCreated }: { existing: CaseSummary[]; on
       <form id="new-case" className="flex flex-wrap gap-3" onSubmit={(event) => { event.preventDefault(); if (!busy && compact(name) !== '') void create(); }}>
         <TextField label="遺言者の氏名" required name value={name} onChange={setName} chars={14} max={100} />
         <TextField label="フリガナ" name value={kana} onChange={setKana} chars={14} max={100} />
+        <SelectField label="遺言書の方式" value={method} options={optionsOf(METHODS)} onChange={setMethod} />
       </form>
       {same.length > 0 && <div className="notice mt-3">同じ氏名の案件があります: {same.map((entry) => <Link key={entry.id} className="mr-3 underline" href={`/cases/${entry.id}/family`}>{entry.name}（{dateTimeText(entry.updatedAt)}）</Link>)}</div>}
       {error && <p className="error mt-3">{error}</p>}

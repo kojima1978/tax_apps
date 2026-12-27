@@ -1,5 +1,5 @@
 import { yenText } from './format';
-import type { Asset, AssetType } from './schema';
+import { ASSET_TYPE_IDS, type Asset, type AssetType } from './schema';
 
 /**
  * 財産の種類ごとの項目。入力欄・文案・財産目録・確認一覧はすべてここから作る（SPEC 5章）。
@@ -14,6 +14,7 @@ export interface AssetField {
   /** 入力欄の幅（全角の文字数） */
   chars?: number;
   placeholder?: string;
+  choices?: string[];
   /** 文案・目録に出さない項目 */
   hidden?: boolean;
 }
@@ -38,7 +39,7 @@ const must = (key: string, label: string, chars = 16, extra: Partial<AssetField>
 const LAND_FIELDS = [
   must('location', '所在', 26, { placeholder: '登記事項証明書どおり' }),
   must('lotNumber', '地番', 10),
-  must('landCategory', '地目', 8),
+  must('landCategory', '地目', 8, { choices: ['宅地', '田', '畑', '山林', '雑種地'] }),
   must('area', '地積', 10, { placeholder: '123.45㎡' }),
   text('ownership', '持分', 8, { placeholder: '2分の1' }),
 ];
@@ -76,7 +77,7 @@ export const ASSET_TYPES: Record<AssetType, AssetTypeDef> = {
   },
   deposit: {
     label: '預貯金', noun: '預貯金', section: 'financial', bookPage: '130〜140', note: '残高は変わるため、文案には書きません。',
-    fields: [...INSTITUTION_FIELDS, must('accountType', '種類', 10, { placeholder: '普通預金' }), must('accountNumber', '口座番号', 12)],
+    fields: [...INSTITUTION_FIELDS, must('accountType', '種類', 10, { placeholder: '普通預金', choices: ['普通預金', '定期預金', '当座預金', '貯蓄預金'] }), must('accountNumber', '口座番号', 12)],
   },
   securities: {
     label: '上場株式・投資信託', noun: '有価証券', section: 'financial', bookPage: '108〜116', note: '口座単位で書くと、銘柄を入れ替えても文面が合います。銘柄は任意です。',
@@ -107,6 +108,16 @@ export const ASSET_TYPES: Record<AssetType, AssetTypeDef> = {
     fields: [must('content', '内容', 40, { type: 'multiline' })],
   },
 };
+
+/** 画面の科目。登録画面と分け方で共通にする。 */
+export const ASSET_CATEGORIES = [
+  { id: 'deposit', label: '預貯金', description: '銀行・ゆうちょなど', types: ['deposit'] },
+  { id: 'securities', label: '証券', description: '株式・投資信託・国債', types: ['securities', 'bond', 'unlistedShares'] },
+  { id: 'property', label: '不動産', description: '土地・建物・マンションなど', types: ASSET_TYPE_IDS.filter((type) => ASSET_TYPES[type].section === 'realEstate') },
+  { id: 'other', label: 'その他の財産', description: '自動車・形見・貸付金など', types: ASSET_TYPE_IDS.filter((type) => ASSET_TYPES[type].section === 'other') },
+] as const satisfies readonly { id: string; label: string; description: string; types: readonly AssetType[] }[];
+
+export const assetCategoryOf = (type: AssetType) => ASSET_CATEGORIES.find((category) => (category.types as readonly AssetType[]).includes(type))!;
 
 export const detailText = (asset: Asset, key: string): string => {
   const value = asset.details[key];

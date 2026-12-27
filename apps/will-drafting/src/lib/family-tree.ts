@@ -26,7 +26,14 @@ export function layoutFamily({ persons }: Pick<CaseBody, 'persons'>): FamilyTree
       return place(child.id, child, row + 1, relatives.filter((entry) => entry.parentPersonId === child.id && (entry.relation === 'descendant' || entry.relation === 'nephew') && !placed.has(entry.id)));
     });
     const center = columns.length > 0 ? (columns[0] + columns[columns.length - 1]) / 2 : start;
-    const column = Math.max(start, center - extraColumns / 2);
+    const coupleOffset = extraColumns > 0 ? 0.5 : 0;
+    // 子が1人のときも夫婦の中央の真下へ置く。左側の別の枝とは重ねない。
+    const shift = columns.length > 0 ? Math.max(0, start + coupleOffset - center) : 0;
+    if (shift > 0) {
+      for (const entry of placed.values()) if (entry.column >= start) entry.column += shift;
+      cursor += shift;
+    }
+    const column = Math.max(start, center + shift - coupleOffset);
     placed.set(id, { person, column, row });
     cursor = Math.max(cursor, column + 1 + extraColumns);
     return column;
@@ -67,9 +74,10 @@ export function layoutFamily({ persons }: Pick<CaseBody, 'persons'>): FamilyTree
   const at = (id: string) => { const { column, row } = placed.get(id)!; return { x: x(column), y: y(row) }; };
   const connect = ({ from, to }: { from: string; to: string }): TreeLine => {
     const a = at(from), b = at(to);
-    // 父母が2人いるときは、2人のまん中から線を下ろす
-    const startX = parents.length === 2 && from === parents[0].id ? (a.x + at(parents[1].id).x) / 2 + NODE.width / 2 : a.x + NODE.width / 2;
-    const startY = startX === a.x + NODE.width / 2 ? a.y + NODE.height : a.y + NODE.height / 2;
+    // 夫婦の二重線の中央を子への枝の起点にする。片親なら本人の枠の下から伸ばす。
+    const partner = from === TESTATOR ? spouses[0] : parents.length === 2 && from === parents[0].id ? parents[1] : undefined;
+    const startX = partner ? (a.x + NODE.width + at(partner.id).x) / 2 : a.x + NODE.width / 2;
+    const startY = partner ? a.y + NODE.height / 2 : a.y + NODE.height;
     const half = b.y - NODE.gapY / 2;
     return { points: [[startX, startY], [startX, half], [b.x + NODE.width / 2, half], [b.x + NODE.width / 2, b.y]] };
   };

@@ -26,10 +26,10 @@ export function useOpenCards(anchors: string[], needsWork: (anchor: string) => b
     if (!next.delete(anchor)) next.add(anchor);
     return next;
   }), []);
-  /** 足したばかりの行。開いて、最初の欄へ移る */
-  const openNew = useCallback((anchor: string) => {
+  /** 足したばかりの行を開き、最初の欄へ移る。続けて追加するときは、前のカードを閉じられる */
+  const openNew = useCallback((anchor: string, closeOthers = false) => {
     focusNext.current = anchor;
-    setOpen((current) => new Set(current).add(anchor));
+    setOpen((current) => new Set(closeOthers ? [] : current).add(anchor));
   }, []);
   const allOpen = anchors.length > 0 && anchors.every((anchor) => open.has(anchor));
   return { open, toggle, openNew, allOpen, toggleAll: () => setOpen(new Set(allOpen ? [] : anchors)) };

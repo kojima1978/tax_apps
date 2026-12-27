@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { assetTitle } from '@/src/lib/asset-types';
 import { emptyActor, EXPERT_TOPICS, type Actor, type CaseBody, type ExpertTopic, type Person } from '@/src/lib/schema';
 import { useCase } from './case-context';
@@ -12,12 +12,19 @@ type ProvisionValues = CaseBody['provisions'];
 
 const REVOCATION = [{ value: 'unknown', label: '未確認' }, { value: 'none', label: 'ない' }, { value: 'exists', label: 'ある' }];
 
-const Block = ({ id, title, children }: { id?: string; title: string; children: ReactNode }) =>
-  <div id={id} className="border-t py-3 first:border-t-0 first:pt-0"><h3 className="mb-2 font-bold">{title}</h3>{children}</div>;
+function Block({ id, title, status, children }: { id?: string; title: string; status?: string; children: ReactNode }) {
+  const { checks } = useCase();
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (id && window.location.hash === `#${id}` && details.current) details.current.open = true;
+  }, [id]);
+  const fixes = checks.filter((item) => item.tab === 'allocation' && item.anchor === id && item.level === 'fix').length;
+  return <details ref={details} id={id} className="optional-details provision-block"><summary><span>{title}</span><span className="inline-flex flex-wrap items-center gap-2 text-sm font-normal">{status && <span className="hint">{status}</span>}{fixes > 0 && <span className="badge badge-warn">確認 {fixes}件</span>}</span></summary><div className="pt-2">{children}</div></details>;
+}
 
 export function Provisions({ persons }: { persons: Person[] }) {
   const { body, edit } = useCase();
-  const { executor, rites, debts, residence, revocation } = body.provisions;
+  const { executor, rites, debts, residence, revocation, message } = body.provisions;
   const set = <K extends keyof ProvisionValues>(key: K, patch: Partial<ProvisionValues[K]>) =>
     edit((current) => ({ ...current, provisions: { ...current.provisions, [key]: { ...current.provisions[key], ...patch } } }));
   const people = persons.filter((person) => person.kind !== 'corporation');
@@ -25,9 +32,9 @@ export function Provisions({ persons }: { persons: Person[] }) {
   const assetsOf = (types: string[]) => body.assets.filter((asset) => types.includes(asset.type)).map((asset) => ({ value: asset.id, label: assetTitle(asset) }));
   return (
     <Section title="その他の定め">
-      <div id="other-provisions" className="grid gap-x-8 xl:grid-cols-2">
-        <div className="min-w-0">
-        <Block id="executor" title="遺言執行者">
+      <div id="other-provisions" className="grid gap-3 xl:grid-cols-2">
+        <div className="min-w-0 space-y-3">
+        <Block id="executor" title="遺言執行者" status={executor.primary ? '設定あり' : '未設定'}>
           <ActorEditor hideLabel label="遺言執行者" persons={persons} value={executor.primary} onChange={(primary) => set('executor', { primary })} />
           {executor.primary && <div className="mt-3"><ActorEditor label="予備の遺言執行者" persons={persons} value={executor.next} onChange={(next) => set('executor', { next })} />
             <div className="mt-2 flex flex-wrap items-end gap-4">
@@ -35,11 +42,11 @@ export function Provisions({ persons }: { persons: Person[] }) {
               <TextField label="報酬（空なら書かない）" value={executor.fee} onChange={(fee) => set('executor', { fee })} chars={26} max={300} placeholder="遺産総額の1パーセント" />
             </div></div>}
         </Block>
-        <Block id="debts" title="債務・葬儀費用を負担する人">
+        <Block id="debts" title="債務・葬儀費用を負担する人" status={debts.shares.length > 0 ? `${debts.shares.length}人` : '未設定'}>
           <PortionEditor label="債務・葬儀費用" persons={persons} value={debts.shares} onChange={(shares) => set('debts', { shares })} />
           <p className="hint mt-1">債権者には、この定めだけでは対抗できません。</p>
         </Block>
-        <Block id="residence" title="配偶者居住権">
+        <Block id="residence" title="配偶者居住権" status={residence.enabled ? '設定あり' : '未設定'}>
           <CheckField label="配偶者居住権を定める" checked={residence.enabled} onChange={(enabled) => set('residence', { enabled, personId: enabled && !residence.personId ? body.persons.find((person) => person.relation === 'spouse' && !person.deceased)?.id ?? null : residence.personId })} />
           {residence.enabled && <div className="mt-2 flex flex-wrap items-end gap-3">
             <SelectField label="配偶者" value={residence.personId ?? ''} empty="選んでください" options={people.filter((person) => person.relation === 'spouse').map((person) => ({ value: person.id, label: person.name || '氏名未入力' }))} onChange={(id) => set('residence', { personId: id || null })} />
@@ -52,13 +59,13 @@ export function Provisions({ persons }: { persons: Person[] }) {
             <CheckField label="建物を配偶者以外の人と共有している" checked={residence.sharedWithOthers} onChange={(sharedWithOthers) => set('residence', { sharedWithOthers })} />
           </div>}
         </Block>
-        <Block id="message" title="付言事項">
+        <Block id="message" title="家族へのメッセージ（付言事項）" status={message.text.trim() ? '記入済み' : '未記入'}>
           <MessageEditor />
         </Block>
         </div>
-        <div className="min-w-0 border-t pt-3 xl:border-t-0 xl:pt-0">
-        <Block title="祭祀を引き継ぐ人"><SelectField hideLabel label="祭祀を引き継ぐ人" value={rites.personId ?? ''} empty="決めない" options={choices} onChange={(id) => set('rites', { personId: id || null })} /></Block>
-        <Block id="revocation" title="前の遺言の撤回">
+        <div className="min-w-0 space-y-3">
+        <Block title="祭祀を引き継ぐ人" status={rites.personId ? '設定あり' : '未設定'}><SelectField hideLabel label="祭祀を引き継ぐ人" value={rites.personId ?? ''} empty="決めない" options={choices} onChange={(id) => set('rites', { personId: id || null })} /></Block>
+        <Block id="revocation" title="前の遺言の撤回" status={REVOCATION.find((entry) => entry.value === revocation.status)?.label}>
           <div className="flex flex-wrap items-end gap-3">
             <SelectField label="前に作った遺言" value={revocation.status} options={REVOCATION} onChange={(status) => set('revocation', { status })} />
             {revocation.status === 'exists' && <>
@@ -71,7 +78,7 @@ export function Provisions({ persons }: { persons: Person[] }) {
             </>}
           </div>
         </Block>
-        <Block id="expert" title="このアプリで文案を作れない事項">
+        <Block id="expert" title="専門家への確認事項" status={`${body.expertTopics.length}件`}>
           <p className="hint mb-1">あてはまるものに印を付けると、「専門家に確認」に出ます。</p>
           <div className="grid gap-x-4 sm:grid-cols-2">
             {(Object.keys(EXPERT_TOPICS) as ExpertTopic[]).map((topic) => <CheckField key={topic} label={EXPERT_TOPICS[topic]} checked={body.expertTopics.includes(topic)}

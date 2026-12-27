@@ -2,11 +2,11 @@ import { activeShares, hasAmounts, isWhole, shareLabel } from './allocation';
 import { assetTitle } from './asset-types';
 import { countByLevel, type CheckItem } from './checks';
 import { resolveActor, type Composition } from './compose';
-import { fractionYen } from './format';
+import { fractionYen, yenText } from './format';
 import { compare, formatFraction, frac, ZERO } from './fraction';
 import type { HeirResult } from './heirs';
 import type { ReserveResult } from './reserve';
-import { DISPOSITION_MODES, type CaseBody, type Portion, type Share } from './schema';
+import { DISPOSITION_MODES, type CaseBody, type Disposition, type Portion, type Share } from './schema';
 
 /** 印刷物の中身。印刷の画面と Word が同じものを使う（SPEC 8章） */
 
@@ -63,21 +63,42 @@ export function notarialPeople(body: CaseBody, heirs: HeirResult): NotarialPerso
   ];
 }
 
+/** 関係者一覧に反映される情報のうち、まだ空欄の項目。法人の生年月日と職業は対象外。 */
+export function notarialMissingDetails(body: CaseBody, heirs: HeirResult) {
+  return notarialPeople(body, heirs).flatMap((person) => {
+    const registered = body.persons.find((entry) => entry.id === person.key);
+    const external = person.key === '遺言執行者' ? body.provisions.executor.primary : person.key === '予備の遺言執行者' ? body.provisions.executor.next : null;
+    const corporation = registered?.kind === 'corporation' || external?.isCorporation === true;
+    const fields = [!corporation && !person.birthDate && '生年月日', !person.address.trim() && (corporation ? '所在地' : '住所'), !corporation && !person.occupation.trim() && '職業'].filter(Boolean);
+    if (fields.length === 0) return [];
+    return [{ key: person.key, name: person.name || '氏名未入力', fields, tab: external ? 'allocation' : 'family', anchor: external ? 'executor' : registered ? `person-${registered.id}` : 'testator' }];
+  });
+}
+
 /** 説明資料の「誰に何を渡すか」と、その下の一行・相談事項 */
 export function summaryContent(body: CaseBody, checks: CheckItem[]) {
   const nameOf = (id: string) => body.persons.find((person) => person.id === id)?.name || '氏名未入力';
   const people = (portions: Portion[]) => portions.map((portion) => `${nameOf(portion.personId)}${portions.length > 1 ? ` ${formatFraction(frac(portion.n, portion.d))}` : ''}`).join('、');
   const reserveOf = (shares: Share[]) => shares.flatMap((share) =>
     share.fallback.kind === 'children' ? [`${nameOf(share.personId)}の子`] : share.fallback.kind === 'persons' ? [people(share.fallback.persons)] : []).join('／');
+  const labelOf = (item: Disposition) => isWhole(item) ? { residue: 'その他の財産すべて', all: '財産すべて', ratio: '財産すべて（割合で）' }[item.mode as 'residue' | 'all' | 'ratio']
+        : `${item.assetIds.flatMap((id) => { const asset = body.assets.find((entry) => entry.id === id); return asset ? [assetTitle(asset)] : []; }).join('、')}${item.mode === 'liquidate' ? `（${DISPOSITION_MODES.liquidate}）` : ''}`;
+  const placed = body.dispositions.filter((item) => activeShares(item).length > 0);
   const { residence, executor, rites } = body.provisions;
   return {
-    rows: body.dispositions.filter((item) => activeShares(item).length > 0).map((item) => ({
+    rows: placed.map((item) => ({
       key: item.id,
-      what: isWhole(item) ? { residue: 'その他の財産すべて', all: '財産すべて', ratio: '財産すべて（割合で）' }[item.mode as 'residue' | 'all' | 'ratio']
-        : `${item.assetIds.flatMap((id) => { const asset = body.assets.find((entry) => entry.id === id); return asset ? [assetTitle(asset)] : []; }).join('、')}${item.mode === 'liquidate' ? `（${DISPOSITION_MODES.liquidate}）` : ''}`,
+      what: labelOf(item),
       who: hasAmounts(item) ? activeShares(item).map((share) => `${nameOf(share.personId)} ${shareLabel(item, share)}`).join('、') : people(activeShares(item)),
       next: reserveOf(activeShares(item)) || '決めていない',
     })),
+    conditions: placed.flatMap((item) => item.obligations.map((entry) => ({
+      key: entry.id,
+      what: labelOf(item),
+      text: entry.kind === 'compensation'
+        ? `${nameOf(entry.payerId ?? '')}が${nameOf(entry.payeeId ?? '')}へ${entry.amount === null ? '金額未定' : yenText(entry.amount)}を支払う${entry.months ? `（相続開始から${entry.months}か月以内）` : ''}`
+        : `${nameOf(entry.payerId ?? '')}へのお願い: ${entry.content || '未定'}`,
+    }))),
     others: [
       residence.enabled && residence.personId && `配偶者居住権を ${nameOf(residence.personId)} に`,
       executor.primary && `遺言執行者: ${resolveActor(body, executor.primary).name || '氏名未入力'}`,

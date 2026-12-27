@@ -82,6 +82,15 @@ describe('6.1・6.2・6.3 の各行', () => {
     const generated = composeWill(body, templates, 'notarial').clauses[1].generated;
     body.overrides = [{ key: 'give:bank', text: '遺言者は、丙川三郎に、次の財産を相続させる。', source: generated }];
     expect(ids(body)).toContain('word-第1条');
+    const heirs = determineHeirs(body);
+    expect(buildChecks({ body, heirs, reserve: computeReserve(body, heirs, TODAY), templates, today: TODAY }).find((item) => item.id === 'word-第1条')?.anchor).toBe('clause-give:bank');
+  });
+  it('全財産の割合に由来する確認は、まとめて渡す設定へ案内する', () => {
+    const body = exampleCase();
+    body.dispositions = [give('whole', [], [share('hanako', 1, 2), share('ichiro', 1, 2)], { mode: 'ratio' })];
+    const heirs = determineHeirs(body);
+    const checks = buildChecks({ body, heirs, reserve: computeReserve(body, heirs, TODAY), templates, today: TODAY });
+    expect(checks.find((item) => item.id === 'co-own-home')?.anchor).toBe('whole');
   });
   it('予備の条で「相続させるとした財産を」と書くのは誤りではない', () => {
     const body = clean();

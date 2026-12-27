@@ -12,19 +12,24 @@ export function NotarialPrint({ composition }: { composition: Composition }) {
   const people = notarialPeople(body, heirs);
   return (
     <div className="sheet">
-      <PrintStatus composition={composition} />
-      <h1>遺言公正証書（文案）</h1>
-      <ClauseText clauses={composition.clauses} />
-      <SignatureLines rows={signatureRows(body, 'notarial')} />
+      <div id="notarial-document" className="notarial-text">
+        <PrintStatus composition={composition} />
+        <h1>遺言公正証書（文案）</h1>
+        <ClauseText clauses={composition.clauses.slice(0, -1)} />
+        <div className="notarial-ending">
+          <ClauseText clauses={composition.clauses.slice(-1)} />
+          <SignatureLines rows={signatureRows(body, 'notarial')} />
+        </div>
+      </div>
 
-      <h2 className="break-before-page">関係者一覧</h2>
+      <h2 id="notarial-people" className="break-before-page">関係者一覧</h2>
       <table>
         <colgroup>{['34mm', '38mm', '32mm', undefined, '24mm'].map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
         <thead><tr>{['区分', '氏名', '生年月日', '住所', '職業'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{people.map((person) => <tr key={person.key}><td>{person.roles}</td><td>{person.name}</td><td>{toWareki(person.birthDate)}</td><td>{person.address}</td><td>{person.occupation}</td></tr>)}</tbody>
       </table>
 
-      <h2>必要書類</h2>
+      <h2 id="notarial-documents">必要書類</h2>
       <p className="mb-1 text-[9.5pt]">{DOCUMENTS_NOTE}</p>
       <table>
         <colgroup><col style={{ width: '14mm' }} /><col /></colgroup>

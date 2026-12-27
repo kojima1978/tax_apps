@@ -10,8 +10,7 @@ import { TextField } from './fields';
 export function MessageEditor() {
   const { body, edit } = useCase();
   const { text } = body.provisions.message;
-  // 書き終えた案件では畳んでおく。例文を入れた途端に閉じないよう、開いたときの状態だけで決める
-  const [open, setOpen] = useState(text.trim() === '');
+  const [open, setOpen] = useState(false);
   const change = (next: string) => edit((current) => ({ ...current, provisions: { ...current.provisions, message: { text: next } } }));
   return (
     <>

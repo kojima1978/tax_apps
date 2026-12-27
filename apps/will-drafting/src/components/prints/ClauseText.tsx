@@ -5,8 +5,8 @@ type Printed = Pick<ComposedClause, 'number' | 'text' | 'items'>;
 /** 条の並び。画面の見本・印刷・控えの閲覧で同じものを使う */
 export function ClauseText({ clauses }: { clauses: Printed[] }) {
   return clauses.map((clause, index) => (
-    <div key={index} className="mb-3">
-      <div className="clause-lead">
+    <div key={index} className="printed-clause mb-3">
+      <div className={clause.items.length > 0 ? "clause-lead clause-lead-with-items" : "clause-lead"}>
         {clause.number !== null && <p>第{clause.number}条</p>}
         <p className="whitespace-pre-wrap">{clause.text}</p>
       </div>

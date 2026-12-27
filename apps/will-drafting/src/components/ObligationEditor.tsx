@@ -20,7 +20,7 @@ export function ObligationEditor({ item, persons, labels = { compensation: '＋�
       {item.obligations.map((entry) => (
         <div key={entry.id} className="mb-2 flex flex-wrap items-end gap-3 rounded border bg-white p-2">
           <span className="pb-2 font-medium">{entry.kind === 'compensation' ? '代償金' : '負担'}</span>
-          <SelectField label={entry.kind === 'compensation' ? '払う人' : 'お願いする人'} value={entry.payerId ?? ''} empty="選んでください" options={payers} onChange={(id) => set(entry.id, { payerId: id || null })} />
+          <SelectField label={entry.kind === 'compensation' ? '払う人' : 'お願いする人'} value={entry.payerId ?? ''} empty="選んでください" options={payers} onChange={(id) => set(entry.id, { payerId: id || null, payeeId: id === entry.payeeId ? null : entry.payeeId })} />
           {entry.kind === 'compensation' ? <>
             <SelectField label="受け取る人" value={entry.payeeId ?? ''} empty="選んでください" options={persons.filter((person) => person.id !== entry.payerId).map((person) => ({ value: person.id, label: person.name || '氏名未入力' }))} onChange={(id) => set(entry.id, { payeeId: id || null })} />
             <NumberField label="金額" value={entry.amount} onChange={(amount) => set(entry.id, { amount })} />

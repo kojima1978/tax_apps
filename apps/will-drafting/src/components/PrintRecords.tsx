@@ -28,14 +28,15 @@ export function PrintRecords() {
     <Section title="印刷・書き出しの控え">
       {error && <p className="error mb-2">{error}</p>}
       {records.length === 0 ? <p className="hint">まだありません。印刷するか Word で書き出すと、そのときの文案・確認一覧・遺留分の試算を控えに残します。</p> : (
-        <ul className="divide-y">
+        <div className="draft-record-list" role="table" aria-label="印刷・Wordの控え">
+          <div className="draft-record-row draft-record-head" role="row"><span role="columnheader">日時</span><span role="columnheader">書類</span><span role="columnheader">出力</span><span role="columnheader">操作者</span><span role="columnheader">控え</span></div>
           {records.map((record) => (
-            <li key={record.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5">
-              <span>{dateTimeText(record.printedAt)}</span><span>{PRINTS[record.kind].label}（{OUTPUTS[record.output]}）</span><span className="hint">{record.operatorName || '操作者 未選択'}</span>
-              <button type="button" className="btn btn-small ml-auto" onClick={() => show(record.id)}>見る</button>
-            </li>
+            <div key={record.id} className="draft-record-row" role="row">
+              <span role="cell">{dateTimeText(record.printedAt)}</span><strong role="cell">{PRINTS[record.kind].label}</strong><span role="cell" className="badge">{OUTPUTS[record.output]}</span><span role="cell" className="hint">{record.operatorName || '操作者 未選択'}</span>
+              <div role="cell"><button type="button" className="btn btn-small" onClick={() => show(record.id)}>見る</button></div>
+            </div>
           ))}
-        </ul>
+        </div>
       )}
       {shown && <RecordModal record={shown} onClose={() => setShown(null)} />}
     </Section>

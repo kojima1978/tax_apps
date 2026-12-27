@@ -3,7 +3,7 @@ import { aboutYen } from './format';
 import { determineHeirs } from './heirs';
 import { applyProposal, buildProposal, depositTotal, PROPOSAL_KEYS, proposalCandidates, proposalTable, unavailableReason, type CompensationBasis, type ProposalKey } from './proposals';
 import { computeReserve, shortages } from './reserve';
-import { exampleCase } from './sample';
+import { amountShare, exampleCase, share } from './sample';
 import { emptyCaseBody, findBrokenReference, type CaseBody } from './schema';
 
 const TODAY = '2026-12-25';
@@ -95,6 +95,25 @@ describe('お客様に見せる表', () => {
     expect(row(table, '払う代償金')?.[2]).toContain('（いまの預貯金は 約2,000万円）');
     expect(table.notes).toHaveLength(3);
     expect(depositTotal(exampleCase())).toBe(20_000_000);
+  });
+  it('財産ごとの比較では未決定・共通割合・売却・金額指定を区別する', () => {
+    const body = exampleCase();
+    body.dispositions[1].shares = [amountShare('hanako', 3_000_000), share('ichiro')];
+    body.dispositions = body.dispositions.filter((entry) => entry.id !== 'd3');
+    const table = proposalTable(body, [build('none', null, 'legal', body), build('current', null, 'legal', body), build('ratio', null, 'legal', body), build('liquidate', null, 'legal', body)]);
+    expect(table.assets.common[2]).toEqual(['甲野　花子 1/2', '甲野　一郎 1/4', '乙山　幸子 1/4']);
+    expect(table.assets.common[3]).toEqual(table.assets.common[2]);
+    const rows = table.assets.groups.flatMap((group) => group.rows);
+    expect(rows.find((row) => row.id === 'bank')?.cells).toEqual([['相続人で協議'], ['甲野　花子 300万円', '甲野　一郎 残り'], ['共通の割合'], ['共通の割合']]);
+    expect(rows.find((row) => row.id === 'home')?.cells[3]).toEqual(['売って分ける', '共通の割合']);
+    expect(rows.find((row) => row.id === 'stock')?.cells[1]).toEqual(['未決定']);
+  });
+  it('現在の案で既に設定された代償金も金額比較に出す', () => {
+    const body = exampleCase();
+    body.dispositions[0].obligations = [{ id: 'o', kind: 'compensation', payerId: 'hanako', payeeId: 'ichiro', amount: 1000000, months: 12, content: '' }];
+    const table = proposalTable(body, [build('current', null, 'legal', body), build('ratio', null, 'legal', body)]);
+    expect(row(table, '払う代償金')?.[0]).toContain('甲野　花子 様から 甲野　一郎 様へ 約100万円');
+    expect(row(table, '払う代償金')?.[1]).toEqual(['なし']);
   });
   it('計算できないときは、金額の行を出さず方法の説明だけにする', () => {
     const body = exampleCase();

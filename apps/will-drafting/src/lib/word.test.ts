@@ -8,7 +8,7 @@ import { determineHeirs } from './heirs';
 import { PRINT_KINDS, PRINTS, type PrintKind } from './prints';
 import { buildProposal, PROPOSAL_KEYS, PROPOSALS, proposalTable } from './proposals';
 import { computeReserve } from './reserve';
-import { exampleCase } from './sample';
+import { exampleCase, relative } from './sample';
 import { checkSheetWord, optionLines, printWord, proposalWord, worksheetWord } from './word';
 import { worksheet } from './worksheet';
 
@@ -60,6 +60,11 @@ describe('Word の書き出し', () => {
     const table = proposalTable(body, PROPOSAL_KEYS.map((key) => buildProposal(key, body, heirs, TODAY, { personId: 'ichiro', basis: 'legal' }, () => `p${count++}`)));
     const xml = (await partsOf(proposalWord('ご提案', body, table, TODAY)))['word/document.xml']!;
     expect(xml).toMatch(/w:orient="landscape"/);
+    expect(textOf(xml)).toContain('財産ごとの受取人・割合の比較');
+    for (const group of table.assets.groups) for (const row of group.rows) {
+      expect(textOf(xml)).toContain(row.label);
+      for (const cell of row.cells) expect(textOf(xml)).toContain(cell.join('、'));
+    }
     [...PROPOSAL_KEYS.map((key) => PROPOSALS[key].title), ...table.rows.flatMap((row) => [row.label, ...row.cells.flat()]), ...table.notes].forEach((text) => expect(textOf(xml)).toContain(text));
   });
 });
@@ -86,5 +91,21 @@ describe('選択肢の並べ方', () => {
   it('1つで幅を超える選択肢も、そのまま1行に置く', () => {
     expect(optionLines(['□ とても長い名前の法人', '□ 甲野'], 5)).toBe('□ とても長い名前の法人\n□ 甲野');
     expect(optionLines([], 5)).toBe('');
+  });
+});
+
+describe('相続人が多い Word 資料', () => {
+  it('書き込み用の候補を編集可能な2列にし、科目と列見出しを繰り返す', async () => {
+    const body = exampleCase();
+    for (let i = 0; i < 5; i++) body.persons.push(relative(`child-${i}`, 'child', `追加相続人${i}`));
+    const reserve = computeReserve(body, determineHeirs(body), TODAY);
+    const parts = await partsOf(worksheetWord(body, worksheet(body, reserve, false), TODAY));
+    const xml = parts['word/document.xml']!;
+    expect(xml).toContain('<w:gridSpan w:val="2"/>');
+    expect(xml).toContain('<w:gridSpan w:val="6"/>');
+    expect(xml.match(/<w:tblHeader/g)?.length).toBeGreaterThan(2);
+    expect(textOf(xml)).toContain('追加相続人4');
+    expect(parts['word/footer1.xml']).toContain('NUMPAGES');
+    expect(xml).not.toContain('<w:drawing>');
   });
 });

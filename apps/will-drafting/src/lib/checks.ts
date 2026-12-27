@@ -105,7 +105,10 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
       if (activeShares(dispositionOfAsset(body, asset.id)).length === 0) add('fix', `nobody-${asset.id}`, '渡す人がいない財産', `${assetTitle(asset)}を渡す人が決まっておらず、「残り全部」の定めもありません。`, 'allocation', `row-${asset.id}`);
     }
   }
-  for (const where of findMisusedWords(composition)) add('fix', `word-${where}`, '相続人以外への「相続させる」', `${where}で、相続人でない人に「相続させる」を使っています。「遺贈する」に直してください。`, 'draft', 'clauses');
+  for (const where of findMisusedWords(composition)) {
+    const clause = composition.clauses.find((entry) => (entry.number === null ? '前文' : `第${entry.number}条`) === where);
+    add('fix', `word-${where}`, '相続人以外への「相続させる」', `${where}で、相続人でない人に「相続させる」を使っています。「遺贈する」に直してください。`, 'draft', clause ? `clause-${clause.key}` : 'clauses');
+  }
 
   const residence = body.provisions.residence;
   if (residence.enabled) {
@@ -194,18 +197,19 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
   for (const asset of body.assets) {
     const item = dispositionOfAsset(body, asset.id) ?? (whole?.mode === 'liquidate' ? undefined : whole);
     const shares = activeShares(item);
+    const target = item && isWhole(item) ? 'whole' : `row-${asset.id}`;
     const heirsOnly = shares.every((share) => heirMap.has(share.personId));
     if (REAL_ESTATE.has(asset.type)) {
-      if (shares.length > 1 && item?.mode !== 'liquidate') add('consult', `co-own-${asset.id}`, '共有になる不動産', `${assetTitle(asset)}は共有になります。後で売却・建替えをするときに、全員または過半数の同意が要ります。`, 'allocation', `row-${asset.id}`);
+      if (shares.length > 1 && item?.mode !== 'liquidate') add('consult', `co-own-${asset.id}`, '共有になる不動産', `${assetTitle(asset)}は共有になります。後で売却・建替えをするときに、全員または過半数の同意が要ります。`, 'allocation', target);
       const over = item?.mode === 'liquidate' ? [] : shares.filter((share) => {
         const heir = heirMap.get(share.personId);
         return heir !== undefined && compare(portionOf(share), heir.share) > 0;
       });
-      if (over.length > 0) add('consult', `register-${asset.id}`, '法定相続分を超える不動産', `${assetTitle(asset)}は、${over.map((share) => name(share.personId)).join('・')}が法定相続分を超えて取得します。超える分は、登記をしないと第三者に主張できません（民法899条の2）。`, 'allocation', `row-${asset.id}`);
-      if (!heirsOnly && asset.type === 'farmland') add('consult', `farmland-${asset.id}`, '農地を相続人以外へ', `${assetTitle(asset)}を相続人以外へ個別に渡すには、農地法の許可が要ります。`, 'allocation', `row-${asset.id}`);
-      if (!heirsOnly && asset.type === 'leasehold') add('consult', `leasehold-${asset.id}`, '借地権を相続人以外へ', `${assetTitle(asset)}を相続人以外へ渡すには、地主の承諾が要ります。`, 'allocation', `row-${asset.id}`);
+      if (over.length > 0) add('consult', `register-${asset.id}`, '法定相続分を超える不動産', `${assetTitle(asset)}は、${over.map((share) => name(share.personId)).join('・')}が法定相続分を超えて取得します。超える分は、登記をしないと第三者に主張できません（民法899条の2）。`, 'allocation', target);
+      if (!heirsOnly && asset.type === 'farmland') add('consult', `farmland-${asset.id}`, '農地を相続人以外へ', `${assetTitle(asset)}を相続人以外へ個別に渡すには、農地法の許可が要ります。`, 'allocation', target);
+      if (!heirsOnly && asset.type === 'leasehold') add('consult', `leasehold-${asset.id}`, '借地権を相続人以外へ', `${assetTitle(asset)}を相続人以外へ渡すには、地主の承諾が要ります。`, 'allocation', target);
     }
-    if (asset.type === 'unlistedShares' && shares.length > 1 && item?.mode !== 'liquidate') add('consult', `shares-${asset.id}`, '共有になる非上場株式', `${assetTitle(asset)}は共有になります。議決権を使う人を決める必要があります。株数で分けられるか考えてください。`, 'allocation', `row-${asset.id}`);
+    if (asset.type === 'unlistedShares' && shares.length > 1 && item?.mode !== 'liquidate') add('consult', `shares-${asset.id}`, '共有になる非上場株式', `${assetTitle(asset)}は共有になります。議決権を使う人を決める必要があります。株数で分けられるか考えてください。`, 'allocation', target);
     if (asset.type === 'other') add('expert', `other-asset-${asset.id}`, 'その他の財産', `${assetTitle(asset)}は、書き方と渡し方を専門家に確かめてください。`, 'assets', `asset-${asset.id}`);
   }
   if (body.assets.length > 0 && !wholeActive) add('consult', 'no-residue', '「残り全部」がない', '作成のあとで増えた財産や、書き漏れた財産を渡す人が決まりません。「残り全部」を置くことを考えてください。', 'allocation', 'whole');
@@ -220,7 +224,7 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
       const mine = portionsOf(dispositionOfAsset(body, asset.id) ?? whole, asset.value)?.find((entry) => entry.share.personId === payerId);
       return total + (mine ? floorYen(mul(frac(asset.value ?? 0), mine.portion)) : 0);
     }, 0);
-    if (amount > cash) add('consult', `compensation-${payerId}`, '代償金を払えるか', `${name(payerId)}が払う代償金${amount.toLocaleString('ja-JP')}円は、受け取る預貯金${cash.toLocaleString('ja-JP')}円より多い額です。`, 'allocation', 'other-provisions');
+    if (amount > cash) add('consult', `compensation-${payerId}`, '代償金を払えるか', `${name(payerId)}が払う代償金${amount.toLocaleString('ja-JP')}円は、受け取る預貯金${cash.toLocaleString('ja-JP')}円より多い額です。`, 'allocation', anchorOf(placed.find((item) => item.obligations.some((entry) => entry.kind === 'compensation' && entry.payerId === payerId))!));
   });
 
   if (revocation.status === 'unknown') add('consult', 'revocation', '前の遺言', '前に作った遺言があるか、聞き取っていません。', 'allocation', 'revocation');

@@ -1,5 +1,6 @@
-import { ASSET_TYPES } from './asset-types';
-import { aboutYen } from './format';
+import { activeShares, dispositionOfAsset, shareLabel, wholeDisposition } from './allocation';
+import { ASSET_CATEGORIES, ASSET_TYPES, assetCategoryOf, assetTitle } from './asset-types';
+import { aboutYen, yenText } from './format';
 import { add, compare, floorYen, frac, mul, sub, sum, ZERO, type Fraction } from './fraction';
 import type { HeirResult } from './heirs';
 import { computeReserve } from './reserve';
@@ -171,11 +172,51 @@ export const applyProposal = (body: CaseBody, proposal: Proposal): CaseBody => (
 
 /** 表の1マス。1要素が1行（箇条書きの行は bullet） */
 export interface ProposalTableRow { label: string; kind: 'text' | 'bullet' | 'amount'; cells: string[][] }
+export interface ProposalAssetRow { id: string; label: string; value: string; cells: string[][] }
+export interface ProposalAssetGroup { id: string; label: string; rows: ProposalAssetRow[] }
+export interface ProposalAssetComparison {
+  common: string[][];
+  groups: ProposalAssetGroup[];
+}
+
 export interface ProposalTable {
   titles: string[];
+  assets: ProposalAssetComparison;
   rows: ProposalTableRow[];
   /** 表の下に置く注記 */
   notes: string[];
+}
+
+/** 各案で指定されている受取人を財産ごとに比較する。全財産に共通する長い割合は表の先頭にまとめる。 */
+function assetComparison(body: CaseBody, proposals: Proposal[]): ProposalAssetComparison {
+  const nameOf = (id: string) => body.persons.find((person) => person.id === id)?.name || '氏名未入力';
+  const portions = (item: Disposition | undefined) => activeShares(item).map((share) => `${nameOf(share.personId)} ${shareLabel(item, share)}`);
+  const whole = proposals.map((proposal) => wholeDisposition(proposal.body));
+  const common = whole.map((item) => activeShares(item).length > 2 ? portions(item) : []);
+  const groups = ASSET_CATEGORIES.map((category): ProposalAssetGroup => ({
+    id: category.id, label: category.label,
+    rows: body.assets.filter((asset) => assetCategoryOf(asset.type).id === category.id).map((asset) => ({
+      id: asset.id,
+      label: assetTitle(asset),
+      value: asset.value === null ? '未評価' : yenText(asset.value),
+      cells: proposals.map((proposal, column) => {
+        if (proposal.key === 'none') return ['相続人で協議'];
+        const individual = dispositionOfAsset(proposal.body, asset.id);
+        const item = individual ?? whole[column];
+        if (!item || activeShares(item).length === 0) return ['未決定'];
+        const useCommon = common[column].length > 0 && (item === whole[column] || proposal.key === 'liquidate');
+        const who = useCommon ? ['共通の割合'] : portions(item);
+        return [
+          ...(item.mode === 'liquidate' ? ['売って分ける'] : []),
+          ...who,
+          ...(individual?.obligations.some((entry) => entry.kind === 'compensation') ? ['代償金あり'] : []),
+          ...(individual?.obligations.some((entry) => entry.kind === 'burden') ? ['条件あり'] : []),
+          ...(individual?.shares.some((share) => share.fallback.kind !== 'none') ? ['予備の指定あり'] : []),
+        ];
+      }),
+    })),
+  })).filter((group) => group.rows.length > 0);
+  return { common, groups };
 }
 
 /** 画面・印刷・Word で同じ表になるよう、中身をここで決める */
@@ -185,7 +226,8 @@ export function proposalTable(body: CaseBody, proposals: Proposal[]): ProposalTa
   const people = body.persons.filter((person) => ids.has(person.id));
   const nameOf = (id: string) => body.persons.find((person) => person.id === id)?.name || '氏名未入力';
   const amounts = (cell: (proposal: Proposal) => string[]) => proposals.map((proposal) => proposal.blockers.length > 0 ? ['計算できません'] : cell(proposal));
-  const paid = proposals.some((proposal) => proposal.payments.length > 0);
+  const compensations = (proposal: Proposal) => proposal.body.dispositions.flatMap((item) => item.obligations.filter((entry) => entry.kind === 'compensation'));
+  const paid = proposals.some((proposal) => compensations(proposal).length > 0);
   const rows: ProposalTableRow[] = [
     { label: 'どんな方法か', kind: 'text', cells: proposals.map(({ key }) => [PROPOSALS[key].how]) },
     { label: 'よいところ', kind: 'bullet', cells: proposals.map(({ key }) => [...PROPOSALS[key].good]) },
@@ -197,9 +239,18 @@ export function proposalTable(body: CaseBody, proposals: Proposal[]): ProposalTa
         label: `${person.name || '氏名未入力'} 様${person.relationLabel ? `（${person.relationLabel}）` : ''}`, kind: 'amount',
         cells: amounts((proposal) => [aboutYen(proposal.rows.find((row) => row.personId === person.id)?.net ?? 0)]),
       })),
-      ...(paid ? [{ label: '払う代償金', kind: 'text' as const, cells: amounts((proposal) => proposal.payments.length === 0 ? ['なし'] : [
-        ...proposal.payments.map((entry) => `${nameOf(entry.payeeId)} 様へ ${aboutYen(entry.amount)}`), `（いまの預貯金は ${aboutYen(depositTotal(body))}）`,
-      ]) }] : []),
+      ...(paid ? [{ label: '払う代償金', kind: 'text' as const, cells: amounts((proposal) => {
+        const entries = compensations(proposal);
+        if (entries.length === 0) return ['なし'];
+        return [
+          ...entries.map((entry) => {
+            const payer = entry.payerId ? nameOf(entry.payerId) : '支払う人未定';
+            const payee = entry.payeeId ? nameOf(entry.payeeId) : '受取人未定';
+            return `${proposal.key === 'current' ? `${payer} 様から ` : ''}${payee} 様へ ${entry.amount === null ? '金額未定' : aboutYen(entry.amount)}`;
+          }),
+          `（いまの預貯金は ${aboutYen(depositTotal(body))}）`,
+        ];
+      }) }] : []),
       { label: '遺留分に足りない額', kind: 'text' as const, cells: amounts((proposal) => {
         const short = proposal.rows.filter((row) => row.shortage > 0);
         return short.length === 0 ? ['なし'] : short.map((row) => `${nameOf(row.personId)} 様 ${aboutYen(row.shortage)}`);
@@ -207,7 +258,7 @@ export function proposalTable(body: CaseBody, proposals: Proposal[]): ProposalTa
     ]),
   ];
   return {
-    titles: proposals.map(({ key }) => PROPOSALS[key].title), rows,
+    titles: proposals.map(({ key }) => PROPOSALS[key].title), assets: assetComparison(body, proposals), rows,
     notes: ready.length === 0 ? ['財産の評価額などがそろうと、お一人ごとの金額の目安もお見せできます。'] : [
       `金額は、いまの評価額をもとに、手元に残る額${body.debts.length > 0 ? '（借入金などを引いた後）' : ''}を1万円単位で示した目安です。相続のときの価額で変わります。相続税は入っていません。`,
       '遺留分は、一定の相続人に法律で守られた最低限の取り分です。足りないときは、その分のお金を求められることがあります。',
