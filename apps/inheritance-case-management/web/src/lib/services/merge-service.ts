@@ -33,8 +33,12 @@ export async function mergeCompanies(sourceId: number, targetId: number): Promis
     let branchesMerged = 0;
 
     for (const sb of sourceBranches) {
-      const existing = targetBranches.find(tb => tb.name === sb.name && tb.active);
+      // 部門名は会社の中で一意なので、無効な部門でも同じ名前ならそこへまとめる
+      const existing = targetBranches.find(tb => tb.name === sb.name);
       if (existing) {
+        if (sb.active && !existing.active) {
+          await tx.companyBranch.update({ where: { id: existing.id }, data: { active: true } });
+        }
         branchIdMap.set(sb.id, existing.id);
         branchesMerged++;
       } else {
@@ -57,6 +61,9 @@ export async function mergeCompanies(sourceId: number, targetId: number): Promis
       );
 
       if (existingTarget) {
+        if (sr.active && !existingTarget.active) {
+          await tx.referrer.update({ where: { id: existingTarget.id }, data: { active: true } });
+        }
         const result = await tx.inheritanceCase.updateMany({
           where: { referrerId: sr.id },
           data: { referrerId: existingTarget.id },
