@@ -1965,15 +1965,22 @@ loop_check_worst_minute() {
       # 取れなかったときだけ @next_static_unavailable 経由で記録が残る。
       if (url ~ /\/_next\//) next
       if (url ~ /\/__next/) next
-      if (url ~ /\/api\//) next
-      if (url ~ /\?/) sub(/\?.*/, "", url)
+      if (url ~ /\/api(-v[0-9]+)?\//) next
+      full = url
+      sub(/\?.*/, "", url)
       # 末尾セグメントに拡張子があるもの（.js/.css/.ico など）は画面ではない
       tail = url
       sub(/.*\//, "", tail)
       if (tail ~ /\./) next
 
-      key = ts "\t" url
-      if (++count[key] > max) { max = count[key]; worst = key }
+      # Next.js は画面に並ぶリンクの先を ?_rsc= 付きで先読みする。画面の表示と
+      # 合算すると、同じ画面へのリンクが多い一覧を数回開いただけでしきい値を
+      # 超える（2026-12-27、遺言書アプリ: 表示3回＋先読み71回を74回と数えた）。
+      # _rsc の値はリンク元と取り方ごとに決まるので、クエリまで同じものだけを
+      # 数えれば先読みは表示1回につき1回になる。本物のソフト更新のループは
+      # 同じ値で来続けるので、これでも見逃さない。
+      key = ts "\t" (full ~ /[?&]_rsc=/ ? full : url)
+      if (++count[key] > max) { max = count[key]; worst = ts "\t" url }
     }
     END { if (max > 0) printf "%d\t%s\n", max, worst }
   '
@@ -2012,7 +2019,8 @@ loop_check_save_evidence() {
     printf 'アプリのコンテナ: %s\n' "${container:-（特定できず）}"
   } > "$dir/summary.txt" 2>/dev/null || true
 
-  grep -F "$url " "$gateway_log" > "$dir/gateway.log" 2>/dev/null || true
+  # クエリ付き（?_rsc= など）も残す。無いと何を数えたのか後から確かめられない
+  grep -F -e "GET $url " -e "GET $url?" "$gateway_log" > "$dir/gateway.log" 2>/dev/null || true
 
   if [[ -n "$container" ]] && docker ps --format '{{.Names}}' | grep -qx "$container"; then
     docker logs --since "$LOOP_CHECK_WINDOW" --timestamps "$container" \

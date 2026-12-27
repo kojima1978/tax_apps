@@ -152,6 +152,10 @@ jobs:
       - name: Staff directory link alert regression
         run: bash docker/scripts/tests/staff-links-alert.test.sh
 
+      # リンクの先読みをリロードループと数えず、本物のループは見つけるか
+      - name: Reload loop detection regression
+        run: bash docker/scripts/tests/loop-check.test.sh
+
       # 無人実行の後始末（復号した平文を残さない）と、突合が落ちた回の内訳の記録
       - name: Due unattended work regression
         run: bash docker/scripts/tests/due-unattended.test.sh
