@@ -126,7 +126,6 @@ function DataTableComponent({
                                         {sortKey && typeof label === "string"
                                             ? <SortableHeader
                                                 label={label}
-                                                align={sortKey === "bestAmount" ? "right" : "left"}
                                                 direction={sort.sortBy === sortKey ? sort.sortOrder ?? "asc" : null}
                                                 onToggle={() => onToggleSort(sortKey)}
                                             />

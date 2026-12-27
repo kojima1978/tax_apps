@@ -289,11 +289,14 @@ export const isMonthlySchedule = (timings: readonly string[]): boolean =>
 
 const WEEKDAYS = "日月火水木金土"
 
+/** `2027-01-15` → `（金）` */
+export const weekdayMark = (isoDate: string): string => `（${WEEKDAYS[new Date(isoDate).getUTCDay()]}）`
+
 /** `2027-01` → `令和9年1月ごろ`、`2027-01-15` → `令和9年1月15日（金）` */
 export function formatScheduleTiming(value: string): string {
     if (value.length <= 7) return formatScheduleMonth(value)
     if (!isRealIsoDate(value)) return ""
-    return `${formatWareki(value)}（${WEEKDAYS[new Date(value).getUTCDay()]}）`
+    return `${formatWareki(value)}${weekdayMark(value)}`
 }
 
 /** a が b より後か。どちらかが月だけなら月で比べる */

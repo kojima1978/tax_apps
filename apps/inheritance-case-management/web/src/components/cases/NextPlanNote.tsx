@@ -9,12 +9,12 @@ export function NextPlanNote({ plan, compact = false }: { plan: NextPlan; compac
     const today = todayIsoDate()
     const timing = formatShortTiming(plan.timing, today)
     const isPast = isTimingPast(plan.timing, today)
-    const full = plan.label + (timing && `（${timing}）`)
+    const full = [plan.label, timing].filter(Boolean).join(" ")
     const past = isPast && <span className="whitespace-nowrap font-medium text-amber-800">超過</span>
     if (!compact) return <span className="break-words">{full} {past}</span>
     return (
         <div className="flex min-w-0 flex-wrap gap-x-1 whitespace-nowrap tabular-nums" title={`次の予定：${full}${isPast ? " 予定を過ぎています" : ""}`}>
-            <span className="truncate">次 {formatCompactPlan(plan)}</span>{past}
+            <span className="truncate">{formatCompactPlan(plan)}</span>{past}
         </div>
     )
 }

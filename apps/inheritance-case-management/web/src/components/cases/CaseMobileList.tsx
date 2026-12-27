@@ -5,6 +5,7 @@ import { CalendarClock, ChevronRight, CircleDollarSign, UserRound } from "lucide
 import type { CaseListItem } from "@/types/shared"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import { isDeadlineTracked, isHandlingEnded } from "@/types/constants"
+import { AssigneeSummary } from "./AssigneeSummary"
 import { AmountSummary } from "./AmountSummary"
 import { NextPlanNote } from "./NextPlanNote"
 
@@ -82,7 +83,7 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                         <UserRound className="h-4 w-4" aria-hidden="true" />
                                         担当
                                     </dt>
-                                    <dd className="mt-1 truncate font-medium">{caseItem.assignee?.name || "未設定"}</dd>
+                                    <dd className="mt-1"><AssigneeSummary caseData={caseItem} /></dd>
                                 </div>}
                                 {shows("amount") && <div>
                                     <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -6,6 +6,7 @@ import { toWareki } from "@/lib/analytics-utils"
 import { isCompleted, isDeadlineTracked, isHandlingEnded } from "@/types/constants"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import Link from "next/link"
+import { AssigneeSummary } from "./AssigneeSummary"
 import { AmountSummary } from "./AmountSummary"
 import { ProgressSummary } from "./ProgressSummary"
 import { FileText, PencilLine } from "lucide-react"
@@ -72,6 +73,27 @@ function MiniBadge({ label, style }: { label: string; style: { dot: string; bg: 
             <span className={`h-1 w-1 rounded-full ${style.dot}`} />
             <span className="truncate">{label}</span>
         </span>
+    )
+}
+
+/** 申告期限の列の見出し。2つの日付を縦にそろえ、列が狭いときは短い名前にする */
+function DateLabel({ full, short }: { full: string; short: string }) {
+    return (
+        <dt className="whitespace-nowrap text-muted-foreground" title={full}>
+            <span className="hidden @min-[240px]:inline">{full}</span>
+            <span className="@min-[240px]:hidden">{short}</span>
+        </dt>
+    )
+}
+
+/** `2026/06/30(R8)`。列が狭いときは、札を折り返さないよう和暦を省く */
+function DateWithEra({ date }: { date: string | Date }) {
+    const slash = formatSlashDate(date)
+    const era = `(${formatCompactWareki(date)})`
+    return (
+        <time className="whitespace-nowrap tabular-nums" dateTime={slash.replaceAll("/", "-")} title={slash + era}>
+            {slash}<span className="hidden @min-[200px]:inline">{era}</span>
+        </time>
     )
 }
 
@@ -153,8 +175,6 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
         cell: ({ row }) => {
             const c = row.original
             const deadline = getDeadlineDate(c.dateOfDeath)
-            const deadlineDate = `${formatSlashDate(deadline)}(${formatCompactWareki(deadline)})`
-            const inheritanceDate = `${formatSlashDate(c.dateOfDeath)}(${formatCompactWareki(c.dateOfDeath)})`
             const ended = isHandlingEnded(c.status, c.isUndivided)
             const completed = isCompleted(c.status)
             const tracked = isDeadlineTracked(c.status, c.isUndivided)
@@ -166,23 +186,24 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
                     ? "text-foreground"
                     : deadlineStatus.className
             return (
-                <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-1 gap-y-1 text-[11px] leading-tight" aria-label="申告期限と相続開始日">
-                        {/* 見出しが「申告期限」なので、画面では2段目の相続開始日にだけ名前を付ける */}
-                        <dt className="sr-only">申告期限</dt>
-                        <dd className={`col-span-2 flex min-w-0 flex-wrap items-center gap-1 ${deadlineClassName}`}>
-                            <time className="min-w-0 break-words tabular-nums" dateTime={formatSlashDate(deadline).replaceAll("/", "-")}>{deadlineDate}</time>
+                <div className="@container">
+                    <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-1 text-[11px] leading-tight">
+                        <DateLabel full="申告期限" short="期限" />
+                        <dd className={`flex min-w-0 flex-wrap items-center gap-1 ${deadlineClassName}`}>
+                            <DateWithEra date={deadline} />
                             <span className={`shrink-0 rounded px-1 py-0.5 text-[11px] font-medium ${tracked ? deadlineStatus.badgeClassName : "text-slate-600"}`}>{remainingLabel}</span>
                         </dd>
-                        <dt className="whitespace-nowrap text-muted-foreground">相続開始日</dt>
-                        <dd className="min-w-0 break-words tabular-nums text-muted-foreground"><time dateTime={c.dateOfDeath}>{inheritanceDate}</time></dd>
-                </dl>
+                        <DateLabel full="相続開始日" short="開始" />
+                        <dd className="min-w-0 text-muted-foreground"><DateWithEra date={c.dateOfDeath} /></dd>
+                    </dl>
+                </div>
             )
         },
     },
     // ── 第3列：フェーズと詳細進捗 ─────────────────────────────
     {
         accessorKey: "status",
-        size: 130,
+        size: 136,
         header: "進捗",
         cell: ({ row }) => {
             const c = row.original
@@ -194,26 +215,12 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
         id: "assignee",
         size: 80,
         header: "担当",
-        cell: ({ row }) => {
-            const c = row.original
-            return (
-                <div className="min-w-0 leading-tight">
-                    <div className="truncate text-xs font-medium text-foreground">
-                        {c.assignee?.name || <span className="text-muted-foreground">-</span>}
-                    </div>
-                    {c.internalReferrer?.name && (
-                        <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                            <span className="mr-1 text-[11px]">紹介</span>{c.internalReferrer.name}
-                        </div>
-                    )}
-                </div>
-            )
-        },
+        cell: ({ row }) => <AssigneeSummary caseData={row.original} />,
     },
     // ── 第5列：報酬・売上管理 ──────────────────────────────────
     {
         id: "amount",
-        size: 128,
+        size: 122,
         header: "売上",
         cell: ({ row }) => <AmountSummary caseData={row.original} />,
     },

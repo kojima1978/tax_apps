@@ -14,17 +14,16 @@ interface SortableHeaderProps {
     label: string
     direction: SortDirection
     onToggle: () => void
-    align?: "left" | "right"
 }
 
 /** 並べ替えの見出し。並びの向きは表の側の aria-sort が伝える */
-export function SortableHeader({ label, direction, onToggle, align = "left" }: SortableHeaderProps) {
+export function SortableHeader({ label, direction, onToggle }: SortableHeaderProps) {
     return (
-        <div className={cn("flex", align === "right" && "justify-end")}>
+        <div className="flex">
             <Button
                 variant="ghost"
                 onClick={onToggle}
-                className={cn("h-10 px-1.5 text-xs", align === "left" && "-ml-1.5", direction && "font-bold text-foreground")}
+                className={cn("-ml-1.5 h-10 px-1.5 text-xs", direction && "font-bold text-foreground")}
                 aria-label={`${label}で並べ替え`}
             >
                 {label}
