@@ -47,9 +47,17 @@ export const personSchema = z.object({
   halfBlood: z.boolean(),
   /** 欠格・廃除 */
   excluded: z.boolean(),
+  /** 相続開始後に相続放棄が成立した場合の試算 */
+  renounced: z.boolean().default(false),
+  /** 現在の配偶者との子ではない（前婚の子など） */
+  otherParent: z.boolean().default(false),
+  fetus: z.boolean().default(false),
+  simultaneousDeath: z.boolean().default(false),
+  dualQualification: z.boolean().default(false),
   /** 自動で判定できない家族のときだけ使う手入力の割合 */
   manualShare: z.object({ n: part, d: denominator }).nullable(),
   manualReserve: z.object({ n: part, d: denominator }).nullable(),
+  manualRepresenting: nullableId.default(null),
 });
 export type Person = z.infer<typeof personSchema>;
 
@@ -255,6 +263,7 @@ export function findBrokenReference(body: CaseBody): string | null {
   if (new Set(rowIds).size !== rowIds.length) return '同じ ID の行があります';
   const personRefs = [
     ...body.persons.map((person) => person.parentPersonId),
+    ...body.persons.map((person) => person.manualRepresenting),
     ...body.gifts.map((gift) => gift.personId),
     ...body.dispositions.flatMap((item) => [
       ...item.shares.flatMap((share) => [share.personId, ...share.fallback.persons.map((entry) => entry.personId)]),
@@ -317,7 +326,7 @@ export const emptyCaseBody = (): CaseBody => ({
 export const emptyPerson = (newId: string, kind: Person['kind'], relation: Relation | null = null): Person => ({
   id: newId, kind, name: '', kana: '', relation, relationLabel: '', parentPersonId: null,
   birthDate: '', address: '', occupation: '', deceased: false, deathDate: '', adopted: false, adoptedOn: '',
-  halfBlood: false, excluded: false, manualShare: null, manualReserve: null,
+  halfBlood: false, excluded: false, renounced: false, otherParent: false, fetus: false, simultaneousDeath: false, dualQualification: false, manualShare: null, manualReserve: null, manualRepresenting: null,
 });
 
 export const emptyActor = (personId: string | null = null): Actor => ({

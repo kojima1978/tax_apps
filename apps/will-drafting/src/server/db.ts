@@ -158,6 +158,13 @@ const MIGRATIONS = [
   // 預貯金の「うち○円」の指定。いまある行は空（割合のまま）
   'ALTER TABLE DispositionShare ADD COLUMN amount INTEGER CHECK (amount >= 0);',
   NORMALIZE,
+  // 家族事情の追加。登録済みの親族は従来どおり未設定から開始する。
+  `ALTER TABLE Person ADD COLUMN ${flag('renounced')} DEFAULT 0;
+   ALTER TABLE Person ADD COLUMN ${flag('otherParent')} DEFAULT 0;`,
+  `ALTER TABLE Person ADD COLUMN ${flag('fetus')} DEFAULT 0;
+   ALTER TABLE Person ADD COLUMN ${flag('simultaneousDeath')} DEFAULT 0;
+   ALTER TABLE Person ADD COLUMN ${flag('dualQualification')} DEFAULT 0;
+   ALTER TABLE Person ADD COLUMN manualRepresenting TEXT;`,
 ];
 
 /** until はテスト用。その版で止める */

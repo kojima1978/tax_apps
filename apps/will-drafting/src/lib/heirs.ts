@@ -1,4 +1,4 @@
-import { add, compare, div, equals, frac, mul, ONE, sum, ZERO, type Fraction } from './fraction';
+import { add, compare, div, equals, formatFraction, frac, mul, ONE, sum, ZERO, type Fraction } from './fraction';
 import type { CaseBody, Person } from './schema';
 
 /**
@@ -26,17 +26,41 @@ export interface HeirResult {
 
 type FamilyInput = Pick<CaseBody, 'persons' | 'special'>;
 
+export function manualRepresentationOptions(person: Person, persons: Person[]): Person[] {
+  if (person.relation !== 'descendant' && person.relation !== 'nephew') return [];
+  const result: Person[] = [];
+  const seen = new Set([person.id]);
+  let id = person.parentPersonId;
+  while (id && !seen.has(id)) {
+    const parent = persons.find((entry) => entry.id === id);
+    if (!parent) break;
+    seen.add(id);
+    if (parent.deceased || parent.simultaneousDeath || parent.excluded) result.push(parent);
+    if (parent.relation !== 'descendant' || person.relation === 'nephew') break;
+    id = parent.parentPersonId;
+  }
+  return result;
+}
+
+export function manualShareNotice(result: HeirResult): string {
+  if (result.status !== 'manual') return '';
+  const total = totalShare(result.heirs);
+  const state = result.heirs.length === 0 ? '割合未入力' : equals(total, ONE) && !result.notes.length ? '合計1' : `要確認・合計${formatFraction(total)}`;
+  return `法定相続分は手入力（${result.manualReasons.join('・')}）。${state}。専門家に確認してください。`;
+}
+
 interface Leaf {
   personId: string;
   share: Fraction;
   representing: string | null;
 }
 
-export function determineHeirs(input: FamilyInput, assumedDead: ReadonlySet<string> = new Set()): HeirResult {
+export function determineHeirs(input: FamilyInput, assumedDead: ReadonlySet<string> = new Set(), options: { ignoreRenunciation?: boolean } = {}): HeirResult {
   const notes: string[] = [];
   const relatives = input.persons.filter((person) => person.kind === 'relative' && person.relation !== null);
-  const isDead = (person: Person) => person.deceased || assumedDead.has(person.id);
-  const canInherit = (person: Person) => !isDead(person) && !person.excluded;
+  const isDead = (person: Person) => person.deceased || person.simultaneousDeath || assumedDead.has(person.id);
+  const isRenounced = (person: Person) => person.renounced && !isDead(person) && !person.excluded && !options.ignoreRenunciation;
+  const canInherit = (person: Person) => !isDead(person) && !person.excluded && !isRenounced(person);
   const label = (person: Person) => person.name || person.relationLabel || '氏名未入力の人';
 
   /** 親の養子縁組より前に生まれた子は、代襲できない（887条2項ただし書） */
@@ -52,6 +76,8 @@ export function determineHeirs(input: FamilyInput, assumedDead: ReadonlySet<stri
   /** 1つの株（子1人・兄弟姉妹1人）を、今いる相続人へ割る。誰もいなければ空 */
   const split = (person: Person, share: Fraction, root: string | null, childRelation: 'descendant' | 'nephew'): Leaf[] => {
     if (canInherit(person)) return [{ personId: person.id, share, representing: root }];
+    // 相続放棄は代襲の原因にならない（民法887条・939条）。
+    if (isRenounced(person)) return [];
     const branches = relatives
       .filter((child) => child.relation === childRelation && child.parentPersonId === person.id)
       .filter((child) => representsThrough(person, child))
@@ -121,28 +147,30 @@ export function determineHeirs(input: FamilyInput, assumedDead: ReadonlySet<stri
   }
 
   const manualReasons = [
-    input.special.dual && '1人が2つの資格を持つ',
-    input.special.fetus && '胎児がいる',
-    input.special.simultaneous && '同時に死亡した人がいる',
-    heirs.length === 0 && '相続人が1人もいない',
+    (input.special.dual || relatives.some((person) => person.dualQualification)) && '1人が2つの資格を持つ',
+    (input.special.fetus || relatives.some((person) => person.fetus)) && '胎児がいる',
+    (input.special.simultaneous || relatives.some((person) => person.simultaneousDeath)) && '同時に死亡した人がいる',
   ].filter((reason): reason is string => typeof reason === 'string');
+  if (manualReasons.length === 0 && heirs.length === 0) manualReasons.push('相続人が1人もいない');
   if (manualReasons.length === 0) return { status: 'ok', heirs, manualReasons, notes: [...new Set(notes)] };
 
-  // 手入力の割合。先に亡くなった場合を試すとき（assumedDead）は、自動の判定で足りない人を補う
+  // 特別な家族事情では推測で割合や代襲を補わず、確認された入力を使う。
   const manual: HeirShare[] = input.persons
-    .filter((person) => person.manualShare && person.manualShare.n > 0 && !isDead(person))
+    .filter((person) => person.kind === 'relative' && person.manualShare && person.manualShare.n > 0 && canInherit(person))
     .map((person) => ({
       personId: person.id,
       share: frac(person.manualShare!.n, person.manualShare!.d),
       reserve: person.manualReserve ? frac(person.manualReserve.n, person.manualReserve.d) : ZERO,
-      representing: null,
+      representing: manualRepresentationOptions(person, relatives).some((parent) => parent.id === person.manualRepresenting) ? person.manualRepresenting : null,
     }));
-  if (assumedDead.size > 0) {
-    const known = new Set(manual.map((heir) => heir.personId));
-    manual.push(...heirs.filter((heir) => !known.has(heir.personId)));
-  } else if (manual.length > 0 && !equals(sum(manual.map((heir) => heir.share)), ONE)) {
+  if (manual.length > 0 && !equals(sum(manual.map((heir) => heir.share)), ONE)) {
     notes.push('手入力した法定相続分の合計が1になっていません');
   }
+  for (const person of relatives.filter((person) => canInherit(person) && person.manualShare)) {
+    if (!person.manualShare!.n) notes.push(`${label(person)}の法定相続分が未入力です`);
+    if (person.manualRepresenting && !manualRepresentationOptions(person, relatives).some((parent) => parent.id === person.manualRepresenting)) notes.push(`${label(person)}の代襲の元の相続人を確認してください`);
+  }
+  for (const heir of manual) if (compare(heir.reserve, heir.share) > 0) notes.push(`${label(relatives.find((person) => person.id === heir.personId)!)}の遺留分が法定相続分を超えています`);
   return { status: 'manual', heirs: manual, manualReasons, notes: [...new Set(notes)] };
 }
 

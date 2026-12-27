@@ -16,7 +16,7 @@ export function setNewPersonType(person: Person, value: string): Partial<Person>
   const relation = value in RELATIONS ? value as Relation : null;
   const kind = relation ? 'relative' : value === 'corporation' ? 'corporation' : 'other';
   const defaults = emptyPerson(person.id, kind, relation);
-  return { kind, relation, relationLabel: defaults.relationLabel, parentPersonId: null, adopted: false, adoptedOn: '', halfBlood: false, excluded: false, ...(kind === 'corporation' ? { birthDate: '', deceased: false, deathDate: '', occupation: '' } : {}) };
+  return { kind, relation, relationLabel: defaults.relationLabel, parentPersonId: null, adopted: false, adoptedOn: '', halfBlood: false, excluded: false, renounced: false, otherParent: false, fetus: false, simultaneousDeath: false, dualQualification: false, manualRepresenting: null, ...(kind === 'corporation' ? { birthDate: '', deceased: false, deathDate: '', occupation: '' } : {}) };
 }
 
 type Result = { rows: Person[]; error?: never } | { rows?: never; error: string };

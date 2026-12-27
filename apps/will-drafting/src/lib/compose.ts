@@ -96,7 +96,7 @@ export function composeWill(body: CaseBody, templates: ClauseTemplate[], style: 
   const templateById = new Map(templates.map((template) => [template.id, template]));
   const persons = new Map(body.persons.map((person) => [person.id, person]));
   const assets = new Map(body.assets.map((asset) => [asset.id, asset]));
-  const heirIds = new Set(determineHeirs(body).heirs.map((heir) => heir.personId));
+  const heirIds = new Set(determineHeirs(body, new Set(), { ignoreRenunciation: true }).heirs.map((heir) => heir.personId));
   const used = new Set<ClauseId>();
   const render = (id: ClauseId, values: Values): string => {
     used.add(id);
@@ -265,7 +265,7 @@ export function composeWill(body: CaseBody, templates: ClauseTemplate[], style: 
     const person = persons.get(share.personId);
     if (!person) continue;
     // 先の人が亡くなった前提で、推定相続人を判定し直す
-    const heirsThen = new Set(determineHeirs(body, new Set([person.id])).heirs.map((entry) => entry.personId));
+    const heirsThen = new Set(determineHeirs(body, new Set([person.id]), { ignoreRenunciation: true }).heirs.map((entry) => entry.personId));
     const values = (numberOf: (list: string[]) => string): Values => ({ 氏名: labelInText(person), 条: numberOf(keys), 元の渡す言葉: heir ? '相続させる' : '遺贈する' });
     if (share.fallback.kind === 'children') {
       const children = childrenOf(body, person.id);

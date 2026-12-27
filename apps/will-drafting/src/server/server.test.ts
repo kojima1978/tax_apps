@@ -36,8 +36,12 @@ const fullCase = (): CaseBody => {
 
 describe('案件', () => {
   it('どの項目も、保存して読み直すと同じになる', () => {
-    const { id } = createCase(db, fullCase());
-    expect(readCase(db, id).body).toEqual(fullCase());
+    const body = fullCase();
+    Object.assign(body.persons.find((person) => person.relation === 'child')!, { renounced: true, otherParent: true });
+    Object.assign(body.persons[1], { dualQualification: true, fetus: true });
+    Object.assign(body.persons[2], { simultaneousDeath: true, manualRepresenting: body.persons[1].id });
+    const { id } = createCase(db, body);
+    expect(readCase(db, id).body).toEqual(body);
     saveCase(db, id, exampleCase(), readCase(db, id).updatedAt);
     expect(readCase(db, id).body).toEqual(exampleCase());
     expect(db.pragma('foreign_key_check')).toEqual([]);
@@ -151,6 +155,8 @@ describe('使わなかった列（sourceId・lineageKey）', () => {
     for (const table of ['Person', 'Asset']) expect(columnsOf(old, table)).not.toEqual(expect.arrayContaining(['sourceId']));
     for (const table of ['Person', 'Asset']) expect(columnsOf(old, table)).not.toEqual(expect.arrayContaining(['lineageKey']));
     expect(old.prepare('SELECT name FROM Person').get()).toEqual({ name: '甲野　花子' });
+    expect(old.prepare('SELECT renounced, otherParent FROM Person').get()).toEqual({ renounced: 0, otherParent: 0 });
+    expect(old.prepare('SELECT fetus, simultaneousDeath, dualQualification, manualRepresenting FROM Person').get()).toEqual({ fetus: 0, simultaneousDeath: 0, dualQualification: 0, manualRepresenting: null });
     expect(old.prepare('SELECT value, memo FROM Asset').get()).toEqual({ value: 30000000, memo: 'メモ' });
     expect(old.pragma('foreign_key_check')).toEqual([]);
     old.close();

@@ -81,6 +81,7 @@ export function buildChecks({ body, heirs, reserve, templates, today, compositio
     add('fix', 'manual-heirs', '相続人の割合', `「${heirs.manualReasons.join('」「')}」のため自動で判定できません。法定相続分と遺留分を手で入れてください。`, 'family', 'manual');
   }
   heirs.notes.forEach((note, index) => add('fix', `heir-note-${index}`, '家族関係の入力', `${note}。`, 'family', 'relatives'));
+  if (body.persons.some((person) => person.renounced)) add('consult', 'renunciation-assumed', '相続放棄を想定した試算', '相続開始後に相続放棄が成立した場合の割合です。遺言文案や財産の分け方を専門家に確認してください。', 'family', 'manual');
   for (const person of body.persons.filter((entry) => entry.name.trim() === '')) add('fix', `name-${person.id}`, '氏名が空', `${person.relationLabel || '家族・渡す相手'}の氏名が空です。`, 'family', `person-${person.id}`);
 
   for (const item of placed) {

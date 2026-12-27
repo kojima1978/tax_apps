@@ -44,6 +44,19 @@ describe('相続人の判定（SPEC 4.2）', () => {
   it('枝が絶えた子は数えない', () => expect(table([child('a'), child('b', { deceased: true })])).toEqual({ a: ['1', '1/2'] }));
   it('子の枝がすべて絶えたら次の順位へ移る', () => expect(ids([child('a', { deceased: true }), father])).toEqual(['f']));
   it('欠格・廃除の子は外れ、その子が代襲する', () => expect(ids([child('a', { excluded: true }), down('b', 'a')])).toEqual(['b']));
+  it('前婚等の子と養子も現在の配偶者との子と同じ割合になる', () => {
+    expect(table([spouse, child('a', { otherParent: true }), child('b', { adopted: true }), child('c')])).toEqual({ w: ['1/2', '1/4'], a: ['1/6', '1/12'], b: ['1/6', '1/12'], c: ['1/6', '1/12'] });
+  });
+  it('相続放棄を想定した子の枝には代襲が発生せず、廃除された子の枝には代襲が発生する', () => {
+    const persons = [spouse, child('a', { renounced: true }), down('b', 'a'), child('c', { excluded: true }), down('d', 'c'), child('e')];
+    expect(table(persons)).toEqual({ w: ['1/2', '1/4'], d: ['1/4', '1/8'], e: ['1/4', '1/8'] });
+    expect(run(persons).heirs.find((heir) => heir.personId === 'd')?.representing).toBe('c');
+    expect(determineHeirs({ persons, special }, new Set(), { ignoreRenunciation: true }).heirs.map((heir) => heir.personId)).toContain('a');
+  });
+  it('子全員の放棄を想定すると孫ではなく次の順位へ移る', () => {
+    expect(ids([child('a', { renounced: true }), down('b', 'a'), father])).toEqual(['f']);
+    expect(ids([sibling('s', { renounced: true }), nephew('n', 's'), sibling('t')])).toEqual(['t']);
+  });
   it('廃除された親は外れ、代襲も起きない', () => expect(ids([{ ...father, excluded: true }, mother])).toEqual(['m']));
   it('養子縁組の前に生まれた子は代襲しない', () => {
     const adopted = child('a', { deceased: true, adopted: true, adoptedOn: '2000-04-01' });
@@ -69,6 +82,25 @@ describe('自動で判定できない家族', () => {
     expect(result.status).toBe('manual');
     expect(result.heirs.map((heir) => [heir.personId, formatFraction(heir.share), formatFraction(heir.reserve)])).toEqual([['a', '2/3', '1/3']]);
     expect(result.notes).toContain('手入力した法定相続分の合計が1になっていません');
+  });
+  it('個人に胎児・複数資格を設定しても自動判定せず、入力した割合だけを表示する', () => {
+    const persons = [spouse, child('fetus', { fetus: true, manualShare: { n: 1, d: 2 } }), child('dual', { dualQualification: true, manualShare: { n: 1, d: 2 } })];
+    const result = run(persons);
+    expect(result.manualReasons).toEqual(['1人が2つの資格を持つ', '胎児がいる']);
+    expect(result.heirs.map((heir) => heir.personId)).toEqual(['fetus', 'dual']);
+    expect(equals(totalShare(result.heirs), ONE)).toBe(true);
+    expect(run(persons, ['fetus']).heirs.map((heir) => heir.personId)).toEqual(['dual']);
+  });
+  it('同時死亡を指定した人を相続人から外し、手入力した代襲元を保持する', () => {
+    const persons = [child('a', { simultaneousDeath: true, manualShare: { n: 1, d: 2 } }), down('b', 'a', { manualShare: { n: 1, d: 1 }, manualReserve: { n: 1, d: 2 }, manualRepresenting: 'a' })];
+    const result = run(persons);
+    expect(result.status).toBe('manual');
+    expect(result.heirs.map((heir) => [heir.personId, heir.representing])).toEqual([['b', 'a']]);
+    expect(result.notes).toEqual([]);
+  });
+  it('未入力の割合や取り分を超えた遺留分を知らせる', () => {
+    const result = run([child('a', { fetus: true, manualShare: { n: 0, d: 1 } }), child('b', { manualShare: { n: 1, d: 2 }, manualReserve: { n: 3, d: 4 } })]);
+    expect(result.notes).toEqual(expect.arrayContaining(['手入力した法定相続分の合計が1になっていません', 'aの法定相続分が未入力です', 'bの遺留分が法定相続分を超えています']));
   });
 });
 

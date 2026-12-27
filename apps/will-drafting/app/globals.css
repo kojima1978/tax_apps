@@ -411,3 +411,17 @@
     .draft-output-actions .btn { flex: 1 1 auto; }
   }
 }
+
+/* 相続関係図は文字を縮小せず、画面では横送り、印刷では枝ごとのまとまりで出す。 */
+.family-diagram-scroll { max-width: 100%; padding: 8px 0; }
+.family-diagram-scroll svg { display: block; flex-shrink: 0; }
+.family-diagram-sheet { width: 273mm; }
+.family-summary-panel { margin-bottom: 4mm; break-inside: avoid; }
+.family-summary-panel h3 { break-after: avoid; }
+.family-diagram-print-page { margin-bottom: 6mm; }
+@media print {
+  .family-diagram-print-page { break-inside: avoid; break-after: page; margin-bottom: 0; }
+  .family-diagram-print-page:last-child { break-after: auto; }
+  .family-long-names { break-inside: avoid; }
+  .family-summary-panel svg { break-inside: avoid; }
+}

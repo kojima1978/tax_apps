@@ -7,7 +7,8 @@ import type { ComposedClause, Composition } from './compose';
 import { toWareki } from './dates';
 import { requiredDocuments } from './documents';
 import { formatFraction } from './fraction';
-import type { HeirResult } from './heirs';
+import { familyStatus, RENUNCIATION_NOTICE } from './family-tree';
+import { manualShareNotice, type HeirResult } from './heirs';
 import { paginateInventory } from './inventory-pages';
 import {
   DOCUMENTS_NOTE, HOLOGRAPH_RULES, HOLOGRAPH_WARNING, NOT_A_WILL, notarialPeople, RESERVE_NOTE, reserveTable, signatureRows, statusMarks, summaryContent, WITNESS_NOTE,
@@ -143,8 +144,14 @@ function summaryBlocks({ body, heirs, reserve, checks, composition }: PrintWordI
     note(statusMarks(composition, checks), AlignmentType.RIGHT), title(PRINTS.summary.label),
     paragraph(`${body.testator.name || '氏名未入力'} 様`, {}, { size: 24 }),
     heading('ご家族'),
+    ...(heirs.status === 'manual' ? [note(manualShareNotice(heirs))] : []),
+    ...(body.special.fetus || body.persons.some((person) => person.fetus) ? [note('胎児の出生状況により割合が変わります。')] : []),
+    ...(body.persons.some((person) => person.renounced) ? [note(RENUNCIATION_NOTICE)] : []),
     // 関係図は印刷だけ。Word では、あとから直せる表にする
-    table({ padding: 30, widths: [70, 60, 48], head: ['氏名', '続柄', '法定相続分'], rows: body.persons.map((person) => [`${person.name || '氏名未入力'}${person.deceased ? '（亡くなっている）' : ''}`, person.relationLabel, shareOf.get(person.id) ?? '－']) }),
+    table({ padding: 30, widths: [55, 35, 48, 40], head: ['氏名', '続柄', '親にあたる人', '法定相続分'], rows: body.persons.map((person) => {
+      const status = familyStatus(person, body.persons).join('・');
+      return [`${person.name || '氏名未入力'}${status ? `（${status}）` : ''}`, `${person.relationLabel}${heirs.heirs.find((heir) => heir.personId === person.id)?.representing ? person.dualQualification ? '（代襲含む）' : '（代襲）' : ''}`, body.persons.find((parent) => parent.id === person.parentPersonId)?.name ?? '—', shareOf.get(person.id) ?? '－'];
+    }) }),
     heading('誰に何を渡すか'),
     table({ padding: 30, widths: [80, 52, 46], head: ['財産', '受け取る人', '先に亡くなっていたとき'], rows: rows.length > 0 ? rows.map((row) => [row.what, row.who, row.next]) : [['まだ決めていません', '', '']] }),
     ...(conditions.length > 0 ? [heading('代償金・負担などの条件'), table({ widths: [70, 108], head: ['財産', '条件'], rows: conditions.map((entry) => [entry.what, entry.text]) })] : []),

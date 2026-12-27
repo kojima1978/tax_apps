@@ -26,6 +26,7 @@ export function personUses(body: CaseBody, personId: string): string[] {
   const { executor, rites, debts, residence } = body.provisions;
   const uses: [boolean, string][] = [
     [body.persons.some((person) => person.parentPersonId === personId), 'ほかの人の「親にあたる人」'],
+    [body.persons.some((person) => person.manualRepresenting === personId), '手入力した代襲の元の相続人'],
     [body.dispositions.some((item) => item.shares.some((share) => share.personId === personId)), '分け方'],
     [body.dispositions.some((item) => item.shares.some((share) => share.fallback.persons.some((entry) => entry.personId === personId))), '予備の受取人'],
     [body.dispositions.some((item) => item.obligations.some((entry) => entry.payerId === personId || entry.payeeId === personId)), '代償金・負担'],
