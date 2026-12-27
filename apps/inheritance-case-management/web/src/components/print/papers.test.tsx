@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { SchedulePaperSheet, type SchedulePaperProps } from "@/components/schedule/SchedulePaper"
 import { createDefaultScheduleSteps, INITIAL_SCHEDULE_WORKS } from "@/lib/schedule-plan"
 import { FALLBACK_COMPANY, type CompanyInfo } from "@/shared/staff-directory/company"
-import { EMPTY_INTERVIEW_DATA, InterviewSheetPages, type InterviewSheetData } from "./InterviewSheet"
+import { EMPTY_INTERVIEW_DATA, EMPTY_VISITOR, InterviewSheetPages, type InterviewSheetData } from "./InterviewSheet"
 
 /** 台帳で住所・電話が空の会社 */
 const nameOnly: CompanyInfo = { ...FALLBACK_COMPANY, name: "見本事務所", postalCode: "", address: "", phone: "" }
@@ -26,9 +26,24 @@ describe("初回面談シート", () => {
         expect(html).not.toContain("10か月以内")
     })
 
+    it("面談日と来られた方は、入れた分だけ紙に入り、入れなければ空けておく", () => {
+        const visitor = { name: "見本　花子", relationship: "妻", phone: "03-0000-0000", address: "東京都見本区1-2-3" }
+        const html = interview({ meetingDate: "2027-01-15", visitor })
+        for (const text of ["令和9年1月15日（金）", "見本　花子 様", "<dd>妻</dd>", "03-0000-0000", "東京都見本区1-2-3"]) expect(html).toContain(text)
+        const nameOnlyHtml = interview({ visitor: { ...EMPTY_VISITOR, name: "見本　花子" } })
+        expect(nameOnlyHtml).toContain("見本　花子 様")
+        expect(nameOnlyHtml).not.toContain("令和")
+    })
+
     it("ご連絡の方法は、LINE などのサービスも選べて、無いものは書き込める", () => {
         const methods = interview().split("ご連絡の方法</dt>")[1].split("</dl>")[0]
         for (const text of ["電話", "メール", "郵送", "LINE", "SMS", "そのほか（"]) expect(methods).toContain(`>${text}`)
+    })
+
+    it("相続人が多くて行が増えるときだけ、2枚に収まるよう1枚目を詰める", () => {
+        const heirs = (length: number) => Array.from({ length }, (_, i) => heir(`相続人${i}`))
+        expect(interview({ heirs: heirs(5) })).not.toContain("interview-print-compact")
+        expect(interview({ heirs: heirs(6) })).toContain("interview-print-compact")
     })
 
     it("相続人が多いときも全員を載せ、書き足す行を1つ残す", () => {

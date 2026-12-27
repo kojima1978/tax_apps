@@ -101,35 +101,31 @@ export function ProgressStatusSummary({
 
     return (
         <div className="rounded-lg border bg-card/50 p-3">
-            <div className="mb-2.5">
+            <div className="mb-2.5 flex flex-wrap items-baseline gap-x-3">
                 <h3 className="text-sm font-semibold">案件ステータスと日付</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                    到達した日付は自動で入ります。日付は手で直せます
-                </p>
+                <p className="text-xs text-muted-foreground">到達した日付は自動で入ります。日付は手で直せます</p>
             </div>
 
-            <div className="space-y-1.5">
-                <Label className="text-xs">ステータス <span className="text-gray-500">*</span></Label>
-                <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                <div role="group" aria-label="ステータス" className="flex flex-wrap items-center gap-1.5">
                     {MAIN_FLOW.map(s => (
                         <StatusButton key={s} value={s} selected={formData.status === s} onSelect={selectStatus} />
                     ))}
                     <span className="mx-0.5 h-6 w-px bg-border" aria-hidden="true" />
                     <StatusButton value="見送り" selected={formData.status === "見送り"} onSelect={selectStatus} />
                 </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs">
+                    <input
+                        type="checkbox"
+                        name="isUndivided"
+                        checked={!!formData.isUndivided}
+                        onChange={(e) => setFormData(prev => ({ ...prev, isUndivided: e.target.checked }))}
+                        className="h-4 w-4 rounded border-input"
+                    />
+                    遺産未分割
+                    <span className="text-[11px] text-muted-foreground">（申告済以降で有効）</span>
+                </label>
             </div>
-
-            <label className="mt-3 flex cursor-pointer items-center gap-2 border-t pt-3 text-xs">
-                <input
-                    type="checkbox"
-                    name="isUndivided"
-                    checked={!!formData.isUndivided}
-                    onChange={(e) => setFormData(prev => ({ ...prev, isUndivided: e.target.checked }))}
-                    className="h-4 w-4 rounded border-input"
-                />
-                遺産未分割
-                <span className="text-[11px] text-muted-foreground">（申告済以降で有効）</span>
-            </label>
 
             {reached.length > 0 && <div className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
                 {reached.map(({ field, label }) => (

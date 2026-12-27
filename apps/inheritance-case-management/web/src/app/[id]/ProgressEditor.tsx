@@ -69,11 +69,6 @@ export function ProgressEditor({
 
     return (
         <div className="space-y-4">
-            {isActive && (
-                <NextPlanCard progress={progress} nextStep={nextStep} timing={nextStep ? plannedTiming(nextStep) : ""} isOverdue={isNextOverdue} onChange={setStep}
-                    decided={nextStep && nextScheduleStep && { date: nextScheduleStep.decidedDate ?? "", onChange: date => onDecidedDateChange(nextStep.id, date) }} />
-            )}
-
             <ProgressStatusSummary
                 formData={formData}
                 savedData={savedData}
@@ -81,36 +76,47 @@ export function ProgressEditor({
                 setFormData={setFormData}
             />
 
-            <p className="text-xs text-muted-foreground">工程表はお客様にお渡しする紙、工程メモは社内だけの記録です。回数や予定は工程表で変えます。</p>
+            {/* 次の予定は工程表・工程メモの控えなので、離さずすぐ上に置く */}
+            <section aria-label="工程" className="space-y-2">
+                <div className="px-3">
+                    <h3 className="text-sm font-semibold">工程</h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">工程表はお客様にお渡しする紙、工程メモは社内だけの記録です。回数や予定は工程表で変えます。</p>
+                </div>
 
-            {scheduleSection}
-
-            <FoldSection title="工程メモ（社内用）" defaultOpen note={`${progress.length}件中${progress.filter(s => s.date).length}件完了`}>
-                {progress.length === 0 ? (
-                    <div className="rounded-lg border bg-muted/30 py-6 text-center">
-                        <p className="mb-2 text-sm text-muted-foreground">工程メモはまだありません</p>
-                        <Button type="button" variant="outline" size="sm" onClick={() => onChange([...DEFAULT_PROGRESS_STEPS])}>
-                            初回連絡と初回面談を入れる
-                        </Button>
-                    </div>
-                ) : (
-                    <EditableRowList>
-                        {progress.map((step) => (
-                            <ProgressStepRow
-                                key={step.id}
-                                step={step}
-                                planned={plannedTiming(step)}
-                                plannedDate={timings.get(step.id)}
-                                isNext={step === nextStep}
-                                isOverdue={step === nextStep && isNextOverdue}
-                                isOpen={openId === step.id}
-                                onToggle={() => setOpenId(openId === step.id ? null : step.id)}
-                                onChange={setStep}
-                            />
-                        ))}
-                    </EditableRowList>
+                {isActive && (
+                    <NextPlanCard progress={progress} nextStep={nextStep} timing={nextStep ? plannedTiming(nextStep) : ""} isOverdue={isNextOverdue} onChange={setStep}
+                        decided={nextStep && nextScheduleStep && { date: nextScheduleStep.decidedDate ?? "", onChange: date => onDecidedDateChange(nextStep.id, date) }} />
                 )}
-            </FoldSection>
+
+                {scheduleSection}
+
+                <FoldSection title="工程メモ（社内用）" defaultOpen note={`${progress.length}件中${progress.filter(s => s.date).length}件完了`}>
+                    {progress.length === 0 ? (
+                        <div className="rounded-lg border bg-muted/30 py-6 text-center">
+                            <p className="mb-2 text-sm text-muted-foreground">工程メモはまだありません</p>
+                            <Button type="button" variant="outline" size="sm" onClick={() => onChange([...DEFAULT_PROGRESS_STEPS])}>
+                                初回連絡と初回面談を入れる
+                            </Button>
+                        </div>
+                    ) : (
+                        <EditableRowList>
+                            {progress.map((step) => (
+                                <ProgressStepRow
+                                    key={step.id}
+                                    step={step}
+                                    planned={plannedTiming(step)}
+                                    plannedDate={timings.get(step.id)}
+                                    isNext={step === nextStep}
+                                    isOverdue={step === nextStep && isNextOverdue}
+                                    isOpen={openId === step.id}
+                                    onToggle={() => setOpenId(openId === step.id ? null : step.id)}
+                                    onChange={setStep}
+                                />
+                            ))}
+                        </EditableRowList>
+                    )}
+                </FoldSection>
+            </section>
         </div>
     )
 }

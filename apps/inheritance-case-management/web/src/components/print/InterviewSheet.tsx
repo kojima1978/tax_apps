@@ -1,12 +1,24 @@
 import type { ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { formatWareki } from "@/lib/japanese-era"
-import { scheduleDeadline } from "@/lib/schedule-plan"
+import { formatScheduleTiming, scheduleDeadline } from "@/lib/schedule-plan"
 import { useCompanyInfo, type CompanyInfo } from "@/shared/staff-directory/company"
 import { PrintCompany } from "./PrintCompany"
 
-/** 案件から分かっていること。空の欄は手書き用に空けて刷る */
+/** ご相談に来られた方 */
+export interface InterviewVisitor {
+    name: string
+    relationship: string
+    phone: string
+    address: string
+}
+
+export const EMPTY_VISITOR: InterviewVisitor = { name: "", relationship: "", phone: "", address: "" }
+
+/** 案件と印刷前の画面から分かっていること。空の欄は手書き用に空けて刷る */
 export interface InterviewSheetData {
+    meetingDate: string
+    visitor: InterviewVisitor
     deceasedName: string
     deceasedNameKana: string
     dateOfDeath: string
@@ -14,7 +26,7 @@ export interface InterviewSheetData {
     heirs: readonly { name: string; relationship: string; dateOfBirth: string }[]
 }
 
-export const EMPTY_INTERVIEW_DATA: InterviewSheetData = { deceasedName: "", deceasedNameKana: "", dateOfDeath: "", assigneeName: "", heirs: [] }
+export const EMPTY_INTERVIEW_DATA: InterviewSheetData = { meetingDate: "", visitor: EMPTY_VISITOR, deceasedName: "", deceasedNameKana: "", dateOfDeath: "", assigneeName: "", heirs: [] }
 
 /** ご家族の表の行数。登録済みの人が多いときは、書き足せる空の行を1つ残す */
 const FAMILY_ROWS = 6
@@ -75,21 +87,22 @@ const Fields = ({ rows }: { rows: readonly { label: string; value?: ReactNode; w
 
 /** 初回面談で一緒に確かめる紙（A4 縦2枚。1枚目はご家族、2枚目は財産） */
 export function InterviewSheetPages({ company, data }: { company: CompanyInfo; data: InterviewSheetData }) {
+    const { visitor } = data
     const deadline = scheduleDeadline(data.dateOfDeath)
     const familyRows = Array.from({ length: Math.max(FAMILY_ROWS, data.heirs.length + 1) }, (_, index) => data.heirs[index])
     return (
         <section className="interview-print-report">
-            <div className="interview-print-page">
+            <div className={familyRows.length > FAMILY_ROWS ? "interview-print-page interview-print-compact" : "interview-print-page"}>
                 <PrintCompany company={company} />
                 <h1>初回面談シート</h1>
                 <p className="interview-print-lead">相続税の申告に必要なことを、一緒に確かめるための用紙です。分かるところだけで結構です。</p>
-                <Fields rows={[{ label: "面談日" }, { label: "担当", value: data.assigneeName }]} />
+                <Fields rows={[{ label: "面談日", value: formatScheduleTiming(data.meetingDate) }, { label: "担当", value: data.assigneeName }]} />
 
                 <h2>1. ご相談に来られた方</h2>
                 <Fields rows={[
-                    { label: "お名前" }, { label: "亡くなられた方との続柄" },
-                    { label: "お電話" }, { label: "メール" },
-                    { label: "ご住所", wide: true },
+                    { label: "お名前", value: visitor.name && `${visitor.name} 様` }, { label: "続柄", value: visitor.relationship },
+                    { label: "お電話", value: visitor.phone }, { label: "メール" },
+                    { label: "ご住所", value: visitor.address, wide: true },
                     { label: "ご連絡の方法", value: <Choices items={CONTACT_METHODS} />, wide: true },
                 ]} />
 

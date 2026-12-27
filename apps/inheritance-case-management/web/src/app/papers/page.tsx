@@ -4,7 +4,7 @@ import { useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { flushSync } from "react-dom"
-import { CalendarDays, ClipboardList, Printer } from "lucide-react"
+import { CalendarDays, ClipboardList, PencilLine, Printer } from "lucide-react"
 import { SchedulePaper } from "@/components/schedule/SchedulePaper"
 import { Button } from "@/components/ui/Button"
 import { useToast } from "@/components/ui/Toast"
@@ -17,14 +17,16 @@ import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-p
 
 // 会社の一覧はブラウザーでしか読めない（社員台帳の共通部品がサーバーでの描画に対応していない）
 const CompanySelect = dynamic(() => import("@/components/print/CompanySelect").then(module => module.CompanySelect), { ssr: false })
+const InterviewPrintModal = dynamic(() => import("@/components/print/InterviewPrintModal").then(module => module.InterviewPrintModal), { ssr: false })
 
 /**
  * 案件を登録する前（お客様の名前がまだ分からないとき）に、お客様用の紙を刷る画面。
- * 名前などは手書きの空欄になる。何も保存しない
+ * 名前などは手書きの空欄になる（面談シートは、分かっていることを入れてからも刷れる）。何も保存しない
  */
 export default function PapersPage() {
     const toast = useToast()
     const interview = useInterviewSheetPrint()
+    const [showInterviewInput, setShowInterviewInput] = useState(false)
     const [isLoading, setIsLoading] = useState(false)
     const [schedule, setSchedule] = useState<{ today: string; steps: ScheduleStep[] } | null>(null)
 
@@ -44,7 +46,7 @@ export default function PapersPage() {
     }
 
     const papers = [
-        { title: "初回面談シート", icon: ClipboardList, description: "A4 2枚。ご家族・遺言・財産などを、お客様と一緒に確かめます。", print: () => interview.print() },
+        { title: "初回面談シート", icon: ClipboardList, description: "A4 2枚。ご家族・遺言・財産などを、お客様と一緒に確かめます。", print: () => interview.print(), onInput: () => setShowInterviewInput(true) },
         { title: "工程表（ご相談用）", icon: CalendarDays, description: "A4 2枚。1枚目で標準の進め方をお見せして、2枚目にご希望を書き込みます。", print: () => void printSchedule(), disabled: isLoading },
     ]
 
@@ -60,10 +62,14 @@ export default function PapersPage() {
                         <h2 className="text-base font-semibold text-slate-900">{paper.title}</h2>
                     </div>
                     <p className="mb-4 text-sm leading-relaxed text-slate-600">{paper.description}</p>
-                    <Button variant="outline" className="mt-auto self-start" aria-label={`${paper.title}を印刷`} disabled={paper.disabled} onClick={paper.print}><Printer className="mr-2 h-4 w-4" aria-hidden="true" />印刷</Button>
+                    <div className="mt-auto flex flex-wrap gap-2">
+                        <Button variant="outline" aria-label={`${paper.title}を印刷`} disabled={paper.disabled} onClick={paper.print}><Printer className="mr-2 h-4 w-4" aria-hidden="true" />印刷</Button>
+                        {paper.onInput && <Button variant="outline" aria-label={`${paper.title}に入力して印刷`} onClick={paper.onInput}><PencilLine className="mr-2 h-4 w-4" aria-hidden="true" />入力して印刷</Button>}
+                    </div>
                 </section>)}
             </div>
         </div>
+        <InterviewPrintModal isOpen={showInterviewInput} onClose={() => setShowInterviewInput(false)} onPrint={interview.print} />
         {interview.paper}
         {schedule && <SchedulePaper kind="draft" issueDate={schedule.today} addressee="" deceasedName="" deadline="" assigneeName=""
             steps={schedule.steps} startMonth={schedule.today.slice(0, 7)} />}

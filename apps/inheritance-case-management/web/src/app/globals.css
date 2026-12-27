@@ -191,6 +191,9 @@ body {
   .interview-print-report tr { break-inside: avoid; }
   .interview-print-report th, .interview-print-report td { height: 8mm; padding: 1mm 2mm; border: 1px solid #888; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
   .interview-print-report th { height: 7mm; background: #eee; font-size: 9.5pt; font-weight: bold; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  /* ご家族が多いときは1枚目の行と見出しの間を詰めて、2枚に収める */
+  .interview-print-report .interview-print-compact td { height: 7mm; padding-block: 0.5mm; }
+  .interview-print-report .interview-print-compact h2 { margin-top: 3mm; }
   .interview-print-report .interview-print-group ~ tr td { height: 10mm; }
   /* 記入の案内は、上から書けるように隅へ小さく置く */
   .interview-print-report .interview-print-hint { vertical-align: top; color: #555; font-size: 8pt; }

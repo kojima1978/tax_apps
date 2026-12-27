@@ -3,12 +3,11 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { flushSync } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/Button"
 import { StickyActionBar } from "@/components/ui/StickyActionBar"
-import { useCompanyInfo } from "@/shared/staff-directory/company"
 import type { InheritanceCase } from "@/types/shared"
-import { createCase, updateCase, getCaseDuplicates } from "@/lib/api/cases"
+import { createCase, updateCase, getCaseDuplicates, getCaseSchedule } from "@/lib/api/cases"
 import type { CaseDuplicateResult } from "@/lib/case-duplicates"
 import { CaseDuplicateCheck, CaseDuplicateCandidates } from "./CaseDuplicateCheck"
 import { toProgressSteps, toProgressItems, toExpenses, toExpenseItems, toAdministrativeFees, toAdministrativeFeeItems } from "@/lib/case-converters"
@@ -24,7 +23,8 @@ import { BasicInfoSection } from "./BasicInfoSection"
 import { FinancialSection } from "./FinancialSection"
 import { SectionPanel } from "@/components/ui/SectionPanel"
 import { DocumentExportModal } from "./DocumentExportModal"
-import { CompanySelect } from "@/components/print/CompanySelect"
+import { InterviewPrintModal } from "@/components/print/InterviewPrintModal"
+import { EMPTY_INTERVIEW_DATA, type InterviewSheetData } from "@/components/print/InterviewSheet"
 import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-print"
 import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { ScheduleSection, type ScheduleSectionHandle } from "./ScheduleSection"
@@ -155,22 +155,28 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
 
     // 初回面談シートは画面の入力のまま刷る（紙は控えではないので保存を求めない）
     const { print: printInterviewSheet, paper: interviewPaper } = useInterviewSheetPrint()
-    const { companies } = useCompanyInfo()
     const [showInterviewPrint, setShowInterviewPrint] = useState(false)
     const [showSchedulePrint, setShowSchedulePrint] = useState(false)
-    // 会社が1つだけなら選ぶことが無いので、そのまま印刷画面を開く
-    const handleInterviewPrint = () => companies.length > 1 ? setShowInterviewPrint(true) : printInterview()
-    const printInterview = () => printInterviewSheet({
+    // 面談日は、工程表の第1回（初回面談）に決定した日付があれば入れておく。工程表を直している間は、その内容に合わせる
+    const { data: savedSchedule } = useQuery({
+        queryKey: schedulePlanQueryKey(formData.id),
+        queryFn: () => getCaseSchedule(formData.id),
+        enabled: formData.id > 0 && showInterviewPrint,
+    })
+    const heirs = formData.heirs ?? []
+    const interviewData: InterviewSheetData = {
+        ...EMPTY_INTERVIEW_DATA,
+        meetingDate: (scheduleDraft ?? savedSchedule)?.steps[0]?.decidedDate ?? "",
         deceasedName: formData.deceasedName,
         deceasedNameKana: formData.deceasedNameKana ?? "",
         dateOfDeath: formData.dateOfDeath,
         assigneeName: assignees.find(item => item.id === formData.assigneeId)?.name ?? "",
-        heirs: (formData.heirs ?? []).map(heir => ({ name: heir.person.name, relationship: heir.relationship, dateOfBirth: heir.person.dateOfBirth ?? "" })),
-    })
+        heirs: heirs.map(heir => ({ name: heir.person.name, relationship: heir.relationship, dateOfBirth: heir.person.dateOfBirth ?? "" })),
+    }
 
     // 広い画面では操作バーに、狭い画面では「その他」に並べる紙
     const printPapers = [
-        { label: "面談", name: "初回面談シートを印刷", onClick: handleInterviewPrint },
+        { label: "面談", name: "初回面談シートを印刷", onClick: () => setShowInterviewPrint(true) },
         { label: "工程", name: "工程表を印刷", onClick: () => setShowSchedulePrint(true) },
     ]
 
@@ -600,15 +606,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 </div>
             </Modal>
 
-            <Modal isOpen={showInterviewPrint} onClose={() => setShowInterviewPrint(false)} title="初回面談シートの印刷">
-                <CompanySelect id="interviewCompany" />
-                <div className="mt-6 flex justify-end gap-3">
-                    <Button variant="outline" onClick={() => setShowInterviewPrint(false)}>キャンセル</Button>
-                    <Button onClick={() => { setShowInterviewPrint(false); printInterview() }}>
-                        <Printer className="mr-1.5 h-4 w-4" />印刷
-                    </Button>
-                </div>
-            </Modal>
+            <InterviewPrintModal isOpen={showInterviewPrint} onClose={() => setShowInterviewPrint(false)} onPrint={printInterviewSheet} caseData={interviewData}
+                candidates={heirs.map(({ person, relationship }) => ({ name: person.name, relationship, phone: person.phone, address: person.address }))} />
 
             {interviewPaper}
 

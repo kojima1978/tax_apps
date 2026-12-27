@@ -18,7 +18,7 @@ interface NextPlanCardProps {
     decided?: { date: string; onChange: (date: string) => void }
 }
 
-/** 進捗タブの一番上。次にすることと、決定した日付・「今日完了」だけを出す */
+/** 進捗タブの工程表・工程メモのすぐ上。次にすることと、決定した日付・「今日完了」だけを出す */
 export function NextPlanCard({ progress, nextStep, timing, isOverdue, onChange, decided }: NextPlanCardProps) {
     // 押した直後は結果と「取り消す」を出す。次の工程へすぐ替えると、二度押しで次の工程まで完了になる
     const [justDoneId, setJustDoneId] = useState<string | null>(null)
