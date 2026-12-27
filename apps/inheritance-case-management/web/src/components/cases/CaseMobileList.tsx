@@ -3,10 +3,9 @@
 import Link from "next/link"
 import { CalendarClock, ChevronRight, CircleDollarSign, UserRound } from "lucide-react"
 import type { CaseListItem } from "@/types/shared"
-import { calcBestGrossAmount } from "@/lib/case-amount-utils"
-import { formatCurrency } from "@/lib/analytics-utils"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import { isDeadlineTracked, isHandlingEnded } from "@/types/constants"
+import { AmountSummary } from "./AmountSummary"
 import { NextPlanNote } from "./NextPlanNote"
 
 interface CaseMobileListProps {
@@ -88,7 +87,7 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                         <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
                                         売上
                                     </dt>
-                                    <dd className="mt-1 font-medium tabular-nums">{calcBestGrossAmount(caseItem) > 0 ? formatCurrency(calcBestGrossAmount(caseItem)) : <span className="text-muted-foreground">未入力</span>}</dd>
+                                    <dd className="mt-1"><AmountSummary caseData={caseItem} /></dd>
                                 </div>}
                                 {shows("summary") && <div>
                                     <dt className="text-xs text-muted-foreground">年度・特記事項</dt>

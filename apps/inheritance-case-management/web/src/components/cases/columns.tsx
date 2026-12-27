@@ -2,11 +2,11 @@
 
 import { ColumnDef } from "@tanstack/react-table"
 import type { CaseListItem, CaseStatus } from "@/types/shared"
-import { formatCurrency, toWareki } from "@/lib/analytics-utils"
-import { calcGrossAmount } from "@/lib/case-amount-utils"
+import { toWareki } from "@/lib/analytics-utils"
 import { isCompleted, isDeadlineTracked, isHandlingEnded } from "@/types/constants"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import Link from "next/link"
+import { AmountSummary } from "./AmountSummary"
 import { ProgressSummary } from "./ProgressSummary"
 import { FileText, PencilLine } from "lucide-react"
 
@@ -213,37 +213,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
         id: "amount",
         size: 128,
         header: "売上",
-        cell: ({ row }) => {
-            const c = row.original
-            const hasFee = (c.feeAmount || 0) > 0
-            const feeGross = calcGrossAmount(c, "fee")
-            const estGross = calcGrossAmount(c, "estimate")
-            return (
-                <div className="leading-tight">
-                    {hasFee ? (
-                        <>
-                            <div className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-1 text-xs font-medium text-black">
-                                <span className="text-[11px]">確定</span>
-                                <span className="whitespace-nowrap text-right tabular-nums">{formatCurrency(feeGross)}</span>
-                            </div>
-                            {estGross > 0 && (
-                                <div className="mt-0.5 grid grid-cols-[28px_minmax(0,1fr)] items-center gap-1 text-[11px] text-muted-foreground">
-                                    <span>見込</span>
-                                    <span className="whitespace-nowrap text-right tabular-nums">{formatCurrency(estGross)}</span>
-                                </div>
-                            )}
-                        </>
-                    ) : estGross <= 0 ? (
-                        <div className="text-right text-xs text-muted-foreground">未入力</div>
-                    ) : (
-                        <div className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-1 text-xs font-medium text-foreground">
-                            <span className="text-[11px]">見込</span>
-                            <span className="whitespace-nowrap text-right tabular-nums">{formatCurrency(estGross)}</span>
-                        </div>
-                    )}
-                </div>
-            )
-        },
+        cell: ({ row }) => <AmountSummary caseData={row.original} />,
     },
     // ── 第6列：補足と年度 ──────────────────────────────────────
     {
