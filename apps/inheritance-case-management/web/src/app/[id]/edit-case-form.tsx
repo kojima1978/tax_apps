@@ -157,6 +157,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const { print: printInterviewSheet, paper: interviewPaper } = useInterviewSheetPrint()
     const { companies } = useCompanyInfo()
     const [showInterviewPrint, setShowInterviewPrint] = useState(false)
+    const [showSchedulePrint, setShowSchedulePrint] = useState(false)
     // 会社が1つだけなら選ぶことが無いので、そのまま印刷画面を開く
     const handleInterviewPrint = () => companies.length > 1 ? setShowInterviewPrint(true) : printInterview()
     const printInterview = () => printInterviewSheet({
@@ -166,6 +167,12 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
         assigneeName: assignees.find(item => item.id === formData.assigneeId)?.name ?? "",
         heirs: (formData.heirs ?? []).map(heir => ({ name: heir.person.name, relationship: heir.relationship, dateOfBirth: heir.person.dateOfBirth ?? "" })),
     })
+
+    // 広い画面では操作バーに、狭い画面では「その他」に並べる紙
+    const printPapers = [
+        { label: "面談", name: "初回面談シートを印刷", onClick: handleInterviewPrint },
+        { label: "工程", name: "工程表を印刷", onClick: () => setShowSchedulePrint(true) },
+    ]
 
     const [isSaving, setIsSaving] = useState(false)
     const [duplicateConfirmation, setDuplicateConfirmation] = useState<CaseDuplicateResult | null>(null)
@@ -402,11 +409,13 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                                 <ScheduleSection
                                     ref={scheduleRef}
                                     caseData={formData}
-                                    isActive={activeTab === "progress"}
+                                    isActive={activeTab === "progress" || showSchedulePrint}
                                     isSaving={isBusy}
                                     onDirtyChange={setIsScheduleDirty}
                                     onDraftChange={setScheduleDraft}
                                     onSaveForPrint={() => handleSave(false, true)}
+                                    isPrintOpen={showSchedulePrint}
+                                    onPrintClose={() => setShowSchedulePrint(false)}
                                 />
                             }
                         />
@@ -511,11 +520,13 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 <div className="flex shrink-0 justify-end gap-2">
                     {!isCreateMode && (
                         <>
-                            <Button variant="outline" className="hidden sm:inline-flex" onClick={handleInterviewPrint} disabled={isBusy}>
-                                <Printer className="mr-1.5 h-4 w-4" />面談シート
-                            </Button>
+                            {printPapers.map(paper => (
+                                <Button key={paper.label} variant="outline" className="hidden lg:inline-flex" title={paper.name} onClick={paper.onClick} disabled={isBusy}>
+                                    <Printer className="mr-1.5 h-4 w-4" />{paper.label}
+                                </Button>
+                            ))}
                             {EXPORT_DOCUMENTS.map(item => (
-                                <Button key={item.type} variant="outline" className="hidden sm:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
+                                <Button key={item.type} variant="outline" className="hidden lg:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
                                     <FileText className="mr-1.5 h-4 w-4" />{item.label}
                                 </Button>
                             ))}
@@ -568,16 +579,18 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             <Modal isOpen={showOtherActions} onClose={() => setShowOtherActions(false)} title="その他の操作">
                 <div className="grid gap-3">
                     {/* 広い画面では書類のボタンが操作バーに並んでいるので、ここには出さない */}
-                    <Button variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); handleInterviewPrint() }}>
-                        <Printer className="mr-2 h-4 w-4" />面談シート
-                    </Button>
+                    {printPapers.map(paper => (
+                        <Button key={paper.label} variant="outline" className="lg:hidden" title={paper.name} onClick={() => { setShowOtherActions(false); paper.onClick() }}>
+                            <Printer className="mr-2 h-4 w-4" />{paper.label}
+                        </Button>
+                    ))}
                     {EXPORT_DOCUMENTS.map(item => (
-                        <Button key={item.type} variant="outline" className="sm:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
+                        <Button key={item.type} variant="outline" className="lg:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
                             <FileText className="mr-2 h-4 w-4" />{item.label}
                         </Button>
                     ))}
                     {onDelete && (
-                        <div className="grid gap-2 border-t border-slate-200 pt-3 sm:border-t-0 sm:pt-0">
+                        <div className="grid gap-2 border-t border-slate-200 pt-3 lg:border-t-0 lg:pt-0">
                             <Button variant="outline" className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => { setShowOtherActions(false); onDelete() }}>
                                 <Trash2 className="mr-2 h-4 w-4" />この案件を削除
                             </Button>

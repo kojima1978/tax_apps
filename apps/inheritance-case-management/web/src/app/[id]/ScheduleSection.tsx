@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
 import { Label } from "@/components/ui/Label"
+import { Modal } from "@/components/ui/Modal"
 import { SelectField } from "@/components/ui/SelectField"
 import { useToast } from "@/components/ui/Toast"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
@@ -158,6 +159,7 @@ function WarningList({ warnings }: { warnings: readonly string[] }) {
 const SECTION_TITLE = "工程表（お客様用）"
 /** 宛先と日付の行（回の id と重ならない印） */
 const HEADER_ROW = "#header"
+const PRINT_TITLE = "工程表の印刷"
 
 const formatSavedAt = (iso: string) =>
     new Date(iso).toLocaleString("ja-JP", { year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
@@ -174,7 +176,7 @@ export interface ScheduleSectionHandle {
 
 interface ScheduleSectionProps {
     caseData: InheritanceCase
-    /** 進捗のタブを開いているか。開くまでは読みに行かない */
+    /** 進捗のタブか印刷の画面を開いているか。開くまでは読みに行かない */
     isActive: boolean
     isSaving: boolean
     onDirtyChange: (isDirty: boolean) => void
@@ -182,12 +184,15 @@ interface ScheduleSectionProps {
     onDraftChange: (draft: ScheduleDraft) => void
     /** 案件の「変更を保存」と同じ保存。工程表は直していなくても残す（渡した紙の控えになる） */
     onSaveForPrint: () => Promise<boolean>
+    /** 画面下の「工程」で開く印刷の画面。どのタブからでも、進捗タブを開かずに刷れる */
+    isPrintOpen: boolean
+    onPrintClose: () => void
     ref?: Ref<ScheduleSectionHandle>
 }
 
 /** 設定の標準工程と保存した工程表を読んでから編集画面を出す。読めないときは標準工程で始めない（保存した内容と取り違えるため） */
 export function ScheduleSection(props: ScheduleSectionProps) {
-    const { caseData, isActive } = props
+    const { caseData, isActive, isPrintOpen, onPrintClose } = props
     const standard = useQuery({
         queryKey: ["schedule-standard"],
         queryFn: getScheduleStandard,
@@ -206,20 +211,20 @@ export function ScheduleSection(props: ScheduleSectionProps) {
     })
     if (standard.data && schedule.data !== undefined) return <ScheduleSheetEditor {...props} works={standard.data.works} saved={schedule.data} />
     const failed = [standard, schedule].filter(query => query.isError && !query.isFetching)
-    return (
-        <FoldSection title={SECTION_TITLE}>
-            {failed.length > 0
-                ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-                    <p>工程表を読み込めませんでした。</p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => failed.forEach(query => query.refetch())}>もう一度読み込む</Button>
-                </div>
-                : <p role="status" className="py-8 text-center text-sm text-slate-600">読み込み中...</p>}
-        </FoldSection>
-    )
+    const loading = failed.length > 0
+        ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+            <p>工程表を読み込めませんでした。</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => failed.forEach(query => query.refetch())}>もう一度読み込む</Button>
+        </div>
+        : <p role="status" className="py-8 text-center text-sm text-slate-600">読み込み中...</p>
+    return <>
+        <FoldSection title={SECTION_TITLE}>{loading}</FoldSection>
+        <Modal isOpen={isPrintOpen} onClose={onPrintClose} title={PRINT_TITLE}>{loading}</Modal>
+    </>
 }
 
 /** お客様に渡す工程表（A4 縦）。案件の「変更を保存」で一緒に残す。発行日だけは残さず、開くたびに今日から始める */
-function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange, onSaveForPrint, ref, works, saved }: ScheduleSectionProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
+function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange, onSaveForPrint, isPrintOpen, onPrintClose, ref, works, saved }: ScheduleSectionProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
     const toast = useToast()
     const today = todayIsoDate()
     const progress = toProgressSteps(caseData.progress ?? [])
@@ -346,6 +351,15 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
         handlePrint("final")
     }
 
+    const printButtons = (onPress?: () => void) => <>
+        <Button type="button" variant="outline" disabled={!canPrint || isSaving} onClick={() => { onPress?.(); handlePrint("draft") }}>
+            <Printer className="mr-1.5 h-4 w-4" />ご相談用を印刷
+        </Button>
+        <Button type="button" variant="outline" disabled={!canPrint || isSaving} onClick={() => { onPress?.(); void handlePrintFinal() }}>
+            <Printer className="mr-1.5 h-4 w-4" />{savesOnPrint ? "保存して印刷" : "印刷"}
+        </Button>
+    </>
+
     return <>
         <FoldSection title={SECTION_TITLE} note={`全${steps.length}回${isMonthly ? "（月1回）" : ""}`}
             trailing={<span role="status" className={isDirty ? "text-amber-800" : undefined}>{saveStatus}</span>}>
@@ -406,15 +420,21 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
                         <InlineCheckbox checked={copyToProgress} onChange={event => setCopyToProgress(event.target.checked)} />
                         保存するとき、予定を工程メモにも写す
                     </label>
-                    <Button type="button" variant="outline" disabled={!canPrint || isSaving} onClick={() => handlePrint("draft")}>
-                        <Printer className="mr-1.5 h-4 w-4" />ご相談用を印刷
-                    </Button>
-                    <Button type="button" variant="outline" disabled={!canPrint || isSaving} onClick={() => void handlePrintFinal()}>
-                        <Printer className="mr-1.5 h-4 w-4" />{savesOnPrint ? "保存して印刷" : "印刷"}
-                    </Button>
+                    {printButtons()}
                 </div>
             </div>
         </FoldSection>
+        <Modal isOpen={isPrintOpen} onClose={onPrintClose} title={PRINT_TITLE}>
+            <div className="space-y-4">
+                <CompanySelect id="schedulePrintCompany" />
+                <p className="text-sm text-slate-600">
+                    「ご相談用」は、ご希望を書き込んでいただく案です（保存しません）。決まった工程表は「{savesOnPrint ? "保存して印刷" : "印刷"}」でお渡しします。
+                    {savesOnPrint && isDirty && "案件のほかの変更も一緒に保存されます。"}
+                </p>
+                <WarningList warnings={[...inputWarnings, ...timingWarnings.map(({ message }) => message)]} />
+                <div className="flex flex-wrap justify-end gap-2">{printButtons(onPrintClose)}</div>
+            </div>
+        </Modal>
         <SchedulePaper kind={paper} issueDate={issueDate} addressee={addressee} deceasedName={caseData.deceasedName} deadline={deadline}
             assigneeName={caseData.assignee?.name ?? ""} steps={steps} startMonth={startMonth} currentIndex={currentIndex} />
     </>

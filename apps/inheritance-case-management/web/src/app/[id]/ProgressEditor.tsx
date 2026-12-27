@@ -100,6 +100,7 @@ export function ProgressEditor({
                                 key={step.id}
                                 step={step}
                                 planned={plannedTiming(step)}
+                                plannedDate={timings.get(step.id)}
                                 isNext={step === nextStep}
                                 isOverdue={step === nextStep && isNextOverdue}
                                 isOpen={openId === step.id}

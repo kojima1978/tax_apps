@@ -33,11 +33,14 @@ export function formatShortTiming(timing: string, today: string): string {
     return prefix + (day ? `${month}月${day}日${weekdayMark(timing)}` : `${month}月ごろ`)
 }
 
+/** `2026-12-15` → `12/15（火）` */
+export const formatCompactDate = (isoDate: string): string => `${Number(isoDate.slice(5, 7))}/${Number(isoDate.slice(8))}${weekdayMark(isoDate)}`
+
 /** 一覧の表に1行で出す予定。`第1回 11月` / `第2回 12/15（火）`。回の無い工程は内容の名前で出す */
 export function formatCompactPlan({ label, timing }: NextPlan): string {
     const { round, title } = splitRound(label)
     const [, month, day] = timing.split("-").map(Number)
-    return [round || title, month && (day ? `${month}/${day}${weekdayMark(timing)}` : `${month}月`)].filter(Boolean).join(" ")
+    return [round || title, month && (day ? formatCompactDate(timing) : `${month}月`)].filter(Boolean).join(" ")
 }
 
 /** 工程表の回と、工程メモの行の id を対応させた予定の時期 */
