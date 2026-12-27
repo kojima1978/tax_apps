@@ -120,7 +120,9 @@ export const createCaseSchema = z.object({
   paidDate: isoDate().nullable().optional(),
   heirs: z.array(heirSchema).max(10, '相続人は最大10件までです').optional(),
   relatedParties: z.array(relatedPartySchema).max(20, '関係者は最大20件までです').optional(),
-  progress: z.array(progressStepSchema).optional(),
+  progress: z.array(progressStepSchema)
+    .refine(steps => new Set(steps.map(step => step.id)).size === steps.length, '同じ工程が重なっています')
+    .optional(),
   expenses: z.array(expenseSchema).optional(),
   specialAdditions: z.array(specialAdditionSchema).max(2, '特別業務報酬額は最大2行までです').optional(),
   administrativeFees: z.array(caseAdministrativeFeeSchema).max(100, '遺産整理業務の明細は最大100行までです').optional(),

@@ -548,6 +548,8 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 - `feeCalculationHeirCount`は報酬計算用の業務値として、実際の`CaseHeir`件数と明確に分離
 - 紹介料金額は非NULLとし、自動計算値と手動上書きをフラグで区別
 - 案件ステータスと受託日・申告日・請求日・入金日の対応をDB制約とAPI保存処理の両方で保証
+- 同じ案件に同じ工程（`CaseProgress.stepId`）は1行だけ（一意制約とAPIの入力検証）
+- 制約より前のバックアップは、復元時に`backup-integrity.ts`が制約に合う形へ直す（行は消さない）
 - `HeirPerson`と`RelatedPartyPerson`は役割固有項目を持つため、意図的に別マスタとして管理
 
 主な関連:
@@ -557,7 +559,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 - `InheritanceCase.referrerId` -> `Referrer`
 - `Assignee.departmentId` -> `Department`
 - `Referrer.companyId` -> `Company`
-- `Referrer.branchId` -> `CompanyBranch`
+- `Referrer.(branchId, companyId)` -> `CompanyBranch.(id, companyId)`（別の会社の部門は指せない。紹介者が残っている部門は消せない）
 - `CaseHeir.personId` -> `HeirPerson`
 - `CaseRelatedParty.personId` -> `RelatedPartyPerson`
 - `CaseExpense.caseId` -> `InheritanceCase`

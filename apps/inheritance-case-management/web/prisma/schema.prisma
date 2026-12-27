@@ -148,6 +148,7 @@ model CompanyBranch {
   updatedAt DateTime @updatedAt
 
   @@unique([companyId, name])
+  @@unique([id, companyId]) // Referrer が会社と組で参照するため
   @@index([active])
   @@index([companyId])
 }
@@ -157,7 +158,8 @@ model Referrer {
   companyId  Int
   company    Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
   branchId   Int?
-  branch     CompanyBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  // 部門は必ずこの紹介者の会社の部門（会社と組で参照する）。部門の会社が変われば紹介者の会社も変わる
+  branch     CompanyBranch? @relation(fields: [branchId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Cascade)
   active     Boolean        @default(true)
   cases      InheritanceCase[]
 
@@ -274,6 +276,7 @@ model CaseProgress {
   memo      String?
   isDynamic Boolean         @default(false)
 
+  @@unique([caseId, stepId])
   @@index([caseId])
   @@index([caseId, sortOrder])
 }

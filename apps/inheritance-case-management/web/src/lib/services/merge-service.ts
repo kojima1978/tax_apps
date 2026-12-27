@@ -25,6 +25,10 @@ export async function mergeCompanies(sourceId: number, targetId: number): Promis
     const sourceBranches = await tx.companyBranch.findMany({ where: { companyId: sourceId } });
     const targetBranches = await tx.companyBranch.findMany({ where: { companyId: targetId } });
 
+    // 部門を移すと紹介者の会社も DB が一緒に移すので、移す前に読む
+    const sourceReferrers = await tx.referrer.findMany({ where: { companyId: sourceId } });
+    const targetReferrers = await tx.referrer.findMany({ where: { companyId: targetId } });
+
     const branchIdMap = new Map<number, number>();
     let branchesMerged = 0;
 
@@ -40,9 +44,6 @@ export async function mergeCompanies(sourceId: number, targetId: number): Promis
         });
       }
     }
-
-    const sourceReferrers = await tx.referrer.findMany({ where: { companyId: sourceId } });
-    const targetReferrers = await tx.referrer.findMany({ where: { companyId: targetId } });
 
     let casesReassigned = 0;
     let referrersMoved = 0;

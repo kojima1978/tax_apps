@@ -3,6 +3,7 @@ import { migrateLegacyPersonAddress } from '@/lib/person-address';
 import { relationshipSortFor } from '@/lib/constants/heir-relationships';
 import { toDateStr } from '@/lib/prisma-includes';
 import { normalizeNameKanaForStorage, normalizePersonNameForStorage, normalizePersonSearchText } from '@/lib/person-search';
+import { repairBackupRows } from './backup-integrity';
 import type { BackupTableCounts } from '@/types/backup';
 
 type TxClient = Omit<typeof prisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;
@@ -487,7 +488,8 @@ async function resolveSchedules(tx: TxClient, data: Record<string, Rec[] | undef
   return (await tx.caseSchedule.findMany()).filter(row => caseIds.has(row.caseId));
 }
 
-export async function restoreBackup(data: Record<string, Rec[] | undefined>) {
+export async function restoreBackup(source: Record<string, Rec[] | undefined>) {
+  const data = repairBackupRows(source);
   return prisma.$transaction(
     async (tx: TxClient) => {
       const { keepFeeItems, feeItems, fees } = await resolveAdministrativeFees(tx, data);
