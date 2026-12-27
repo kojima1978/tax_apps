@@ -577,6 +577,36 @@ label:has(input[type="file"]:focus-visible) {
   .doc-list-print > div:last-child { break-inside: avoid; }
 }
 
+/* 相続対策の基本ガイドライン */
+.guideline-document { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.guideline-document h1 { font-size: 1.5em; font-weight: bold; text-align: center; margin-bottom: 1em; }
+.guideline-document h2 { font-size: 1.15em; font-weight: bold; margin: 1.1em 0 0.4em; }
+.guideline-document p { margin-bottom: 0.6em; white-space: pre-wrap; }
+.guideline-item { margin: 0.5em 0 0.5em 1em; padding-left: 0.8em; position: relative; }
+.guideline-item::before { content: '•'; position: absolute; left: 0; }
+.guideline-item p { margin: 0; }
+
+@media print {
+  body:has(.guideline-document) { background: white !important; }
+  /* 画面用の背景とビューポート分の高さが、印刷時に余分なページを作らないようにする。 */
+  body:has(.guideline-document) #root > div { min-height: 0; background: none !important; }
+  body:has(.guideline-document) main { max-width: none; padding: 0 !important; }
+  .guideline-document {
+    max-width: none;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+    color: #171717 !important;
+    font-size: 11pt;
+    line-height: 1.5;
+  }
+  .guideline-document h1 { font-size: 16.5pt; margin-bottom: 0.85em; }
+  .guideline-document h2 { font-size: 12.5pt; break-after: avoid; }
+  .guideline-item { break-inside: avoid; }
+  .guideline-document > :last-child { margin-bottom: 0; }
+}
+
 /* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */
 @media print {
   @page strategies {

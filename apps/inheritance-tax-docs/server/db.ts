@@ -44,6 +44,11 @@ export function checkDbHealth(): string | null {
 
 function initSchema(d: Database.Database): void {
   d.exec(`
+    CREATE TABLE IF NOT EXISTS inheritance_guideline (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      payload_json TEXT NOT NULL,
+      version INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS resources (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       title      TEXT NOT NULL,

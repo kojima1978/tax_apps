@@ -9,6 +9,7 @@ import { createAuditLogsRouter } from './routes/auditLogs.js';
 import { createResourceFilesRouter } from './routes/resourceFiles.js';
 import { createResourcePreviewsRouter } from './routes/resourcePreviews.js';
 import { createAcquisitionGuideImagesRouter } from './routes/acquisitionGuideImages.js';
+import { createGuidelineRouter } from './routes/guideline.js';
 import { MASTER_SEEDS } from './masterDefaults.js';
 import { runMasterMigrations } from './masterMigrations.js';
 
@@ -69,6 +70,7 @@ app.use(`${BASE_PATH}/api/resources`, createResourcePreviewsRouter(UPLOADS_DIR))
 app.use(`${BASE_PATH}/api/document-masters`, createDocumentMastersRouter());
 app.use(`${BASE_PATH}/api/audit-logs`, createAuditLogsRouter());
 app.use(`${BASE_PATH}/api/acquisition-guide-images`, createAcquisitionGuideImagesRouter(PUBLIC_FILES_DIR));
+app.use(`${BASE_PATH}/api/guideline`, createGuidelineRouter());
 
 // Only active master records can expose their retained upload.
 app.use(`${BASE_PATH}/files`, createResourceFilesRouter(UPLOADS_DIR));

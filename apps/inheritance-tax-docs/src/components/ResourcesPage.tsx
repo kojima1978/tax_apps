@@ -473,6 +473,10 @@ export const ResourcesPage = ({ embedded = false, readOnly = false }: { embedded
 
       <div className={embedded ? '' : 'p-4 md:px-8 md:py-6'}>
         <div className="max-w-4xl mx-auto">
+          <Link to="/resources/guideline" className="mb-3 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+            <span><strong className="block">相続対策の基本ガイドライン</strong><span className="text-sm">本文の編集・保存・印刷／PDF保存</span></span>
+            <FileText className="h-6 w-6 shrink-0" aria-hidden="true" />
+          </Link>
           <Link to="/resources/strategy-table" className="mb-5 flex min-h-11 items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
             <span><strong className="block">相続税対策の一覧表を作成</strong><span className="text-sm">10項目のサンプル・表の取り込み・Excel出力・参考資料への登録</span></span>
             <FileSpreadsheet className="h-6 w-6 shrink-0" aria-hidden="true" />

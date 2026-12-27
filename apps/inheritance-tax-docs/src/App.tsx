@@ -4,6 +4,7 @@ import { MasterDataPage } from '@/components/MasterDataPage'
 import { ResourcesPage } from '@/components/ResourcesPage'
 import { HelpPage } from '@/components/HelpPage'
 import { StrategyTablePage } from '@/components/StrategyTablePage'
+import { GuidelinePage } from '@/components/GuidelinePage'
 import { AppSidebar } from '@/components/ui/AppSidebar'
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/acquisition-guides" element={<EditableListStep initialAcquisitionGuideSelectorOpen />} />
           <Route path="/resources" element={<ResourcesPage readOnly />} />
           <Route path="/resources/strategy-table" element={<StrategyTablePage />} />
+          <Route path="/resources/guideline" element={<GuidelinePage />} />
           <Route path="/masters" element={<MasterDataPage />} />
           <Route path="/help" element={<HelpPage />} />
         </Routes>
