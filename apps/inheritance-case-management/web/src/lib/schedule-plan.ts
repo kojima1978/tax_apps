@@ -262,6 +262,8 @@ export function formatScheduleMonth(yearMonth: string): string {
 
 /** 1回分の時期。`YYYY-MM`（月だけ）か `YYYY-MM-DD`（日付まで）。未入力は空文字 */
 export interface ResolvedTiming {
+    /** 「前回の翌月」（第1回は「初回の月」）を選んだときの月。選ぶ前に何月か分かるよう、選択肢に添える */
+    auto: string
     /** 時期の目安 */
     guide: string
     /** 予定として使う時期。決定した日付があればその日、無ければ目安 */
@@ -272,11 +274,21 @@ export interface ResolvedTiming {
 export function resolveSchedulePlan(startMonth: string, steps: readonly ScheduleStep[]): ResolvedTiming[] {
     let next = startMonth
     return steps.map(({ timing, decidedDate }) => {
-        const guide = timing.mode === "auto" ? addYearMonths(next, 0) : timing.value
+        const auto = addYearMonths(next, 0)
+        const guide = timing.mode === "auto" ? auto : timing.value
         const resolved = decidedDate || guide
         next = addYearMonths(resolved.slice(0, 7) || next, 1)
-        return { guide, timing: resolved }
+        return { auto, guide, timing: resolved }
     })
+}
+
+/** 時期の目安で選べる月数（1年半。申告期限の10か月より後の手続きまで届く長さ） */
+const MONTH_OPTION_COUNT = 18
+
+/** 時期の目安の選択肢（初回の月から順に）。範囲の外の月を選んで保存してあれば、それも残す */
+export function scheduleMonthOptions(startMonth: string, chosen: string): string[] {
+    const months = Array.from({ length: MONTH_OPTION_COUNT }, (_, index) => addYearMonths(startMonth, index)).filter(Boolean)
+    return formatScheduleMonth(chosen) && !months.includes(chosen) ? [...months, chosen].sort() : months
 }
 
 /** 各回の予定の時期だけ */
@@ -319,21 +331,30 @@ export function scheduleDeadline(dateOfDeath: string | null | undefined): string
     return isRealIsoDate(date) ? getDeadlineDate(date).toISOString().slice(0, 10) : ""
 }
 
+export interface ScheduleTimingWarning {
+    /** 直す回（0 始まり）。その回の入力欄のそばにも出す */
+    index: number
+    message: string
+}
+
 /** 時期の注意（未入力・前後の入れ替わり・申告期限を過ぎる回） */
-export function scheduleTimingWarnings(timings: readonly string[], deadline: string): string[] {
-    const warnings: string[] = []
+export function scheduleTimingWarnings(timings: readonly string[], deadline: string): ScheduleTimingWarning[] {
+    const warnings: ScheduleTimingWarning[] = []
     timings.forEach((value, index) => {
         if (!formatScheduleTiming(value)) {
-            warnings.push(`第${index + 1}回の時期を入れてください。`)
+            warnings.push({ index, message: `第${index + 1}回の時期を入れてください。` })
             return
         }
         if (index > 0 && timings[index - 1] && isAfter(timings[index - 1], value)) {
-            warnings.push(`第${index + 1}回が第${index}回より前の時期になっています。`)
+            warnings.push({ index, message: `第${index + 1}回が第${index}回より前の時期になっています。` })
         }
     })
     const late = deadline ? timings.findIndex(value => value && isAfter(value, deadline)) : -1
     if (late >= 0) {
-        warnings.push(`第${late + 1}回（${formatScheduleTiming(timings[late])}）が申告期限（${formatWareki(deadline)}）を過ぎます。申告より後の手続きでなければ、回数か時期を見直してください。`)
+        warnings.push({
+            index: late,
+            message: `第${late + 1}回（${formatScheduleTiming(timings[late])}）が申告期限（${formatWareki(deadline)}）を過ぎます。申告より後の手続きでなければ、回数か時期を見直してください。`,
+        })
     }
     return warnings
 }

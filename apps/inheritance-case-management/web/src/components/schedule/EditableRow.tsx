@@ -44,10 +44,14 @@ export function EditableRow({ name, isOpen, onToggle, summary, action, children,
     const ref = useRef<HTMLDivElement>(null)
     // 上の行が閉じて位置がずれても、開いた行が見えるところに来るようにする
     useEffect(() => {
-        if (isOpen) ref.current?.scrollIntoView({ block: "nearest" })
+        const row = ref.current
+        if (!isOpen || !row) return
+        // 画面より長い行は "nearest" だと動かないことがあり、先頭が上の固定の帯に隠れたままになる
+        const isTopHidden = row.getBoundingClientRect().top < parseFloat(getComputedStyle(row).scrollMarginTop)
+        row.scrollIntoView({ block: isTopHidden ? "start" : "nearest" })
     }, [isOpen])
     return (
-        <div ref={ref} className={`scroll-mb-24 scroll-mt-20 border-l-4 ${isOpen ? "!border-l-blue-600" : isHighlighted ? "!border-l-blue-50" : "!border-l-transparent"}`}>
+        <div ref={ref} className={`scroll-mb-24 scroll-mt-28 lg:scroll-mt-20 border-l-4 ${isOpen ? "!border-l-blue-600" : isHighlighted ? "!border-l-blue-50" : "!border-l-transparent"}`}>
             <div className={`flex ${isHighlighted ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                 <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
                     className={`flex min-w-0 flex-1 flex-col justify-start py-3 pl-2 text-left text-sm sm:justify-center sm:py-2.5 sm:pr-3 ${INNER_OUTLINE}`}>

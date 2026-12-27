@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
-    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, resetScheduleSteps, resolveSchedulePlan, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange,
+    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, resetScheduleSteps, resolveSchedulePlan, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleMonthOptions, scheduleStepChange,
     scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
@@ -43,14 +43,31 @@ describe("時期の選び方", () => {
     })
 })
 
+describe("時期の目安の選択肢", () => {
+    it("初回の月から1年半分を順に並べる", () => {
+        const months = scheduleMonthOptions("2026-11", "")
+        expect(months).toHaveLength(18)
+        expect([months[0], months[2], months.at(-1)]).toEqual(["2026-11", "2027-01", "2028-04"])
+    })
+    it("範囲の外の月を保存してあれば、時期の順に残す", () => {
+        expect(scheduleMonthOptions("2026-11", "2026-09")[0]).toBe("2026-09")
+        expect(scheduleMonthOptions("2026-11", "2029-01").at(-1)).toBe("2029-01")
+        expect(scheduleMonthOptions("2026-11", "2027-01")).toHaveLength(18)
+    })
+    it("月を決めた回でも、「前回の翌月」なら何月になるかが分かる", () => {
+        const plan = resolveSchedulePlan("2026-11", stepsWith(auto, { mode: "month", value: "2027-03" }, auto))
+        expect(plan.map(({ auto }) => auto)).toEqual(["2026-11", "2026-12", "2027-04"])
+    })
+})
+
 describe("決定した日付", () => {
     const steps = createDefaultScheduleSteps(WORKS)
     const decided = steps.map((step, index) => index === 1 ? { ...step, decidedDate: "2027-02-10" } : step)
 
     it("目安は残したまま予定はその日になり、後ろの回はそこから月1回で続く", () => {
         const plan = resolveSchedulePlan("2026-12", decided)
-        expect(plan[1]).toEqual({ guide: "2027-01", timing: "2027-02-10" })
-        expect(plan[2]).toEqual({ guide: "2027-03", timing: "2027-03" })
+        expect(plan[1]).toMatchObject({ guide: "2027-01", timing: "2027-02-10" })
+        expect(plan[2]).toMatchObject({ guide: "2027-03", timing: "2027-03" })
     })
     it("月1回と言えるのは、毎月続いているときだけ", () => {
         expect(isMonthlySchedule(resolveScheduleTimings("2026-12", steps))).toBe(true)
@@ -221,13 +238,13 @@ describe("申告期限", () => {
     it("期限を過ぎる回があるときだけ注意を出す（月だけの回は月で、日付の回は日で比べる）", () => {
         expect(scheduleTimingWarnings(["2027-01", "2027-02"], "2027-02-16")).toEqual([])
         expect(scheduleTimingWarnings(["2027-02-16"], "2027-02-16")).toEqual([])
-        expect(scheduleTimingWarnings(["2027-02-17"], "2027-02-16")[0]).toContain("令和9年2月17日（水）")
-        expect(scheduleTimingWarnings(["2027-02", "2027-03"], "2027-02-16")[0]).toContain("第2回（令和9年3月ごろ）")
+        expect(scheduleTimingWarnings(["2027-02-17"], "2027-02-16")[0].message).toContain("令和9年2月17日（水）")
+        expect(scheduleTimingWarnings(["2027-02", "2027-03"], "2027-02-16")).toEqual([{ index: 1, message: expect.stringContaining("第2回（令和9年3月ごろ）") }])
         expect(scheduleTimingWarnings(["2027-03"], "")).toEqual([])
     })
     it("時期の未入力と、前後の入れ替わりを知らせる", () => {
-        expect(scheduleTimingWarnings(["2027-03-10", "2027-03-01"], "")).toEqual(["第2回が第1回より前の時期になっています。"])
+        expect(scheduleTimingWarnings(["2027-03-10", "2027-03-01"], "")).toEqual([{ index: 1, message: "第2回が第1回より前の時期になっています。" }])
         expect(scheduleTimingWarnings(["2027-03-10", "2027-03"], "")).toEqual([])
-        expect(scheduleTimingWarnings(["2027-03", ""], "")).toEqual(["第2回の時期を入れてください。"])
+        expect(scheduleTimingWarnings(["2027-03", ""], "")).toEqual([{ index: 1, message: "第2回の時期を入れてください。" }])
     })
 })

@@ -27,9 +27,9 @@ import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
-    formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resetScheduleSteps, resolveSchedulePlan, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
+    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resetScheduleSteps, resolveSchedulePlan, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleMonthOptions, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
     scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
-    type ResolvedTiming, type SavedSchedule, type ScheduleContent, type ScheduleDraft, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
+    type ResolvedTiming, type SavedSchedule, type ScheduleContent, type ScheduleDraft, type ScheduleStep, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import { useCompanyInfo } from "@/shared/staff-directory/company"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
@@ -41,29 +41,38 @@ const WORK_GROUPS = [
     { label: "必要に応じて", isStandard: false },
 ]
 
+/** 時期の目安の「前回の翌月（初回の月）」。月（YYYY-MM）と重ならない値 */
+const AUTO_TIMING = "auto"
+
 interface StepCardProps {
     works: readonly ScheduleWork[]
     step: ScheduleStep
     index: number
     timing: ResolvedTiming
+    /** 時期の目安の選択肢を始める月 */
+    monthBase: string
+    /** この回の時期の注意。一覧の上は開いていると見えないので、入力欄のそばにも出す */
+    warnings: readonly string[]
     isCurrent: boolean
     isOpen: boolean
     canRemove: boolean
     onToggle: () => void
     onChange: (step: ScheduleStep) => void
+    /** 内容ごと入れ替える（作業の印と自由入力も替わるので、直後は取り消せるようにする） */
+    onReplace: (step: ScheduleStep) => void
+    /** 入れ替えた直後だけ渡す */
+    onUndo?: () => void
     /** 「今回」が工程メモの完了日で決まる案件では渡さない */
     onSelectCurrent?: () => void
     onRemove: () => void
 }
 
-function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, onToggle, onChange, onSelectCurrent, onRemove }: StepCardProps) {
+function StepCard({ works, step, index, timing, monthBase, warnings, isCurrent, isOpen, canRemove, onToggle, onChange, onReplace, onUndo, onSelectCurrent, onRemove }: StepCardProps) {
     const name = `第${index + 1}回`
     const change = scheduleStepChange(works, step)
     const standard = standardScheduleStep(works, step)
 
-    // 月は今の目安から選び直せるように入れておく
-    const changeTimingMode = (mode: ScheduleTiming["mode"]) =>
-        onChange({ ...step, timing: mode === "auto" ? { mode } : { mode, value: timing.guide } })
+    const autoMonth = formatScheduleMonth(timing.auto)
 
     // 閉じているときは回・時期・内容だけ。作業は開いたときと紙で見る
     const summary = (
@@ -74,10 +83,11 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
     return (
         <li>
             <EditableRow name={name} isOpen={isOpen} onToggle={onToggle} summary={summary} isHighlighted={isCurrent}>
-                <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                    <div className="space-y-1">
+                {/* 内容・目安・決定した日付を横に並べ、よく直すものが開いてすぐ見えるようにする */}
+                <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="space-y-1 sm:max-xl:col-span-2">
                         <p className="text-xs text-slate-600">内容</p>
-                        <SelectField aria-label={`${name}の内容`} value={step.workId} onChange={event => onChange(chooseScheduleWork(works, step, event.target.value))}>
+                        <SelectField aria-label={`${name}の内容`} value={step.workId} onChange={event => onReplace(chooseScheduleWork(works, step, event.target.value))}>
                             {WORK_GROUPS.map(group => {
                                 const groupWorks = works.filter(work => work.isStandard === group.isStandard)
                                 return groupWorks.length > 0 && (
@@ -96,40 +106,40 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                     </div>
                     <div className="space-y-1">
                         <p className="text-xs text-slate-600">時期の目安</p>
-                        <div className="flex gap-2">
-                            <SelectField aria-label={`${name}の時期の目安の決め方`} value={step.timing.mode}
-                                onChange={event => changeTimingMode(event.target.value as ScheduleTiming["mode"])}>
-                                <option value="auto">{index === 0 ? "初回の月" : "前回の翌月"}</option>
-                                <option value="month">月を選ぶ</option>
-                            </SelectField>
-                            {step.timing.mode === "month" && (
-                                <Input aria-label={`${name}の時期の目安`} type="month" value={step.timing.value}
-                                    onChange={event => onChange({ ...step, timing: { mode: "month", value: event.target.value } })} />
-                            )}
-                        </div>
-                        <label className="block space-y-1 pt-2">
-                            <span className="block text-xs text-slate-600">決定した日付</span>
-                            <Input type="date" aria-label={`${name}の決定した日付`} value={step.decidedDate ?? ""}
-                                onChange={event => onChange({ ...step, decidedDate: event.target.value || undefined })} />
-                        </label>
+                        <SelectField aria-label={`${name}の時期の目安`} value={step.timing.mode === "auto" ? AUTO_TIMING : step.timing.value}
+                            onChange={event => onChange({ ...step, timing: event.target.value === AUTO_TIMING ? { mode: "auto" } : { mode: "month", value: event.target.value } })}>
+                            <option value={AUTO_TIMING}>{index === 0 ? "初回の月" : "前回の翌月"}{autoMonth && `（${autoMonth}）`}</option>
+                            {step.timing.mode !== "auto" && !step.timing.value && <option value="">未入力</option>}
+                            {scheduleMonthOptions(monthBase, timing.guide).map(month => <option key={month} value={month}>{formatScheduleMonth(month)}</option>)}
+                        </SelectField>
                     </div>
+                    <label className="block space-y-1">
+                        <span className="block text-xs text-slate-600">決定した日付</span>
+                        <Input type="date" aria-label={`${name}の決定した日付`} value={step.decidedDate ?? ""}
+                            onChange={event => onChange({ ...step, decidedDate: event.target.value || undefined })} />
+                    </label>
+                </div>
+                {warnings.length > 0 && <div className="mt-3"><WarningList warnings={warnings} /></div>}
+                <div className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
                     {SCHEDULE_SIDES.map(side => (
-                        <fieldset key={side.key} className="min-w-0 space-y-1.5">
+                        <fieldset key={side.key} className="min-w-0">
                             <legend className="text-xs text-slate-600">{side.label}</legend>
+                            {/* 指でも押せるよう、狭い画面では行の高さを取る */}
                             {scheduleTaskOptions(works, step, side.key).map(task => (
-                                <label key={task} className="flex cursor-pointer items-start gap-2 text-sm">
+                                <label key={task} className="flex cursor-pointer items-start gap-2 py-2 text-sm sm:py-1">
                                     <InlineCheckbox checked={step[side.key].includes(task)} onChange={() => onChange(toggleScheduleTask(works, step, side.key, task))} />
                                     {task}
                                 </label>
                             ))}
-                            <Input aria-label={`${name}の${side.label}（自由入力）`} placeholder="ほかにあれば入力" value={step[OTHER_KEYS[side.key]]} maxLength={40}
+                            <Input className="mt-1" aria-label={`${name}の${side.label}（自由入力）`} placeholder="ほかにあれば入力" value={step[OTHER_KEYS[side.key]]} maxLength={40}
                                 onChange={event => onChange({ ...step, [OTHER_KEYS[side.key]]: event.target.value })} />
                         </fieldset>
                     ))}
                 </div>
                 <RowActions name={name} canRemove={canRemove} onRemove={onRemove}>
                     {onSelectCurrent && !isCurrent && <Button type="button" variant="outline" size="sm" onClick={onSelectCurrent}>今回の印を付ける</Button>}
-                    {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange({ ...standard, decidedDate: step.decidedDate })}>この回を標準に戻す</Button>}
+                    {onUndo && <Button type="button" variant="outline" size="sm" onClick={onUndo}><Undo2 className="mr-1 h-4 w-4" />直前の内容に戻す</Button>}
+                    {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onReplace({ ...standard, decidedDate: step.decidedDate })}>この回を標準に戻す</Button>}
                 </RowActions>
             </EditableRow>
         </li>
@@ -235,8 +245,9 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
     // 工程メモに予定を写す案件は、「次の予定」と同じ回を今回にする。写さない案件だけ、月で決めて手で移せる
     const followsProgress = hasCopy || copyToProgress
     const currentId = followsProgress ? findCurrentScheduleId(progress, steps) : chosenCurrentId ?? defaultCurrentId(firstMonth)
-    // 「標準工程に戻す」と「削除」の直前の内容。次に何か直すまでは取り消せる
-    const [undo, setUndo] = useState<{ label: string; steps: ScheduleStep[]; currentId: string | null } | null>(null)
+    // 「標準工程に戻す」「削除」と、1回分の内容の入れ替えの直前の内容。次に何か直すまでは取り消せる。
+    // stepId があるもの（1回分の入れ替え）は、開いている行の中に「戻す」を出す
+    const [undo, setUndo] = useState<{ label: string; stepId?: string; steps: ScheduleStep[]; currentId: string | null } | null>(null)
 
     const [paper, setPaper] = useState<PaperKind>("final")
 
@@ -287,6 +298,11 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
         setUndo(null)
     }
 
+    const replaceStep = (next: ScheduleStep) => {
+        setSteps(steps.map(step => step.id === next.id ? next : step))
+        setUndo({ label: "直前の内容に戻す", stepId: next.id, steps, currentId: chosenCurrentId })
+    }
+
     const resetSteps = () => {
         setUndo({ label: "戻す前の内容にする", steps, currentId: chosenCurrentId })
         setSteps(resetScheduleSteps(works, steps))
@@ -335,7 +351,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
             trailing={<span role="status" className={isDirty ? "text-amber-800" : undefined}>{saveStatus}</span>}>
             <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">変えたいところだけ「直す」を押してください。相談しながら決めるときは、先に「ご相談用」をお渡しします。</p>
-                <WarningList warnings={timingWarnings} />
+                <WarningList warnings={timingWarnings.map(({ message }) => message)} />
                 <EditableRowList header={<EditableRow name="宛先・会社・日付" isOpen={openRow === HEADER_ROW} onToggle={() => toggleRow(HEADER_ROW)} summary={
                     <span className="flex flex-wrap gap-x-6 gap-y-1">
                         <span>宛先：{addressee.trim() || "未入力"}</span>
@@ -362,9 +378,11 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
                     </div>
                 </EditableRow>}>
                     {steps.map((step, index) => (
-                        <StepCard key={step.id} works={works} step={step} index={index} timing={plan[index]} isCurrent={step.id === currentId}
+                        <StepCard key={step.id} works={works} step={step} index={index} timing={plan[index]} monthBase={startMonth || firstMonth}
+                            warnings={timingWarnings.filter(warning => warning.index === index).map(({ message }) => message)} isCurrent={step.id === currentId}
                             isOpen={openRow === step.id} onToggle={() => toggleRow(step.id)} canRemove={steps.length > 1}
                             onChange={next => changeSteps(steps.map(item => item.id === next.id ? next : item))}
+                            onReplace={replaceStep} onUndo={undo?.stepId === step.id ? applyUndo : undefined}
                             onSelectCurrent={followsProgress ? undefined : () => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
                     ))}
                 </EditableRowList>
@@ -373,7 +391,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange,
                     <Button type="button" variant="outline" size="sm" disabled={steps.length >= MAX_SCHEDULE_STEPS} onClick={addStep}>
                         <Plus className="mr-1 h-4 w-4" />1回増やす
                     </Button>
-                    {undo && <Button type="button" variant="outline" size="sm" onClick={applyUndo}>
+                    {undo && !undo.stepId && <Button type="button" variant="outline" size="sm" onClick={applyUndo}>
                         <Undo2 className="mr-1 h-4 w-4" />{undo.label}
                     </Button>}
                     {!isDefaultSchedule(works, steps) && <Button type="button" variant="outline" size="sm" onClick={resetSteps}>
