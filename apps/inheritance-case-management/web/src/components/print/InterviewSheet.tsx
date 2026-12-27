@@ -19,6 +19,9 @@ export const EMPTY_INTERVIEW_DATA: InterviewSheetData = { deceasedName: "", dece
 /** ご家族の表の行数。登録済みの人が多いときは、書き足せる空の行を1つ残す */
 const FAMILY_ROWS = 6
 
+/** ご希望のご連絡の方法。選択肢に無いサービスは、最後のかっこに名前を書いてもらう */
+const CONTACT_METHODS = ["電話", "メール", "郵送", "LINE", "SMS", "そのほか（　　　　　　　　）"]
+
 const FAMILY_SITUATIONS = ["養子がいる", "先に亡くなった子がいる", "前の結婚での子がいる", "相続放棄を考えている人がいる"]
 
 /** 「ある・ない・分からない」に印を付けてもらう確認事項。左が見出し、右は書いてもらうことの案内 */
@@ -87,7 +90,7 @@ export function InterviewSheetPages({ company, data }: { company: CompanyInfo; d
                     { label: "お名前" }, { label: "亡くなられた方との続柄" },
                     { label: "お電話" }, { label: "メール" },
                     { label: "ご住所", wide: true },
-                    { label: "ご連絡の方法", value: <Choices items={["電話", "メール", "郵送"]} />, wide: true },
+                    { label: "ご連絡の方法", value: <Choices items={CONTACT_METHODS} />, wide: true },
                 ]} />
 
                 <h2>2. 亡くなられた方</h2>

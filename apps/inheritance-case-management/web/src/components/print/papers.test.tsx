@@ -26,6 +26,11 @@ describe("初回面談シート", () => {
         expect(html).not.toContain("10か月以内")
     })
 
+    it("ご連絡の方法は、LINE などのサービスも選べて、無いものは書き込める", () => {
+        const methods = interview().split("ご連絡の方法</dt>")[1].split("</dl>")[0]
+        for (const text of ["電話", "メール", "郵送", "LINE", "SMS", "そのほか（"]) expect(methods).toContain(`>${text}`)
+    })
+
     it("相続人が多いときも全員を載せ、書き足す行を1つ残す", () => {
         expect(familyRows(interview({ heirs: Array.from({ length: 8 }, (_, i) => heir(`相続人${i}`)) }))).toBe(9)
     })
