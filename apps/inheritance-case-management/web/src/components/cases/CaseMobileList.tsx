@@ -74,7 +74,7 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                 </div>}
                                 {shows("status") && tracked && caseItem.nextPlan && <div className="order-last col-span-2">
                                     <dt className="text-xs text-muted-foreground">次の予定</dt>
-                                    <dd className="mt-1 font-medium"><NextPlanNote plan={caseItem.nextPlan} withPrefix={false} /></dd>
+                                    <dd className="mt-1 font-medium"><NextPlanNote plan={caseItem.nextPlan} /></dd>
                                 </div>}
                                 {shows("assignee") && <div>
                                     <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">

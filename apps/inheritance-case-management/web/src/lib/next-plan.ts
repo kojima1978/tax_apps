@@ -1,5 +1,5 @@
 import type { ProgressStep } from "@/types/shared"
-import { copyScheduleToProgress, isScheduleProgress, progressStepLabel, scheduleProgressId } from "./progress-utils"
+import { copyScheduleToProgress, isScheduleProgress, progressStepLabel, scheduleProgressId, splitRound } from "./progress-utils"
 import { resolveScheduleTimings, type ScheduleStep } from "./schedule-plan"
 
 /** 案件一覧に出す「次の予定」。timing は `YYYY-MM`（月だけ）か `YYYY-MM-DD`。未入力は空文字 */
@@ -31,6 +31,13 @@ export function formatShortTiming(timing: string, today: string): string {
     if (!month) return ""
     const prefix = timing.slice(0, 4) === today.slice(0, 4) ? "" : `${year}年`
     return prefix + (day ? `${month}月${day}日` : `${month}月ごろ`)
+}
+
+/** 一覧の表に1行で出す予定。`第1回 11月` / `第2回 12/15`。回の無い工程は内容の名前で出す */
+export function formatCompactPlan({ label, timing }: NextPlan): string {
+    const { round, title } = splitRound(label)
+    const [, month, day] = timing.split("-").map(Number)
+    return [round || title, month && (day ? `${month}/${day}` : `${month}月`)].filter(Boolean).join(" ")
 }
 
 /** 工程表の回と、工程メモの行の id を対応させた予定の時期 */

@@ -146,7 +146,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第2列：時間管理（デッドライン） ───────────────────────
     {
         accessorKey: "dateOfDeath",
-        size: 173,
+        size: 190,
         header: "申告期限",
         cell: ({ row }) => {
             const c = row.original
@@ -164,7 +164,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
                     ? "text-foreground"
                     : deadlineStatus.className
             return (
-                <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-2 gap-y-1 text-[11px] leading-tight" aria-label="申告期限と相続開始日">
+                <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-start gap-x-1 gap-y-1 text-[11px] leading-tight" aria-label="申告期限と相続開始日">
                         {/* 見出しが「申告期限」なので、画面では2段目の相続開始日にだけ名前を付ける */}
                         <dt className="sr-only">申告期限</dt>
                         <dd className={`col-span-2 flex min-w-0 flex-wrap items-center gap-1 ${deadlineClassName}`}>
@@ -180,7 +180,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第3列：フェーズと詳細進捗 ─────────────────────────────
     {
         accessorKey: "status",
-        size: 116,
+        size: 130,
         header: "進捗",
         cell: ({ row }) => {
             const c = row.original
