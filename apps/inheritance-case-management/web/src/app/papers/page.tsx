@@ -12,7 +12,7 @@ import { getScheduleStandard } from "@/lib/api/schedule-standard"
 import { todayIsoDate } from "@/lib/date-utils"
 import { exportFileName } from "@/lib/export-filename"
 import { printReport } from "@/lib/print-report"
-import { createDefaultScheduleSteps, resolveScheduleTimings, type ScheduleStep } from "@/lib/schedule-plan"
+import { createDefaultScheduleSteps, type ScheduleStep } from "@/lib/schedule-plan"
 import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-print"
 
 // 会社の一覧はブラウザーでしか読めない（社員台帳の共通部品がサーバーでの描画に対応していない）
@@ -66,6 +66,6 @@ export default function PapersPage() {
         </div>
         {interview.paper}
         {schedule && <SchedulePaper kind="draft" issueDate={schedule.today} addressee="" deceasedName="" deadline="" assigneeName=""
-            steps={schedule.steps} timings={resolveScheduleTimings(schedule.today.slice(0, 7), schedule.steps)} />}
+            steps={schedule.steps} startMonth={schedule.today.slice(0, 7)} />}
     </>
 }

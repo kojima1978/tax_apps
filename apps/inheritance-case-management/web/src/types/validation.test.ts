@@ -43,6 +43,11 @@ describe("案件に保存する工程表の検証", () => {
         expect(accepts(withTiming({ mode: "month", value: "2026-00" }))).toBe(false)
         expect(accepts(withTiming({ mode: "date", value: "2026-02-31" }))).toBe(false)
     })
+    it("決定した日付は落とさずに残し、実在しない日だけ止める", () => {
+        const decided = (decidedDate: string) => ({ ...base, steps: [{ ...steps[0], decidedDate }] })
+        expect(saveCaseScheduleSchema.parse(decided("2026-12-10")).steps[0].decidedDate).toBe("2026-12-10")
+        expect(saveCaseScheduleSchema.safeParse(decided("2026-02-31")).success).toBe(false)
+    })
     it("回数の範囲・番号の重複・「今回」の行き先を見る", () => {
         const many = (count: number) => Array.from({ length: count }, (_, i) => ({ ...steps[0], id: i ? `s${i}` : steps[0].id }))
         expect(accepts({ steps: many(MAX_SCHEDULE_STEPS) })).toBe(true)

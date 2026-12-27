@@ -27,9 +27,9 @@ import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
-    formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resolveScheduleTimings, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
+    formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resetScheduleSteps, resolveSchedulePlan, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
     scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
-    type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
+    type ResolvedTiming, type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import { useCompanyInfo } from "@/shared/staff-directory/company"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
@@ -45,8 +45,7 @@ interface StepCardProps {
     works: readonly ScheduleWork[]
     step: ScheduleStep
     index: number
-    /** 決まった時期（YYYY-MM か YYYY-MM-DD。未入力は空文字） */
-    timing: string
+    timing: ResolvedTiming
     isCurrent: boolean
     isOpen: boolean
     canRemove: boolean
@@ -62,14 +61,13 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
     const change = scheduleStepChange(works, step)
     const standard = standardScheduleStep(works, step)
 
-    const changeTimingMode = (mode: ScheduleTiming["mode"]) => {
-        // 月は今の月から選び直せるように入れておく。日は決め打ちできないので空から
-        onChange({ ...step, timing: mode === "auto" ? { mode } : { mode, value: mode === "month" ? timing.slice(0, 7) : "" } })
-    }
+    // 月は今の目安から選び直せるように入れておく
+    const changeTimingMode = (mode: ScheduleTiming["mode"]) =>
+        onChange({ ...step, timing: mode === "auto" ? { mode } : { mode, value: timing.guide } })
 
     // 閉じているときは回・時期・内容だけ。作業は開いたときと紙で見る
     const summary = (
-        <RowSummary round={name} timing={formatScheduleTiming(timing)} missingTiming="時期が未入力" title={step.title.trim() && scheduleStepTitle(step, index)}
+        <RowSummary round={name} timing={formatScheduleTiming(timing.timing)} missingTiming="時期が未入力" title={step.title.trim() && scheduleStepTitle(step, index)}
             badges={[isCurrent && { label: "今回", tone: "blue" }, change && { label: change, tone: "amber" }]} />
     )
 
@@ -97,19 +95,23 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                         )}
                     </div>
                     <div className="space-y-1">
-                        <p className="text-xs text-slate-600">時期</p>
+                        <p className="text-xs text-slate-600">時期の目安</p>
                         <div className="flex gap-2">
-                            <SelectField aria-label={`${name}の時期の決め方`} value={step.timing.mode}
+                            <SelectField aria-label={`${name}の時期の目安の決め方`} value={step.timing.mode}
                                 onChange={event => changeTimingMode(event.target.value as ScheduleTiming["mode"])}>
                                 <option value="auto">{index === 0 ? "初回の月" : "前回の翌月"}</option>
                                 <option value="month">月を選ぶ</option>
-                                <option value="date">日付を選ぶ</option>
                             </SelectField>
-                            {step.timing.mode !== "auto" && (
-                                <Input aria-label={`${name}の時期`} type={step.timing.mode} value={step.timing.value}
-                                    onChange={event => onChange({ ...step, timing: { mode: step.timing.mode as "month" | "date", value: event.target.value } })} />
+                            {step.timing.mode === "month" && (
+                                <Input aria-label={`${name}の時期の目安`} type="month" value={step.timing.value}
+                                    onChange={event => onChange({ ...step, timing: { mode: "month", value: event.target.value } })} />
                             )}
                         </div>
+                        <label className="block space-y-1 pt-2">
+                            <span className="block text-xs text-slate-600">決定した日付</span>
+                            <Input type="date" aria-label={`${name}の決定した日付`} value={step.decidedDate ?? ""}
+                                onChange={event => onChange({ ...step, decidedDate: event.target.value || undefined })} />
+                        </label>
                     </div>
                     {SCHEDULE_SIDES.map(side => (
                         <fieldset key={side.key} className="min-w-0 space-y-1.5">
@@ -127,7 +129,7 @@ function StepCard({ works, step, index, timing, isCurrent, isOpen, canRemove, on
                 </div>
                 <RowActions name={name} canRemove={canRemove} onRemove={onRemove}>
                     {onSelectCurrent && !isCurrent && <Button type="button" variant="outline" size="sm" onClick={onSelectCurrent}>今回の印を付ける</Button>}
-                    {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange(standard)}>この回を標準に戻す</Button>}
+                    {standard && change && <Button type="button" variant="outline" size="sm" onClick={() => onChange({ ...standard, decidedDate: step.decidedDate })}>この回を標準に戻す</Button>}
                 </RowActions>
             </EditableRow>
         </li>
@@ -261,14 +263,15 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     const saveStatus = isDirty ? "未保存の変更あり" : savedAt ? `保存済み（${formatSavedAt(savedAt)}）` : "標準工程のまま"
 
     const deadline = scheduleDeadline(caseData.dateOfDeath)
-    const timings = resolveScheduleTimings(startMonth, steps)
+    const plan = resolveSchedulePlan(startMonth, steps)
+    const timings = plan.map(({ timing }) => timing)
     const timingWarnings = scheduleTimingWarnings(timings, deadline)
     const inputWarnings = [
         ...steps.flatMap((step, index) => step.title.trim() ? [] : [`第${index + 1}回の内容を入れてください。`]),
         ...(addressee.trim() ? [] : ["宛先を入れてください。"]),
         ...(issueDate ? [] : ["発行日を入れてください。"]),
     ]
-    const isMonthly = steps.every(step => step.timing.mode === "auto")
+    const isMonthly = isMonthlySchedule(timings)
     const currentIndex = steps.findIndex(step => step.id === currentId)
     const canPrint = Boolean(issueDate && addressee.trim()) && timings.every(formatScheduleTiming) && steps.every(step => step.title.trim())
 
@@ -279,7 +282,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
 
     const resetSteps = () => {
         setUndo({ label: "戻す前の内容にする", steps, currentId: chosenCurrentId })
-        setSteps(createDefaultScheduleSteps(works))
+        setSteps(resetScheduleSteps(works, steps))
         setCurrentId(defaultCurrentId(startMonth))
         setOpenRow(null)
     }
@@ -352,7 +355,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
                     </div>
                 </EditableRow>}>
                     {steps.map((step, index) => (
-                        <StepCard key={step.id} works={works} step={step} index={index} timing={timings[index]} isCurrent={step.id === currentId}
+                        <StepCard key={step.id} works={works} step={step} index={index} timing={plan[index]} isCurrent={step.id === currentId}
                             isOpen={openRow === step.id} onToggle={() => toggleRow(step.id)} canRemove={steps.length > 1}
                             onChange={next => changeSteps(steps.map(item => item.id === next.id ? next : item))}
                             onSelectCurrent={followsProgress ? undefined : () => setCurrentId(step.id)} onRemove={() => removeStep(index)} />
@@ -388,6 +391,6 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
             </div>
         </FoldSection>
         <SchedulePaper kind={paper} issueDate={issueDate} addressee={addressee} deceasedName={caseData.deceasedName} deadline={deadline}
-            assigneeName={caseData.assignee?.name ?? ""} steps={steps} timings={timings} currentIndex={currentIndex} />
+            assigneeName={caseData.assignee?.name ?? ""} steps={steps} startMonth={startMonth} currentIndex={currentIndex} />
     </>
 }

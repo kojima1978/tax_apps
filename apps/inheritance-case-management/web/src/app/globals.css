@@ -165,6 +165,7 @@ body {
   .schedule-print-report .schedule-print-blank { display: inline-block; width: 60mm; height: 7mm; border-bottom: 1px solid black; vertical-align: baseline; }
   /* ご相談用は2枚。1枚目の表は字を少し大きく、2枚目は手書きしやすい高さの枠にする */
   .schedule-print-draft th, .schedule-print-draft td { padding-block: 1.5mm; font-size: 11pt; }
+  .schedule-print-draft .schedule-print-decided { font-size: 9.5pt; white-space: nowrap; }
   .schedule-print-draft .schedule-print-wishes { break-before: page; }
   .schedule-print-draft h2 { margin-bottom: 4mm; font-size: 16pt; font-weight: bold; }
   .schedule-print-draft dl > div { break-inside: avoid; }

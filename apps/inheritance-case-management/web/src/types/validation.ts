@@ -149,8 +149,10 @@ const scheduleStepSchema = z.object({
   timing: z.discriminatedUnion('mode', [
     z.object({ mode: z.literal('auto') }),
     z.object({ mode: z.literal('month'), value: scheduleMonth }),
+    // 以前の保存に残る形
     z.object({ mode: z.literal('date'), value: z.literal('').or(isoDate()) }),
   ]),
+  decidedDate: isoDate().optional(),
 });
 
 export const saveCaseScheduleSchema = z.object({

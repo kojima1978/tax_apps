@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it } from "vitest"
 import { SchedulePaperSheet, type SchedulePaperProps } from "@/components/schedule/SchedulePaper"
+import { createDefaultScheduleSteps, INITIAL_SCHEDULE_WORKS } from "@/lib/schedule-plan"
 import { FALLBACK_COMPANY, type CompanyInfo } from "@/shared/staff-directory/company"
 import { EMPTY_INTERVIEW_DATA, InterviewSheetPages, type InterviewSheetData } from "./InterviewSheet"
 
@@ -34,7 +35,7 @@ describe("紙に載せる会社", () => {
     const sheets = (company: CompanyInfo) => [
         renderToStaticMarkup(<InterviewSheetPages company={company} data={EMPTY_INTERVIEW_DATA} />),
         ...(["draft", "final"] as const).map(kind => renderToStaticMarkup(
-            <SchedulePaperSheet company={company} kind={kind} issueDate="2026-12-26" addressee="" deceasedName="" deadline="" assigneeName="" steps={[]} timings={[]} />)),
+            <SchedulePaperSheet company={company} kind={kind} issueDate="2026-12-26" addressee="" deceasedName="" deadline="" assigneeName="" steps={[]} startMonth="" />)),
     ]
 
     it("面談シートと工程表のどちらにも、選んだ会社の名前・住所・電話が入る", () => {
@@ -51,12 +52,24 @@ describe("紙に載せる会社", () => {
 })
 
 describe("工程表の空欄", () => {
-    const blank: SchedulePaperProps = { kind: "draft", issueDate: "2026-12-26", addressee: "", deceasedName: "", deadline: "", assigneeName: "", steps: [], timings: [] }
+    const blank: SchedulePaperProps = { kind: "draft", issueDate: "2026-12-26", addressee: "", deceasedName: "", deadline: "", assigneeName: "", steps: [], startMonth: "" }
     const blanks = (props: SchedulePaperProps) => renderToStaticMarkup(<SchedulePaperSheet company={FALLBACK_COMPANY} {...props} />).split("schedule-print-blank").length - 1
 
     it("ご相談用は、宛先・被相続人・期限・担当を手書きの下線にする", () => {
         expect(blanks(blank)).toBe(4)
         expect(blanks({ ...blank, addressee: "見本　一郎 様", deceasedName: "見本　太郎" })).toBe(2)
+    })
+
+    it("ご相談用は、目安の下に決定した日付を出し、決まっていなければ書き込める空欄にする", () => {
+        const [first, second] = createDefaultScheduleSteps(INITIAL_SCHEDULE_WORKS)
+        const props = { ...blank, startMonth: "2026-12", steps: [{ ...first, decidedDate: "2026-12-10" }, second] }
+        const draft = renderToStaticMarkup(<SchedulePaperSheet company={FALLBACK_COMPANY} {...props} />)
+        expect(draft).toContain('令和8年12月ごろ<p class="schedule-print-decided">決定 <b>令和8年12月10日（木）</b></p>')
+        expect(draft).toContain('令和9年1月ごろ<p class="schedule-print-decided">決定　　　月')
+        const final = renderToStaticMarkup(<SchedulePaperSheet company={FALLBACK_COMPANY} {...props} kind="final" />)
+        expect(final).toContain("<td>令和8年12月10日（木）</td>")
+        expect(final).toContain("<td>令和9年1月ごろ</td>")
+        expect(final).not.toContain("決定")
     })
 
     it("書き込み欄の2枚目が付くのは、ご相談用だけ", () => {

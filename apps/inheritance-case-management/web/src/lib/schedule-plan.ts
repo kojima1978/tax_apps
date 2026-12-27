@@ -99,7 +99,10 @@ export const SCHEDULE_SIDES: readonly { key: ScheduleSide; label: string }[] = [
     { key: "office", label: "当事務所が行うこと" },
 ]
 
-/** auto = 初回は「初回の月」、2回目からは前の回の翌月 */
+/**
+ * 時期の目安。auto = 初回は「初回の月」、2回目からは前の回の翌月。
+ * date は以前の保存にだけ残る形（日付は decidedDate に持つ。restoreScheduleSteps が移す）
+ */
 export type ScheduleTiming = { mode: "auto" } | { mode: "month" | "date"; value: string }
 
 export interface ScheduleStep {
@@ -114,6 +117,8 @@ export interface ScheduleStep {
     clientOther: string
     officeOther: string
     timing: ScheduleTiming
+    /** お客様と決めた日（YYYY-MM-DD）。決まるまでは持たない */
+    decidedDate?: string
 }
 
 /** 案件に保存する工程表の中身（発行日は毎回今日から始めるので持たない） */
@@ -150,12 +155,12 @@ export function scheduleTaskOptions(works: Works, step: Pick<ScheduleStep, "work
     return [...names, ...step[side].filter(name => !names.includes(name))]
 }
 
-/** 内容を選び直した回。作業はその内容の標準に入れ替え、時期はそのまま。登録に無ければ自由入力の空の回にする */
-export function chooseScheduleWork(works: Works, step: Pick<ScheduleStep, "id" | "timing">, workId: string): ScheduleStep {
+/** 内容を選び直した回。作業はその内容の標準に入れ替え、時期と決定した日付はそのまま。登録に無ければ自由入力の空の回にする */
+export function chooseScheduleWork(works: Works, step: Pick<ScheduleStep, "id" | "timing" | "decidedDate">, workId: string): ScheduleStep {
     const work = findWork(works, workId)
     const standard = (side: ScheduleSide) => (work?.[side] ?? []).filter(task => task.standard).map(task => task.name)
     return {
-        id: step.id, timing: step.timing, workId: work?.id ?? "", title: work?.title ?? "",
+        id: step.id, timing: step.timing, decidedDate: step.decidedDate, workId: work?.id ?? "", title: work?.title ?? "",
         client: standard("client"), office: standard("office"), clientOther: "", officeOther: "",
     }
 }
@@ -163,12 +168,23 @@ export function chooseScheduleWork(works: Works, step: Pick<ScheduleStep, "id" |
 export const createDefaultScheduleSteps = (works: Works): ScheduleStep[] =>
     standardScheduleWorks(works).map(({ id }) => chooseScheduleWork(works, { id, timing: { mode: "auto" } }, id))
 
+/** 会社の標準工程に戻す。同じ回の決定した日付は、お客様との約束なので残す */
+export const resetScheduleSteps = (works: Works, steps: readonly ScheduleStep[]): ScheduleStep[] =>
+    createDefaultScheduleSteps(works).map(step => ({ ...step, decidedDate: steps.find(({ id }) => id === step.id)?.decidedDate }))
+
+/** 以前の「日付を選ぶ」で保存した回は、その月を目安、その日を決定した日付にする */
+function restoreTiming({ timing, decidedDate }: ScheduleStep): Pick<ScheduleStep, "timing" | "decidedDate"> {
+    if (timing.mode === "month") return { timing: { mode: "month", value: timing.value }, decidedDate }
+    if (timing.mode === "auto" || !timing.value) return { timing: { mode: "auto" }, decidedDate }
+    return { timing: { mode: "month", value: timing.value.slice(0, 7) }, decidedDate: decidedDate ?? timing.value }
+}
+
 /**
  * 保存した回を画面の形に戻す。お渡しした紙と食い違わないよう、設定を後から変えても名前と作業は保存したまま残す。
  * 登録から消えた内容は自由入力として扱う
  */
 export const restoreScheduleSteps = (works: Works, steps: readonly ScheduleStep[]): ScheduleStep[] => steps.map(step => ({
-    id: step.id, timing: step.timing.mode === "auto" ? { mode: "auto" } : { mode: step.timing.mode, value: step.timing.value },
+    id: step.id, ...restoreTiming(step),
     workId: findWork(works, step.workId)?.id ?? "", title: step.title,
     client: step.client, office: step.office, clientOther: step.clientOther, officeOther: step.officeOther,
 }))
@@ -179,7 +195,7 @@ const chosenParts = (step: ScheduleStep) =>
 const isSameChoice = (a: readonly ScheduleStep[], b: readonly ScheduleStep[]) =>
     JSON.stringify(a.map(chosenParts)) === JSON.stringify(b.map(chosenParts))
 
-/** 標準工程から変えていないか（内容・作業・時期・並び） */
+/** 標準工程から変えていないか（内容・作業・時期の目安・並び）。決定した日付は、入れても標準のまま */
 export const isDefaultSchedule = (works: Works, steps: readonly ScheduleStep[]): boolean =>
     isSameChoice(steps, createDefaultScheduleSteps(works))
 
@@ -241,18 +257,32 @@ export function formatScheduleMonth(yearMonth: string): string {
     return wareki ? `${wareki.era.label}${wareki.eraYear}年${wareki.month}月ごろ` : ""
 }
 
-/**
- * 各回の時期を `YYYY-MM`（月だけ）か `YYYY-MM-DD`（日付まで）で返す。
- * 途中の回の月や日付を決めると、後ろの auto の回もそこから月1回で続く。未入力は空文字（続きは飛ばさず1か月進める）
- */
-export function resolveScheduleTimings(startMonth: string, steps: readonly ScheduleStep[]): string[] {
+/** 1回分の時期。`YYYY-MM`（月だけ）か `YYYY-MM-DD`（日付まで）。未入力は空文字 */
+export interface ResolvedTiming {
+    /** 時期の目安 */
+    guide: string
+    /** 予定として使う時期。決定した日付があればその日、無ければ目安 */
+    timing: string
+}
+
+/** 各回の時期。途中の回の月や日付を決めると、後ろの auto の回もそこから月1回で続く（未入力なら飛ばさず1か月進める） */
+export function resolveSchedulePlan(startMonth: string, steps: readonly ScheduleStep[]): ResolvedTiming[] {
     let next = startMonth
-    return steps.map(({ timing }) => {
-        const value = timing.mode === "auto" ? addYearMonths(next, 0) : timing.value
-        next = addYearMonths(value.slice(0, 7) || next, 1)
-        return value
+    return steps.map(({ timing, decidedDate }) => {
+        const guide = timing.mode === "auto" ? addYearMonths(next, 0) : timing.value
+        const resolved = decidedDate || guide
+        next = addYearMonths(resolved.slice(0, 7) || next, 1)
+        return { guide, timing: resolved }
     })
 }
+
+/** 各回の予定の時期だけ */
+export const resolveScheduleTimings = (startMonth: string, steps: readonly ScheduleStep[]): string[] =>
+    resolveSchedulePlan(startMonth, steps).map(({ timing }) => timing)
+
+/** 毎月1回ずつ続いているか（紙に「月1回」と書けるか） */
+export const isMonthlySchedule = (timings: readonly string[]): boolean =>
+    timings.every((value, index) => index === 0 || value.slice(0, 7) === addYearMonths(timings[index - 1].slice(0, 7), 1))
 
 const WEEKDAYS = "日月火水木金土"
 

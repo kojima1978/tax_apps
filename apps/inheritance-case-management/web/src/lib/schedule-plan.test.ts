@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
-    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, MAX_SCHEDULE_STEPS, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange,
+    formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, resetScheduleSteps, resolveSchedulePlan, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleStepChange,
     scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
@@ -40,6 +40,34 @@ describe("時期の選び方", () => {
         expect(formatScheduleTiming("2027-01-15")).toBe("令和9年1月15日（金）")
         expect(formatScheduleTiming("2027-01")).toBe("令和9年1月ごろ")
         expect(formatScheduleTiming("")).toBe("")
+    })
+})
+
+describe("決定した日付", () => {
+    const steps = createDefaultScheduleSteps(WORKS)
+    const decided = steps.map((step, index) => index === 1 ? { ...step, decidedDate: "2027-02-10" } : step)
+
+    it("目安は残したまま予定はその日になり、後ろの回はそこから月1回で続く", () => {
+        const plan = resolveSchedulePlan("2026-12", decided)
+        expect(plan[1]).toEqual({ guide: "2027-01", timing: "2027-02-10" })
+        expect(plan[2]).toEqual({ guide: "2027-03", timing: "2027-03" })
+    })
+    it("月1回と言えるのは、毎月続いているときだけ", () => {
+        expect(isMonthlySchedule(resolveScheduleTimings("2026-12", steps))).toBe(true)
+        expect(isMonthlySchedule(["2026-12-10", "2027-01"])).toBe(true)
+        expect(isMonthlySchedule(resolveScheduleTimings("2026-12", decided))).toBe(false)
+    })
+    it("入れても標準のままで、内容を変えたり標準に戻したりしても消えない", () => {
+        expect(isDefaultSchedule(WORKS, decided)).toBe(true)
+        expect(chooseScheduleWork(WORKS, decided[1], "agreement").decidedDate).toBe("2027-02-10")
+        expect(resetScheduleSteps(WORKS, decided.slice(1)).map(step => step.decidedDate)).toEqual([undefined, "2027-02-10", undefined, undefined, undefined])
+    })
+    it("保存した日付を読み戻し、以前の「日付を選ぶ」は目安の月と決定した日付に分ける", () => {
+        expect(restoreScheduleSteps(WORKS, decided)).toEqual(decided)
+        const [old, empty] = restoreScheduleSteps(WORKS, stepsWith({ mode: "date", value: "2027-02-10" }, { mode: "date", value: "" }))
+        expect(old).toMatchObject({ timing: { mode: "month", value: "2027-02" }, decidedDate: "2027-02-10" })
+        expect(empty.timing).toEqual(auto)
+        expect(empty.decidedDate).toBeUndefined()
     })
 })
 
