@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
     formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, resetScheduleSteps, resolveSchedulePlan, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleMonthOptions, scheduleStepChange,
-    scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
+    scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, dropEmptyScheduleTasks, swapScheduleWorks, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
 const WORKS = INITIAL_SCHEDULE_WORKS
@@ -185,10 +185,22 @@ describe("設定の標準工程の検査", () => {
         expect(new Set(WORKS.map(work => work.id)).size).toBe(WORKS.length)
     })
     it("名前の空欄・重複、作業の空欄・重複を知らせる", () => {
-        expect(scheduleWorksErrors(edit({ title: " " }))).toEqual(["1番目の内容の名前を入れてください。"])
+        expect(scheduleWorksErrors(edit({ title: " " }))).toEqual(["内容の名前を入れてください。"])
         expect(scheduleWorksErrors(edit({ title: "資料集め " }))).toEqual(["「資料集め」が2つあります。名前を変えてください。"])
-        expect(scheduleWorksErrors(edit({ client: [{ name: "", standard: true }, { name: "", standard: true }] }))).toEqual(["「初回のご説明」のお客様に、空の作業があります。"])
-        expect(scheduleWorksErrors(edit({ office: [{ name: "確認", standard: true }, { name: "確認 ", standard: false }] }))).toEqual(["「初回のご説明」の当事務所に、同じ作業が2つあります。"])
+        expect(scheduleWorksErrors(edit({ client: [{ name: "", standard: true }, { name: "", standard: true }] }))).toEqual(["「初回のご説明」の「お客様が行うこと」に、空の作業があります。"])
+        expect(scheduleWorksErrors(edit({ office: [{ name: "確認", standard: true }, { name: "確認 ", standard: false }] }))).toEqual(["「初回のご説明」の「当事務所が行うこと」に、同じ作業が2つあります。"])
+    })
+    it("名前の無い作業の欄は、保存の前に除ける", () => {
+        const works = dropEmptyScheduleTasks(edit({ client: [{ name: " ", standard: true }, { name: "確認", standard: false }] }))
+        expect(works[0].client).toEqual([{ name: "確認", standard: false }])
+        expect(scheduleWorksErrors(works)).toEqual([])
+        expect(dropEmptyScheduleTasks(WORKS)).toEqual(WORKS)
+    })
+    it("標準工程の中で入れ替えても、間にある「必要に応じて」の内容は動かない", () => {
+        const works = swapScheduleWorks(WORKS, "valuation", "documents")
+        expect(works.map(work => work.id).slice(0, 4)).toEqual(["kickoff", "valuation", "final-income-tax", "documents"])
+        expect(works).toHaveLength(WORKS.length)
+        expect(swapScheduleWorks(WORKS, "valuation", "無い")).toEqual(WORKS)
     })
     it("標準工程は1回から10回まで", () => {
         expect(scheduleWorksErrors(WORKS.map(work => ({ ...work, isStandard: false })))).toHaveLength(1)

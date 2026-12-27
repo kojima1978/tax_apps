@@ -37,10 +37,12 @@ interface EditableRowProps {
     children: ReactNode
     /** 今の回・次の予定など、目を留めてほしい行 */
     isHighlighted?: boolean
+    /** 並べ替えのある画面で渡す。開いたまま位置が変わったときも、行を見えるところに出す */
+    position?: number
 }
 
 /** ふだんは要点を1行で見せ、押した行だけ入力欄を開く */
-export function EditableRow({ name, isOpen, onToggle, summary, action, children, isHighlighted = false }: EditableRowProps) {
+export function EditableRow({ name, isOpen, onToggle, summary, action, children, isHighlighted = false, position }: EditableRowProps) {
     const ref = useRef<HTMLDivElement>(null)
     // 上の行が閉じて位置がずれても、開いた行が見えるところに来るようにする
     useEffect(() => {
@@ -49,7 +51,7 @@ export function EditableRow({ name, isOpen, onToggle, summary, action, children,
         // 画面より長い行は "nearest" だと動かないことがあり、先頭が上の固定の帯に隠れたままになる
         const isTopHidden = row.getBoundingClientRect().top < parseFloat(getComputedStyle(row).scrollMarginTop)
         row.scrollIntoView({ block: isTopHidden ? "start" : "nearest" })
-    }, [isOpen])
+    }, [isOpen, position])
     return (
         <div ref={ref} className={`scroll-mb-24 scroll-mt-28 lg:scroll-mt-20 border-l-4 ${isOpen ? "!border-l-blue-600" : isHighlighted ? "!border-l-blue-50" : "!border-l-transparent"}`}>
             <div className={`flex ${isHighlighted ? "bg-blue-50" : "hover:bg-slate-50"}`}>
@@ -95,6 +97,8 @@ interface RowSummaryProps {
 /** 閉じた行の中身。どの画面でも「回・時期・内容・印」の順に並べる */
 export function RowSummary({ round, timing, missingTiming, title, badges = [], note }: RowSummaryProps) {
     const shownTiming = timing || missingTiming
+    // 時期を挟まない画面では、狭い画面でも回と内容を1行に収める
+    const titleLayout = timing === undefined ? "min-w-0" : "order-last w-full sm:order-none sm:w-auto"
     return (
         <>
             <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 sm:gap-x-4">
@@ -102,7 +106,7 @@ export function RowSummary({ round, timing, missingTiming, title, badges = [], n
                 {timing !== undefined && (
                     <span className={`sm:inline sm:w-44 ${shownTiming ? "" : "hidden"} ${timing ? "text-slate-600" : "text-amber-800"}`}>{shownTiming}</span>
                 )}
-                <span className={`order-last w-full break-words font-semibold sm:order-none sm:w-auto ${title.trim() ? "" : "text-amber-800"}`}>{title.trim() || "内容が未入力"}</span>
+                <span className={`${titleLayout} break-words font-semibold ${title.trim() ? "" : "text-amber-800"}`}>{title.trim() || "内容が未入力"}</span>
                 {badges.map(badge => badge && <span key={badge.label} className={`order-last rounded px-1.5 text-xs sm:order-none ${BADGE_TONES[badge.tone]}`}>{badge.label}</span>)}
             </span>
             {note && <span className="mt-1 line-clamp-2 whitespace-pre-line break-words text-xs text-slate-600">{note}</span>}
@@ -112,7 +116,7 @@ export function RowSummary({ round, timing, missingTiming, title, badges = [], n
 
 interface RowActionsProps {
     name: string
-    /** 並べ替えできる画面だけ渡す。上端・下端では押せない */
+    /** 並べ替えできる画面だけ渡す。続けて押してもボタンの位置がずれないよう、上端・下端では隠さず押せなくする */
     move?: { index: number; count: number; onMove: (to: number) => void }
     canRemove?: boolean
     onRemove: () => void
@@ -134,9 +138,9 @@ export function RowActions({ name, move, canRemove = true, onRemove, children }:
                         <ChevronDown className="mr-1 h-4 w-4" />下へ
                     </Button>
                 </>}
-                <Button type="button" variant="ghost" size="sm" aria-label={`${name}を削除`} disabled={!canRemove} onClick={onRemove}>
+                {canRemove && <Button type="button" variant="ghost" size="sm" aria-label={`${name}を削除`} onClick={onRemove}>
                     <Trash2 className="mr-1 h-4 w-4" />削除
-                </Button>
+                </Button>}
             </div>
         </div>
     )

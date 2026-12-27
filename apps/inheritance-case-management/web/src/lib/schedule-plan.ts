@@ -359,23 +359,43 @@ export function scheduleTimingWarnings(timings: readonly string[], deadline: str
     return warnings
 }
 
-/** 設定の標準工程を保存できない理由（画面とサーバーが同じ判定を使う）。問題がなければ空 */
-export function scheduleWorksErrors(works: Works): string[] {
+/** 並びの中の1件を、もう1件と入れ替える（標準工程と「必要に応じて」は別々に並べて見せるので、間にある別のまとまりは動かさない） */
+export function swapScheduleWorks(works: Works, id: string, otherId: string): ScheduleWork[] {
+    const from = works.findIndex(work => work.id === id)
+    const to = works.findIndex(work => work.id === otherId)
+    if (from < 0 || to < 0) return [...works]
+    return works.map((work, index) => index === from ? works[to] : index === to ? works[from] : work)
+}
+
+/** 名前を入れなかった作業の欄を除く（空の欄が残っていても保存できるようにする） */
+export const dropEmptyScheduleTasks = (works: Works): ScheduleWork[] => works.map(work => ({
+    ...work, client: work.client.filter(task => task.name.trim()), office: work.office.filter(task => task.name.trim()),
+}))
+
+/** 1つの内容を保存できない理由 */
+export function scheduleWorkErrors(works: Works, work: ScheduleWork): string[] {
+    const title = work.title.trim()
     const errors: string[] = []
-    const titles = works.map(work => work.title.trim())
-    titles.forEach((title, index) => {
-        const label = title ? `「${title}」` : `${index + 1}番目の内容`
-        if (!title) errors.push(`${label}の名前を入れてください。`)
-        else if (titles.indexOf(title) !== index) errors.push(`${label}が2つあります。名前を変えてください。`)
-        for (const [side, sideLabel] of [["client", "お客様"], ["office", "当事務所"]] as const) {
-            const names = works[index][side].map(task => task.name.trim())
-            if (names.includes("")) errors.push(`${label}の${sideLabel}に、空の作業があります。`)
-            const filled = names.filter(Boolean)
-            if (new Set(filled).size !== filled.length) errors.push(`${label}の${sideLabel}に、同じ作業が2つあります。`)
-        }
-    })
-    const count = standardScheduleWorks(works).length
-    if (count === 0) errors.push("標準工程に入れる内容を1つ以上選んでください。")
-    if (count > MAX_SCHEDULE_STEPS) errors.push(`標準工程に入れられるのは${MAX_SCHEDULE_STEPS}回までです（いま${count}回）。`)
+    if (!title) errors.push("内容の名前を入れてください。")
+    else if (works.findIndex(other => other.title.trim() === title) !== works.indexOf(work)) errors.push(`「${title}」が2つあります。名前を変えてください。`)
+    const label = title ? `「${title}」の` : ""
+    for (const side of SCHEDULE_SIDES) {
+        const names = work[side.key].map(task => task.name.trim())
+        if (names.includes("")) errors.push(`${label}「${side.label}」に、空の作業があります。`)
+        const filled = names.filter(Boolean)
+        if (new Set(filled).size !== filled.length) errors.push(`${label}「${side.label}」に、同じ作業が2つあります。`)
+    }
     return errors
 }
+
+/** 標準工程の回数の問題 */
+export function scheduleStandardCountErrors(works: Works): string[] {
+    const count = standardScheduleWorks(works).length
+    if (count === 0) return ["標準工程に入れる内容を1つ以上選んでください。"]
+    if (count > MAX_SCHEDULE_STEPS) return [`標準工程に入れられるのは${MAX_SCHEDULE_STEPS}回までです（いま${count}回）。`]
+    return []
+}
+
+/** 設定の標準工程を保存できない理由（画面とサーバーが同じ判定を使う）。問題がなければ空 */
+export const scheduleWorksErrors = (works: Works): string[] =>
+    [...works.flatMap(work => scheduleWorkErrors(works, work)), ...scheduleStandardCountErrors(works)]

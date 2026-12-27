@@ -68,9 +68,9 @@ import {
 import { CaseTabNavigation, getCaseTabButtonId, getCaseTabPanelId } from "./CaseTabNavigation"
 
 const EXPORT_DOCUMENTS = [
-    { type: "estimate", label: "見積書" },
-    { type: "invoice", label: "請求書" },
-    { type: "invoice-request", label: "依頼票" },
+    { type: "estimate", label: "見積", name: "見積書を出力" },
+    { type: "invoice", label: "請求", name: "請求書を出力" },
+    { type: "invoice-request", label: "依頼", name: "請求書発行依頼票を出力" },
 ] as const
 
 interface EditCaseFormProps {
@@ -526,7 +526,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                                 </Button>
                             ))}
                             {EXPORT_DOCUMENTS.map(item => (
-                                <Button key={item.type} variant="outline" className="hidden lg:inline-flex" onClick={() => setExportDocType(item.type)} disabled={isBusy}>
+                                <Button key={item.type} variant="outline" className="hidden lg:inline-flex" title={item.name} onClick={() => setExportDocType(item.type)} disabled={isBusy}>
                                     <FileText className="mr-1.5 h-4 w-4" />{item.label}
                                 </Button>
                             ))}
@@ -585,7 +585,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                         </Button>
                     ))}
                     {EXPORT_DOCUMENTS.map(item => (
-                        <Button key={item.type} variant="outline" className="lg:hidden" onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
+                        <Button key={item.type} variant="outline" className="lg:hidden" title={item.name} onClick={() => { setShowOtherActions(false); setExportDocType(item.type) }}>
                             <FileText className="mr-2 h-4 w-4" />{item.label}
                         </Button>
                     ))}
