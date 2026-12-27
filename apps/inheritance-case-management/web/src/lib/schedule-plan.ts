@@ -131,6 +131,9 @@ export interface ScheduleContent {
     steps: ScheduleStep[]
 }
 
+/** 時期を引くのに要る分だけ（編集中の工程表の受け渡し用） */
+export type ScheduleDraft = Pick<ScheduleContent, "startMonth" | "steps">
+
 export interface SavedSchedule extends ScheduleContent {
     updatedAt: string
 }

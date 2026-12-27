@@ -13,6 +13,8 @@ interface CaseMobileListProps {
     onToggleSelected: (id: number) => void
     data: CaseListItem[]
     visibleColumnIds?: readonly string[]
+    /** 複数の年度が並ぶときだけ、案件ごとの年度を出す */
+    showFiscalYear: boolean
 }
 
 function formatDate(date: string | Date): string {
@@ -22,7 +24,7 @@ function formatDate(date: string | Date): string {
     return `${value.getFullYear()}/${month}/${day}`
 }
 
-export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleColumnIds }: CaseMobileListProps) {
+export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleColumnIds, showFiscalYear }: CaseMobileListProps) {
     const shows = (id: string) => !visibleColumnIds || visibleColumnIds.includes(id)
     return (
         <ul className="space-y-2 md:hidden" aria-label="案件一覧">
@@ -90,8 +92,8 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                     <dd className="mt-1"><AmountSummary caseData={caseItem} /></dd>
                                 </div>}
                                 {shows("summary") && <div>
-                                    <dt className="text-xs text-muted-foreground">年度・特記事項</dt>
-                                    <dd className="mt-1 truncate font-medium">{caseItem.fiscalYear}年度・{caseItem.summary || "なし"}</dd>
+                                    <dt className="text-xs text-muted-foreground">{showFiscalYear ? "年度・特記事項" : "特記事項"}</dt>
+                                    <dd className="mt-1 truncate font-medium">{showFiscalYear && `${caseItem.fiscalYear}年度・`}{caseItem.summary || "なし"}</dd>
                                 </div>}
                                 {shows("paymentDates") && <div className="col-span-2">
                                     <dt className="text-xs text-muted-foreground">請求・入金日</dt>

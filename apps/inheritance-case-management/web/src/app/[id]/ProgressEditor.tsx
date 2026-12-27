@@ -7,10 +7,10 @@ import { FoldSection } from "@/components/schedule/FoldSection"
 import { Button } from "@/components/ui/Button"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
 import { getCaseSchedule } from "@/lib/api/cases"
-import { isScheduleProgress, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
+import { isScheduleProgress, scheduleProgressId, DEFAULT_PROGRESS_STEPS } from "@/lib/progress-utils"
 import { todayIsoDate } from "@/lib/date-utils"
 import { findNextStep, isTimingPast, planTimings } from "@/lib/next-plan"
-import { formatScheduleTiming } from "@/lib/schedule-plan"
+import { formatScheduleTiming, type ScheduleDraft } from "@/lib/schedule-plan"
 import { isDeadlineTracked } from "@/types/constants"
 import { NextPlanCard } from "./NextPlanCard"
 import { ProgressStatusSummary } from "./ProgressStatusSummary"
@@ -28,6 +28,10 @@ interface ProgressEditorProps {
     setFormData: React.Dispatch<React.SetStateAction<InheritanceCase>>
     /** 工程メモの上に置く工程表（お客様用） */
     scheduleSection: ReactNode
+    /** 工程表の編集中の内容。読み込むまでは null */
+    scheduleDraft: ScheduleDraft | null
+    /** 工程表の回の「決定した日付」を直す（工程メモの行の id で指す） */
+    onDecidedDateChange: (progressId: string, date: string) => void
 }
 
 export function ProgressEditor({
@@ -38,6 +42,8 @@ export function ProgressEditor({
     handleChange,
     setFormData,
     scheduleSection,
+    scheduleDraft,
+    onDecidedDateChange,
 }: ProgressEditorProps) {
     // 入力欄を開いている行。工程表と同じく一度に1つだけ開く
     const [openId, setOpenId] = useState<string | null>(null)
@@ -49,19 +55,23 @@ export function ProgressEditor({
         queryFn: () => getCaseSchedule(formData.id),
         enabled: formData.id > 0 && hasPlan,
     })
-    const timings = schedule ? planTimings(schedule) : new Map<string, string>()
+    // 工程表を直している間は、保存前でもその内容に合わせる
+    const plan = hasPlan ? scheduleDraft ?? schedule : null
+    const timings = plan ? planTimings(plan) : new Map<string, string>()
     const plannedTiming = (step: ProgressStep) => formatScheduleTiming(timings.get(step.id) ?? "")
 
     // 申告が済んだ案件・見送り・未分割では、次の予定も遅れも出さない（一覧と同じ）
     const isActive = isDeadlineTracked(formData.status, formData.isUndivided)
     const nextStep = isActive ? findNextStep(progress) : undefined
     const isNextOverdue = !!nextStep && isTimingPast(timings.get(nextStep.id) ?? "", todayIsoDate())
+    const nextScheduleStep = nextStep && hasPlan ? scheduleDraft?.steps.find(step => scheduleProgressId(step) === nextStep.id) : undefined
     const setStep = (next: ProgressStep) => onChange(progress.map(step => step.id === next.id ? next : step))
 
     return (
         <div className="space-y-4">
             {isActive && (
-                <NextPlanCard progress={progress} nextStep={nextStep} timing={nextStep ? plannedTiming(nextStep) : ""} isOverdue={isNextOverdue} onChange={setStep} />
+                <NextPlanCard progress={progress} nextStep={nextStep} timing={nextStep ? plannedTiming(nextStep) : ""} isOverdue={isNextOverdue} onChange={setStep}
+                    decided={nextStep && nextScheduleStep && { date: nextScheduleStep.decidedDate ?? "", onChange: date => onDecidedDateChange(nextStep.id, date) }} />
             )}
 
             <ProgressStatusSummary

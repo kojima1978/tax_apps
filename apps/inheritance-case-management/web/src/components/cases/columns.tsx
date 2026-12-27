@@ -16,6 +16,8 @@ interface ColumnOptions {
     onToggleSelected: (id: number) => void
     allSelected: boolean
     onToggleAll: () => void
+    /** 複数の年度が並ぶときだけ、案件ごとの年度を出す */
+    showFiscalYear: boolean
 }
 
 function formatCompactWareki(date: string | Date): string {
@@ -73,7 +75,7 @@ function MiniBadge({ label, style }: { label: string; style: { dot: string; bg: 
     )
 }
 
-export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll }: ColumnOptions): ColumnDef<CaseListItem>[] {
+export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear }: ColumnOptions): ColumnDef<CaseListItem>[] {
     return [
     {
         id: "select", size: 38,
@@ -236,11 +238,11 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
             const hasMemo = c.hasMemo
             return (
                 <div className="min-w-0 leading-tight">
-                    <div className="truncate text-xs font-medium text-foreground" title={c.summary || undefined}>{c.summary || "-"}</div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <span>{c.fiscalYear}年度</span>
-                        {hasMemo && <FileText className="h-3 w-3 text-muted-foreground/60" />}
+                    <div className="flex items-center gap-1">
+                        <span className="truncate text-xs font-medium text-foreground" title={c.summary || undefined}>{c.summary || "-"}</span>
+                        {hasMemo && <FileText role="img" aria-label="メモあり" className="h-3 w-3 shrink-0 text-muted-foreground/60" />}
                     </div>
+                    {showFiscalYear && <div className="mt-0.5 text-[11px] text-muted-foreground">{c.fiscalYear}年度</div>}
                 </div>
             )
         },

@@ -123,12 +123,14 @@ function InheritanceMockupPageContent() {
     } : undefined, [hiddenByYear, allYearsCount])
 
     const rowNumberOffset = ((queryParams.page || 1) - 1) * (queryParams.pageSize || CASE_LIST_PAGE_SIZE)
+    // 1つの年度に絞っていれば全行同じなので、年度は出さない
+    const showFiscalYear = !queryParams.fiscalYear
     const tableColumns = useMemo(
-        () => createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll }).filter(column => {
+        () => createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear }).filter(column => {
             const id = column.id ?? ("accessorKey" in column ? column.accessorKey : "")
             return !["dateOfDeath", "status", "assignee", "amount", "paymentDates", "summary"].includes(String(id)) || visibleColumnIds.includes(String(id))
         }),
-        [rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, visibleColumnIds]
+        [rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear, visibleColumnIds]
     )
 
     const kpiFilters = useMemo(() => getCaseListKpiFilters(queryParams), [queryParams])
@@ -303,6 +305,7 @@ function InheritanceMockupPageContent() {
                 filteredAmountTotals={data?.amountTotals}
                 density={preferences.density}
                 visibleColumnIds={visibleColumnIds}
+                showFiscalYear={showFiscalYear}
                 pagination={pagination}
                 clearFiltersAction={clearFiltersAction}
                 allYears={allYears}

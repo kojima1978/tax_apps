@@ -39,6 +39,7 @@ interface DataTableProps {
     onToggleSort: (key: CaseSortKey) => void
     density?: "standard" | "compact"
     visibleColumnIds?: readonly string[]
+    showFiscalYear: boolean
 }
 
 /** 並べ替えられる列の id と、並べ替えの項目 */
@@ -74,6 +75,7 @@ function DataTableComponent({
     onToggleSort,
     density = "standard",
     visibleColumnIds,
+    showFiscalYear,
 }: DataTableProps) {
     // eslint-disable-next-line react-hooks/incompatible-library
     const table = useReactTable({
@@ -103,7 +105,7 @@ function DataTableComponent({
 
     return (
         <div className="w-full">
-            {rows.length > 0 && <CaseMobileList data={data} selectedIds={selectedIds} onToggleSelected={onToggleSelected} visibleColumnIds={visibleColumnIds} />}
+            {rows.length > 0 && <CaseMobileList data={data} selectedIds={selectedIds} onToggleSelected={onToggleSelected} visibleColumnIds={visibleColumnIds} showFiscalYear={showFiscalYear} />}
             {rows.length === 0 && <div className="rounded-xl border md:hidden">{emptyState}</div>}
             <div className="hidden w-full overflow-x-auto rounded-md border bg-white md:block lg:overflow-visible">
                 {/* 見出しは画面の上端に固定する。横スクロールの枠の中では効かないので、列が収まる lg 以上だけ枠を外す */}

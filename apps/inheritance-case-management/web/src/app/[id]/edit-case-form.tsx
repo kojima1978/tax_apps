@@ -28,6 +28,7 @@ import { CompanySelect } from "@/components/print/CompanySelect"
 import { useInterviewSheetPrint } from "@/components/print/use-interview-sheet-print"
 import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { ScheduleSection, type ScheduleSectionHandle } from "./ScheduleSection"
+import type { ScheduleDraft } from "@/lib/schedule-plan"
 import { AuditLogSection } from "./AuditLogSection"
 import { ListChecks, Receipt, Users, Briefcase, StickyNote, FileText, Printer, ScrollText, Trash2 } from "lucide-react"
 import { isConflictError, CONFLICT_MESSAGE } from "@/lib/error-utils"
@@ -92,6 +93,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     // 工程表は別の表に残すが、保存ボタンと離れるときの確認は案件と1つにまとめる
     const scheduleRef = useRef<ScheduleSectionHandle>(null)
     const [isScheduleDirty, setIsScheduleDirty] = useState(false)
+    const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null)
     const isDirty = isCaseDirty || isScheduleDirty
     const changedSections = useMemo(() => getChangedCaseSections(formData, baselineData), [formData, baselineData])
     const tabs = useMemo(() => getAvailableCaseDetailTabs(isCreateMode), [isCreateMode])
@@ -394,6 +396,8 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             savedData={baselineData}
                             handleChange={handleChange}
                             setFormData={setFormData}
+                            scheduleDraft={scheduleDraft}
+                            onDecidedDateChange={(progressId, date) => scheduleRef.current?.setDecidedDate(progressId, date)}
                             scheduleSection={
                                 <ScheduleSection
                                     ref={scheduleRef}
@@ -401,6 +405,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                                     isActive={activeTab === "progress"}
                                     isSaving={isBusy}
                                     onDirtyChange={setIsScheduleDirty}
+                                    onDraftChange={setScheduleDraft}
                                     onSaveForPrint={() => handleSave(false, true)}
                                 />
                             }

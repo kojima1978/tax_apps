@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { CalendarCheck } from "lucide-react"
 import { Button } from "@/components/ui/Button"
+import { Input } from "@/components/ui/Input"
 import { todayIsoDate } from "@/lib/date-utils"
 import { progressStepLabel } from "@/lib/progress-utils"
 import type { ProgressStep } from "@/types/shared"
@@ -13,10 +14,12 @@ interface NextPlanCardProps {
     timing: string
     isOverdue: boolean
     onChange: (step: ProgressStep) => void
+    /** 工程表にある回の「決定した日付」。工程表と同じ値を直す。工程表に無い工程では渡さない */
+    decided?: { date: string; onChange: (date: string) => void }
 }
 
-/** 進捗タブの一番上。次にすることと「今日完了」だけを出す */
-export function NextPlanCard({ progress, nextStep, timing, isOverdue, onChange }: NextPlanCardProps) {
+/** 進捗タブの一番上。次にすることと、決定した日付・「今日完了」だけを出す */
+export function NextPlanCard({ progress, nextStep, timing, isOverdue, onChange, decided }: NextPlanCardProps) {
     // 押した直後は結果と「取り消す」を出す。次の工程へすぐ替えると、二度押しで次の工程まで完了になる
     const [justDoneId, setJustDoneId] = useState<string | null>(null)
     const today = todayIsoDate()
@@ -41,6 +44,13 @@ export function NextPlanCard({ progress, nextStep, timing, isOverdue, onChange }
                         </p>
                         {isOverdue && <p className="mt-0.5 text-xs font-medium text-amber-800">予定を過ぎています</p>}
                     </div>
+                    {decided && (
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground sm:ml-auto">
+                            <span className="shrink-0">決定した日付</span>
+                            <Input key={nextStep.id} type="date" className="w-40 text-foreground" aria-label={`次の予定「${progressStepLabel(nextStep)}」の決定した日付`}
+                                value={decided.date} onChange={event => decided.onChange(event.target.value)} />
+                        </label>
+                    )}
                     {!justDone && (
                         <Button type="button" variant="outline" size="sm" className="shrink-0" aria-label={`次の予定「${progressStepLabel(nextStep)}」の完了日に今日を入れる`}
                             onClick={() => { onChange({ ...nextStep, date: today }); setJustDoneId(nextStep.id) }}>

@@ -32,6 +32,7 @@ interface CaseListTableSectionProps {
     filteredAmountTotals?: CaseListAmountTotals
     density?: "standard" | "compact"
     visibleColumnIds?: readonly string[]
+    showFiscalYear: boolean
     pagination?: CaseListPagination
     clearFiltersAction: { label: string; onClick: () => void }
     allYears?: { count: number; onShow: () => void }
@@ -54,6 +55,7 @@ export function CaseListTableSection({
     filteredAmountTotals,
     density,
     visibleColumnIds,
+    showFiscalYear,
     pagination,
     clearFiltersAction,
     allYears,
@@ -95,6 +97,7 @@ export function CaseListTableSection({
                 columns={columns}
                 density={density}
                 visibleColumnIds={visibleColumnIds}
+                showFiscalYear={showFiscalYear}
                 data={cases}
                 selectedIds={selectedIds}
                 onToggleSelected={onToggleSelected}

@@ -22,14 +22,14 @@ import { findCurrentScheduleId } from "@/lib/next-plan"
 import { exportFileName } from "@/lib/export-filename"
 import { formatWareki } from "@/lib/japanese-era"
 import { toProgressSteps } from "@/lib/case-converters"
-import { copyScheduleToProgress, isScheduleProgress } from "@/lib/progress-utils"
+import { copyScheduleToProgress, isScheduleProgress, scheduleProgressId } from "@/lib/progress-utils"
 import { printReport } from "@/lib/print-report"
 import { randomId } from "@/lib/random-id"
 import {
     addScheduleStep, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex,
     formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, SCHEDULE_SIDES, resetScheduleSteps, resolveSchedulePlan, restoreScheduleSteps, FIRST_MEETING_NAME, scheduleDeadline, scheduleStepChange, scheduleStepTitle, scheduleTaskOptions,
     scheduleTimingWarnings, standardScheduleStep, standardScheduleWorks, toggleScheduleTask,
-    type ResolvedTiming, type SavedSchedule, type ScheduleContent, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
+    type ResolvedTiming, type SavedSchedule, type ScheduleContent, type ScheduleDraft, type ScheduleStep, type ScheduleTiming, type ScheduleWork,
 } from "@/lib/schedule-plan"
 import { useCompanyInfo } from "@/shared/staff-directory/company"
 import type { InheritanceCase, ProgressStep } from "@/types/shared"
@@ -158,6 +158,8 @@ export interface ScheduleSectionHandle {
     save: (caseId: number) => Promise<SavedSchedule>
     /** 工程メモへ写した結果。写さない設定ならそのまま返す */
     copyTo: (progress: ProgressStep[]) => ProgressStep[]
+    /** 「次の予定」の枠から、同じ回の決定した日付を直す */
+    setDecidedDate: (progressId: string, date: string) => void
 }
 
 interface ScheduleSectionProps {
@@ -166,6 +168,8 @@ interface ScheduleSectionProps {
     isActive: boolean
     isSaving: boolean
     onDirtyChange: (isDirty: boolean) => void
+    /** 編集中の内容を「次の予定」と工程メモの時期に映す */
+    onDraftChange: (draft: ScheduleDraft) => void
     /** 案件の「変更を保存」と同じ保存。工程表は直していなくても残す（渡した紙の控えになる） */
     onSaveForPrint: () => Promise<boolean>
     ref?: Ref<ScheduleSectionHandle>
@@ -205,7 +209,7 @@ export function ScheduleSection(props: ScheduleSectionProps) {
 }
 
 /** お客様に渡す工程表（A4 縦）。案件の「変更を保存」で一緒に残す。発行日だけは残さず、開くたびに今日から始める */
-function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint, ref, works, saved }: ScheduleSectionProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
+function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onDraftChange, onSaveForPrint, ref, works, saved }: ScheduleSectionProps & { works: ScheduleWork[]; saved: SavedSchedule | null }) {
     const toast = useToast()
     const today = todayIsoDate()
     const progress = toProgressSteps(caseData.progress ?? [])
@@ -246,6 +250,7 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
     // 保存済みの工程表をあとから写すことにしたときも、保存するものがある
     const isDirty = isContentDirty || (savedAt !== null && copyToProgress && !hasCopy)
     useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange])
+    useEffect(() => onDraftChange({ startMonth, steps }), [startMonth, steps, onDraftChange])
 
     useImperativeHandle(ref, () => ({
         isDirty,
@@ -258,6 +263,8 @@ function ScheduleSheetEditor({ caseData, isSaving, onDirtyChange, onSaveForPrint
             return result
         },
         copyTo: current => copyToProgress ? copyScheduleToProgress(current, steps) : current,
+        setDecidedDate: (progressId, date) =>
+            changeSteps(steps.map(step => scheduleProgressId(step) === progressId ? { ...step, decidedDate: date || undefined } : step)),
     }))
 
     const saveStatus = isDirty ? "未保存の変更あり" : savedAt ? `保存済み（${formatSavedAt(savedAt)}）` : "標準工程のまま"
