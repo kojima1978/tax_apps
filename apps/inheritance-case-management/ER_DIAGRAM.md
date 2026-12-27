@@ -1,6 +1,6 @@
 # 相続税申告案件管理 ER図
 
-最終更新: 2026-11-15  
+最終更新: 2026-12-27  
 正本: [`web/prisma/schema.prisma`](web/prisma/schema.prisma)
 
 ## エンティティ関連図
@@ -247,6 +247,17 @@ erDiagram
         String changedBy
         DateTime changedAt
     }
+
+    StaffDirectorySyncRun {
+        Int id PK
+        DateTime at
+        String trigger
+        Boolean ok
+        String error
+        Int created
+        Int updated
+        Json unlinked
+    }
 ```
 
 ## 関係と制約
@@ -287,6 +298,7 @@ erDiagram
 ## 補足
 
 - `AuditLog.entityId`は複数種類のエンティティを記録するため、DB外部キーを設定していません。
+- `StaffDirectorySyncRun`は社員台帳からの写しの記録で、ほかの表とは結び付けません。1回につき1行、直近20回と最後に成功した回だけを残し、バックアップの対象にもしません。
 - `CompanyBranch`は`companyId + name`、人物中間テーブルは`caseId + personId`で一意です。`AdministrativeFeeItem`は`category + name`で一意です。
 - `Referrer`は氏名を持たず、「会社＋支店（任意）」そのものが紹介元です。
 - `feeCalculationHeirCount`は報酬計算の入力値であり、`CaseHeir`の紐付け人数とは別の業務値です。

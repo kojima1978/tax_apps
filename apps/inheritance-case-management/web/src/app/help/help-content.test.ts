@@ -31,7 +31,7 @@ describe("HELP_SECTIONS", () => {
     it("本文のブロックに空の文章・空の箇条書きが無い", () => {
         for (const section of HELP_SECTIONS) {
             for (const block of section.blocks) {
-                if (block.kind === "paragraph" || block.kind === "note") {
+                if (block.kind === "heading" || block.kind === "paragraph" || block.kind === "note") {
                     expect(block.text.trim()).not.toBe("")
                 } else if (block.kind === "list" || block.kind === "steps") {
                     expect(block.items.length).toBeGreaterThan(0)
@@ -39,6 +39,13 @@ describe("HELP_SECTIONS", () => {
                 }
             }
         }
+    })
+
+    it("本文から案内している節の題名が実在する", () => {
+        const titles = HELP_SECTIONS.map(section => section.title)
+        const references = JSON.stringify(HELP_SECTIONS.map(section => section.blocks)).match(/「\d+\. [^」]+」/g) ?? []
+        expect(references.length).toBeGreaterThan(0)
+        for (const reference of references) expect(titles).toContain(reference.slice(1, -1))
     })
 
     it("表の列数が見出しと揃っていて、空のセルが無い", () => {

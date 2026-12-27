@@ -5,6 +5,8 @@ import { HELP_SECTIONS, type HelpBlock } from "./help-content"
 
 function HelpBlockView({ block }: { block: HelpBlock }) {
     switch (block.kind) {
+        case "heading":
+            return <h3 className="border-t border-slate-200 pt-4 text-sm font-semibold text-slate-900">{block.text}</h3>
         case "paragraph":
             return <p className="text-sm leading-relaxed text-slate-700">{block.text}</p>
         case "list":

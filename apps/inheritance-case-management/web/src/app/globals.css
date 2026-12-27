@@ -209,7 +209,9 @@ body {
   .help-doc .help-toc, .help-doc .help-print-button { display: none; }
   .help-doc { max-width: none; padding: 0; }
   .help-doc .help-section { border: 0; border-radius: 0; padding: 0; margin-bottom: 8mm; }
-  .help-doc h1, .help-doc h2 { break-after: avoid; }
+  /* 節の題名と表の見出し行だけが、ページの下端に残らないようにする */
+  .help-doc h1, .help-doc h2, .help-doc h2 + p, .help-doc h3, .help-doc caption, .help-doc thead { break-after: avoid; }
+  .help-doc tbody tr:first-child { break-before: avoid; }
   .help-doc tr, .help-doc li, .help-doc p, .help-doc caption { break-inside: avoid; }
   .help-doc thead { display: table-header-group; }
   .help-doc .help-note { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
