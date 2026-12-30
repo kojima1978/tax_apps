@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Home } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { OperatorButton } from "./OperatorButton"
 import { APP_NAV_FOCUS_STYLE as FOCUS_STYLE, APP_NAV_LINKS as NAV_LINKS, PORTAL_HREF, isAppNavLinkActive } from "./app-navigation"
 
 /** 狭い画面の入口。広い画面は左の `AppSidebar` が受け持つので、この帯は出さない */
@@ -12,6 +13,7 @@ export function AppHeader() {
     const isActive = (href: string) => isAppNavLinkActive(pathname, href)
 
     return (
+        <>
         <header className="sticky top-0 z-50 border-b border-slate-200 bg-white shadow-sm lg:hidden">
             <div className="container mx-auto flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:gap-5 md:px-4">
                 <a
@@ -47,5 +49,10 @@ export function AppHeader() {
                 </nav>
             </div>
         </header>
+        {/* 帯は入口で幅が埋まるので、その下に置く。固定しない（スクロールで流れ、縦の幅を取り続けない） */}
+        <div className="no-print flex justify-end bg-slate-50 px-3 pt-2 md:px-4 lg:hidden">
+            <OperatorButton className="min-h-11" />
+        </div>
+        </>
     )
 }

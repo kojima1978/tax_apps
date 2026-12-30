@@ -24,7 +24,7 @@ export async function getCaseSchedule(caseId: number): Promise<SavedSchedule | n
 export type SaveScheduleResult = SavedSchedule | 'NOT_FOUND' | 'CONFLICT';
 
 /** 工程表を保存する。開いたときの版（updatedAt。未保存なら null）から変わっていたら、上書きせずに CONFLICT を返す */
-export async function saveCaseSchedule(caseId: number, input: SaveCaseScheduleInput): Promise<SaveScheduleResult> {
+export async function saveCaseSchedule(caseId: number, input: SaveCaseScheduleInput, changedBy: string | null): Promise<SaveScheduleResult> {
   const { updatedAt, ...content } = input;
   return prisma.$transaction(async (tx) => {
     // 案件の行を押さえ、同じ案件の工程表の保存を1つずつにする
@@ -38,7 +38,7 @@ export async function saveCaseSchedule(caseId: number, input: SaveCaseScheduleIn
     const saved = await tx.caseSchedule.upsert({
       where: { caseId }, create: { caseId, ...data }, update: data, select: SCHEDULE_SELECT,
     });
-    await writeAuditLog(tx, 'InheritanceCase', caseId, 'UPDATE', [
+    await writeAuditLog(tx, 'InheritanceCase', caseId, 'UPDATE', changedBy, [
       { field: 'schedule', old: before ? (before.steps as unknown[]).length : null, new: content.steps.length },
     ]);
     return serialize(saved);

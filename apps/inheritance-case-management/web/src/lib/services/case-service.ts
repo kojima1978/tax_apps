@@ -326,7 +326,7 @@ export async function getCase(id: number) {
   return caseItem ? serializeCase(caseItem) : null;
 }
 
-export async function createCase(data: CreateCaseData) {
+export async function createCase(data: CreateCaseData, changedBy: string | null) {
   const newCase = await prisma.$transaction(async (tx) => {
     const resolvedHeirs = await resolveHeirs(tx, data.heirs ?? []);
     const resolvedRelatedParties = resolveRelatedParties(data.relatedParties ?? []);
@@ -380,7 +380,7 @@ export async function createCase(data: CreateCaseData) {
       },
       include: CASE_INCLUDE,
     });
-    await writeAuditLog(tx, 'InheritanceCase', created.id, 'CREATE');
+    await writeAuditLog(tx, 'InheritanceCase', created.id, 'CREATE', changedBy);
     return created;
   });
 
@@ -389,7 +389,7 @@ export async function createCase(data: CreateCaseData) {
 
 export type OptimisticLockError = { code: 'NOT_FOUND' | 'CONFLICT' };
 
-export async function updateCase(id: number, data: Record<string, unknown>): Promise<ReturnType<typeof serializeCase>> {
+export async function updateCase(id: number, data: Record<string, unknown>, changedBy: string | null): Promise<ReturnType<typeof serializeCase>> {
   const updated = await prisma.$transaction(async (tx) => {
     // 案件の行を押さえてから版を比べる。押さえないと、同時に来た保存が両方とも
     // 古い版を読んで比較を通り、後の保存が先の保存を黙って消す
@@ -472,7 +472,7 @@ export async function updateCase(id: number, data: Record<string, unknown>): Pro
 
     const changes = diffScalar(before as unknown as Record<string, unknown>, result as unknown as Record<string, unknown>);
     if (changes.length > 0) {
-      await writeAuditLog(tx, 'InheritanceCase', id, 'UPDATE', changes);
+      await writeAuditLog(tx, 'InheritanceCase', id, 'UPDATE', changedBy, changes);
     }
 
     return result;
@@ -494,7 +494,7 @@ export interface BulkUpsertResult {
   results: { index: number; success: boolean; error?: string }[];
 }
 
-export async function bulkUpsertCases(items: BulkUpsertItem[]): Promise<BulkUpsertResult> {
+export async function bulkUpsertCases(items: BulkUpsertItem[], changedBy: string | null): Promise<BulkUpsertResult> {
   let created = 0;
   let updated = 0;
   let failed = 0;
@@ -508,10 +508,10 @@ export async function bulkUpsertCases(items: BulkUpsertItem[]): Promise<BulkUpse
         const index = start + batchIdx;
         try {
           if (item.mode === 'update' && item.id) {
-            await updateCase(item.id, item.data as Record<string, unknown>);
+            await updateCase(item.id, item.data as Record<string, unknown>, changedBy);
             updated++;
           } else {
-            await createCase(item.data);
+            await createCase(item.data, changedBy);
             created++;
           }
           results.push({ index, success: true });
@@ -529,7 +529,7 @@ export async function bulkUpsertCases(items: BulkUpsertItem[]): Promise<BulkUpse
 /** 削除の履歴。案件が消えたあとも、誰の案件だったかを氏名で追えるようにする */
 const deletedCaseChanges = (deceasedName: string) => [{ field: 'deceasedName', old: deceasedName, new: null }];
 
-export async function deleteCase(id: number) {
+export async function deleteCase(id: number, changedBy: string | null) {
   await prisma.$transaction(async (tx) => {
     const before = await tx.inheritanceCase.findUnique({ where: { id }, select: { deceasedName: true } });
     await tx.inheritanceCase.delete({ where: { id } });
@@ -538,13 +538,14 @@ export async function deleteCase(id: number) {
       'InheritanceCase',
       id,
       'DELETE',
+      changedBy,
       before ? deletedCaseChanges(before.deceasedName) : undefined
     );
   });
 }
 
 /** まとめて削除する。1件ずつの削除と同じ履歴を案件ごとに残す。子の行は外部キーの Cascade で消える */
-export async function bulkDeleteCases(ids: number[]): Promise<number> {
+export async function bulkDeleteCases(ids: number[], changedBy: string | null): Promise<number> {
   if (ids.length === 0) return 0;
   return prisma.$transaction(async (tx) => {
     // 行を押さえて、同時に消された案件の履歴が二重に残らないようにする
@@ -555,7 +556,7 @@ export async function bulkDeleteCases(ids: number[]): Promise<number> {
     await tx.inheritanceCase.deleteMany({ where: { id: { in: targets.map(({ id }) => id) } } });
     await tx.auditLog.createMany({
       data: targets.map(({ id, deceasedName }) => ({
-        entity: 'InheritanceCase', entityId: id, action: 'DELETE', changes: deletedCaseChanges(deceasedName),
+        entity: 'InheritanceCase', entityId: id, action: 'DELETE', changedBy, changes: deletedCaseChanges(deceasedName),
       })),
     });
     return targets.length;

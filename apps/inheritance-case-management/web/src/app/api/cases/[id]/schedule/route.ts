@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError } from '@/lib/api-error-handler';
+import { operatorNameFrom } from '@/lib/operator-name';
 import { getCaseSchedule, saveCaseSchedule } from '@/lib/services/case-schedule-service';
 import { caseIdParamSchema, saveCaseScheduleSchema } from '@/types/validation';
 
@@ -18,7 +19,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 export async function PUT(request: NextRequest, { params }: RouteContext) {
   try {
     const { id } = caseIdParamSchema.parse(await params);
-    const result = await saveCaseSchedule(id, saveCaseScheduleSchema.parse(await request.json()));
+    const result = await saveCaseSchedule(id, saveCaseScheduleSchema.parse(await request.json()), operatorNameFrom(request));
     if (result === 'NOT_FOUND') {
       return NextResponse.json({ error: '案件が見つかりません', code: 'NOT_FOUND' }, { status: 404 });
     }

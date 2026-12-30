@@ -13,6 +13,8 @@ export async function writeAuditLog(
   entity: string,
   entityId: number,
   action: 'CREATE' | 'UPDATE' | 'DELETE',
+  /** 変更した人の氏名。社員台帳から消えても読めるよう、ID ではなく氏名で残す（未選択は null） */
+  changedBy: string | null,
   changes?: FieldChange[],
 ) {
   await tx.auditLog.create({
@@ -20,6 +22,7 @@ export async function writeAuditLog(
       entity,
       entityId,
       action,
+      changedBy,
       changes: changes && changes.length > 0 ? (changes as unknown as Prisma.InputJsonValue) : undefined,
     },
   });

@@ -129,11 +129,14 @@ export function AuditLogSection({ caseId, assignees, referrers, isActive, refres
                         const actionInfo = ACTION_LABELS[log.action] || { label: log.action, color: "text-gray-700 bg-gray-50 border-gray-200" }
                         return (
                             <div key={log.id} className="border rounded-lg px-3 py-2 text-xs">
-                                <div className="flex items-center gap-2 mb-1">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                                     <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${actionInfo.color}`}>
                                         {actionInfo.label}
                                     </span>
                                     <span className="text-muted-foreground">{formatDateTime(log.changedAt)}</span>
+                                    {log.changedBy
+                                        ? <span className="font-medium text-slate-800">{log.changedBy}</span>
+                                        : <span className="text-muted-foreground">変更した人の記録なし</span>}
                                 </div>
                                 {log.changes && log.changes.length > 0 && (
                                     <div className="space-y-0.5 mt-1">

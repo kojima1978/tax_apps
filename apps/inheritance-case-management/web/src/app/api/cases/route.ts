@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError } from '@/lib/api-error-handler';
+import { operatorNameFrom } from '@/lib/operator-name';
 import { createCaseSchema, listQuerySchema } from '@/types/validation';
 import { resolveCaseWhereClause, listCases, createCase } from '@/lib/services/case-service';
 
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const data = createCaseSchema.parse(body);
-    const newCase = await createCase(data);
+    const newCase = await createCase(data, operatorNameFrom(request));
 
     return NextResponse.json(newCase, { status: 201 });
   } catch (e) {

@@ -1,3 +1,5 @@
+import { selectedOperatorHeaders } from '@/shared/staff-directory/operator';
+
 // API の入口。既定値を複数箇所に書かないこと
 // （ゲートウェイが /itcm/api-v1 → /itcm/api へ書き換える契約に依存する値）。
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || '/itcm/api-v1';
@@ -28,6 +30,8 @@ export async function apiClient<T>(
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      // 変更履歴に残す「変更した人」。自分で選んだ人のときだけ付く
+      ...selectedOperatorHeaders(),
       ...options.headers,
     },
   });

@@ -297,6 +297,7 @@ erDiagram
 
 ## 補足
 
+- `AuditLog.changedBy`は変更した人の氏名です。社員台帳から消えても読めるよう、IDではなく氏名で残します。操作者が未選択の変更と、記録を始める前（2026年12月まで）の変更は空です。
 - `AuditLog.entityId`は複数種類のエンティティを記録するため、DB外部キーを設定していません。
 - `StaffDirectorySyncRun`は社員台帳からの写しの記録で、ほかの表とは結び付けません。1回につき1行、直近20回と最後に成功した回だけを残し、バックアップの対象にもしません。
 - `CompanyBranch`は`companyId + name`、人物中間テーブルは`caseId + personId`で一意です。`AdministrativeFeeItem`は`category + name`で一意です。
