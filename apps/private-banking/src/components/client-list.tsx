@@ -248,7 +248,7 @@ export function ClientList() {
     </header>
 
     <main className="client-home-main">
-      <section className="page-heading"><div><h1>顧客一覧</h1></div></section>
+      <section className="page-heading client-list-page-heading"><div><h1>顧客一覧</h1></div></section>
 
       <section className="client-overview" aria-label="顧客管理の状況">
         <button type="button" aria-pressed={qualityFilter === "all"} onClick={() => changeQualityFilter("all")}><span>管理顧客</span><strong>{clients.length}件</strong></button>
