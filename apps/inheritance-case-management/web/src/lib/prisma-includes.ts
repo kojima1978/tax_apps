@@ -133,7 +133,17 @@ export function toDateStr(date: Date | string | null): string | null {
   return date.toISOString().split('T')[0];
 }
 
-/** Prisma の案件データを API レスポンス形式に変換（Date→文字列） */
+type NumberAmounts<T> = { [K in keyof T]: bigint extends T[K] ? Exclude<T[K], bigint> | number : T[K] };
+
+/** BIGINT の列（遺産総額・申告納税額）を number に直す。bigint のままだと JSON にできない。
+ *  入力の上限（MAX_ESTATE_AMOUNT）は number で正確に表せる範囲に収まっている */
+export function withNumberAmounts<T extends object>(row: T): NumberAmounts<T> {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value]),
+  ) as NumberAmounts<T>;
+}
+
+/** Prisma の案件データを API レスポンス形式に変換（Date→文字列、BIGINT→number） */
 export function serializeCase<T extends {
   dateOfDeath: Date | string;
   caseAddedDate?: Date | string | null;
@@ -143,9 +153,9 @@ export function serializeCase<T extends {
   progress?: { date: Date | string | null }[];
   expenses?: { date: Date | string }[];
   heirs?: { sortOrder: number; relationship: string; person?: { dateOfBirth?: Date | string | null } | null }[];
-}>(c: T): T {
+}>(c: T): NumberAmounts<T> {
   return {
-    ...c,
+    ...withNumberAmounts(c),
     dateOfDeath: toDateStr(c.dateOfDeath as Date) ?? '',
     caseAddedDate: toDateStr(c.caseAddedDate as Date | null) ?? null,
     caseCompletedDate: toDateStr(c.caseCompletedDate as Date | null) ?? null,

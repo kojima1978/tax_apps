@@ -263,7 +263,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 toast.error(CONFLICT_MESSAGE)
                 return false
             }
-            toast.error("エラーが発生しました: " + String(e))
+            toast.error("保存できませんでした: " + (e instanceof Error ? e.message : String(e)))
             return false
         } finally {
             setIsSaving(false)

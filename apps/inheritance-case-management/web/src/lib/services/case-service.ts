@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { normalizeNameKanaForStorage, normalizePersonNameForStorage, normalizePersonSearchText } from '@/lib/person-search';
 import {
@@ -13,6 +13,7 @@ import {
   toProgressCreateData,
   toRelatedPartyCreateData,
   toSpecialAdditionCreateData,
+  withNumberAmounts,
 } from '@/lib/prisma-includes';
 import type { CaseListItem, CaseStatus } from '@/types/shared';
 import { resolveNextPlan, isTimingPast } from '@/lib/next-plan';
@@ -390,8 +391,12 @@ export type OptimisticLockError = { code: 'NOT_FOUND' | 'CONFLICT' };
 
 export async function updateCase(id: number, data: Record<string, unknown>): Promise<ReturnType<typeof serializeCase>> {
   const updated = await prisma.$transaction(async (tx) => {
+    // 案件の行を押さえてから版を比べる。押さえないと、同時に来た保存が両方とも
+    // 古い版を読んで比較を通り、後の保存が先の保存を黙って消す
+    await tx.$queryRaw`SELECT "id" FROM "InheritanceCase" WHERE "id" = ${id} FOR UPDATE`;
     // 変更履歴で子レコードの件数差分を取るため、関連も込みで取得する
-    const before = await tx.inheritanceCase.findUnique({ where: { id }, include: CASE_INCLUDE });
+    const row = await tx.inheritanceCase.findUnique({ where: { id }, include: CASE_INCLUDE });
+    const before = row && withNumberAmounts(row);
     if (!before) {
       throw { _optimisticLock: true, code: 'NOT_FOUND' } as { _optimisticLock: true } & OptimisticLockError;
     }
@@ -459,11 +464,11 @@ export async function updateCase(id: number, data: Record<string, unknown>): Pro
       };
     }
 
-    const result = await tx.inheritanceCase.update({
+    const result = withNumberAmounts(await tx.inheritanceCase.update({
       where: { id },
       data: updateData,
       include: CASE_INCLUDE,
-    });
+    }));
 
     const changes = diffScalar(before as unknown as Record<string, unknown>, result as unknown as Record<string, unknown>);
     if (changes.length > 0) {
@@ -521,6 +526,9 @@ export async function bulkUpsertCases(items: BulkUpsertItem[]): Promise<BulkUpse
   return { created, updated, failed, results };
 }
 
+/** 削除の履歴。案件が消えたあとも、誰の案件だったかを氏名で追えるようにする */
+const deletedCaseChanges = (deceasedName: string) => [{ field: 'deceasedName', old: deceasedName, new: null }];
+
 export async function deleteCase(id: number) {
   await prisma.$transaction(async (tx) => {
     const before = await tx.inheritanceCase.findUnique({ where: { id }, select: { deceasedName: true } });
@@ -530,25 +538,28 @@ export async function deleteCase(id: number) {
       'InheritanceCase',
       id,
       'DELETE',
-      before ? [{ field: 'deceasedName', old: before.deceasedName, new: null }] : undefined
+      before ? deletedCaseChanges(before.deceasedName) : undefined
     );
   });
 }
 
-export async function bulkDeleteCases(where: Prisma.InheritanceCaseWhereInput) {
-  const ids = await prisma.inheritanceCase.findMany({ where, select: { id: true } });
-  const idList = ids.map((caseItem) => caseItem.id);
+/** まとめて削除する。1件ずつの削除と同じ履歴を案件ごとに残す。子の行は外部キーの Cascade で消える */
+export async function bulkDeleteCases(ids: number[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  return prisma.$transaction(async (tx) => {
+    // 行を押さえて、同時に消された案件の履歴が二重に残らないようにする
+    const targets = await tx.$queryRaw<{ id: number; deceasedName: string }[]>`
+      SELECT "id", "deceasedName" FROM "InheritanceCase" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
+    if (targets.length === 0) return 0;
 
-  if (idList.length === 0) return 0;
-
-  await prisma.$transaction([
-    prisma.caseProgress.deleteMany({ where: { caseId: { in: idList } } }),
-    prisma.caseHeir.deleteMany({ where: { caseId: { in: idList } } }),
-    prisma.caseRelatedParty.deleteMany({ where: { caseId: { in: idList } } }),
-    prisma.inheritanceCase.deleteMany({ where: { id: { in: idList } } }),
-  ]);
-
-  return idList.length;
+    await tx.inheritanceCase.deleteMany({ where: { id: { in: targets.map(({ id }) => id) } } });
+    await tx.auditLog.createMany({
+      data: targets.map(({ id, deceasedName }) => ({
+        entity: 'InheritanceCase', entityId: id, action: 'DELETE', changes: deletedCaseChanges(deceasedName),
+      })),
+    });
+    return targets.length;
+  });
 }
 
 export function isOptimisticLockError(e: unknown): e is { _optimisticLock: true } & OptimisticLockError {

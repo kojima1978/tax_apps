@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { migrateLegacyPersonAddress } from '@/lib/person-address';
 import { relationshipSortFor } from '@/lib/constants/heir-relationships';
-import { toDateStr } from '@/lib/prisma-includes';
+import { toDateStr, withNumberAmounts } from '@/lib/prisma-includes';
 import { normalizeNameKanaForStorage, normalizePersonNameForStorage, normalizePersonSearchText } from '@/lib/person-search';
 import { repairBackupRows } from './backup-integrity';
 import type { BackupTableCounts } from '@/types/backup';
@@ -433,7 +433,7 @@ export async function exportBackup() {
       })),
       relatedPartyPersons: relatedPartyPersons.map(serializeTimestamps),
       cases: cases.map(c => ({
-        ...serializeTimestamps(c),
+        ...serializeTimestamps(withNumberAmounts(c)),
         dateOfDeath: toDateStr(c.dateOfDeath) ?? '',
         caseAddedDate: toDateStr(c.caseAddedDate),
         caseCompletedDate: toDateStr(c.caseCompletedDate),

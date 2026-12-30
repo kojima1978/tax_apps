@@ -36,7 +36,7 @@ function readSchemaModels(): Map<string, { name: string; type: string; generated
 
 function sampleValue(type: string): unknown {
   switch (type) {
-    case 'Int': case 'Float': return 1;
+    case 'Int': case 'BigInt': case 'Float': return 1;
     case 'Boolean': return true;
     case 'DateTime': return '2026-01-01T00:00:00.000Z';
     case 'Json': return {};

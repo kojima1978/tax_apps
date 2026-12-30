@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest"
 import { createDefaultScheduleSteps, INITIAL_SCHEDULE_WORKS, MAX_SCHEDULE_STEPS, MAX_SCHEDULE_WORK_TASKS, type ScheduleTiming } from "@/lib/schedule-plan"
-import { saveCaseScheduleSchema, saveScheduleStandardSchema } from "./validation"
+import { createCaseSchema, MAX_ESTATE_AMOUNT, MAX_INT_AMOUNT, saveCaseScheduleSchema, saveScheduleStandardSchema } from "./validation"
 
 const steps = createDefaultScheduleSteps(INITIAL_SCHEDULE_WORKS)
 const base = { addressee: "相続人各位", startMonth: "2026-12", currentStepId: steps[0].id, steps, updatedAt: null }
 const accepts = (patch: object) => saveCaseScheduleSchema.safeParse({ ...base, ...patch }).success
 const withTiming = (timing: ScheduleTiming) => ({ steps: [{ ...steps[0], timing }] })
+
+describe("案件の金額の上限", () => {
+    const parse = (patch: object) => createCaseSchema.safeParse({ deceasedName: "検証", dateOfDeath: "2026-01-01", fiscalYear: 2026, ...patch })
+    const messages = (patch: object) => parse(patch).error?.errors.map(e => e.message)
+    it("遺産総額と申告納税額は21億円を超えても通る", () => {
+        expect(parse({ propertyValue: 3_000_000_000, taxAmount: 2_200_000_000 }).success).toBe(true)
+        expect(messages({ propertyValue: MAX_ESTATE_AMOUNT + 1 })).toEqual(["遺産総額は999,999,999,999円以下で入力してください"])
+    })
+    it("ほかの金額は DB に入る上限までで、超えたらどの欄かを知らせる", () => {
+        expect(parse({ feeAmount: MAX_INT_AMOUNT }).success).toBe(true)
+        expect(messages({ feeAmount: MAX_INT_AMOUNT + 1 })).toEqual(["報酬は2,147,483,647円以下で入力してください"])
+        expect(messages({ expenses: [{ date: "2026-01-01", description: "登記", amount: MAX_INT_AMOUNT + 1 }] })).toEqual(["立替金の金額は2,147,483,647円以下で入力してください"])
+    })
+})
 
 describe("設定に保存する標準工程の検証", () => {
     const [work] = INITIAL_SCHEDULE_WORKS

@@ -6,7 +6,7 @@ import { bulkDeleteCases } from '@/lib/services/case-service';
 export async function DELETE(request: NextRequest) {
   try {
     const { ids } = selectedCaseIdsSchema.parse(await request.json());
-    const deleted = await bulkDeleteCases({ id: { in: [...new Set(ids)] } });
+    const deleted = await bulkDeleteCases([...new Set(ids)]);
     return NextResponse.json({ deleted });
   } catch (e) {
     return handleApiError(e);

@@ -6,7 +6,7 @@ export function handleApiError(e: unknown): NextResponse {
   // Zod validation error
   if (e instanceof ZodError) {
     return NextResponse.json(
-      { error: 'バリデーションエラー', code: 'VALIDATION_ERROR', details: e.errors },
+      { error: `入力内容を確認してください: ${[...new Set(e.errors.map(({ message }) => message))].slice(0, 3).join('、')}`, code: 'VALIDATION_ERROR', details: e.errors },
       { status: 400 }
     );
   }

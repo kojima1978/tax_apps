@@ -36,11 +36,11 @@ erDiagram
         DateTime dateOfDeath
         String status
         Boolean isUndivided
-        Int taxAmount
+        BigInt taxAmount
         Int feeAmount
         Int fiscalYear
         Int estimateAmount
-        Int propertyValue
+        BigInt propertyValue
         Float referralFeeRate
         Int referralFeeAmount
         Int estimateReferralFeeAmount
