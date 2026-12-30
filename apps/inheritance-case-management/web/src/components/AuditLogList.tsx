@@ -8,6 +8,7 @@ const ACTION_LABELS: Record<string, { label: string; color: string }> = {
     CREATE: { label: "作成", color: "text-black bg-white border-black/20" },
     UPDATE: { label: "更新", color: "text-black bg-white border-black/10" },
     DELETE: { label: "削除", color: "text-black bg-white border-black/10" },
+    RESTORE: { label: "元に戻す", color: "text-black bg-white border-black/10" },
 }
 
 const EMPTY = "—"

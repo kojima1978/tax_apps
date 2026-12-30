@@ -5,6 +5,7 @@ const tx = vi.hoisted(() => ({
   companyBranch: { findMany: vi.fn(), update: vi.fn(), delete: vi.fn() },
   referrer: { findMany: vi.fn(), update: vi.fn(), delete: vi.fn() },
   inheritanceCase: { updateMany: vi.fn() },
+  $executeRaw: vi.fn(),
 }));
 vi.mock('@/lib/prisma', () => ({ prisma: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) } }));
 
@@ -33,6 +34,8 @@ describe('mergeCompanies', () => {
     expect(tx.companyBranch.update.mock.calls).toEqual([[{ where: { id: 20 }, data: { active: true } }]]);
     expect(tx.referrer.update.mock.calls).toEqual([[{ where: { id: 200 }, data: { active: true } }]]);
     expect(tx.companyBranch.delete).toHaveBeenCalledWith({ where: { id: 10 } });
+    // 削除した案件の控えの紹介元も付け替える
+    expect(tx.$executeRaw.mock.calls[0].slice(1)).toEqual([200, 100]);
   });
 
   it('統合元が無効なら、統合先の有効・無効は変えない', async () => {

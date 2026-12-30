@@ -27,6 +27,7 @@ erDiagram
     InheritanceCase ||--o{ CaseAdministrativeFee : "遺産整理業務"
     AdministrativeFeeItem o|--o{ CaseAdministrativeFee : "料金表から写す"
     InheritanceCase ||--o| CaseSchedule : "お客様用の工程表"
+    AuditLog ||--o| DeletedCase : "削除した案件の控え"
 
     InheritanceCase {
         Int id PK
@@ -248,6 +249,12 @@ erDiagram
         DateTime changedAt
     }
 
+    DeletedCase {
+        Int id PK
+        Int auditLogId FK
+        Json data
+    }
+
     StaffDirectorySyncRun {
         Int id PK
         DateTime at
@@ -273,6 +280,7 @@ erDiagram
 | `Referrer` | `InheritanceCase.referrerId` | 案件の社外紹介者は任意 | `SetNull` |
 | `InheritanceCase` | 工程・立替金・特別業務報酬・遺産整理業務・人物中間テーブル | 案件1件に明細0件以上 | `Cascade` |
 | `InheritanceCase` | `CaseSchedule.caseId` | 案件1件に工程表は0か1件 | `Cascade` |
+| `AuditLog` | `DeletedCase.auditLogId` | 削除の履歴1件に控えは0か1件 | `Cascade` |
 | `AdministrativeFeeItem` | `CaseAdministrativeFee.feeItemId` | 料金表の行は任意（自由入力の行は NULL） | `SetNull` |
 | `HeirPerson` | `CaseHeir.personId` | 相続人と案件は多対多 | `Restrict` |
 | `RelatedPartyPerson` | `CaseRelatedParty.personId` | 関係者と案件は多対多 | `Restrict` |
@@ -299,6 +307,7 @@ erDiagram
 
 - `AuditLog.changedBy`は変更した人の氏名です。社員台帳から消えても読めるよう、IDではなく氏名で残します。操作者が未選択の変更と、記録を始める前（2026年12月まで）の変更は空です。
 - `AuditLog.entityId`は複数種類のエンティティを記録するため、DB外部キーを設定していません。
+- `DeletedCase.data`は削除した案件の本体と、一緒に消えた明細の控えです（行の形はJSONバックアップと同じ）。元に戻すと消えます。控えを残す前（2026年12月まで）の削除には行がありません。
 - `StaffDirectorySyncRun`は社員台帳からの写しの記録で、ほかの表とは結び付けません。1回につき1行、直近20回と最後に成功した回だけを残し、バックアップの対象にもしません。
 - `CompanyBranch`は`companyId + name`、人物中間テーブルは`caseId + personId`で一意です。`AdministrativeFeeItem`は`category + name`で一意です。
 - `Referrer`は氏名を持たず、「会社＋支店（任意）」そのものが紹介元です。

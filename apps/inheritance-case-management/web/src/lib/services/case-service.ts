@@ -21,6 +21,7 @@ import type { ScheduleStep } from '@/lib/schedule-plan';
 import { CASE_STATUS_OPTIONS, MILESTONE_DATES, isMilestoneTriggered } from '@/types/constants';
 import { diffScalar, writeAuditLog } from './audit-service';
 import { todayDate } from './case-date-utils';
+import { removeCases } from './deleted-case-service';
 import { resolveHeirs, resolveRelatedParties } from './case-person-resolvers';
 import { buildHeirOnlyMatchCondition, buildCaseWhereClause, type CaseWhereParams } from './case-query';
 import { compareCases, type CaseSortKey, type CaseSortOrder } from '@/lib/case-sort';
@@ -527,40 +528,25 @@ export async function bulkUpsertCases(items: BulkUpsertItem[], changedBy: string
 }
 
 /** 削除の履歴。案件が消えたあとも、誰の案件だったかを氏名で追えるようにする */
-const deletedCaseChanges = (deceasedName: string) => [{ field: 'deceasedName', old: deceasedName, new: null }];
-
 export async function deleteCase(id: number, changedBy: string | null) {
   await prisma.$transaction(async (tx) => {
-    const before = await tx.inheritanceCase.findUnique({ where: { id }, select: { deceasedName: true } });
-    await tx.inheritanceCase.delete({ where: { id } });
-    await writeAuditLog(
-      tx,
-      'InheritanceCase',
-      id,
-      'DELETE',
-      changedBy,
-      before ? deletedCaseChanges(before.deceasedName) : undefined
-    );
+    await tx.$queryRaw`SELECT "id" FROM "InheritanceCase" WHERE "id" = ${id} FOR UPDATE`;
+    await tx.inheritanceCase.findUniqueOrThrow({ where: { id }, select: { id: true } });
+    await removeCases(tx, [id], changedBy);
   });
 }
 
-/** まとめて削除する。1件ずつの削除と同じ履歴を案件ごとに残す。子の行は外部キーの Cascade で消える */
+/** まとめて削除する。1件ずつの削除と同じ履歴と控えを案件ごとに残す。子の行は外部キーの Cascade で消える */
 export async function bulkDeleteCases(ids: number[], changedBy: string | null): Promise<number> {
   if (ids.length === 0) return 0;
   return prisma.$transaction(async (tx) => {
     // 行を押さえて、同時に消された案件の履歴が二重に残らないようにする
-    const targets = await tx.$queryRaw<{ id: number; deceasedName: string }[]>`
-      SELECT "id", "deceasedName" FROM "InheritanceCase" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
+    const targets = await tx.$queryRaw<{ id: number }[]>`
+      SELECT "id" FROM "InheritanceCase" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
     if (targets.length === 0) return 0;
-
-    await tx.inheritanceCase.deleteMany({ where: { id: { in: targets.map(({ id }) => id) } } });
-    await tx.auditLog.createMany({
-      data: targets.map(({ id, deceasedName }) => ({
-        entity: 'InheritanceCase', entityId: id, action: 'DELETE', changedBy, changes: deletedCaseChanges(deceasedName),
-      })),
-    });
+    await removeCases(tx, targets.map(({ id }) => id), changedBy);
     return targets.length;
-  });
+  }, { timeout: 30000 });
 }
 
 export function isOptimisticLockError(e: unknown): e is { _optimisticLock: true } & OptimisticLockError {

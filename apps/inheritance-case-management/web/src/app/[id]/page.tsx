@@ -41,7 +41,7 @@ export default function InheritanceCaseDetailPage({ params }: { params: Promise<
     }, [id])
 
     const handleDelete = async () => {
-        if (!confirm(`「${caseItem?.deceasedName}」の案件を削除してもよろしいですか？\nこの操作は取り消せません。`)) {
+        if (!confirm(`「${caseItem?.deceasedName}」の案件を削除してもよろしいですか？\n削除した案件は、設定の「削除した案件」から元に戻せます。`)) {
             return
         }
 

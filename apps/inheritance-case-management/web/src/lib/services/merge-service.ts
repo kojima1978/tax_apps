@@ -69,6 +69,9 @@ export async function mergeCompanies(sourceId: number, targetId: number): Promis
           data: { referrerId: existingTarget.id },
         });
         casesReassigned += result.count;
+        // 削除した案件の控えも付け替える（元に戻したときに紹介元が空にならないように）
+        await tx.$executeRaw`UPDATE "DeletedCase" SET "data" = jsonb_set("data", '{case,referrerId}', to_jsonb(${existingTarget.id}::int))
+          WHERE "data"->'case'->'referrerId' = to_jsonb(${sr.id}::int)`;
         await tx.referrer.delete({ where: { id: sr.id } });
       } else {
         await tx.referrer.update({

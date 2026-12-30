@@ -6,7 +6,7 @@ export const SETTINGS_GROUPS = [
     { id: "fees", title: "報酬・料金", description: "報酬の見積りに使う料金表を管理します。" },
     { id: "schedule", title: "工程表", description: "お客様にお渡しする工程表のひな形を管理します。" },
     { id: "persons", title: "人物情報", description: "案件で利用する人物の連絡先を管理します。" },
-    { id: "data", title: "データ管理", description: "データの保存・復元と、削除した案件の履歴の確認を行います。" },
+    { id: "data", title: "データ管理", description: "データの保存・復元と、削除した案件の確認・復元を行います。" },
 ] as const
 
 type SettingsMenuItem = {
@@ -37,7 +37,7 @@ export const SETTINGS_MENU: readonly SettingsMenuItem[] = [
     { href: "/settings/backup", group: "data", title: "バックアップ / リストア", navLabel: "バックアップ", icon: HardDriveDownload,
         description: "全データをJSONファイルに保存し、保存したファイルから復元します。", action: "データを保存・復元" },
     { href: "/settings/deleted-cases", group: "data", title: "削除した案件", icon: FileX2,
-        description: "削除した案件の変更履歴を見ます。いつ・誰が削除したかも分かります。", action: "削除した案件の履歴を見る" },
+        description: "削除した案件を元に戻します。変更履歴と、いつ・誰が削除したかも見られます。", action: "削除した案件を見る・戻す" },
 ]
 
 /** 設定の中を移動するタブ行。見出しは短い名前だけ（幅をそろえた1行に収める） */

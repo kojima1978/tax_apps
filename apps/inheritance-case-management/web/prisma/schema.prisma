@@ -165,12 +165,22 @@ model AuditLog {
   id        Int      @id @default(autoincrement())
   entity    String   // InheritanceCase, Assignee, etc.
   entityId  Int
-  action    String   // CREATE, UPDATE, DELETE
+  action    String   // CREATE, UPDATE, DELETE, RESTORE（削除した案件を元に戻した）
   changes   Json?    // [{ field, old, new }]
   changedBy String?
   changedAt DateTime @default(now())
+  deletedCase DeletedCase?
 
   @@index([entity, entityId])
+}
+
+// 削除した案件の中身の控え（削除の履歴1件に1つ）。元に戻したら消す
+// data は { case, caseHeirs, caseProgress, … }。行の形は JSON バックアップと同じ（src/lib/services/deleted-case-service.ts）
+model DeletedCase {
+  id         Int      @id @default(autoincrement())
+  auditLogId Int      @unique
+  auditLog   AuditLog @relation(fields: [auditLogId], references: [id], onDelete: Cascade)
+  data       Json
 }
 
 model HeirPerson {

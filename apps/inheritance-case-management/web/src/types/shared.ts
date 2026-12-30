@@ -295,7 +295,7 @@ export interface AuditLogEntry {
   id: number;
   entity: string;
   entityId: number;
-  action: 'CREATE' | 'UPDATE' | 'DELETE';
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE';
   changes?: { field: string; old: unknown; new: unknown }[];
   changedBy?: string | null;
   changedAt: string;
@@ -308,6 +308,8 @@ export interface DeletedCase {
   deceasedName: string | null;
   deletedBy: string | null;
   deletedAt: string;
+  /** 中身の控えがあり、元に戻せる */
+  canRestore: boolean;
 }
 
 // Company Merge Result

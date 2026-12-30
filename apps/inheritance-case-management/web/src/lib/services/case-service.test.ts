@@ -3,13 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { tx } = vi.hoisted(() => ({
   tx: {
     $queryRaw: vi.fn(),
-    inheritanceCase: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
-    auditLog: { create: vi.fn(), createMany: vi.fn() },
+    inheritanceCase: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
+    auditLog: { create: vi.fn() },
   },
 }));
 vi.mock('@/lib/prisma', () => ({
   prisma: { $transaction: (fn: (client: unknown) => unknown) => fn(tx) },
 }));
+const { removeCases } = vi.hoisted(() => ({ removeCases: vi.fn() }));
+vi.mock('./deleted-case-service', () => ({ removeCases }));
 import { bulkDeleteCases, deleteCase, updateCase } from './case-service';
 
 const ME = '検証　操作者';
@@ -58,31 +60,24 @@ describe('案件の保存', () => {
 });
 
 describe('案件の削除', () => {
-  it('氏名と変更した人を履歴に残す', async () => {
+  it('行を押さえてから、履歴と控えを残して消す', async () => {
     await deleteCase(10, ME);
-    expect(tx.auditLog.create.mock.calls[0][0].data).toEqual({
-      entity: 'InheritanceCase', entityId: 10, action: 'DELETE', changedBy: ME,
-      changes: [{ field: 'deceasedName', old: '検証　太郎', new: null }],
-    });
+    expect(tx.$queryRaw).toHaveBeenCalled();
+    expect(removeCases).toHaveBeenCalledWith(tx, [10], ME);
   });
 });
 
 describe('案件の一括削除', () => {
-  it('実際に消した案件だけ、1件ずつ氏名つきの削除履歴を残す', async () => {
-    tx.$queryRaw.mockResolvedValue([{ id: 10, deceasedName: '検証　太郎' }, { id: 11, deceasedName: '検証　花子' }]);
+  it('実際に残っていた案件だけを消す', async () => {
+    tx.$queryRaw.mockResolvedValue([{ id: 10 }, { id: 11 }]);
     expect(await bulkDeleteCases([10, 11, 99], ME)).toBe(2);
-    expect(tx.inheritanceCase.deleteMany).toHaveBeenCalledWith({ where: { id: { in: [10, 11] } } });
-    expect(tx.auditLog.createMany.mock.calls[0][0].data).toEqual([
-      { entity: 'InheritanceCase', entityId: 10, action: 'DELETE', changedBy: ME, changes: [{ field: 'deceasedName', old: '検証　太郎', new: null }] },
-      { entity: 'InheritanceCase', entityId: 11, action: 'DELETE', changedBy: ME, changes: [{ field: 'deceasedName', old: '検証　花子', new: null }] },
-    ]);
+    expect(removeCases).toHaveBeenCalledWith(tx, [10, 11], ME);
   });
 
   it('対象が残っていなければ何もしない', async () => {
     tx.$queryRaw.mockResolvedValue([]);
     expect(await bulkDeleteCases([99], ME)).toBe(0);
     expect(await bulkDeleteCases([], ME)).toBe(0);
-    expect(tx.inheritanceCase.deleteMany).not.toHaveBeenCalled();
-    expect(tx.auditLog.createMany).not.toHaveBeenCalled();
+    expect(removeCases).not.toHaveBeenCalled();
   });
 });

@@ -19,6 +19,7 @@ export const BACKUP_TABLES = [
   { key: 'caseAdministrativeFees', label: '遺産整理の明細' },
   { key: 'caseSchedules', label: '工程表（お客様用）' },
   { key: 'auditLogs', label: '操作履歴' },
+  { key: 'deletedCases', label: '削除した案件の控え' },
 ] as const;
 
 export type BackupTableKey = (typeof BACKUP_TABLES)[number]['key'];
@@ -46,6 +47,7 @@ export interface BackupData {
     caseExpenses: unknown[];
     caseSpecialAdditions: unknown[];
     auditLogs: unknown[];
+    deletedCases?: unknown[];
   };
 }
 
@@ -80,5 +82,6 @@ export const backupDataSchema = z.object({
     caseExpenses: z.array(z.unknown()).optional().default([]),
     caseSpecialAdditions: z.array(z.unknown()).optional().default([]),
     auditLogs: z.array(z.unknown()).optional().default([]),
+    deletedCases: z.array(z.unknown()).optional().default([]),
   }),
 });

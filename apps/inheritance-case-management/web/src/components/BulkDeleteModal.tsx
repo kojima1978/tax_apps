@@ -45,7 +45,7 @@ export function BulkDeleteModal({
         </div>
 
         <p className="text-sm text-muted-foreground">
-          この操作は取り消せません。削除前にバックアップを取得することを推奨します。
+          削除した案件は、設定の「削除した案件」から1件ずつ元に戻せます。
         </p>
 
         <div className="space-y-2">

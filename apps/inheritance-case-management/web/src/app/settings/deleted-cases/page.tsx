@@ -1,14 +1,18 @@
 "use client"
 
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { ChevronDown, FileX2 } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { ChevronDown, FileX2, Undo2 } from "lucide-react"
 import { AuditLogList, formatDateTime } from "@/components/AuditLogList"
+import { Button } from "@/components/ui/Button"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { ErrorDisplay } from "@/components/ui/ErrorDisplay"
 import { Input } from "@/components/ui/Input"
+import { useToast } from "@/components/ui/Toast"
+import { CASES_QUERY_KEY } from "@/hooks/use-cases"
 import { getAssignees } from "@/lib/api/assignees"
-import { getDeletedCaseLogs, getDeletedCases } from "@/lib/api/cases"
+import { getDeletedCaseLogs, getDeletedCases, restoreDeletedCase } from "@/lib/api/cases"
 import { getReferrers } from "@/lib/api/masters"
 import { cn } from "@/lib/utils"
 import type { DeletedCase } from "@/types/shared"
@@ -30,24 +34,54 @@ function DeletedCaseHistory({ logId }: { logId: number }) {
 
 function DeletedCaseRow({ item }: { item: DeletedCase }) {
     const [isOpen, setIsOpen] = useState(false)
+    const [isRestoring, setIsRestoring] = useState(false)
+    const queryClient = useQueryClient()
+    const router = useRouter()
+    const toast = useToast()
+    const name = item.deceasedName ?? "氏名の記録なし"
     const panelId = `deleted-case-${item.logId}`
+
+    const handleRestore = async () => {
+        if (!confirm(`「${name}」の案件を元に戻しますか？\n削除したときの内容で案件一覧に戻ります。`)) return
+        setIsRestoring(true)
+        try {
+            const { id } = await restoreDeletedCase(item.logId)
+            queryClient.removeQueries({ queryKey: CASES_QUERY_KEY })
+            toast.success("案件を元に戻しました")
+            router.push(`/${id}`)
+        } catch (e) {
+            toast.error(`元に戻せませんでした: ${e instanceof Error ? e.message : String(e)}`)
+            setIsRestoring(false)
+            void queryClient.invalidateQueries({ queryKey: ["deleted-cases"] })
+        }
+    }
+
     return (
         <li className="rounded-xl border border-slate-200 bg-white">
-            <button
-                type="button"
-                aria-expanded={isOpen}
-                aria-controls={panelId}
-                onClick={() => setIsOpen(open => !open)}
-                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-                <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
-                    <span className="min-w-0 break-words font-semibold text-slate-900">{item.deceasedName ?? "氏名の記録なし"}</span>
-                    <span className="text-sm text-slate-600">{formatDateTime(item.deletedAt)} に削除</span>
-                    <span className="text-sm text-slate-600">{item.deletedBy ? `削除した人：${item.deletedBy}` : "削除した人の記録なし"}</span>
-                </span>
-                <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
-            </button>
+            <div className="flex items-center">
+                <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setIsOpen(open => !open)}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
+                        <span className="min-w-0 break-words font-semibold text-slate-900">{name}</span>
+                        <span className="text-sm text-slate-600">{formatDateTime(item.deletedAt)} に削除</span>
+                        <span className="text-sm text-slate-600">{item.deletedBy ? `削除した人：${item.deletedBy}` : "削除した人の記録なし"}</span>
+                    </span>
+                    <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-500 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
+                </button>
+                {item.canRestore && (
+                    <Button variant="outline" size="sm" className="mr-3 shrink-0" onClick={() => { void handleRestore() }} disabled={isRestoring} aria-label={`${name}の案件を元に戻す`}>
+                        <Undo2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                        {isRestoring ? "戻しています..." : "元に戻す"}
+                    </Button>
+                )}
+            </div>
             <div id={panelId} hidden={!isOpen} className="border-t border-slate-200 px-4 py-3">
+                {!item.canRestore && <p className="mb-3 text-sm text-slate-600">この案件は、中身の控えを残す前（2026年12月まで）に削除されたため、元に戻せません。</p>}
                 {isOpen && <DeletedCaseHistory logId={item.logId} />}
             </div>
         </li>
@@ -67,7 +101,7 @@ export default function DeletedCasesPage() {
         <div className="mx-auto max-w-4xl px-4 py-6 lg:py-10">
             <h1 className="text-xl font-bold tracking-tight text-slate-900">削除した案件</h1>
             <p className="mb-5 mt-2 text-sm leading-relaxed text-slate-600">
-                行を押すと、作成から削除までの変更履歴が開きます。見られるのは履歴だけで、案件を元に戻すことはできません。
+                行を押すと、作成から削除までの変更履歴が開きます。「元に戻す」で、削除したときの内容のまま案件一覧に戻せます。
             </p>
             {isError ? (
                 <ErrorDisplay error="削除した案件を読み込めませんでした" onRetry={() => { void refetch() }} />

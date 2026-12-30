@@ -7,7 +7,7 @@ const { tx } = vi.hoisted(() => {
   const models = [
     'administrativeFeeItem', 'department', 'company', 'companyBranch', 'assignee', 'referrer',
     'heirPerson', 'relatedPartyPerson', 'inheritanceCase', 'caseHeir', 'caseRelatedParty',
-    'caseProgress', 'caseExpense', 'caseSpecialAddition', 'caseAdministrativeFee', 'caseSchedule', 'scheduleStandard', 'auditLog',
+    'caseProgress', 'caseExpense', 'caseSpecialAddition', 'caseAdministrativeFee', 'caseSchedule', 'scheduleStandard', 'auditLog', 'deletedCase',
   ];
   const tx: Record<string, unknown> = { $executeRawUnsafe: vi.fn() };
   for (const name of models) {

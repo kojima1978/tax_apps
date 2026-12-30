@@ -6,14 +6,14 @@ import { normalizeNameKanaForStorage, normalizePersonNameForStorage, normalizePe
 import { repairBackupRows } from './backup-integrity';
 import type { BackupTableCounts } from '@/types/backup';
 
-type TxClient = Omit<typeof prisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;
+export type TxClient = Omit<typeof prisma, '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'>;
 
 function toDateOnly(s: string): Date {
   const dateStr = s.includes('T') ? s.split('T')[0] : s;
   return new Date(dateStr + 'T00:00:00.000Z');
 }
 
-type Rec = Record<string, unknown>;
+export type Rec = Record<string, unknown>;
 
 function toNum(v: unknown): number | null {
   if (v === null || v === undefined || v === '') return null;
@@ -375,16 +375,42 @@ export const TABLE_DEFS = [
     }),
     seqTable: 'AuditLog',
   },
+  {
+    // 削除の履歴を参照するので auditLogs の後に戻す
+    key: 'deletedCases' as const,
+    model: (tx: TxClient) => tx.deletedCase,
+    map: (r: Rec) => ({
+      id: r.id as number,
+      auditLogId: r.auditLogId as number,
+      data: r.data as object,
+    }),
+    seqTable: 'DeletedCase',
+  },
 ];
 
-interface TableDef {
+export interface TableDef {
   key: string;
   model: (tx: TxClient) => { createMany: (args: { data: Rec[] }) => Promise<unknown> };
   map: (row: Rec) => Rec;
   seqTable: string;
 }
 
+/**
+ * 次の案件の番号を、いまの案件と履歴に出てくる番号より後ろへ進める（もう後ろなら何もしない）。
+ * 消した案件の番号が別の案件に使われると、履歴が混ざり、元に戻すときに同じ番号を使えない。
+ */
+export async function bumpCaseSequence(tx: Pick<TxClient, '$executeRawUnsafe'>) {
+  await tx.$executeRawUnsafe(`
+    SELECT setval('"InheritanceCase_id_seq"', used."max")
+    FROM "InheritanceCase_id_seq" seq, (SELECT GREATEST(
+      (SELECT MAX("id") FROM "InheritanceCase"),
+      (SELECT MAX("entityId") FROM "AuditLog" WHERE "entity" = 'InheritanceCase')) AS "max") used
+    WHERE seq.last_value < used."max" OR (seq.last_value = used."max" AND NOT seq.is_called)`);
+}
+
 export async function exportBackup() {
+  // 参照先の削除の履歴（auditLogs）より先に読む。途中で案件が消されても、履歴の無い控えができない
+  const deletedCases = await prisma.deletedCase.findMany();
   const [administrativeFeeItems, caseAdministrativeFees, caseSchedules, scheduleStandards] = await Promise.all([
     prisma.administrativeFeeItem.findMany(),
     prisma.caseAdministrativeFee.findMany(),
@@ -458,6 +484,7 @@ export async function exportBackup() {
         ...a,
         changedAt: a.changedAt.toISOString(),
       })),
+      deletedCases,
     },
   };
 }
@@ -504,6 +531,7 @@ export async function restoreBackup(source: Record<string, Rec[] | undefined>) {
       };
       await tx.caseSchedule.deleteMany();
       await tx.caseAdministrativeFee.deleteMany();
+      await tx.deletedCase.deleteMany();
       await tx.auditLog.deleteMany();
       await tx.caseSpecialAddition.deleteMany();
       await tx.caseExpense.deleteMany();
@@ -532,6 +560,7 @@ export async function restoreBackup(source: Record<string, Rec[] | undefined>) {
           `SELECT setval(pg_get_serial_sequence('"${def.seqTable}"', 'id'), COALESCE((SELECT MAX("id") FROM "${def.seqTable}"), 0) + 1, false)`
         );
       }
+      await bumpCaseSequence(tx);
       return Object.fromEntries(TABLE_DEFS.map(def =>
         [def.key, (restoreData[def.key] ?? []).length]
       )) as BackupTableCounts;
