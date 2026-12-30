@@ -81,6 +81,8 @@ export function DataQualityView() {
       <button type="button" aria-pressed={issueFilter === "all"} onClick={() => setIssueFilter("all")}><ClipboardCheck /><span>要確認の顧客</span><strong>{attentionClients.length}件</strong></button>
       {issueCounts.map((item) => <button type="button" aria-pressed={issueFilter === item.code} onClick={() => setIssueFilter(item.code)} key={item.code}><AlertTriangle /><span>{item.label}</span><strong>{item.count}件</strong></button>)}
     </section>
+    {/* 絞り込んだ表だけが紙に残っても、何の一覧か分かるようにする（印刷のときだけ出す）。 */}
+    {attentionClients.length > 0 ? <p className="quality-print-conditions">確認項目：{issueFilter === "all" ? "すべて" : CLIENT_QUALITY_LABELS[issueFilter]}　{visibleClients.length}件（要確認 {attentionClients.length}件中）</p> : null}
     {unassignedVisible.length > 0 ? <section className="quality-bulk panel" aria-label="担当者の一括設定">
       <label className="quality-select-all"><input type="checkbox" checked={allUnassignedSelected} onChange={() => setSelected(allUnassignedSelected ? new Set() : new Set(unassignedVisible.map((client) => client.id)))} />表示中の担当者未設定をすべて選択</label>
       <div className="staff-field"><label htmlFor="quality-staff">担当者</label><StaffCombobox id="quality-staff" staff={staff} value={staffId} onChange={setStaffId} ariaLabel="担当者" disabled={assigning} /></div>

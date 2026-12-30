@@ -1722,7 +1722,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .property-plan-export-option { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--font-body); cursor: pointer; }
 .property-plan-export-option input { width: 16px; height: 16px; }
 .properties-print-heading, .property-plan-print-details { display: none; }
-.staff-print-conditions { display: none; }
+.staff-print-conditions, .quality-print-conditions { display: none; }
 /* 使い方（/help）: 余白は .client-home-main が持つので本文側の外周は0。印刷はヘッダーを外し、
    用紙は本文側の名前付き @page（A4 縦）に任せる（全体の A4 横は顧客の帳票用）。 */
 .client-home-main > .help-doc { padding: 0; }
@@ -1741,7 +1741,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .staff-page .staff-panel { max-width: none; margin: 0; border: 0; break-inside: auto; }
   .staff-page .panel-header { padding: 0 0 4px; border: 0; }
   .staff-page .staff-panel-body { padding: 0; }
-  .staff-print-conditions { display: block; margin: 0 0 6px; font-size: 10px; }
+  .staff-print-conditions, .quality-print-conditions { display: block; margin: 0 0 6px; font-size: 10px; }
   .staff-list { gap: 0; border-top: 1px solid var(--line); }
   .staff-row { padding: 3px 6px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; flex-wrap: nowrap; break-inside: avoid; }
   .staff-row-fields { flex: 1 1 auto; grid-template-columns: 30mm 1fr 1fr 1fr; }
@@ -2536,6 +2536,22 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .client-list-quality-cell { flex: 0 0 178px; padding: 0 0 0 3px; text-align: left; }
   .client-quality-badge, .client-quality-button { width: auto; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; flex-wrap: nowrap; }
   .client-quality-button small { width: auto; margin-left: 4px; }
+  /* データ品質チェック: 担当者の一括設定・選択欄・「修正する」は紙で使えないので外し、集計と1人1行の表だけにする。 */
+  .client-home:has(> .quality-page) { min-height: 0; background: white; }
+  .client-home:has(> .quality-page) > .client-home-header { display: none; }
+  .client-home-main.quality-page { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .quality-bulk, .quality-notice, .quality-check-column, .quality-issue span, .quality-card-list { display: none !important; }
+  .quality-summary { margin: 0 0 4px; }
+  .quality-summary button, .quality-summary button[aria-pressed="true"] { min-height: 0; padding: 4px 8px; background: white; border-color: var(--line); border-radius: 0; box-shadow: none; }
+  .quality-summary strong { font-size: 13px; }
+  .quality-page .quality-results { margin: 0; border: 0; break-inside: auto; }
+  .quality-results .quality-table-wrap { display: block; overflow: visible; }
+  .quality-table { min-width: 0; }
+  .quality-table thead { display: table-header-group; }
+  .quality-table tr { break-inside: avoid; }
+  .quality-table th, .quality-table td { height: auto; padding: 4px 8px; vertical-align: middle; }
+  .quality-client-link { min-height: 0; flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 8px; }
+  .quality-issue { min-height: 0; padding: 1px 6px; }
   .dashboard-grid { display: block; gap: 0; }
   .balance-report-series > .balance-panel { display: block !important; }
   .balance-report-series > .balance-panel + .balance-panel { break-before: page; page-break-before: always; }

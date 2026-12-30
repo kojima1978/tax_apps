@@ -32,6 +32,10 @@ describe("データ品質チェック", () => {
     expect(within(summary).getByText("担当者未設定").closest("button")?.textContent).toContain("2件");
     expect(screen.getAllByRole("link", { name: /相続税の再計算が必要/ })[0].getAttribute("href")).toBe("/customers/8/tax");
     expect(screen.getAllByRole("link", { name: /中原 美佐/ })[0].getAttribute("href")).toBe("/customers/8/balance");
+    const conditions = document.querySelector(".quality-print-conditions") as HTMLElement;
+    expect(conditions.textContent).toBe("確認項目：すべて　2件（要確認 2件中）");
+    fireEvent.click(within(summary).getByText("相続税の再計算が必要"));
+    expect(conditions.textContent).toBe("確認項目：相続税の再計算が必要　1件（要確認 2件中）");
   });
 
   it("不備が無ければ完了状態を表示する", async () => {
