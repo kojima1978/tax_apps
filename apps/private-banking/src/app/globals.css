@@ -2461,6 +2461,8 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .print-front-matter { display: block !important; }
   /* 印刷できる中身が1つも無い画面（バックアップなど）の断り書き。表紙・目次は出さない。 */
   .print-empty-notice { display: block !important; margin: 0; padding: 20mm 0; color: #4c5767; font-size: 11.5px; text-align: center; }
+  .print-empty-notice > strong { display: block; margin-bottom: 4mm; color: #222a35; font-size: 18px; }
+  .print-empty-notice > p { margin: 0; }
   .print-cover, .print-toc { min-height: 178mm; box-sizing: border-box; break-after: page; page-break-after: always; }
   .print-cover { padding: 10mm 12mm 7mm; border: 1px solid var(--line); display: flex; flex-direction: column; color: #222a35; background: #fff; }
   .print-cover-main { width: 72%; margin: auto; padding: 0 0 4mm; }
@@ -2502,13 +2504,16 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .content, .dashboard-grid, .panel, .table-scroll, table { min-width: 0; max-width: 100%; box-sizing: border-box; }
   .properties-table { min-width: 0; font-size: 9px; }
   .page-heading:not(.detail-page-heading) { display: none; }
-  /* 顧客一覧: 題名は紙で唯一の見出しなので残し、操作部品は外して1人1行の表にする。
+  /* 顧客を選ぶ前の画面（顧客一覧・共通設定・データ品質チェック・バックアップ・データ復元）は、帳票の表紙が付かず
+     画面の題名が紙で唯一の題名になるので出す。不動産一覧と担当者は紙用の題名を別に持つので重ねない。 */
+  .client-home-main .page-heading:not(.properties-page > *, .staff-page > *) { display: flex; margin: 0 0 6px; }
+  .client-home-main .page-heading h1 { margin: 0; font-size: 18px; }
+  .client-home-main .page-heading p { display: none; }
+  /* 顧客一覧: 操作部品は外して1人1行の表にする。
      列は画面の幅の段階（1040・920・800・700px の節）に引きずられないよう紙で決め直す。 */
   .client-home:has(.client-list-page-heading) { min-height: 0; background: white; }
   .client-home:has(.client-list-page-heading) > .client-home-header, .client-home:has(.client-list-page-heading) .modal-layer { display: none; }
   .client-home-main:has(> .client-list-page-heading) { width: 100%; max-width: none; margin: 0; padding: 0; }
-  .client-home-main > .client-list-page-heading { display: flex !important; margin: 0 0 6px; }
-  .client-list-page-heading h1 { margin: 0; font-size: 18px; }
   .client-list-toolbar, .client-list-tools .position-table-tools, .client-delete-notice, .client-list-page-heading ~ .list-pager,
   .client-list-item > svg, .client-list-head-chevron, .client-list-head-actions, .client-list-row > :last-child { display: none !important; }
   .client-overview { margin-bottom: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)); }

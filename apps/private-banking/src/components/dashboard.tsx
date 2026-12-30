@@ -517,8 +517,8 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
         </header>
 
         <main id="main-content" className="content">
-          {/* 表紙だけが出て中身が1ページも無い印刷にならないよう、対象が無いことを紙の上でも言う。 */}
-          {includedPrintSections.length === 0 ? <p className="print-empty-notice">この画面に印刷できる内容はありません。右上の「印刷・PDF出力」から対象を選んでください。</p> : null}
+          {/* 表紙だけが出て中身が1ページも無い印刷にならないよう、対象が無いことを紙の上でも言う。どの画面の紙か分かるよう画面名を添える。 */}
+          {includedPrintSections.length === 0 ? <div className="print-empty-notice"><strong>{sectionLabels[section]}</strong><p>この画面に印刷できる内容はありません。右上の「印刷・PDF出力」から対象を選んでください。</p></div> : null}
           {printIncludes("profile-family") ? <div id="print-section-profile-family" className="report-document print-only-document"><PersonFamilyPrintView household={portfolio.household} members={portfolio.familyMembers} referenceDate={reportSnapshot.asOfDate} /></div> : null}
           {(section === "tax" || printIncludes("tax-calculation")) ? <div
             id="print-section-tax-calculation"
