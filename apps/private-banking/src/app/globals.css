@@ -2411,14 +2411,23 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
      7行未満の短い表だけ一塊にし、長い表はtheadを再掲しながら自然に分割する。 */
   .position-detail-print-section { margin: 0 0 4mm; break-inside: auto; page-break-inside: auto; }
   .position-detail-print-section:not(:has(tbody tr:nth-child(7))) { break-inside: avoid; page-break-inside: avoid; }
-  .position-detail-print-section > header { min-height: 8mm; padding: 1.5mm 2.5mm; border: 1px solid #3b495c; border-bottom: 0; background: #fff; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; break-after: avoid-page; page-break-after: avoid; }
+  .position-detail-print-section > header { min-height: 8mm; padding: 1.5mm 2.5mm; border: 1px solid #7b899d; border-bottom: 0; background: #fff; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; break-after: avoid-page; page-break-after: avoid; }
   .position-detail-print-section > header h3 { margin: 0; color: #222a35; font-size: 11px; }
   .position-detail-print-section > header span { color: #4c5767; font-size: 9px; font-weight: 700; }
-  .position-detail-print-table { width: 100% !important; min-width: 0 !important; max-width: 100%; table-layout: fixed; border-collapse: collapse; }
+  /* 罫線は1本ずつ1回だけ引き、太さと色を1種類にする（collapse は見出しの下と小計の上が二重に引かれて太く見える）。
+     列幅は中身の長さで配分し、右端の2列だけ全部の表で同じ幅にする（DETAIL_PRINT_WIDTHS）。 */
+  .position-detail-print-table { width: 100% !important; min-width: 0 !important; max-width: 100%; table-layout: auto; border-collapse: separate; border-spacing: 0; }
   .position-detail-print-table thead { display: table-header-group; }
   .position-detail-print-table tr { break-inside: avoid; page-break-inside: avoid; }
-  .position-detail-print-table th, .position-detail-print-table td { min-width: 0; padding: 1.4mm 1.5mm; border: 1px solid #7b899d; color: #222a35; font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; box-sizing: border-box; }
-  .position-detail-print-table th { border-color: #3b495c; color: #222a35; background: #f2f5f8; font-size: 7.5px; letter-spacing: 0; }
+  .position-detail-print-table th, .position-detail-print-table td { min-width: 0; padding: 1.4mm 1.2mm; border: 0 solid #7b899d; border-width: 0 1px 1px 0; color: #222a35; font-size: 8px; line-height: 1.35; overflow-wrap: anywhere; box-sizing: border-box; }
+  .position-detail-print-table tr > :first-child { border-left-width: 1px; }
+  .position-detail-print-table thead th { border-top-width: 1px; white-space: nowrap; }
+  .position-detail-print-table th { color: #222a35; background: #f2f5f8; font-size: 7.5px; letter-spacing: 0; }
+  .position-detail-print-table td.short { white-space: nowrap; }
+  .position-detail-print-table[data-crowded] :is(th, td) { padding-inline: .6mm; }
+  .position-detail-print-table[data-crowded] thead th { white-space: normal; word-break: keep-all; overflow-wrap: normal; }
+  .position-detail-print-table .benefit-recipient-lines > span { display: inline-block; }
+  .position-detail-print-table .benefit-recipient-lines > span:not(:last-child)::after { content: "、"; }
   .position-detail-print-table th.text, .position-detail-print-table td.text { text-align: left; }
   .position-detail-print-table th.number, .position-detail-print-table td.number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .position-detail-print-table th.center, .position-detail-print-table td.center { text-align: center; white-space: nowrap; }
@@ -3026,6 +3035,7 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
 
 @media print {
   .position-detail-subtotal { display: table-row-group; break-inside: avoid; }
+  .position-detail-print-table .position-detail-subtotal :is(th, td) { border-top: 0; }
 }
 
 .gift-adjustments-section { margin-top: 24px; padding: 20px; }

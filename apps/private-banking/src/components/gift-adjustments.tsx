@@ -5,6 +5,7 @@ import { giftAdjustmentsOf, giftAdjustmentsSchema, giftAssetSchema, giftTaxSchem
 import type { FamilyMember } from "@/lib/family";
 import { sectionLabels, type Snapshot } from "@/lib/portfolio-view";
 import { yenNumber } from "@/lib/format";
+import { DETAIL_PRINT_WIDTHS } from "@/lib/position-detail-pages";
 import { CommaNumberInput } from "@/components/form-fields";
 import { ScrollRegion } from "@/components/scroll-region";
 import { useModalDialog } from "@/components/use-modal-dialog";
@@ -37,7 +38,7 @@ function GiftPrintTable({ data, members, standalone = false }: { data: GiftAdjus
     <header><h3>生前贈与・贈与税</h3><span>{groups.length}件</span></header>
     <table className="position-detail-print-table">
       <caption className="sr-only">生前贈与・贈与税の明細</caption>
-      <colgroup>{[3,10,18,17,17,17,18].map((width,index)=><col key={index} style={{width:`${width}%`}} />)}</colgroup>
+      <colgroup>{[DETAIL_PRINT_WIDTHS.number,undefined,undefined,undefined,undefined,DETAIL_PRINT_WIDTHS.amount,DETAIL_PRINT_WIDTHS.basis].map((width,index)=><col key={index} style={{width}} />)}</colgroup>
       <thead><tr><th scope="col" className="number">No.</th><th scope="col">贈与年</th><th scope="col">受贈者</th><th scope="col">課税方式</th><th scope="col" className="number">贈与額合計（円）</th><th scope="col" className="number">加算対象額（円）</th><th scope="col" className="number">控除対象贈与税額（登録額・円）</th></tr></thead>
       <tbody>{groups.map((group,index) => <tr key={group.key}><td className="number">{index+1}</td><td>{group.year}年</td><td>{names.get(group.member) ?? "受贈者を確認"}</td><td>{giftRegimes[group.regime]}</td><td className="number">{yenNumber.format(group.assets.reduce((sum,row)=>sum+row.giftValueJpy,0))}</td><td className="number">{yenNumber.format(group.assets.reduce((sum,row)=>sum+row.additionJpy,0))}</td><td className="number">{group.tax ? yenNumber.format(group.tax.taxCreditJpy) : "—"}</td></tr>)}</tbody>
       <tfoot className="position-detail-subtotal"><tr><th scope="row">小計</th><td /><td /><td /><td className="number">{yenNumber.format(data.assets.reduce((sum,row)=>sum+row.giftValueJpy,0))}</td><td className="number">{yenNumber.format(data.assets.reduce((sum,row)=>sum+row.additionJpy,0))}</td><td className="number">{yenNumber.format(data.taxes.reduce((sum,row)=>sum+row.taxCreditJpy,0))}</td></tr></tfoot>

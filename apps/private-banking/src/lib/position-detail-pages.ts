@@ -103,6 +103,8 @@ export function detailColumns(page: DetailPage): DetailColumn[] {
   ];
 }
 export type ColumnPreferences = { version: 5; order: string[]; visible: string[]; widths: Record<string, number> };
+/** 印刷の科目別表の No. と、右端に置く「金額・計算根拠」の幅。生前贈与の表も同じ幅を使い、全部の表で縦の線を揃える。 */
+export const DETAIL_PRINT_WIDTHS = { number: "3%", amount: "8%", basis: "26%" };
 export function defaultColumns(columns: DetailColumn[]): ColumnPreferences { return { version: 5, order: columns.map((c) => c.key), visible: columns.filter((c) => c.required || c.defaultVisible).map((c) => c.key), widths: Object.fromEntries(columns.map((c) => [c.key, c.width])) }; }
 export function parseColumnPreferences(raw: string | null, columns: DetailColumn[]): ColumnPreferences {
   const defaults = defaultColumns(columns);

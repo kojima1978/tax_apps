@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PositionListView } from "@/components/position-list-view";
 import { PositionDetailsView } from "@/components/position-details-view";
+import { DETAIL_PRINT_WIDTHS } from "@/lib/position-detail-pages";
 import { PositionDetailsPrintView } from "@/components/position-details-print-view";
 import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
 import { type Position, type Snapshot } from "@/lib/portfolio-view";
@@ -635,25 +636,26 @@ describe("財産目録・分割案と詳細の連携", () => {
     expect(within(table).getByRole("columnheader", { name: "保険会社" }).classList.contains("text")).toBe(true);
     expect(within(table).getByRole("columnheader", { name: "相続税負担額（円）" }).classList.contains("number")).toBe(true);
     expect(within(table).getByText("入力額 5,000,000円").classList.contains("text")).toBe(true);
-    expect((table.querySelector('col[data-column="name"]') as HTMLElement).style.width).toBe("12%");
-    expect((table.querySelector('col[data-column="value"]') as HTMLElement).style.width).toBe("11%");
-    expect((table.querySelector('col[data-column="formula"]') as HTMLElement).style.width).toBe("23%");
-    expect((table.querySelector('col[data-column="number"]') as HTMLElement).style.width).toBe("3%");
+    // 幅を固定するのは No. と右端の金額・計算根拠だけ。ほかは中身の長さに合わせて配分し、1行に収める。
+    expect([...table.querySelectorAll("col")].map((col) => col.style.width)).toEqual([DETAIL_PRINT_WIDTHS.number, "", "", DETAIL_PRINT_WIDTHS.amount, DETAIL_PRINT_WIDTHS.basis]);
   });
 
-  it.each([false, true])("印刷では計算根拠の左隣を全科目でそろえる（列を削減=%s）", (minimal) => {
-    if (minimal) localStorage.setItem("pb.position-columns.v1.insurance", JSON.stringify({
-      version: 5, order: ["name", "value", "死亡保険金", "formula"], visible: ["name", "value", "死亡保険金"],
+  it.each([false, true])("印刷の右端は全科目で金額・計算根拠の2列にし、同じ幅にする（保存した列順=%s）", (saved) => {
+    if (saved) localStorage.setItem("pb.position-columns.v1.insurance", JSON.stringify({
+      version: 5, order: ["name", "formula", "死亡保険金", "value", "tax", "メモ"], visible: ["name", "value", "死亡保険金", "tax", "メモ"],
     }));
     const { container } = render(<PositionDetailsPrintView snapshot={snapshot} taxBurden={() => null} />);
     const tables = container.querySelectorAll("table");
     expect(tables.length).toBeGreaterThan(1);
     for (const table of tables) {
       const cols = [...table.querySelectorAll("col")];
-      const index = cols.findIndex((col) => col.dataset.column === "formula");
-      expect(cols[index - 1].style.width).toBe("11%");
-      expect(cols.reduce((sum, col) => sum + parseFloat(col.style.width), 0)).toBeCloseTo(100);
+      expect(cols.at(-1)?.dataset.column).toBe("formula");
+      expect(["value", "死亡保険金", "死亡退職金"]).toContain(cols.at(-2)?.dataset.column);
+      expect(cols.slice(-2).map((col) => col.style.width)).toEqual([DETAIL_PRINT_WIDTHS.amount, DETAIL_PRINT_WIDTHS.basis]);
+      const keys = cols.map((col) => col.dataset.column);
+      for (const row of table.querySelectorAll("tr")) expect([...row.children].map((cell) => (cell as HTMLElement).dataset.column)).toEqual(keys);
     }
+    if (saved) expect([...screen.getByRole("table", { name: "生命保険の明細" }).querySelectorAll("col")].map((col) => col.dataset.column)).toEqual(["number", "name", "tax", "メモ", "value", "死亡保険金", "formula"]);
   });
 
   it("印刷詳細に貸付・負債・保証の追加情報と長文を表示する", async () => {

@@ -2,12 +2,15 @@
 
 import { BenefitRecipientLines } from "@/components/benefit-recipient-lines";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DetailSubtotalRow } from "@/components/position-detail-subtotal";
 import { positionDetailTableValue } from "@/lib/position-display";
-import { DETAIL_PAGES, defaultColumns, detailColumns, detailPageGroup, matchesDetailPage, parseColumnPreferences, type DetailPage } from "@/lib/position-detail-pages";
+import { DETAIL_PAGES, DETAIL_PRINT_WIDTHS, defaultColumns, detailColumns, detailPageGroup, matchesDetailPage, parseColumnPreferences, type DetailPage } from "@/lib/position-detail-pages";
 import { triangleYenNumber, yenNumber } from "@/lib/format";
 import { fiscalYearLabel, type Position, type Snapshot, valuationDetailLine } from "@/lib/portfolio-view";
+
+/** 計算根拠の左に置く金額の列。左から並べる順。 */
+const AMOUNT_KEYS = ["value", "死亡保険金", "死亡退職金"];
 
 type Props = { snapshot: Snapshot; taxBurden: (position: Position) => number | null };
 
@@ -37,29 +40,25 @@ function PrintCategoryTable({ page, rows, taxBurden }: { page: DetailPage; rows:
   const visible = preferences.order
     .map((key) => columns.find((column) => column.key === key))
     .filter((column): column is typeof columns[number] => column !== undefined && column.key !== "method" && (preferences.visible.includes(column.key) || column.key === "formula"));
-  // 保存した列順でも、計算根拠の直前は評価額と同じ幅にする。
-  const beforeFormula = visible[visible.findIndex((column) => column.key === "formula") - 1];
-  const fixedWidths: Record<string, number> = { name: 12, value: 11, formula: 23 };
-  if (beforeFormula) fixedWidths[beforeFormula.key] = fixedWidths.value;
-  const numberWidth = 3;
-  const fixedTotal = visible.reduce((sum, column) => sum + (fixedWidths[column.key] ?? 0), 0);
-  const flexible = visible.filter((column) => fixedWidths[column.key] === undefined);
-  const flexibleWidth = flexible.reduce((sum, column) => sum + preferences.widths[column.key], 0);
-  const remaining = 100 - fixedTotal - numberWidth;
-  // 可変列がない場合は名称（名称が使えなければ計算根拠）に余白を回す。
-  if (!flexible.length) {
-    const expandName = beforeFormula?.key !== "name" && visible.some((column) => column.key === "name");
-    fixedWidths[expandName ? "name" : "formula"] += remaining;
-  }
-  const printWidth = (key: string) => fixedWidths[key] ?? (preferences.widths[key] / flexibleWidth) * remaining;
+  // 右端の2列は、保存した列順にかかわらず全科目で「金額・計算根拠」にする。ほかの列は保存した列順のまま左に並べる。
+  const amounts = visible.filter((column) => AMOUNT_KEYS.includes(column.key)).sort((a, b) => AMOUNT_KEYS.indexOf(a.key) - AMOUNT_KEYS.indexOf(b.key));
+  const columnsInPrint = [...visible.filter((column) => !AMOUNT_KEYS.includes(column.key) && column.key !== "formula"), ...amounts, ...visible.filter((column) => column.key === "formula")];
+  // 列をほぼ全部表示した表は、見出しの改行と余白の詰めで右端2列の幅を守る。
+  const crowded = columnsInPrint.length > 13;
+  // 入りきらない表でも「宅地」「上場株式」のような短い語は途中で割らず、長い文字の列だけを折り返す。
+  const cellClass = (column: typeof columns[number], content: ReactNode) => `${column.alignment ?? "text"}${typeof content === "string" && column.key !== "formula" && content.length <= (crowded ? 4 : 10) ? " short" : ""}`;
+  // 名称などの列が1つもないときは、残りの幅を No. に回して右端2列の幅を守る。
+  const hasFlexible = columnsInPrint.some((column) => column.key !== "formula" && !AMOUNT_KEYS.includes(column.key));
+  // 幅を決めるのは No. と右側の金額・計算根拠だけ。残りの列は中身の長さに合わせて自動で配分し、明細を1行に収める。
+  const printWidth = (key: string) => key === "formula" ? DETAIL_PRINT_WIDTHS.basis : AMOUNT_KEYS.includes(key) ? DETAIL_PRINT_WIDTHS.amount : undefined;
   return <section className="position-detail-print-section">
     <header><h3>{detailPageGroup(page)} ／ {page.label}</h3><span>{rows.length}件</span></header>
-    <table className="position-detail-print-table" data-category={page.category} data-property-type={page.propertyType}>
+    <table className="position-detail-print-table" data-category={page.category} data-property-type={page.propertyType} data-crowded={crowded || undefined}>
       <caption className="sr-only">{page.label}の明細</caption>
-      <colgroup><col data-column="number" style={{ width: `${numberWidth}%` }} />{visible.map((column) => <col key={column.key} data-column={column.key} style={{ width: `${printWidth(column.key)}%` }} />)}</colgroup>
-      <thead><tr><th data-column="number" scope="col" className="number">No.</th>{visible.map((column) => <th key={column.key} data-column={column.key} scope="col" className={column.alignment ?? "text"}>{column.label}</th>)}</tr></thead>
-      <tbody>{rows.map((position, index) => <tr key={position.id}><td data-column="number" className="number" aria-label={`詳細番号 ${index + 1}`}>{index + 1}</td>{visible.map((column) => <td key={column.key} data-column={column.key} className={column.alignment ?? "text"}>{cellText(position, column.key, taxBurden)}</td>)}</tr>)}</tbody>
-      <DetailSubtotalRow rows={rows} columns={visible} taxBurden={taxBurden} />
+      <colgroup><col data-column="number" style={{ width: hasFlexible ? DETAIL_PRINT_WIDTHS.number : undefined }} />{columnsInPrint.map((column) => <col key={column.key} data-column={column.key} style={{ width: printWidth(column.key) }} />)}</colgroup>
+      <thead><tr><th data-column="number" scope="col" className="number">No.</th>{columnsInPrint.map((column) => <th key={column.key} data-column={column.key} scope="col" className={column.alignment ?? "text"}>{column.label}</th>)}</tr></thead>
+      <tbody>{rows.map((position, index) => <tr key={position.id}><td data-column="number" className="number" aria-label={`詳細番号 ${index + 1}`}>{index + 1}</td>{columnsInPrint.map((column) => { const content = cellText(position, column.key, taxBurden); return <td key={column.key} data-column={column.key} className={cellClass(column, content)}>{content}</td>; })}</tr>)}</tbody>
+      <DetailSubtotalRow rows={rows} columns={columnsInPrint} taxBurden={taxBurden} />
     </table>
   </section>;
 }
