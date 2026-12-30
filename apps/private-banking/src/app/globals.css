@@ -1314,6 +1314,9 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .report-print-assumptions dd { margin: 1mm 0 0; color: var(--rpt-ink); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .secondary-inheritance-print .secondary-sim-table, .tax-quick-table-print .secondary-sim-table { min-width: 0; }
   .secondary-inheritance-print .secondary-sim-table thead th:first-child, .tax-quick-table-print .secondary-sim-table thead th:first-child { width: 34mm; }
+  /* 列見出しは値の位置に合わせ、割合は左、金額は右に寄せる（紙の共通の「列見出しは中央」より優先。画面と同じ）。 */
+  #print-section-secondary-inheritance .secondary-sim-table thead th { text-align: left !important; }
+  #print-section-secondary-inheritance .secondary-sim-table thead th.number { text-align: right !important; }
   /* 早見表は21行を A4 横1ページ（印字可能域の高さ 703px）に収めるので、字と行を詰める。
      共通の印刷の表の規則に詳細度で負けないよう、節の ID から当てる。 */
   #print-section-tax-quick-table .secondary-sim-table { margin-top: 3mm; }
