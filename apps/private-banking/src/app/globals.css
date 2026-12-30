@@ -1356,7 +1356,6 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-share-table th, .tax-calc-share-table td { padding: 4px 3px; border-bottom: 1px solid var(--rpt-rule); text-align: right; white-space: nowrap; letter-spacing: 0; }
 .tax-calc-share-table thead th { color: var(--rpt-ink-sub); background: var(--rpt-fill); border-bottom-color: var(--line); font-weight: 700; white-space: normal; word-break: keep-all; vertical-align: middle; }
 .tax-calc-share-table thead th:first-child { text-align: left; }
-.tax-calc-share-table thead th:nth-child(2), .tax-calc-share-table tbody td:nth-child(2) { text-align: center; }
 .tax-calc-share-table th[scope="row"] { min-width: 4em; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .tax-calc-share-table tbody th { color: inherit; background: transparent; font-weight: inherit; }
 .tax-calc-share-table tfoot th, .tax-calc-share-table tfoot td { color: var(--rpt-ink); background: var(--rpt-fill); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
@@ -2691,8 +2690,6 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   /* 見出しと数字は画面と同じ位置に揃える。 */
   .report-document .tax-calc-share-table thead th, .report-document .tax-calc-share-table td { text-align: right; }
   .report-document .tax-calc-share-table thead th:first-child { text-align: left; }
-  .report-document .tax-calc-share-table thead th:nth-child(2),
-  .report-document .tax-calc-share-table tbody td:nth-child(2) { text-align: center; }
   .tax-calc-heir-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
   .tax-calc-heir-name .print-honorific { white-space: nowrap; }
   .tax-calc-assumptions { margin: 1mm 2.5mm 2mm; padding: 1.5mm 2mm; }
