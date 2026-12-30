@@ -2552,6 +2552,20 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .quality-table th, .quality-table td { height: auto; padding: 4px 8px; vertical-align: middle; }
   .quality-client-link { min-height: 0; flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 8px; }
   .quality-issue { min-height: 0; padding: 1px 6px; }
+  /* バックアップ・データ復元: ボタンとファイル選択は外し、説明・注意書きと、選んだファイルの内容・結果だけを残す。 */
+  .client-home:has(.backup-grid) { min-height: 0; background: white; }
+  .client-home:has(.backup-grid) > .client-home-header, .client-home:has(.backup-grid) .modal-layer { display: none; }
+  .client-home-main:has(> .backup-grid) { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .backup-option .button, .backup-client-select, .backup-option-status, .backup-file-picker, .backup-preview-actions, .backup-inline-link { display: none !important; }
+  .backup-grid { gap: 10px; }
+  .backup-grid .panel-header { min-height: 0; padding: 7px 12px; }
+  .backup-grid .panel-header h2 { font-size: 14px; }
+  .backup-body { padding: 8px 12px; gap: 6px; }
+  .backup-option, .backup-preview { padding: 0; border: 0; border-radius: 0; }
+  .backup-note, .backup-body .backup-message { padding: 0; background: white; border: 0; border-radius: 0; }
+  /* 注意書きは横並びのままだと、太字の前後で文が離れて見える。 */
+  .backup-note { display: block; }
+  .backup-note svg { margin: 0 6px 0 0; vertical-align: -3px; }
   .dashboard-grid { display: block; gap: 0; }
   .balance-report-series > .balance-panel { display: block !important; }
   .balance-report-series > .balance-panel + .balance-panel { break-before: page; page-break-before: always; }
