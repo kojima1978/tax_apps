@@ -21,6 +21,7 @@ import { compactYen } from "@/lib/format";
 import { SECTION_ICONS } from "@/components/section-icons";
 import { ModalCloseConfirm } from "@/components/modal-close-confirm";
 import { useModalDialog } from "@/components/use-modal-dialog";
+import { usePrinting } from "@/components/use-printing";
 
 /** 顧客ページのうち、一覧から最初に開く画面。 */
 export const CLIENT_HOME_SECTION = "balance";
@@ -65,6 +66,7 @@ export function ClientList() {
   const [deleteError, setDeleteError] = useState("");
   const [deleteLoadingId, setDeleteLoadingId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const printing = usePrinting();
   const deleteBusy = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Array<HTMLAnchorElement | null>>([]);
@@ -149,6 +151,8 @@ export function ClientList() {
   // 描画するのはこのページのぶんだけ。ページは選択中の行から決めるので、
   // 矢印キーでの移動は絞り込んだ全件を通して回り、ページは後から付いてくる。
   const paged = useMemo(() => pageSlice(filtered, Math.floor(Math.max(highlightedIndex, 0) / pageSize) + 1, pageSize), [filtered, highlightedIndex, pageSize]);
+  // 紙にはページ送りが無いので、隠れているページの顧客も出す。
+  const shown = printing ? { rows: filtered, from: 0 } : paged;
 
   function moveHighlight(delta: number) {
     if (filtered.length === 0) return;
@@ -295,6 +299,8 @@ export function ClientList() {
       <div className="client-list-tools">
         <div className="client-count-line">
         <p className="client-count" aria-live="polite">
+          {/* 検索欄は紙に出ないので、検索語は印刷のときだけここに添える。 */}
+          {printing && terms.length > 0 ? `検索：${query.trim()}・` : null}
           {qualityFilterLabel ? `${qualityFilterLabel}・` : null}
           {staffFilter !== null ? `担当 ${staffOptions.find((option) => option.id === staffFilter)?.name ?? "（担当の顧客なし）"}・` : null}
           {listIsFiltered ? `${filtered.length}件（全${clients.length}件中）` : `全${clients.length}件`}
@@ -350,7 +356,7 @@ export function ClientList() {
         <span className="client-list-head-actions" />
       </div>}
       <div className="client-list" id="client-options" role="grid" aria-label="顧客">
-        {paged.rows.map((client, indexInPage) => { const index = paged.from + indexInPage; return <div
+        {shown.rows.map((client, indexInPage) => { const index = shown.from + indexInPage; return <div
           key={client.id}
           id={`client-option-${client.id}`}
           role="row"

@@ -241,6 +241,23 @@ describe("顧客一覧の表示", () => {
   });
 });
 
+describe("顧客一覧の印刷", () => {
+  it("隠れているページの該当者も出し、検索語を添えて、印刷後は元へ戻す", async () => {
+    const many = Array.from({ length: 31 }, (_, index) => ({ ...clients[0], id: index + 1, clientCode: `P-${index + 1}`, name: index === 30 ? "別の人" : `印刷顧客${index + 1}` }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(many)));
+    render(<ClientList />);
+    await waitFor(() => expect(rowCount()).toBe(25));
+    fireEvent.change(searchBox(), { target: { value: "印刷顧客" } });
+    expect(rowCount()).toBe(25);
+    window.dispatchEvent(new Event("beforeprint"));
+    expect(rowCount()).toBe(30);
+    expect(document.querySelector(".client-count")!.textContent).toContain("検索：印刷顧客・30件（全31件中）");
+    window.dispatchEvent(new Event("afterprint"));
+    await waitFor(() => expect(rowCount()).toBe(25));
+    expect(document.querySelector(".client-count")!.textContent).not.toContain("検索：");
+  });
+});
+
 describe("顧客一覧の並べ替えと条件", () => {
   const critical = { code: "assets-missing", label: "資産明細なし", severity: "critical", href: "positions" };
   const rows = [

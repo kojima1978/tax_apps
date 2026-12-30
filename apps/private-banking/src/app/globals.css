@@ -2502,9 +2502,33 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .content, .dashboard-grid, .panel, .table-scroll, table { min-width: 0; max-width: 100%; box-sizing: border-box; }
   .properties-table { min-width: 0; font-size: 9px; }
   .page-heading:not(.detail-page-heading) { display: none; }
-  /* 顧客一覧はこの見出しが紙の唯一の題名なので残す。 */
-  .client-list-page-heading { display: flex !important; margin: 0 0 8px; }
+  /* 顧客一覧: 題名は紙で唯一の見出しなので残し、操作部品は外して1人1行の表にする。
+     列は画面の幅の段階（1040・920・800・700px の節）に引きずられないよう紙で決め直す。 */
+  .client-home:has(.client-list-page-heading) { min-height: 0; background: white; }
+  .client-home:has(.client-list-page-heading) > .client-home-header, .client-home:has(.client-list-page-heading) .modal-layer { display: none; }
+  .client-home-main:has(> .client-list-page-heading) { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .client-home-main > .client-list-page-heading { display: flex !important; margin: 0 0 6px; }
   .client-list-page-heading h1 { margin: 0; font-size: 18px; }
+  .client-list-toolbar, .client-list-tools .position-table-tools, .client-delete-notice, .client-list-page-heading ~ .list-pager,
+  .client-list-item > svg, .client-list-head-chevron, .client-list-head-actions, .client-list-row > :last-child, .client-list-sort:not([aria-pressed="true"]) svg { display: none !important; }
+  .client-overview { margin-bottom: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .client-overview > div, .client-overview > button, .client-overview > button[aria-pressed="true"] { min-height: 0; padding: 4px 8px; background: white; border-color: var(--line); border-radius: 0; box-shadow: none; }
+  .client-overview strong { font-size: 13px; }
+  .client-list-tools { margin: 0 0 2px; }
+  .client-count-line { min-height: 0; }
+  .client-list-head { margin-top: 2px; padding: 0; display: flex !important; }
+  .client-list-sort { min-height: 20px; }
+  .client-home-main .client-list { border-width: 1px 0 0; border-radius: 0; }
+  .client-list-row, .client-list-row.highlighted, .client-list-row:last-child { background: white; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; break-inside: avoid; }
+  .client-home-main .client-list-item { min-height: 0; padding: 3px 10px; display: flex; }
+  .client-list-kana, .client-list-staff, .client-list-company, .client-list-updated, .client-list-year { display: block; }
+  .client-list-code { width: 36mm; }
+  .client-list-name { width: 36mm; font-size: 12px; }
+  .client-list-financial { width: 96px; margin-left: auto; text-align: right; }
+  .client-list-financial .client-list-label { display: none; }
+  .client-list-quality-cell { flex: 0 0 178px; padding: 0 0 0 3px; text-align: left; }
+  .client-quality-badge, .client-quality-button { width: auto; min-width: 0; min-height: 0; padding: 0; background: none; border: 0; flex-wrap: nowrap; }
+  .client-quality-button small { width: auto; margin-left: 4px; }
   .dashboard-grid { display: block; gap: 0; }
   .balance-report-series > .balance-panel { display: block !important; }
   .balance-report-series > .balance-panel + .balance-panel { break-before: page; page-break-before: always; }
