@@ -20,7 +20,7 @@ export const CategoryTabs = ({ categories, selectedId, onSelect, id }: Props) =>
   ];
 
   return (
-    <section className="mb-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 lg:mb-0 lg:self-start xl:sticky xl:top-56 xl:max-h-[calc(100vh-15rem)] xl:overflow-y-auto" aria-label="カテゴリの選択">
+    <section className="mb-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 lg:mb-0 lg:self-start xl:sticky xl:top-[calc(var(--document-toolbar-height,240px)+12px)] xl:max-h-[calc(100vh-var(--document-toolbar-height,240px)-24px)] xl:overflow-y-auto" aria-label="カテゴリの選択">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-slate-600 dark:text-slate-300">
         <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">書類カテゴリ</h2>
         <span>未提出件数</span>

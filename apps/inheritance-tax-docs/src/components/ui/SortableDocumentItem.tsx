@@ -76,6 +76,8 @@ type SortableDocumentItemProps = {
   subItemHandlers: SubItemHandlers;
   onOpenAcquisitionGuide?: (guideId: AcquisitionGuideId) => void;
   disableSorting?: boolean;
+  bulkSelected?: boolean;
+  onBulkSelect?: () => void;
 };
 
 // ─── ドラッグ可能な書類アイテム ───
@@ -89,6 +91,8 @@ export const SortableDocumentItem = memo(({
   subItemHandlers,
   onOpenAcquisitionGuide,
   disableSorting = false,
+  bulkSelected = false,
+  onBulkSelect,
 }: SortableDocumentItemProps) => {
   const { editingSubItem, editSubItemText, setEditSubItemText, addingSubItemTo, newSubItemText, setNewSubItemText } = subItemEditState;
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -114,7 +118,7 @@ export const SortableDocumentItem = memo(({
     <li
       ref={setNodeRef}
       style={style}
-      className={`${isDragging ? 'opacity-50' : ''}`}
+      className={`${isDragging ? 'opacity-50' : ''} ${bulkSelected ? 'bg-emerald-50 ring-1 ring-inset ring-emerald-300 dark:bg-emerald-950/40' : ''}`}
     >
       {/* メインカード */}
       <div
@@ -138,8 +142,10 @@ export const SortableDocumentItem = memo(({
           <GripVertical className="w-4 h-4" />
         </button>}
 
+        {onBulkSelect && <label className="flex min-h-11 shrink-0 items-center px-2 sm:min-h-8"><input type="checkbox" className="h-4 w-4 accent-emerald-700" aria-label={`${doc.name}を一括操作の対象に選択`} checked={bulkSelected} onChange={onBulkSelect} /></label>}
         {/* チェックボックス */}
         <button
+          data-submission-checkbox="true"
           onClick={() => docHandlers.toggleCheck(categoryId, doc.id)}
           className={`flex-shrink-0 cursor-pointer transition-colors sm:mr-1 sm:mt-0.5 ${touchTargetClass}`}
           role="checkbox"
@@ -176,6 +182,7 @@ export const SortableDocumentItem = memo(({
               </button>
             )}
           </div>
+          {doc.memo && <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"><strong>業務メモ</strong>　{doc.memo}</p>}
 
           {/* 提出日（委任可・急・対象外は右の切り替えに文字で出ている） */}
           {doc.checkedDate && (

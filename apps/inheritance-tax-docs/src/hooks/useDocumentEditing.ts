@@ -85,13 +85,13 @@ export const useDocumentEditing = (
   }, [setDocumentList]);
 
   // === フィールド更新 ===
-  const handleUpdateFields = useCallback((categoryId: string, docId: string, fields: { name?: string; description?: string; howToGet?: string }) => {
+  const handleUpdateFields = useCallback((categoryId: string, docId: string, fields: { name?: string; description?: string; howToGet?: string; memo?: string }) => {
     setDocumentList(prev => updateDocumentFields(prev, categoryId, docId, fields));
   }, [setDocumentList]);
 
   // === 書類追加 ===
-  const handleAddDocument = useCallback((categoryId: string, name: string, description: string, howToGet: string) => {
-    setDocumentList(prev => addDocumentToCategory(prev, categoryId, name, description, howToGet));
+  const handleAddDocument = useCallback((categoryId: string, name: string, description: string, howToGet: string, memo = '') => {
+    setDocumentList(prev => addDocumentToCategory(prev, categoryId, name, description, howToGet, memo));
     setAddingToCategoryId(null);
   }, [setDocumentList]);
 

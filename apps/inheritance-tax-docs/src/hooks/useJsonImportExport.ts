@@ -168,6 +168,7 @@ function convertLegacyData(legacy: LegacyExportData): ExportData | null {
           canDelegate: d.canDelegateOverrides[docId] ?? custom.canDelegate ?? false,
           checked: checked[docId] ?? false,
           checkedDate: d.checkedDates?.[docId],
+          memo: d.documentMemos?.[docId] ?? '',
           excluded: d.excludedDocuments?.[docId] ?? false,
           urgent: d.urgentDocuments?.[docId] ?? false,
           specificNames,
@@ -184,6 +185,7 @@ function convertLegacyData(legacy: LegacyExportData): ExportData | null {
         canDelegate: d.canDelegateOverrides[docId] ?? false,
         checked: checked[docId] ?? false,
         checkedDate: d.checkedDates?.[docId],
+        memo: d.documentMemos?.[docId] ?? '',
         excluded: d.excludedDocuments?.[docId] ?? false,
         urgent: d.urgentDocuments?.[docId] ?? false,
         specificNames,
@@ -235,6 +237,7 @@ function parseNewFormat(data: Record<string, unknown>): ExportData | null {
           canDelegate: typeof doc.canDelegate === 'boolean' ? doc.canDelegate : false,
           checked: typeof doc.checked === 'boolean' ? doc.checked : false,
           checkedDate: typeof doc.checkedDate === 'string' ? doc.checkedDate : undefined,
+          memo: typeof doc.memo === 'string' ? doc.memo : '',
           excluded: typeof doc.excluded === 'boolean' ? doc.excluded : false,
           urgent: typeof doc.urgent === 'boolean' ? doc.urgent : false,
           specificNames,
@@ -402,10 +405,10 @@ export const useJsonImportExport = ({
       if (importPreview.targetYear) setTargetYear(importPreview.targetYear);
       setDocumentList(importPreview.documentList);
       setTrash(importPreview.trash ?? []);
-      if (importPreview.clientName) setClientName(importPreview.clientName);
-      if (importPreview.deceasedName) setDeceasedName(importPreview.deceasedName);
-      if (importPreview.personInCharge) setPersonInCharge(importPreview.personInCharge);
-      if (importPreview.personInChargeContact) setPersonInChargeContact(importPreview.personInChargeContact);
+      setClientName(importPreview.clientName ?? '');
+      setDeceasedName(importPreview.deceasedName ?? '');
+      setPersonInCharge(importPreview.personInCharge ?? '');
+      setPersonInChargeContact(importPreview.personInChargeContact ?? '');
       setShowImportDialog(false);
       setImportPreview(null);
     }

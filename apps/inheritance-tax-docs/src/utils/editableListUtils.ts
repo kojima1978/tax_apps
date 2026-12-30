@@ -127,7 +127,8 @@ export const addDocumentToCategory = (
   categoryId: string,
   name: string,
   description: string,
-  howToGet: string
+  howToGet: string,
+  memo = ''
 ): EditableDocumentList =>
   updateCategory(list, categoryId, cat => ({
     ...cat,
@@ -136,6 +137,7 @@ export const addDocumentToCategory = (
       name,
       description,
       howToGet,
+      memo,
       canDelegate: false,
       checked: false,
       excluded: false,

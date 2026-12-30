@@ -7,7 +7,7 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { useId, useState, useMemo, useCallback, useEffect } from 'react';
+import { useId, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Plus, Printer, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useInheritanceTaxGuide } from '@/hooks/useInheritanceTaxGuide';
@@ -29,6 +29,9 @@ import { TrashModal } from '@/components/ui/TrashModal';
 import { AcquisitionGuideSelectorDialog } from '@/components/AcquisitionGuideSelectorDialog';
 import { SelectedAcquisitionGuidePrint } from '@/components/SelectedAcquisitionGuidePrint';
 import { useAcquisitionGuideImages } from '@/hooks/useAcquisitionGuideImages';
+import { useListUndo } from '@/hooks/useListUndo';
+import { CaseWorkspaceDialog } from '@/components/CaseWorkspaceDialog';
+import { updateSelectedDocuments } from '@/utils/caseWorkspace';
 import { pendingAcquisitionGuideIds, type AcquisitionGuideId } from '@/constants/acquisitionGuides';
 import { usesDeceasedName } from '@/constants';
 import { TOAST_MESSAGES, UNDO_LABEL } from '@/constants/messages';
@@ -65,6 +68,17 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
     docListType,
     targetYear,
     hideSubmittedInPrint,
+    compactPrint,
+    setCompactPrint,
+    cases,
+    activeCaseId,
+    openCase,
+    createCase,
+    getTemplateCategories,
+    savedAt,
+    saveError,
+    isReady,
+    currentScope,
     currentDate,
     clientName,
     deceasedName,
@@ -115,6 +129,25 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [pendingOnly, setPendingOnly] = useState(false);
+  const [urgentOnly, setUrgentOnly] = useState(false);
+  const [delegateOnly, setDelegateOnly] = useState(false);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [showCases, setShowCases] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const workspaceKey = `${currentScope}:${activeCaseId ?? 'draft'}:${isReady}`;
+  const { canUndo, undo } = useListUndo(workspaceKey, documentList, trash, setDocumentList, setTrash);
+  const clearFilters = () => { setQuery(''); setPendingOnly(false); setUrgentOnly(false); setDelegateOnly(false); };
+  useEffect(() => {
+    setSelectedKeys(new Set());
+    setBulkMode(false);
+    setSelectedCategoryId(null);
+    setQuery('');
+    setPendingOnly(false);
+    setUrgentOnly(false);
+    setDelegateOnly(false);
+    setSelectedAcquisitionGuideIds([]);
+  }, [workspaceKey]);
   const activeCategoryId = selectedCategoryId === 'all' || documentList.some((category) => category.id === selectedCategoryId)
     ? selectedCategoryId!
     : documentList[0]?.id ?? 'all';
@@ -122,22 +155,53 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
     ? documentList
     : documentList.filter((category) => category.id === activeCategoryId);
   const normalizedQuery = query.trim().normalize('NFKC').toLocaleLowerCase('ja-JP');
-  const filtering = Boolean(normalizedQuery) || pendingOnly;
+  const filtering = Boolean(normalizedQuery) || pendingOnly || urgentOnly || delegateOnly;
   const matches = (value: string) => value.normalize('NFKC').toLocaleLowerCase('ja-JP').includes(normalizedQuery);
   const visibleCategories = chosenCategories.map(category => ({
     category,
     documents: category.documents.map((doc, index) => ({ doc, index })).filter(({ doc }) =>
       (!pendingOnly || (!category.isDisabled && !doc.checked && !doc.excluded)) &&
-      (matches(category.name) || [doc.name, doc.description, doc.howToGet, ...doc.specificNames.map(item => item.text)].some(matches))),
+      (!urgentOnly || (!category.isDisabled && !doc.excluded && doc.urgent)) &&
+      (!delegateOnly || (!category.isDisabled && !doc.excluded && doc.canDelegate)) &&
+      (matches(category.name) || [doc.name, doc.description, doc.howToGet, doc.memo ?? '', ...doc.specificNames.map(item => item.text)].some(matches))),
   })).filter(item => !filtering || item.documents.length > 0);
   const visibleCount = visibleCategories.reduce((total, item) => total + item.documents.length, 0);
+  const visibleKeys = visibleCategories.flatMap(({ category, documents }) => documents.map(({ doc }) => `${category.id}:${doc.id}`));
+  const selectedCount = documentList.reduce((total, category) => total + category.documents.filter(doc => selectedKeys.has(`${category.id}:${doc.id}`)).length, 0);
+  const toggleBulkSelection = (key: string) => setSelectedKeys(old => { const next = new Set(old); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  const applyBulk = (action: 'submitted' | 'pending' | 'exclude' | 'include') => {
+    setDocumentList(list => updateSelectedDocuments(list, selectedKeys, action));
+    setSelectedKeys(new Set());
+    addToast(`${selectedCount}件の書類を更新しました`, 'success');
+  };
   const { images: acquisitionGuideImages, reload: reloadAcquisitionGuideImages } = useAcquisitionGuideImages();
   const [showAcquisitionGuideSelector, setShowAcquisitionGuideSelector] = useState(initialAcquisitionGuideSelectorOpen);
   const [selectedAcquisitionGuideIds, setSelectedAcquisitionGuideIds] = useState<AcquisitionGuideId[]>([]);
   const [printOutput, setPrintOutput] = useState<'list' | 'acquisition-guides'>('list');
   const [showListPreview, setShowListPreview] = useState(false);
-  const [compactPrint, setCompactPrint] = useState(false);
   const [isPreparingGuidePrint, setIsPreparingGuidePrint] = useState(false);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (event.key === '/' && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault(); searchRef.current?.focus();
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !event.shiftKey && canUndo) {
+        event.preventDefault(); undo();
+      } else if (event.altKey && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const ids = ['all', ...documentList.map(category => category.id)];
+        const index = ids.indexOf(activeCategoryId);
+        setSelectedCategoryId(ids[(index + (event.key === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length]);
+      } else if (event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault(); document.querySelector<HTMLButtonElement>('[data-submission-checkbox="true"]')?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [activeCategoryId, canUndo, documentList, undo]);
 
   useEffect(() => {
     if (initialAcquisitionGuideSelectorOpen) setShowAcquisitionGuideSelector(true);
@@ -274,14 +338,14 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
     return doc ?? null;
   }, [editing.editingDoc, documentList]);
 
-  const handleAddDocSave = useCallback((values: { name: string; description: string; howToGet: string }) => {
+  const handleAddDocSave = useCallback((values: { name: string; description: string; howToGet: string; memo: string }) => {
     if (editing.addingToCategoryId) {
-      editing.handleAddDocument(editing.addingToCategoryId, values.name, values.description, values.howToGet);
+      editing.handleAddDocument(editing.addingToCategoryId, values.name, values.description, values.howToGet, values.memo);
       addToast(TOAST_MESSAGES.documentAdded, 'success');
     }
   }, [editing.addingToCategoryId, editing.handleAddDocument, addToast]);
 
-  const handleEditDocSave = useCallback((values: { name: string; description: string; howToGet: string }) => {
+  const handleEditDocSave = useCallback((values: { name: string; description: string; howToGet: string; memo: string }) => {
     if (editing.editingDoc) {
       editing.handleUpdateFields(editing.editingDoc.categoryId, editing.editingDoc.docId, values);
       editing.closeEditModal();
@@ -292,13 +356,21 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
     documentList, isTwoColumnPrint: compactPrint, hideSubmittedInPrint, currentDate,
     personInCharge, clientName, deceasedName, docListType, targetYear,
   };
+  const printableDocuments = documentList.filter(category => !category.isDisabled).flatMap(category => category.documents.filter(doc => !doc.excluded && (!hideSubmittedInPrint || !doc.checked)));
+  const printChecks = [
+    ...(!clientName.trim() ? ['依頼者名が未入力です'] : []),
+    ...(usesDeceasedName(docListType) && !deceasedName.trim() ? ['被相続人名が未入力です'] : []),
+    ...(!personInCharge.trim() ? ['担当者が未入力です'] : []),
+    ...(printableDocuments.length === 0 ? ['印刷対象の書類がありません'] : []),
+    ...(printableDocuments.some(doc => doc.urgent && !doc.checked) ? ['急ぎの未提出書類があります'] : []),
+  ];
 
   return (
     <div className="w-full animate-fade-in">
       {/* ヘッダーツールバー */}
       <EditToolbar
         docListType={docListType}
-        onDocListTypeChange={(type) => { setSelectedCategoryId(null); setQuery(''); setPendingOnly(false); handleDocListTypeChange(type); }}
+        onDocListTypeChange={(type) => { setSelectedCategoryId(null); clearFilters(); handleDocListTypeChange(type); }}
         targetYear={targetYear}
         onTargetYearChange={handleTargetYearChange}
         clientName={clientName}
@@ -307,7 +379,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         onDeceasedNameChange={setDeceasedName}
         personInCharge={personInCharge}
         onPersonInChargeChange={setPersonInCharge}
-        onExpandAll={(expand) => { setSelectedCategoryId('all'); setQuery(''); setPendingOnly(false); editing.handleExpandAll(expand); }}
+        onExpandAll={(expand) => { setSelectedCategoryId('all'); clearFilters(); editing.handleExpandAll(expand); }}
         onShowResetDialog={() => editing.setShowResetDialog(true)}
         onJsonExport={handleJsonExportWithToast}
         onFileSelect={editing.handleFileSelect}
@@ -320,6 +392,12 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         trashCount={trash.length}
         onOpenTrash={() => setShowTrashModal(true)}
         onCompanySwitched={handleCompanySwitched}
+        caseTitle={cases.find(item => item.id === activeCaseId)?.title ?? '下書き'}
+        saveStatus={saveError ? '自動保存に失敗しました' : savedAt ? `自動保存済み ${new Date(savedAt).toLocaleTimeString('ja-JP')}` : '読み込み中…'}
+        saveError={saveError}
+        onOpenCases={() => { if (isReady) setShowCases(true); }}
+        canUndo={canUndo}
+        onUndo={undo}
       />
       <div className="no-print mx-auto flex max-w-7xl flex-wrap items-center justify-end gap-2 px-4 pt-2 text-xs text-slate-600 dark:text-slate-300 md:px-8">
         {/* 会社名は見出し行の「会社」欄に出すので、ここは印刷の欄外に載る連絡先だけ */}
@@ -338,13 +416,23 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
               <div className="flex flex-wrap items-center gap-3">
                 <label className="flex min-h-11 min-w-48 flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 focus-within:ring-2 focus-within:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800">
                   <Search size={18} className="shrink-0 text-slate-500" aria-hidden="true" />
-                  <input type="search" aria-label="書類を検索" placeholder="書類名・取得方法・個別名で検索" className="w-full min-w-0 bg-transparent py-2 text-sm outline-none" value={query}
+                  <input ref={searchRef} type="search" aria-label="書類を検索" placeholder="書類名・取得方法・個別名・メモで検索" className="w-full min-w-0 bg-transparent py-2 text-sm outline-none" value={query}
                     onChange={event => { setQuery(event.target.value); if (event.target.value.trim()) setSelectedCategoryId('all'); }} />
                 </label>
                 <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={pendingOnly} onChange={event => { setPendingOnly(event.target.checked); if (event.target.checked) setSelectedCategoryId('all'); }} />未提出の書類だけ表示</label>
-                {filtering && <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { setQuery(''); setPendingOnly(false); }}><X size={16} />解除</button>}
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={urgentOnly} onChange={event => { setUrgentOnly(event.target.checked); if (event.target.checked) setSelectedCategoryId('all'); }} />急ぎ</label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={delegateOnly} onChange={event => { setDelegateOnly(event.target.checked); if (event.target.checked) setSelectedCategoryId('all'); }} />取得代行可</label>
+                {filtering && <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={clearFilters}><X size={16} />解除</button>}
+                <button type="button" aria-pressed={bulkMode} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700" onClick={() => { setBulkMode(!bulkMode); setSelectedKeys(new Set()); }}>{bulkMode ? '一括操作を終了' : '一括操作'}</button>
               </div>
               {filtering && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300" role="status">{visibleCount}件表示中　検索・絞り込みは画面表示にのみ適用されます。</p>}
+              {bulkMode && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950/40">
+                <strong role="status">{selectedCount}件選択中</strong>
+                <button type="button" className="rounded border border-emerald-300 px-2 py-2 font-medium" onClick={() => setSelectedKeys(new Set(visibleKeys))} disabled={visibleKeys.length === 0}>表示中を選択</button>
+                <button type="button" className="rounded border border-emerald-300 px-2 py-2 font-medium" onClick={() => setSelectedKeys(new Set())} disabled={!selectedCount}>選択解除</button>
+                {([{ action: 'submitted', label: '提出済みにする' }, { action: 'pending', label: '未提出に戻す' }, { action: 'exclude', label: '対象外にする' }, { action: 'include', label: '対象に戻す' }] as const).map(({ action, label }) => <button key={action} type="button" className="rounded bg-white px-2 py-2 font-medium text-emerald-800 shadow-sm hover:bg-emerald-100 disabled:opacity-40 dark:bg-slate-800 dark:text-emerald-200" disabled={!selectedCount} onClick={() => applyBulk(action)}>{label}</button>)}
+              </div>}
+              <p className="mt-2 hidden text-xs text-slate-500 lg:block">ショートカット　/ 検索　Alt+↑/↓ カテゴリ移動　Alt+S 提出欄へ　Space チェック　Ctrl+Z 元に戻す</p>
             </div>}
           {/* 空状態 */}
           {documentList.length === 0 ? (
@@ -386,7 +474,9 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
                                 doc={doc}
                                 categoryId={category.id}
                                 docNumber={`${index + 1}`}
-                                disableSorting={filtering}
+                                disableSorting={filtering || bulkMode}
+                                bulkSelected={selectedKeys.has(`${category.id}:${doc.id}`)}
+                                onBulkSelect={bulkMode ? () => toggleBulkSelection(`${category.id}:${doc.id}`) : undefined}
                                 docHandlers={editing.docHandlers}
                                 subItemEditState={editing.subItemEditState}
                                 subItemHandlers={editing.subItemHandlers}
@@ -473,6 +563,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
               </label>
               <button className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800" onClick={() => void printAfterRender('list')}><Printer size={17} />印刷／PDF保存</button>
             </div>
+            {printChecks.length > 0 && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"><strong>印刷前の確認</strong><ul className="mt-1 list-inside list-disc">{printChecks.map(check => <li key={check}>{check}</li>)}</ul></div>}
             <div className="grid gap-3 sm:grid-cols-3">
               {[
                 { label: '依頼者名', value: clientName, onChange: setClientName },
@@ -498,6 +589,8 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         isPreparing={isPreparingGuidePrint}
       /></div> : null}
 
+      {showCases && <CaseWorkspaceDialog cases={cases} activeId={activeCaseId} clientName={clientName} categories={getTemplateCategories()} onOpen={openCase} onCreate={createCase} onClose={() => setShowCases(false)} />}
+
       {/* 書類追加モーダル */}
       {editing.addingToCategoryId && (
         <DocumentFormModal
@@ -515,6 +608,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
             name: editingDocData.name,
             description: editingDocData.description,
             howToGet: editingDocData.howToGet,
+            memo: editingDocData.memo,
           }}
           onSave={handleEditDocSave}
           onClose={editing.closeEditModal}

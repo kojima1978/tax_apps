@@ -53,6 +53,7 @@ export interface EditableDocument {
   name: string;
   description: string;
   howToGet: string;
+  memo?: string;
   canDelegate: boolean;
   checked: boolean;
   checkedDate?: string;

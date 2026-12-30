@@ -10,7 +10,8 @@ import {
   type EditableDocumentList,
   type Trash,
 } from '@/constants';
-import { initializeEditableList, initializeFromMasterData, type MasterCategoryPayload } from '@/utils/editableListUtils';
+import { generateId, initializeEditableList, initializeFromMasterData, type MasterCategoryPayload } from '@/utils/editableListUtils';
+import { applyCaseTemplate, readCaseBook, saveCaseBook, type CaseSnapshot, type SavedCase, type CaseBook } from '@/utils/caseWorkspace';
 import { exportToExcel } from '@/utils/excelExporter';
 import { useCompanyInfo } from '@/shared/staff-directory/company';
 
@@ -20,7 +21,12 @@ const getMasterKey = (type: DocListType, selectedCompanyId: number | null) =>
 export const useInheritanceTaxGuide = () => {
   const { company, status: companyStatus } = useCompanyInfo();
   const companyId = company.id;
-  const [hideSubmittedInPrint, setHideSubmittedInPrint] = useState(false);
+  const [hideSubmittedInPrint, setHideSubmittedInPrint] = useState(() => {
+    try { return localStorage.getItem('inheritance_tax_docs_print_remaining') === 'true'; } catch { return false; }
+  });
+  const [compactPrint, setCompactPrint] = useState(() => {
+    try { return localStorage.getItem('inheritance_tax_docs_print_compact') === 'true'; } catch { return false; }
+  });
 
   // 書類リスト種別
   const [docListType, setDocListType] = useState<DocListType>('inheritance-tax');
@@ -41,15 +47,31 @@ export const useInheritanceTaxGuide = () => {
   const [personInChargeContact, setPersonInChargeContact] = useState('');
 
   // 初期化完了フラグ
-  const isInitialized = useRef(false);
+  const [readyScope, setReadyScope] = useState<string | null>(null);
+  const [cases, setCases] = useState<SavedCase[]>([]);
+  const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState(false);
   const masterDefaultsRef = useRef<Record<string, EditableDocumentList>>({});
   const masterRequestRef = useRef(0);
+  const currentScope = getMasterKey(docListType, companyId);
+  const snapshot = useMemo<CaseSnapshot>(() => ({ clientName, deceasedName, personInCharge, personInChargeContact, targetYear, documentList, trash }), [clientName, deceasedName, personInCharge, personInChargeContact, targetYear, documentList, trash]);
+  const restoreSnapshot = useCallback((data: CaseSnapshot) => {
+    setClientName(data.clientName);
+    setDeceasedName(data.deceasedName);
+    setPersonInCharge(data.personInCharge);
+    setPersonInChargeContact(data.personInChargeContact);
+    setTargetYear(data.targetYear);
+    setDocumentList(data.documentList);
+    setTrash(data.trash);
+  }, []);
 
   const loadPublishedMaster = useCallback(async (
     type: DocListType,
     year: number,
     applyToCurrentList: boolean,
     selectedCompanyId: number | null,
+    expectedList?: EditableDocumentList,
   ) => {
     const requestId = ++masterRequestRef.current;
     try {
@@ -60,141 +82,165 @@ export const useInheritanceTaxGuide = () => {
       const data = await response.json() as { categories: MasterCategoryPayload[] };
       const list = initializeFromMasterData(data.categories, year);
       masterDefaultsRef.current[getMasterKey(type, selectedCompanyId)] = list;
-      if (applyToCurrentList && requestId === masterRequestRef.current) setDocumentList(list);
+      if (applyToCurrentList && requestId === masterRequestRef.current) setDocumentList(current => !expectedList || current === expectedList ? list : current);
     } catch { /* API停止時は組み込みマスタを使う */ }
   }, []);
 
-  // 初期化：会社を確定してから、その会社専用のストレージと公開マスタを読み込む
+  const restoreScope = useCallback((type: DocListType, selectedCompanyId: number | null, year: number) => {
+    const scope = getMasterKey(type, selectedCompanyId);
+    setSaveError(false);
+    setSavedAt(null);
+    let book: CaseBook = { activeId: null, cases: [] };
+    let draft: Partial<CaseSnapshot> = {};
+    try {
+      book = readCaseBook(scope);
+      const storedDraft = localStorage.getItem(`inheritance_tax_docs_draft_${scope}`);
+      if (storedDraft) draft = JSON.parse(storedDraft) as Partial<CaseSnapshot>;
+      else {
+        draft = {
+          clientName: localStorage.getItem(STORAGE_KEYS.clientName) ?? sessionStorage.getItem('tax_docs_customer_name') ?? '',
+          deceasedName: localStorage.getItem(STORAGE_KEYS.deceasedName) ?? '',
+          personInCharge: localStorage.getItem(STORAGE_KEYS.personInCharge) ?? localStorage.getItem('tax_docs_staff_name') ?? '',
+          personInChargeContact: localStorage.getItem(STORAGE_KEYS.personInChargeContact) ?? '',
+          documentList: JSON.parse(localStorage.getItem(getDataStorageKey(type, selectedCompanyId)) ?? 'null') ?? undefined,
+          trash: JSON.parse(localStorage.getItem(getTrashStorageKey(type, selectedCompanyId)) ?? '[]'),
+        };
+      }
+    } catch { setSaveError(true); }
+    const active = book.cases.find(item => item.id === book.activeId);
+    const stored = active ?? draft;
+    const hasSavedList = Array.isArray(stored.documentList);
+    const restoredList = hasSavedList ? stored.documentList! : initializeEditableList(type, year);
+    restoreSnapshot({
+      clientName: stored.clientName ?? '',
+      deceasedName: stored.deceasedName ?? '',
+      personInCharge: stored.personInCharge ?? '',
+      personInChargeContact: stored.personInChargeContact ?? '',
+      targetYear: stored.targetYear ?? year,
+      documentList: restoredList,
+      trash: stored.trash ?? [],
+    });
+    setCases(book.cases);
+    setActiveCaseId(active?.id ?? null);
+    setReadyScope(scope);
+    void loadPublishedMaster(type, stored.targetYear ?? year, !hasSavedList, selectedCompanyId, restoredList);
+  }, [loadPublishedMaster, restoreSnapshot]);
+
   useEffect(() => {
     if (companyStatus === 'loading') return;
-    const initialize = () => {
-      try {
-        const requestedType = new URLSearchParams(window.location.search).get('type') as DocListType | null;
-        const legacyType = localStorage.getItem('tax_docs_tax_type') as DocListType | null;
-        const savedType = requestedType ?? (localStorage.getItem(STORAGE_KEYS.docListType) as DocListType | null) ?? legacyType;
-        const savedClient = localStorage.getItem(STORAGE_KEYS.clientName) ?? sessionStorage.getItem('tax_docs_customer_name');
-        const savedDeceased = localStorage.getItem(STORAGE_KEYS.deceasedName);
-        const savedCharge = localStorage.getItem(STORAGE_KEYS.personInCharge) ?? localStorage.getItem('tax_docs_staff_name');
-        const savedContact = localStorage.getItem(STORAGE_KEYS.personInChargeContact) ?? localStorage.getItem('tax_docs_staff_phone');
-        const savedYear = Number(localStorage.getItem(STORAGE_KEYS.targetYear) ?? localStorage.getItem('tax_docs_year'));
+    let type: DocListType = 'inheritance-tax';
+    let year = new Date().getFullYear();
+    try {
+      const requested = new URLSearchParams(window.location.search).get('type') ?? localStorage.getItem(STORAGE_KEYS.docListType) ?? localStorage.getItem('tax_docs_tax_type');
+      if (isDocListType(requested)) type = requested;
+      const storedYear = Number(localStorage.getItem(STORAGE_KEYS.targetYear) ?? localStorage.getItem('tax_docs_year'));
+      if (storedYear >= 2000 && storedYear <= 2100 && Number.isInteger(storedYear)) year = storedYear;
+    } catch { /* 保存先が使えない場合にも画面を開く */ }
+    setDocListType(type);
+    restoreScope(type, companyId, year);
+  }, [companyId, companyStatus, restoreScope]);
 
-        const effectiveType: DocListType = isDocListType(savedType)
-          ? savedType
-          : 'inheritance-tax';
-        const effectiveYear = Number.isInteger(savedYear) && savedYear >= 2000 && savedYear <= 2100
-          ? savedYear
-          : new Date().getFullYear();
-
-        if (savedType) setDocListType(effectiveType);
-        if (savedClient) setClientName(savedClient);
-        if (savedDeceased) setDeceasedName(savedDeceased);
-        if (savedCharge) setPersonInCharge(savedCharge);
-        if (savedContact) setPersonInChargeContact(savedContact);
-        setTargetYear(effectiveYear);
-
-        const selectedCompanyId = companyId;
-
-      // ストレージからデータを復元
-        const dataKey = getDataStorageKey(effectiveType, selectedCompanyId);
-        const savedData = localStorage.getItem(dataKey);
-        let hasValidSavedData = false;
-        if (savedData) {
-          try {
-            const parsed = JSON.parse(savedData) as EditableDocumentList;
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setDocumentList(parsed);
-              hasValidSavedData = true;
-            } else {
-              setDocumentList(initializeEditableList(effectiveType, effectiveYear));
-            }
-          } catch {
-            setDocumentList(initializeEditableList(effectiveType, effectiveYear));
-          }
-        } else {
-          setDocumentList(initializeEditableList(effectiveType, effectiveYear));
-        }
-
-        void loadPublishedMaster(effectiveType, effectiveYear, !hasValidSavedData, selectedCompanyId);
-
-        // ストレージからゴミ箱を復元
-        const savedTrash = localStorage.getItem(getTrashStorageKey(effectiveType, selectedCompanyId));
-        if (savedTrash) {
-          try {
-            const parsedTrash = JSON.parse(savedTrash) as Trash;
-            if (Array.isArray(parsedTrash)) setTrash(parsedTrash);
-          } catch { /* ゴミ箱の破損データは無視 */ }
-        }
-      } catch { /* ストレージ使用不可時は無視 */ }
-
-      isInitialized.current = true;
-    };
-    initialize();
-  }, [companyId, companyStatus, loadPublishedMaster]);
-
-  // 変更検知：メタ情報をストレージへ保存
+  // 案件単位で保存し、従来の作業データも下書きとして維持する。
   useEffect(() => {
-    if (!isInitialized.current) return;
+    if (readyScope !== currentScope || companyStatus === 'loading') return;
     try {
-      localStorage.setItem(STORAGE_KEYS.docListType, docListType);
-      localStorage.setItem(STORAGE_KEYS.clientName, clientName);
-      localStorage.setItem(STORAGE_KEYS.deceasedName, deceasedName);
-      localStorage.setItem(STORAGE_KEYS.personInCharge, personInCharge);
-      localStorage.setItem(STORAGE_KEYS.personInChargeContact, personInChargeContact);
-      localStorage.setItem(STORAGE_KEYS.targetYear, String(targetYear));
-    } catch { /* ストレージ使用不可時は無視 */ }
-  }, [docListType, companyId, clientName, deceasedName, personInCharge, personInChargeContact, targetYear]);
-
-  // 変更検知：書類リストデータをストレージへ保存
-  useEffect(() => {
-    if (!isInitialized.current) return;
-    try {
-      const dataKey = getDataStorageKey(docListType, companyId);
-      localStorage.setItem(dataKey, JSON.stringify(documentList));
-    } catch { /* ストレージ使用不可時は無視 */ }
-  }, [docListType, companyId, documentList]);
-
-  // 変更検知：ゴミ箱をストレージへ保存
-  useEffect(() => {
-    if (!isInitialized.current) return;
-    try {
-      localStorage.setItem(getTrashStorageKey(docListType, companyId), JSON.stringify(trash));
-    } catch { /* ストレージ使用不可時は無視 */ }
-  }, [docListType, companyId, trash]);
-
-  const restoreListForScope = useCallback((type: DocListType, selectedCompanyId: number | null) => {
-    let hasSavedData = false;
-    try {
-      const savedTrash = localStorage.getItem(getTrashStorageKey(type, selectedCompanyId));
-      const parsedTrash = savedTrash ? JSON.parse(savedTrash) : [];
-      setTrash(Array.isArray(parsedTrash) ? parsedTrash : []);
-
-      const savedData = localStorage.getItem(getDataStorageKey(type, selectedCompanyId));
-      if (savedData) {
-        const parsed = JSON.parse(savedData) as EditableDocumentList;
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setDocumentList(parsed);
-          hasSavedData = true;
-        }
+      const saved = new Date().toISOString();
+      if (activeCaseId) {
+        const storedBook = readCaseBook(currentScope);
+        const nextCases = storedBook.cases.map(item => item.id === activeCaseId ? { ...item, ...snapshot, updatedAt: saved } : item);
+        const next = { activeId: activeCaseId, cases: nextCases };
+        saveCaseBook(currentScope, next);
+        setCases(nextCases);
+      } else {
+        localStorage.setItem(`inheritance_tax_docs_draft_${currentScope}`, JSON.stringify(snapshot));
+        localStorage.setItem(getDataStorageKey(docListType, companyId), JSON.stringify(documentList));
+        localStorage.setItem(getTrashStorageKey(docListType, companyId), JSON.stringify(trash));
+        localStorage.setItem(STORAGE_KEYS.clientName, clientName);
+        localStorage.setItem(STORAGE_KEYS.deceasedName, deceasedName);
+        localStorage.setItem(STORAGE_KEYS.personInCharge, personInCharge);
+        localStorage.setItem(STORAGE_KEYS.personInChargeContact, personInChargeContact);
       }
-    } catch {
-      setTrash([]);
-    }
+      localStorage.setItem(STORAGE_KEYS.docListType, docListType);
+      localStorage.setItem(STORAGE_KEYS.targetYear, String(targetYear));
+      setSavedAt(saved);
+      setSaveError(false);
+    } catch { setSaveError(true); }
+  }, [readyScope, currentScope, companyStatus, activeCaseId, snapshot, docListType, companyId, documentList, trash, clientName, deceasedName, personInCharge, personInChargeContact, targetYear]);
 
-    if (!hasSavedData) {
-      const fallback = initializeEditableList(type, targetYear);
-      masterDefaultsRef.current[getMasterKey(type, selectedCompanyId)] = fallback;
-      setDocumentList(fallback);
-    }
-    void loadPublishedMaster(type, targetYear, !hasSavedData, selectedCompanyId);
-  }, [loadPublishedMaster, targetYear]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('inheritance_tax_docs_print_remaining', String(hideSubmittedInPrint));
+      localStorage.setItem('inheritance_tax_docs_print_compact', String(compactPrint));
+    } catch { /* 印刷は可能 */ }
+  }, [hideSubmittedInPrint, compactPrint]);
 
-  // 書類リスト種別変更 → リスト再初期化（別種別のデータがあれば復元）
   const handleDocListTypeChange = useCallback((newType: DocListType) => {
+    if (newType === docListType) return;
     setDocListType(newType);
+    restoreScope(newType, companyId, targetYear);
+  }, [companyId, docListType, restoreScope, targetYear]);
 
-    restoreListForScope(newType, companyId);
-  }, [companyId, restoreListForScope]);
+  const openCase = useCallback((id: string | null) => {
+    try {
+      const storedBook = readCaseBook(currentScope);
+      if (!activeCaseId) localStorage.setItem(`inheritance_tax_docs_draft_${currentScope}`, JSON.stringify(snapshot));
+      const next = { activeId: id, cases: storedBook.cases.map(item => item.id === activeCaseId ? { ...item, ...snapshot, updatedAt: new Date().toISOString() } : item) };
+      const selected = next.cases.find(item => item.id === id);
+      if (id && !selected) return false;
+      saveCaseBook(currentScope, next);
+      setCases(next.cases);
+      masterRequestRef.current++;
+      if (selected) {
+        setActiveCaseId(id);
+        restoreSnapshot(selected);
+      } else {
+        restoreScope(docListType, companyId, targetYear);
+      }
+      return true;
+    } catch { setSaveError(true); return false; }
+  }, [currentScope, restoreSnapshot, restoreScope, docListType, companyId, targetYear, activeCaseId, snapshot]);
 
+  const createCase = useCallback((title: string, includedCategories: string[] | null) => {
+    const newCase: SavedCase = {
+      ...(includedCategories === null ? snapshot : {
+        ...snapshot,
+        clientName: '',
+        deceasedName: '',
+        personInChargeContact: '',
+        documentList: applyCaseTemplate(masterDefaultsRef.current[currentScope] ?? initializeEditableList(docListType, targetYear), includedCategories),
+        trash: [],
+      }),
+      id: generateId(),
+      title: title.trim(),
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      const storedBook = readCaseBook(currentScope);
+      if (!activeCaseId) localStorage.setItem(`inheritance_tax_docs_draft_${currentScope}`, JSON.stringify(snapshot));
+      const previous = storedBook.cases.map(item => item.id === activeCaseId ? { ...item, ...snapshot, updatedAt: newCase.updatedAt } : item);
+      const next = { activeId: newCase.id, cases: [...previous, newCase] };
+      saveCaseBook(currentScope, next);
+      masterRequestRef.current++;
+      setCases(next.cases);
+      setActiveCaseId(newCase.id);
+      restoreSnapshot(newCase);
+      return true;
+    } catch { setSaveError(true); return false; }
+  }, [snapshot, currentScope, docListType, targetYear, restoreSnapshot, activeCaseId]);
+
+  // ファイル読込で既存案件を上書きしないよう、別種別のデータは下書きとして開く。
+  const setImportedType = useCallback((type: DocListType) => {
+    masterRequestRef.current++;
+    const scope = getMasterKey(type, companyId);
+    try {
+      const book = { ...readCaseBook(scope), activeId: null };
+      saveCaseBook(scope, book);
+      setCases(book.cases);
+    } catch { setSaveError(true); }
+    setActiveCaseId(null);
+    setDocListType(type);
+    setReadyScope(scope);
+  }, [companyId]);
   const handleTargetYearChange = useCallback((newYear: number) => {
     if (!Number.isInteger(newYear) || newYear < 2000 || newYear > 2100) return;
     const oldReiwa = targetYear - 2018;
@@ -242,6 +288,7 @@ export const useInheritanceTaxGuide = () => {
   }, [documentList, clientName, deceasedName, personInCharge, docListType, company]);
 
   const toggleHideSubmitted = useCallback(() => { setHideSubmittedInPrint(prev => !prev); }, []);
+  const getTemplateCategories = () => (masterDefaultsRef.current[currentScope] ?? initializeEditableList(docListType, targetYear)).map(category => category.name);
 
   return {
     // State
@@ -249,6 +296,17 @@ export const useInheritanceTaxGuide = () => {
     companyId,
     targetYear,
     hideSubmittedInPrint,
+    compactPrint,
+    setCompactPrint,
+    cases,
+    activeCaseId,
+    openCase,
+    createCase,
+    getTemplateCategories,
+    savedAt,
+    saveError,
+    isReady: readyScope === currentScope && companyStatus !== 'loading',
+    currentScope,
     currentDate,
     clientName,
     deceasedName,
@@ -270,7 +328,7 @@ export const useInheritanceTaxGuide = () => {
     setPersonInChargeContact,
     setDocumentList,
     setTrash,
-    setDocListType,
+    setDocListType: setImportedType,
     setTargetYear,
   };
 };

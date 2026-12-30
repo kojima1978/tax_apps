@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Printer, FileSpreadsheet, ChevronsUpDown, ChevronsDownUp, RotateCcw, Download, Upload, Menu, Home, Trash2, BookOpen } from 'lucide-react';
+import { Printer, FileSpreadsheet, ChevronsUpDown, ChevronsDownUp, RotateCcw, Download, Upload, Menu, Home, Trash2, BookOpen, FolderOpen, Undo2 } from 'lucide-react';
 import { DOC_LIST_TYPE_LABELS, usesDeceasedName, type DocListType } from '@/constants';
 import type { CompanyInfo } from '@/shared/staff-directory/company';
 import { CompanyField } from './CompanyField';
@@ -35,6 +35,12 @@ type EditToolbarProps = {
   trashCount: number;
   onOpenTrash: () => void;
   onCompanySwitched: (company: CompanyInfo) => void;
+  caseTitle: string;
+  saveStatus: string;
+  saveError: boolean;
+  onOpenCases: () => void;
+  canUndo: boolean;
+  onUndo: () => void;
 };
 
 export function EditToolbar({
@@ -42,9 +48,20 @@ export function EditToolbar({
   deceasedName, onDeceasedNameChange, personInCharge, onPersonInChargeChange,
   onExpandAll, onShowResetDialog, onJsonExport, onFileSelect, onPrint, onOpenAcquisitionGuides, onExcelExport,
   hideSubmittedInPrint, toggleHideSubmitted, isExporting, trashCount, onOpenTrash, onCompanySwitched,
+  caseTitle, saveStatus, saveError, onOpenCases, canUndo, onUndo,
 }: EditToolbarProps) {
   const [showNavMenu, setShowNavMenu] = useState(false);
   const navMenuRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const toolbar = toolbarRef.current;
+    if (!toolbar) return;
+    const update = () => document.documentElement.style.setProperty('--document-toolbar-height', `${toolbar.offsetHeight}px`);
+    const observer = new ResizeObserver(update);
+    observer.observe(toolbar);
+    update();
+    return () => { observer.disconnect(); document.documentElement.style.removeProperty('--document-toolbar-height'); };
+  }, []);
   useEffect(() => {
     if (!showNavMenu) return;
     const dismiss = (event: MouseEvent) => {
@@ -60,7 +77,7 @@ export function EditToolbar({
     { id: 'person-in-charge', label: '担当者', value: personInCharge, onChange: onPersonInChargeChange },
   ];
 
-  return <header className="no-print z-10 border-b border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:sticky lg:top-0">
+  return <header ref={toolbarRef} className="no-print z-10 border-b border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:sticky lg:top-0">
     <div className="mx-auto max-w-7xl px-4 py-4 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -68,6 +85,7 @@ export function EditToolbar({
           <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">必要書類管理</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onOpenCases} className={control}><FolderOpen size={17} aria-hidden="true" />案件管理</button>
           <button type="button" onClick={onPrint} className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
             <Printer size={17} aria-hidden="true" />印刷プレビュー
           </button>
@@ -104,6 +122,7 @@ export function EditToolbar({
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-1 min-w-0 text-xs"><strong className="block max-w-64 truncate text-slate-700 dark:text-slate-100" title={caseTitle}>{caseTitle}</strong><span role="status" className={saveError ? 'text-red-700 dark:text-red-300' : 'text-slate-500 dark:text-slate-400'}>{saveStatus}</span></div>
           <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">印刷対象
             <select className={control} value={hideSubmittedInPrint ? 'remaining' : 'all'} onChange={event => { if (hideSubmittedInPrint !== (event.target.value === 'remaining')) toggleHideSubmitted(); }}>
               <option value="all">全書類</option><option value="remaining">未提出のみ</option>
@@ -115,6 +134,7 @@ export function EditToolbar({
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" aria-label="リスト操作">
+          <button type="button" className={control} onClick={onUndo} disabled={!canUndo} title="直前の書類操作を取り消す (Ctrl+Z)"><Undo2 size={16} aria-hidden="true" />元に戻す</button>
           <button type="button" className={control} onClick={() => onExpandAll(true)} title="すべて展開" aria-label="すべて展開"><ChevronsUpDown size={16} aria-hidden="true" />展開</button>
           <button type="button" className={control} onClick={() => onExpandAll(false)} title="すべて折りたたみ" aria-label="すべて折りたたみ"><ChevronsDownUp size={16} aria-hidden="true" />折りたたみ</button>
           <button type="button" className={control} onClick={onShowResetDialog}><RotateCcw size={16} aria-hidden="true" />リセット</button>

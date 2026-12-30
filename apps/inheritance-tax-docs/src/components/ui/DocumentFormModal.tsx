@@ -13,8 +13,8 @@ const FORM_FIELDS = [
 
 type DocumentFormModalProps = {
   mode: 'add' | 'edit';
-  initialValues?: { name?: string; description?: string; howToGet?: string };
-  onSave: (values: { name: string; description: string; howToGet: string }) => void;
+  initialValues?: { name?: string; description?: string; howToGet?: string; memo?: string };
+  onSave: (values: { name: string; description: string; howToGet: string; memo: string }) => void;
   onClose: () => void;
 };
 
@@ -25,6 +25,7 @@ const DocumentFormModalComponent = ({ mode, initialValues, onSave, onClose }: Do
     name: initialValues?.name ?? '',
     description: initialValues?.description ?? '',
     howToGet: initialValues?.howToGet ?? '',
+    memo: initialValues?.memo ?? '',
   }));
 
   const inputClass = 'w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-700 dark:text-slate-200';
@@ -35,6 +36,7 @@ const DocumentFormModalComponent = ({ mode, initialValues, onSave, onClose }: Do
         name: values.name.trim(),
         description: values.description.trim(),
         howToGet: values.howToGet.trim(),
+        memo: values.memo.trim(),
       });
     }
   };
@@ -78,6 +80,9 @@ const DocumentFormModalComponent = ({ mode, initialValues, onSave, onClose }: Do
               />
             </div>
           ))}
+          <label className="block text-xs text-slate-600 dark:text-slate-400">業務メモ（印刷・Excelには表示しません）
+            <textarea rows={3} className={inputClass + ' mt-1'} value={values.memo} onChange={event => setValues(prev => ({ ...prev, memo: event.target.value }))} placeholder="取得状況・確認事項など" />
+          </label>
           <div className="flex justify-end gap-2 pt-2">
             <button
               onClick={onClose}
