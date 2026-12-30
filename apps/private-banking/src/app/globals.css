@@ -2531,6 +2531,8 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .print-toc header h2 { margin: 0; color: #222a35; font-family: Georgia, "Yu Mincho", serif; font-size: 23px; font-weight: 600; }
   .print-toc ol { margin: 4mm 0; padding: 0; list-style: none; }
   .print-toc li { min-height: 16mm; padding: 2.5mm 2mm; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 12mm minmax(0, 1fr); gap: 2.5mm; align-items: start; box-sizing: border-box; }
+  /* 項目が多い目次は行を詰め、下端の免責事項まで1ページに収める（全9資料で確認）。 */
+  .print-toc ol:has(> li:nth-child(8)) > li { min-height: 13.5mm; padding-block: 1.6mm; }
   .print-toc-index { padding-top: .2mm; color: #222a35; font-family: Georgia, serif; font-size: 15px; line-height: 1; }
   .print-toc-copy { min-width: 0; display: flex; flex-direction: column; gap: 1mm; }
   .print-toc-copy strong { color: #222a35; font-size: 12.5px; }
@@ -3007,6 +3009,16 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
 .position-summary-totals th, .position-summary-totals td { border-top-color: #7b899d; background: var(--rpt-fill); }
 .position-summary-totals tr:last-child > * { border-bottom-color: #3b495c; }
 .position-summary-unallocated.has-unallocated { color: var(--rpt-ink); }
+/* 印刷の罫線は太さと色を1種類にする。各セルは右と下だけを1回引き、collapse の線の重なりで太さが変わらないようにする。
+   1明細の上段と下段の間だけは、同じ太さ・同じ色の点線で明細の区切りと見分ける。 */
+@media print {
+  .position-summary-table { border-collapse: separate; border-spacing: 0; }
+  .position-summary-panel .position-summary-table tr > * { border: 0 solid #7b899d; border-width: 0 1px 1px 0; }
+  .position-summary-panel .position-summary-table thead tr > * { border-top-width: 1px; }
+  .position-summary-panel .position-summary-table tr:not(.position-summary-secondary-row) > :first-child { border-left-width: 1px; }
+  /* 同じ色の実線と点線が1セルに混ざると、Chrome の印刷が右の実線を描き落とすことがある。右だけ色を1段ずらして避ける。 */
+  .position-summary-panel .position-summary-table .position-summary-primary-row > :not([rowspan]) { border-bottom-style: dashed; border-right-color: #7b899e; }
+}
 
 /* 年度比較 */
 .trend-table .trend-section th, .trend-table .trend-section td { color: var(--rpt-band-ink); background: var(--rpt-band); border-bottom-color: var(--line); }
