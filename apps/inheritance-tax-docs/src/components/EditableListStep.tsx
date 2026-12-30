@@ -29,7 +29,8 @@ import { TrashModal } from '@/components/ui/TrashModal';
 import { AcquisitionGuideSelectorDialog } from '@/components/AcquisitionGuideSelectorDialog';
 import { SelectedAcquisitionGuidePrint } from '@/components/SelectedAcquisitionGuidePrint';
 import { useAcquisitionGuideImages } from '@/hooks/useAcquisitionGuideImages';
-import type { AcquisitionGuideId } from '@/constants/acquisitionGuides';
+import { pendingAcquisitionGuideIds, type AcquisitionGuideId } from '@/constants/acquisitionGuides';
+import { usesDeceasedName } from '@/constants';
 import { TOAST_MESSAGES, UNDO_LABEL } from '@/constants/messages';
 import { getContactLine, getFullAddress, useCompanyInfo, type CompanyInfo } from '@/shared/staff-directory/company';
 
@@ -144,11 +145,14 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
 
   const printAfterRender = useCallback(async (output: 'list' | 'acquisition-guides') => {
     setPrintOutput(output);
-    await nextFrame();
-    await nextFrame();
-    if (output === 'acquisition-guides') await waitForRenderedGuideImages();
-    window.print();
-    setPrintOutput('list');
+    try {
+      await nextFrame();
+      await nextFrame();
+      if (output === 'acquisition-guides') await waitForRenderedGuideImages();
+      window.print();
+    } finally {
+      setPrintOutput('list');
+    }
   }, []);
 
   const printSelectedAcquisitionGuides = useCallback(async () => {
@@ -161,18 +165,17 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
       await Promise.all(availableImages
         .filter((image) => selectedSet.has(image.guideId))
         .map((image) => preloadImage(image.contentUrl)));
-      setShowAcquisitionGuideSelector(false);
       await printAfterRender('acquisition-guides');
-      if (initialAcquisitionGuideSelectorOpen) navigate('/', { replace: true });
     } finally {
       setIsPreparingGuidePrint(false);
     }
-  }, [acquisitionGuideImages, initialAcquisitionGuideSelectorOpen, isPreparingGuidePrint, navigate, printAfterRender, reloadAcquisitionGuideImages, selectedAcquisitionGuideIds]);
+  }, [acquisitionGuideImages, isPreparingGuidePrint, printAfterRender, reloadAcquisitionGuideImages, selectedAcquisitionGuideIds]);
 
   const closeAcquisitionGuideSelector = useCallback(() => {
+    if (isPreparingGuidePrint) return;
     setShowAcquisitionGuideSelector(false);
     if (initialAcquisitionGuideSelectorOpen) navigate('/', { replace: true });
-  }, [initialAcquisitionGuideSelectorOpen, navigate]);
+  }, [initialAcquisitionGuideSelectorOpen, isPreparingGuidePrint, navigate]);
 
   const openSingleAcquisitionGuide = useCallback((guideId: AcquisitionGuideId) => {
     setSelectedAcquisitionGuideIds([guideId]);
@@ -309,6 +312,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         onJsonExport={handleJsonExportWithToast}
         onFileSelect={editing.handleFileSelect}
         onPrint={() => setShowListPreview(true)}
+        onOpenAcquisitionGuides={() => setShowAcquisitionGuideSelector(true)}
         onExcelExport={handleExcelExportWithLoading}
         hideSubmittedInPrint={hideSubmittedInPrint}
         toggleHideSubmitted={toggleHideSubmitted}
@@ -469,7 +473,15 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
               </label>
               <button className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800" onClick={() => void printAfterRender('list')}><Printer size={17} />印刷／PDF保存</button>
             </div>
-            {!clientName && <p className="text-sm text-slate-600 dark:text-slate-300">依頼者名が未入力です。必要に応じて元の画面で入力してください。</p>}
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                { label: '依頼者名', value: clientName, onChange: setClientName },
+                ...(usesDeceasedName(docListType) ? [{ label: '被相続人名', value: deceasedName, onChange: setDeceasedName }] : []),
+                { label: '担当者', value: personInCharge, onChange: setPersonInCharge },
+              ].map(field => <label key={field.label} className="min-w-0 text-sm font-bold">{field.label}
+                <input className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-900" value={field.value} onChange={event => field.onChange(event.target.value)} />
+              </label>)}
+            </div>
             <div className="min-h-0 flex-1 overflow-auto rounded-lg bg-slate-100 p-4 dark:bg-slate-900" tabIndex={0} aria-label="印刷内容">
               <PrintSection {...printProps} preview />
             </div>
@@ -477,13 +489,14 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         </DialogOverlay>
       </div>}
 
-      {showAcquisitionGuideSelector ? <AcquisitionGuideSelectorDialog
+      {showAcquisitionGuideSelector ? <div className="no-print"><AcquisitionGuideSelectorDialog
         selectedIds={selectedAcquisitionGuideIds}
+        recommendedIds={docListType === 'inheritance-tax' ? pendingAcquisitionGuideIds(documentList) : []}
         onSelectedIdsChange={setSelectedAcquisitionGuideIds}
         onClose={closeAcquisitionGuideSelector}
         onPrint={() => { void printSelectedAcquisitionGuides(); }}
         isPreparing={isPreparingGuidePrint}
-      /> : null}
+      /></div> : null}
 
       {/* 書類追加モーダル */}
       {editing.addingToCategoryId && (

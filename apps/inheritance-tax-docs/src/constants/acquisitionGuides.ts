@@ -1,3 +1,6 @@
+import { CATEGORIES } from './documents';
+import type { EditableDocumentList } from './index';
+
 export const ACQUISITION_GUIDE_IDS = [
   'family-register',
   'heir-family-register',
@@ -258,6 +261,27 @@ const DOCUMENT_GUIDE_IDS: Readonly<Record<string, AcquisitionGuideId>> = {
   ins_shiharai: 'insurance-payment',
 };
 
-/** 提出物ではない取得案内を、対応する必要書類の行から開くための対応表。 */
-export const acquisitionGuideIdForDocument = (documentId: string): AcquisitionGuideId | undefined =>
-  DOCUMENT_GUIDE_IDS[documentId];
+/** 旧保存データにはランダムなIDが入っているため、標準書類名でも対応付ける。 */
+const STANDARD_GUIDE_NAMES = new Map<string, AcquisitionGuideId>();
+for (const category of CATEGORIES) {
+  for (const doc of category.documents) {
+    const guideId = DOCUMENT_GUIDE_IDS[doc.id];
+    if (guideId) STANDARD_GUIDE_NAMES.set(doc.name, guideId);
+  }
+}
+
+export const acquisitionGuideIdForDocument = (documentId: string, standardName?: string): AcquisitionGuideId | undefined =>
+  DOCUMENT_GUIDE_IDS[documentId] ?? (standardName ? STANDARD_GUIDE_NAMES.get(standardName) : undefined);
+
+export const pendingAcquisitionGuideIds = (list: EditableDocumentList): AcquisitionGuideId[] => {
+  const selected = new Set<AcquisitionGuideId>();
+  for (const category of list) {
+    if (category.isDisabled) continue;
+    for (const doc of category.documents) {
+      if (doc.checked || doc.excluded) continue;
+      const id = acquisitionGuideIdForDocument(doc.id, doc.isCustom ? undefined : doc.name);
+      if (id) selected.add(id);
+    }
+  }
+  return ACQUISITION_GUIDE_IDS.filter(id => selected.has(id));
+};

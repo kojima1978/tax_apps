@@ -22,6 +22,7 @@ import {
 
 type AcquisitionGuideSelectorDialogProps = {
   selectedIds: AcquisitionGuideId[];
+  recommendedIds: AcquisitionGuideId[];
   onSelectedIdsChange: (ids: AcquisitionGuideId[]) => void;
   onPrint: () => void;
   onClose: () => void;
@@ -37,6 +38,7 @@ const VISUAL_ICONS: Record<AcquisitionGuideVisual, LucideIcon> = {
 
 export const AcquisitionGuideSelectorDialog = ({
   selectedIds,
+  recommendedIds,
   onSelectedIdsChange,
   onPrint,
   onClose,
@@ -68,21 +70,22 @@ export const AcquisitionGuideSelectorDialog = ({
               お客様へ渡す案内にチェックしてください。選んだ案内だけを1種類1ページで印刷します。
             </p>
           </div>
-          <button type="button" onClick={onClose} className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="閉じる">
+          <button type="button" onClick={onClose} disabled={isPreparing} className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-700" aria-label="閉じる">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
             選択中: {selectedIds.length} / {ACQUISITION_GUIDES.length}
             <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:ml-2 sm:inline">一覧は上下にスクロールできます</span>
           </p>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => onSelectedIdsChange(ACQUISITION_GUIDES.map((guide) => guide.id))} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={isPreparing || recommendedIds.length === 0} onClick={() => { onSelectedIdsChange(recommendedIds); setQuery(''); setSelectedOnly(true); }} className="cursor-pointer rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">未提出に対応する案内を選択（{recommendedIds.length}件）</button>
+            <button type="button" disabled={isPreparing} onClick={() => onSelectedIdsChange(ACQUISITION_GUIDES.map((guide) => guide.id))} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
               すべて選択
             </button>
-            <button type="button" onClick={() => onSelectedIdsChange([])} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
+            <button type="button" disabled={isPreparing} onClick={() => { onSelectedIdsChange([]); setSelectedOnly(false); }} className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
               選択解除
             </button>
           </div>
@@ -102,7 +105,7 @@ export const AcquisitionGuideSelectorDialog = ({
             const Icon = VISUAL_ICONS[guide.visual];
             return (
               <label key={guide.id} className={`flex h-auto cursor-pointer items-start gap-3 rounded-xl border bg-white p-3 transition-colors duration-200 dark:bg-slate-800 ${selected ? 'border-emerald-500 ring-2 ring-emerald-200 dark:ring-emerald-900' : 'border-slate-200 hover:border-emerald-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700'}`}>
-                <input type="checkbox" checked={selected} onChange={() => toggle(guide.id)} className="sr-only" />
+                <input type="checkbox" checked={selected} disabled={isPreparing} onChange={() => toggle(guide.id)} className="sr-only" />
                 <span className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'}`}>
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
@@ -120,7 +123,7 @@ export const AcquisitionGuideSelectorDialog = ({
         </div>
 
         <div className="mt-4 flex flex-col-reverse items-stretch justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700 sm:flex-row sm:items-center">
-          <button type="button" onClick={onClose} className="min-h-11 cursor-pointer rounded-lg px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">キャンセル</button>
+          <button type="button" disabled={isPreparing} onClick={onClose} className="min-h-11 cursor-pointer rounded-lg px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-700">閉じる</button>
           <button type="button" onClick={onPrint} disabled={selectedIds.length === 0 || isPreparing} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500">
             {isPreparing ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Printer className="h-4 w-4" aria-hidden="true" />}
             {isPreparing ? '画像を準備中…' : `印刷プレビュー（${selectedIds.length}枚）`}

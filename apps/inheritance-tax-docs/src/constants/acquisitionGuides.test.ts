@@ -4,7 +4,10 @@ import {
   ACQUISITION_GUIDE_IDS,
   acquisitionGuideIdForDocument,
   formatAcquisitionGuideRequest,
+  pendingAcquisitionGuideIds,
 } from './acquisitionGuides';
+import { CATEGORIES } from './documents';
+import type { EditableCategory } from './index';
 
 describe('相続税申告用の資料取得案内', () => {
   it('選択対象を12種類だけ定義する', () => {
@@ -45,6 +48,21 @@ describe('相続税申告用の資料取得案内', () => {
     expect(ACQUISITION_GUIDES.find((guide) => guide.id === 'seal-certificate')?.requiredCopies).toBe(3);
     expect(ACQUISITION_GUIDES.filter((guide) => guide.id !== 'seal-certificate').every((guide) => guide.requiredCopies === 1)).toBe(true);
     expect(ACQUISITION_GUIDES.find((guide) => guide.id === 'family-register-broad-issuance')?.requiredCopiesLabel).toBe('各1枚');
+  });
+
+  it('旧保存データの標準書類名から未提出の取得案内を重複なく選ぶ', () => {
+    const bankDocs = CATEGORIES.flatMap(category => category.documents)
+      .map(doc => ({ ...doc, id: `legacy-${doc.id}`, canDelegate: false, checked: false, excluded: false, urgent: false, specificNames: [], isCustom: false }))
+      .filter(doc => acquisitionGuideIdForDocument(doc.id, doc.name) === 'bank-balance');
+    expect(bankDocs.length).toBeGreaterThan(1);
+    const category: EditableCategory = { id: 'legacy-category', name: '預貯金', isDisabled: false, isExpanded: true, documents: bankDocs };
+    expect(pendingAcquisitionGuideIds([category])).toEqual(['bank-balance']);
+    expect(pendingAcquisitionGuideIds([{ ...category, isDisabled: true }])).toEqual([]);
+    expect(pendingAcquisitionGuideIds([{ ...category, documents: [
+      { ...bankDocs[0], checked: true },
+      { ...bankDocs[1], excluded: true },
+      { ...bankDocs[0], isCustom: true },
+    ] }])).toEqual([]);
   });
 
   it('財産を引き継ぐ方の住民票は抄本と記載事項を明示する', () => {

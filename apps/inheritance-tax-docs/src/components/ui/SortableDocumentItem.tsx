@@ -108,7 +108,7 @@ export const SortableDocumentItem = memo(({
   };
 
   const hasDetail = doc.description || doc.howToGet;
-  const acquisitionGuideId = onOpenAcquisitionGuide ? acquisitionGuideIdForDocument(doc.id) : undefined;
+  const acquisitionGuideId = onOpenAcquisitionGuide ? acquisitionGuideIdForDocument(doc.id, doc.isCustom ? undefined : doc.name) : undefined;
 
   return (
     <li

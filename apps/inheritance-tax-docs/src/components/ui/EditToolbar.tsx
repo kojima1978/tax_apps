@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Printer, FileSpreadsheet, ChevronsUpDown, ChevronsDownUp, RotateCcw, Download, Upload, Menu, Home, Trash2 } from 'lucide-react';
+import { Printer, FileSpreadsheet, ChevronsUpDown, ChevronsDownUp, RotateCcw, Download, Upload, Menu, Home, Trash2, BookOpen } from 'lucide-react';
 import { DOC_LIST_TYPE_LABELS, usesDeceasedName, type DocListType } from '@/constants';
 import type { CompanyInfo } from '@/shared/staff-directory/company';
 import { CompanyField } from './CompanyField';
@@ -27,6 +27,7 @@ type EditToolbarProps = {
   onJsonExport: () => void;
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onPrint: () => void;
+  onOpenAcquisitionGuides: () => void;
   onExcelExport: () => void;
   hideSubmittedInPrint: boolean;
   toggleHideSubmitted: () => void;
@@ -39,7 +40,7 @@ type EditToolbarProps = {
 export function EditToolbar({
   docListType, onDocListTypeChange, targetYear, onTargetYearChange, clientName, onClientNameChange,
   deceasedName, onDeceasedNameChange, personInCharge, onPersonInChargeChange,
-  onExpandAll, onShowResetDialog, onJsonExport, onFileSelect, onPrint, onExcelExport,
+  onExpandAll, onShowResetDialog, onJsonExport, onFileSelect, onPrint, onOpenAcquisitionGuides, onExcelExport,
   hideSubmittedInPrint, toggleHideSubmitted, isExporting, trashCount, onOpenTrash, onCompanySwitched,
 }: EditToolbarProps) {
   const [showNavMenu, setShowNavMenu] = useState(false);
@@ -70,6 +71,7 @@ export function EditToolbar({
           <button type="button" onClick={onPrint} className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
             <Printer size={17} aria-hidden="true" />印刷プレビュー
           </button>
+          {docListType === 'inheritance-tax' && <button type="button" onClick={onOpenAcquisitionGuides} className={control}><BookOpen size={17} aria-hidden="true" />取得案内</button>}
           <button type="button" onClick={onExcelExport} disabled={isExporting} className={control}><FileSpreadsheet size={17} aria-hidden="true" />{isExporting ? '出力中…' : 'Excel'}</button>
           <div className="relative lg:hidden" ref={navMenuRef} onKeyDown={event => { if (event.key === 'Escape') setShowNavMenu(false); }}>
             <button type="button" className={control} onClick={() => setShowNavMenu(open => !open)} aria-label="画面メニューを開く" aria-expanded={showNavMenu} aria-haspopup="menu"><Menu size={18} /></button>
