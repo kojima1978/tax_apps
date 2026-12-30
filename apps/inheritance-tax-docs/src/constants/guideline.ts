@@ -66,3 +66,38 @@ export const GUIDELINE_DEFAULT: GuidelineBlock[] = [
     "text": "法律はあくまで「道具」であり、それ自体が目的ではありません。 私たちは法律を熟知し、駆使するプロフェッショナルとして、お客様の想いやご希望を叶えるための「最適解」をご提案します。"
   }
 ];
+export type GuidelineMeta = {
+  name: string;
+  customer: string;
+  date: string;
+  contact: string;
+};
+export type GuidelineContent = { blocks: GuidelineBlock[]; meta: GuidelineMeta };
+export type GuidelineKind = 'standard' | 'template' | 'customer';
+export type GuidelineDocumentData = GuidelineContent & {
+  id: string;
+  kind: GuidelineKind;
+  version: number;
+  updatedAt: string | null;
+};
+export type GuidelineSummary = Omit<GuidelineDocumentData, 'blocks'>;
+export type GuidelineRevision = GuidelineContent & { version: number; updatedAt: string | null };
+export const EMPTY_GUIDELINE_META: GuidelineMeta = { name: '', customer: '', date: '', contact: '' };
+
+export function validGuidelineBlocks(value: unknown): value is GuidelineBlock[] {
+  return Array.isArray(value) && value.length >= 1 && value.length <= 100 &&
+    value[0]?.kind === 'title' && value.slice(1).every(block => ['heading', 'paragraph', 'item'].includes(block?.kind)) &&
+    value.every(block => typeof block.text === 'string' && block.text.trim().length > 0 && block.text.length <= 3000) &&
+    value.reduce((total, block) => total + block.text.length, 0) <= 20000;
+}
+
+export function validGuidelineMeta(value: unknown): value is GuidelineMeta {
+  if (!value || typeof value !== 'object') return false;
+  const meta = value as GuidelineMeta;
+  return [meta.name, meta.customer, meta.contact].every(field => typeof field === 'string' && field.length <= 100 && !/[\r\n]/.test(field)) &&
+    typeof meta.date === 'string' && (meta.date === '' || /^\d{4}-\d{2}-\d{2}$/.test(meta.date));
+}
+
+export function guidelineDetails(meta: GuidelineMeta): string {
+  return [meta.customer && `お客様：${meta.customer}`, meta.date && `作成日：${meta.date}`, meta.contact && `担当者：${meta.contact}`].filter(Boolean).join('　　');
+}

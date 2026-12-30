@@ -49,6 +49,20 @@ function initSchema(d: Database.Database): void {
       payload_json TEXT NOT NULL,
       version INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS guideline_documents (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL CHECK (kind IN ('standard', 'template', 'customer')),
+      payload_json TEXT NOT NULL,
+      version INTEGER NOT NULL,
+      updated_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS guideline_revisions (
+      document_id TEXT NOT NULL REFERENCES guideline_documents(id),
+      version INTEGER NOT NULL,
+      payload_json TEXT NOT NULL,
+      updated_at TEXT,
+      PRIMARY KEY (document_id, version)
+    );
     CREATE TABLE IF NOT EXISTS resources (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       title      TEXT NOT NULL,

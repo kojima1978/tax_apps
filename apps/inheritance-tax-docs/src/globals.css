@@ -578,33 +578,35 @@ label:has(input[type="file"]:focus-visible) {
 }
 
 /* 相続対策の基本ガイドライン */
-.guideline-document { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
-.guideline-document h1 { font-size: 1.5em; font-weight: bold; text-align: center; margin-bottom: 1em; }
-.guideline-document h2 { font-size: 1.15em; font-weight: bold; margin: 1.1em 0 0.4em; }
+.guideline-document {
+  font-size: calc(11pt * var(--guideline-scale, 1));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: #171717;
+  background: white;
+}
+.guideline-document h1 { font-size: 1.5em; font-weight: bold; text-align: center; margin-bottom: 0.85em; }
+.guideline-document h2 { font-size: 1.136em; font-weight: bold; margin: 1.1em 0 0.4em; }
 .guideline-document p { margin-bottom: 0.6em; white-space: pre-wrap; }
+.guideline-document .guideline-details { text-align: right; font-size: 0.9em; }
 .guideline-item { margin: 0.5em 0 0.5em 1em; padding-left: 0.8em; position: relative; }
 .guideline-item::before { content: '•'; position: absolute; left: 0; }
-.guideline-item p { margin: 0; }
+.guideline-item p, .guideline-document > :last-child { margin-bottom: 0; }
+.guideline-preview { max-width: 210mm; padding: 15mm; background: white; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 2px 8px #0000000d; }
+.guideline-measure { position: fixed; left: -10000px; top: 0; visibility: hidden; width: 180mm; pointer-events: none; }
+
+@media screen and (max-width: 640px) {
+  .guideline-preview { padding: 16px; }
+}
 
 @media print {
   body:has(.guideline-document) { background: white !important; }
-  /* 画面用の背景とビューポート分の高さが、印刷時に余分なページを作らないようにする。 */
   body:has(.guideline-document) #root > div { min-height: 0; background: none !important; }
   body:has(.guideline-document) main { max-width: none; padding: 0 !important; }
-  .guideline-document {
-    max-width: none;
-    padding: 0 !important;
-    border: 0 !important;
-    box-shadow: none !important;
-    background: white !important;
-    color: #171717 !important;
-    font-size: 11pt;
-    line-height: 1.5;
-  }
-  .guideline-document h1 { font-size: 16.5pt; margin-bottom: 0.85em; }
-  .guideline-document h2 { font-size: 12.5pt; break-after: avoid; }
+  .guideline-preview { max-width: none; padding: 0; border: 0; box-shadow: none; }
+  .guideline-document { color: #171717 !important; background: white !important; }
+  .guideline-document h2 { break-after: avoid; }
   .guideline-item { break-inside: avoid; }
-  .guideline-document > :last-child { margin-bottom: 0; }
 }
 
 /* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */
