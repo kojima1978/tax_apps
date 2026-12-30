@@ -1774,6 +1774,33 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .properties-page .property-plan-print-details { display: block; overflow-wrap: anywhere; white-space: pre-wrap; }
   .properties-page .property-plan-print-details p { margin: 4px 0 0; }
   .properties-page .properties-table .property-plan-column { width: 22%; }
+  /* 紙では画面用の行余白を詰める。枠線はページの境目で途切れて題名にも接するので、表の罫線だけにする。 */
+  .properties-page .properties-panel { border: 0; border-radius: 0; box-shadow: none; }
+  .properties-page .properties-print-heading { margin-bottom: 6px; }
+  .properties-page .properties-table { border-top: 1px solid var(--line); }
+  .properties-page .properties-table th { padding-block: 3px; vertical-align: middle; }
+  .properties-page .properties-table td { padding-block: 2.5px; line-height: 1.35; }
+  .properties-page .properties-table td small { margin-top: 0; line-height: 1.3; }
+  .properties-page .properties-table tfoot th, .properties-page .properties-table tfoot td { padding-block: 5px; }
+  .properties-page .properties-empty-row td { height: auto; padding-block: 12px; }
+  /* 顧客は右寄せの評価額と隣り合うので間を空け、「2026年度」の途中では折り返さない。 */
+  .properties-page .properties-table .properties-client-column { width: 12%; }
+  .properties-page .properties-table .properties-client-column, .properties-page .properties-table td[data-label="顧客"] { padding-left: 12px; }
+  .properties-page .properties-table td[data-label="顧客"] small { word-break: keep-all; overflow-wrap: anywhere; }
+  /* 希望時期・メモ付きは1列増えて紙幅を超え、所在地の列がつぶれる。文字を一回り小さくし、全列の幅を合計100%で決め直す。 */
+  .properties-page .properties-table:has(.property-plan-memo-column) td { font-size: 11px; }
+  .properties-page .properties-table:has(.property-plan-memo-column) td small { font-size: 10px; }
+  .properties-page .properties-table:has(.property-plan-memo-column) thead th:not(.properties-plan-choice) { font-size: 10px; white-space: normal; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-category-column { width: 7%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) thead tr:first-child th:nth-child(2) { width: 17%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-use-column, .properties-page .properties-table:has(.property-plan-memo-column) .properties-area-column { width: 6%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-share-column { width: 5%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-fixed-value-column { width: 9.2%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-value-column { width: 8.5%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-client-column { width: 9.5%; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .properties-plan-choice { width: 3.5%; white-space: normal; word-break: keep-all; }
+  .properties-page .properties-table:has(.property-plan-memo-column) .property-plan-memo-column { width: 14.3%; }
+  .properties-page .property-plan-print-details p:first-child { margin-top: 0; }
 }
 .properties-panel .position-table-tools { flex-wrap: wrap; justify-content: flex-start; }
 .properties-panel .position-table-tools label:first-child select { min-width: 156px; }
