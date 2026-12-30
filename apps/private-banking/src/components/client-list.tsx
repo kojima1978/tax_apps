@@ -340,21 +340,23 @@ export function ClientList() {
         </div>
       </div>
 
-      {filtered.length === 0 ? null : <div className="client-list-head" role="group" aria-label="見出しで並べ替え">
+      {/* この2つの囲みは印刷用。紙では表とその見出しとして扱わせ、列見出しを各ページに繰り返す。 */}
+      <div className="client-list-table">
+      {filtered.length === 0 ? null : <div className="client-list-head-group"><div className="client-list-head" role="group" aria-label="見出しで並べ替え">
         <div className="client-list-head-main">
-          <span className="client-list-code"><SortHeading label="コード" mode="code" current={sortMode} onSort={changeSort} /></span>
-          <span className="client-list-name"><SortHeading label="顧客名" mode="kana" current={sortMode} onSort={changeSort} /></span>
+          <span className="client-list-code"><SortHeading label="コード" mode="code" current={sortMode} onSort={changeSort} printing={printing} /></span>
+          <span className="client-list-name"><SortHeading label="顧客名" mode="kana" current={sortMode} onSort={changeSort} printing={printing} /></span>
           <span className="client-list-kana">カナ</span>
           <span className="client-list-staff">{showsUnassigned ? "担当者" : null}</span>
           <span className="client-list-company">{showsCompany ? "関連法人" : null}</span>
-          <span className="client-list-financial"><SortHeading label="純資産" mode="net-worth-desc" current={sortMode} onSort={changeSort} /></span>
-          <span className="client-list-updated"><SortHeading label="最終更新" mode="updated-desc" current={sortMode} onSort={changeSort} /></span>
-          {sharedYear ? null : <span className="client-list-head-year"><SortHeading label="年度" mode="year-desc" current={sortMode} onSort={changeSort} /></span>}
+          <span className="client-list-financial"><SortHeading label="純資産" mode="net-worth-desc" current={sortMode} onSort={changeSort} printing={printing} /></span>
+          <span className="client-list-updated"><SortHeading label="最終更新" mode="updated-desc" current={sortMode} onSort={changeSort} printing={printing} /></span>
+          {sharedYear ? null : <span className="client-list-head-year"><SortHeading label="年度" mode="year-desc" current={sortMode} onSort={changeSort} printing={printing} /></span>}
           <span className="client-list-head-chevron" />
         </div>
-        <span className="client-list-quality-cell"><SortHeading label="確認事項" mode="quality" current={sortMode} onSort={changeSort} /></span>
+        <span className="client-list-quality-cell"><SortHeading label="確認事項" mode="quality" current={sortMode} onSort={changeSort} printing={printing} /></span>
         <span className="client-list-head-actions" />
-      </div>}
+      </div></div>}
       <div className="client-list" id="client-options" role="grid" aria-label="顧客">
         {shown.rows.map((client, indexInPage) => { const index = shown.from + indexInPage; return <div
           key={client.id}
@@ -392,6 +394,7 @@ export function ClientList() {
           <div role="gridcell"><ClientRowActions client={client} busy={deleteLoadingId !== null} loading={deleteLoadingId === client.id} onDelete={() => { void requestDelete(client); }} /></div>
         </div>; })}
       </div>
+      </div>
       {filtered.length === 0 || !showsPaging ? null : <ListPager
         label="顧客一覧のページ切り替え"
         total={filtered.length}
@@ -419,9 +422,11 @@ function writeStaffIdToUrl(id: number | null) {
 }
 
 /** 押すとその列で並べ替える見出し。向きは列ごとに1つ（「表示順」の選択肢と同じもの）だけ持つ。 */
-function SortHeading({ label, mode, current, onSort }: { label: string; mode: ClientSortMode; current: ClientSortMode; onSort: (mode: ClientSortMode) => void }) {
+/** 並べ替えを兼ねた列見出し。ブラウザは2ページ目以降に繰り返す見出しの中のボタンを描かないため、印刷中は文字だけにする。 */
+function SortHeading({ label, mode, current, onSort, printing }: { label: string; mode: ClientSortMode; current: ClientSortMode; onSort: (mode: ClientSortMode) => void; printing: boolean }) {
   const active = mode === current;
   const Arrow = mode === "code" || mode === "kana" ? ArrowUp : ArrowDown;
+  if (printing) return <span className="client-list-sort">{label}{active ? <Arrow aria-hidden="true" /> : null}</span>;
   return <button type="button" className="client-list-sort" aria-pressed={active} aria-label={`${label}：${CLIENT_SORT_MODES.find((option) => option.value === mode)?.label}に並べる`} onClick={() => onSort(mode)}>
     {label}{active ? <Arrow aria-hidden="true" /> : null}
   </button>;

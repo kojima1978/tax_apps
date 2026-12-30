@@ -1649,7 +1649,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .client-list-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); color: var(--slate-500); font-size: var(--font-note); }
 /* 一覧の見出し。幅は行と同じ列のクラスで決まるので、ここでは左右の余白と隙間だけを行に合わせる。 */
 .client-list-head { margin-top: 10px; padding: 0 1px; display: flex; align-items: center; color: var(--slate-600); font-size: var(--font-note); font-weight: 700; }
-.client-list-head + .client-list { margin-top: 2px !important; }
+.client-list-head-group + .client-list { margin-top: 2px !important; }
 .client-list-head-main { min-width: 0; flex: 1; padding: 0 10px; display: flex; align-items: center; gap: 8px; }
 .client-list-head .client-list-kana, .client-list-head .client-list-staff, .client-list-head .client-list-company { color: inherit; }
 .client-list-head-chevron { flex: 0 0 14px; }
@@ -2510,15 +2510,17 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .client-home-main > .client-list-page-heading { display: flex !important; margin: 0 0 6px; }
   .client-list-page-heading h1 { margin: 0; font-size: 18px; }
   .client-list-toolbar, .client-list-tools .position-table-tools, .client-delete-notice, .client-list-page-heading ~ .list-pager,
-  .client-list-item > svg, .client-list-head-chevron, .client-list-head-actions, .client-list-row > :last-child, .client-list-sort:not([aria-pressed="true"]) svg { display: none !important; }
+  .client-list-item > svg, .client-list-head-chevron, .client-list-head-actions, .client-list-row > :last-child { display: none !important; }
   .client-overview { margin-bottom: 4px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .client-overview > div, .client-overview > button, .client-overview > button[aria-pressed="true"] { min-height: 0; padding: 4px 8px; background: white; border-color: var(--line); border-radius: 0; box-shadow: none; }
   .client-overview strong { font-size: 13px; }
   .client-list-tools { margin: 0 0 2px; }
   .client-count-line { min-height: 0; }
-  .client-list-head { margin-top: 2px; padding: 0; display: flex !important; }
+  .client-list-table { width: 100%; display: table; table-layout: fixed; border-collapse: collapse; }
+  .client-list-head-group { display: table-header-group; break-inside: avoid; }
+  .client-list-head { margin: 0; padding: 0; border-bottom: 1px solid var(--line); display: flex !important; }
   .client-list-sort { min-height: 20px; }
-  .client-home-main .client-list { border-width: 1px 0 0; border-radius: 0; }
+  .client-home-main .client-list { margin-top: 0 !important; border: 0; border-radius: 0; }
   .client-list-row, .client-list-row.highlighted, .client-list-row:last-child { background: white; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; break-inside: avoid; }
   .client-home-main .client-list-item { min-height: 0; padding: 3px 10px; display: flex; }
   .client-list-kana, .client-list-staff, .client-list-company, .client-list-updated, .client-list-year { display: block; }

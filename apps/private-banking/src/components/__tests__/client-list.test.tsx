@@ -252,8 +252,13 @@ describe("顧客一覧の印刷", () => {
     window.dispatchEvent(new Event("beforeprint"));
     expect(rowCount()).toBe(30);
     expect(document.querySelector(".client-count")!.textContent).toContain("検索：印刷顧客・30件（全31件中）");
+    // 繰り返す見出しの中のボタンは2ページ目以降に描かれないので、印刷中は文字だけにする
+    const head = document.querySelector(".client-list-head")!;
+    expect(head.querySelectorAll("button")).toHaveLength(0);
+    for (const label of ["コード", "顧客名", "純資産", "最終更新", "確認事項"]) expect(head.textContent).toContain(label);
     window.dispatchEvent(new Event("afterprint"));
     await waitFor(() => expect(rowCount()).toBe(25));
+    expect(head.querySelectorAll("button").length).toBeGreaterThan(0);
     expect(document.querySelector(".client-count")!.textContent).not.toContain("検索：");
   });
 });
