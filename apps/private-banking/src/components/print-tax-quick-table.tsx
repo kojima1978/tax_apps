@@ -1,14 +1,12 @@
-import { PersonName } from "@/components/person-name";
 import { compactYen } from "@/lib/format";
-import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
+import { fiscalYearLabel, type Snapshot } from "@/lib/portfolio-view";
 import { quickTableManYen, quickTableRate, type TaxQuickTable } from "@/lib/tax-quick-table";
 
 /**
  * 印刷の「相続税の早見表」。相続税シミュレーターの早見表から、概算と同じ相続人の構成で
  * 課税価格の合計額の前後21行を A4 横1ページに載せる。最も近い行に薄い網掛け。数字は相続財産の列も含めて右寄せで、列見出しも値と同じ右寄せ。
  */
-export function TaxQuickTablePrintView({ household, snapshot, table }: {
-  household: Portfolio["household"];
+export function TaxQuickTablePrintView({ snapshot, table }: {
   snapshot: Snapshot;
   table: TaxQuickTable;
 }) {
@@ -17,7 +15,6 @@ export function TaxQuickTablePrintView({ household, snapshot, table }: {
     <header className="inheritance-tax-report-heading">
       <div><h1 id="tax-quick-table-print-title">相続税の早見表</h1></div>
       <dl>
-        <div><dt>対象</dt><dd><PersonName name={household.name} /></dd></div>
         <div><dt>年度</dt><dd>{fiscalYearLabel(snapshot)}</dd></div>
       </dl>
     </header>

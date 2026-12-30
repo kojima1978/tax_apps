@@ -2,12 +2,11 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { TaxQuickTablePrintView } from "@/components/print-tax-quick-table";
-import type { Portfolio, Snapshot } from "@/lib/portfolio-view";
+import type { Snapshot } from "@/lib/portfolio-view";
 import type { TaxQuickTable } from "@/lib/tax-quick-table";
 
 afterEach(cleanup);
 
-const household = { name: "表示確認" } as Portfolio["household"];
 const snapshot = { fiscalYear: 2026, asOfDate: "2026-12-31" } as unknown as Snapshot;
 const row = (estateValueJpy: number, secondary: boolean) => ({
   estateValueJpy, totalTaxJpy: 27_000_000, effectiveTaxRate: 13.5, taxAfterSpouseDeductionJpy: 13_500_000,
@@ -20,8 +19,11 @@ const table = (hasSpouse: boolean): TaxQuickTable => ({
 });
 
 it("配偶者ありは1次（総額・負担率・税額軽減後）と2次の5列、最も近い行だけ網掛け（印の文字は出さない）", () => {
-  render(<TaxQuickTablePrintView household={household} snapshot={snapshot} table={table(true)} />);
+  render(<TaxQuickTablePrintView snapshot={snapshot} table={table(true)} />);
   expect(screen.getByRole("heading", { name: "相続税の早見表" })).toBeTruthy();
+  // 見出しの右は年度だけ。顧客名は必ず付く表紙にあるので重ねない。
+  expect(screen.getByText("年度")).toBeTruthy();
+  expect(screen.queryByText("対象")).toBeNull();
   // 前提の欄（相続人の構成・課税価格・表の範囲）は刷らない（ユーザー指定）。
   expect(screen.queryByText("相続人の構成")).toBeNull();
   expect(screen.queryByText("表の範囲")).toBeNull();
@@ -35,7 +37,7 @@ it("配偶者ありは1次（総額・負担率・税額軽減後）と2次の5�
 });
 
 it("配偶者なしは総額と負担率の2列だけで、2次相続の見出しを出さない", () => {
-  render(<TaxQuickTablePrintView household={household} snapshot={snapshot} table={table(false)} />);
+  render(<TaxQuickTablePrintView snapshot={snapshot} table={table(false)} />);
   expect(screen.queryByText("2次相続（配偶者なし）")).toBeNull();
   expect(within(screen.getAllByRole("row")[2]).getAllByRole("cell")).toHaveLength(2);
 });

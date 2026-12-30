@@ -1,15 +1,13 @@
-import { PersonName } from "@/components/person-name";
 import { SecondaryScenarioNote, SecondaryScenarioTable } from "@/components/secondary-inheritance-simulator";
 import { compactYen } from "@/lib/format";
-import { fiscalYearLabel, type Portfolio, type Snapshot } from "@/lib/portfolio-view";
+import { fiscalYearLabel, type Snapshot } from "@/lib/portfolio-view";
 import type { SecondaryInheritanceSimulation } from "@/lib/secondary-inheritance";
 
 /**
  * 印刷の「二次相続の試算」。保存済みの試算を A4 横1ページに載せる。
  * 試算が無い・前提が変わった年度は印刷の選択肢で選べないので、ここでは結果がある前提で描く。
  */
-export function SecondaryInheritancePrintView({ household, snapshot, simulation }: {
-  household: Portfolio["household"];
+export function SecondaryInheritancePrintView({ snapshot, simulation }: {
   snapshot: Snapshot;
   simulation: SecondaryInheritanceSimulation & { result: NonNullable<SecondaryInheritanceSimulation["result"]> };
 }) {
@@ -18,7 +16,6 @@ export function SecondaryInheritancePrintView({ household, snapshot, simulation 
     <header className="inheritance-tax-report-heading">
       <div><h1 id="secondary-inheritance-print-title">二次相続の試算</h1></div>
       <dl>
-        <div><dt>対象</dt><dd><PersonName name={household.name} /></dd></div>
         <div><dt>年度</dt><dd>{fiscalYearLabel(snapshot)}</dd></div>
       </dl>
     </header>

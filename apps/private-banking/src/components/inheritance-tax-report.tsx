@@ -82,7 +82,6 @@ function LegalShareTaxTable({ calculation }: { calculation: InheritanceTaxCalcul
 }
 
 export function InheritanceTaxReport({
-  household,
   snapshot,
   planning,
   familyMembers,
@@ -90,7 +89,6 @@ export function InheritanceTaxReport({
   onRecalculate,
   recalculating,
 }: {
-  household: Portfolio["household"];
   snapshot: Snapshot;
   planning: Portfolio["planning"];
   familyMembers: Portfolio["familyMembers"];
@@ -114,7 +112,6 @@ export function InheritanceTaxReport({
         <h1 id="inheritance-tax-report-title">相続税の概算</h1>
       </div>
       <dl>
-        <div><dt>対象</dt><dd><PersonName name={household.name} /></dd></div>
         <div><dt>年度</dt><dd>{fiscalYearLabel(snapshot)}</dd></div>
       </dl>
     </header>

@@ -7,7 +7,6 @@ import type { Portfolio, Snapshot } from "@/lib/portfolio-view";
 
 afterEach(cleanup);
 
-const household = { name: "表示確認" } as Portfolio["household"];
 const planning = { hasSpouse: true, heirRank: "rank1", heirCount: 2 } as Portfolio["planning"];
 const snapshot = { fiscalYear: 2026, positions: [
   { side: "ASSET", category: "DEPOSIT", valueJpy: 100_000_000 },
@@ -30,7 +29,7 @@ const calculation = {
 } as InheritanceTaxCalculation;
 
 function show(value = calculation) {
-  return render(<InheritanceTaxReport household={household} planning={planning} familyMembers={[]} snapshot={snapshot} calculation={value} />);
+  return render(<InheritanceTaxReport planning={planning} familyMembers={[]} snapshot={snapshot} calculation={value} />);
 }
 
 describe("概算計算の金額と説明", () => {

@@ -2675,7 +2675,7 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .inheritance-tax-report { width: 100%; height: auto; max-height: none; padding: 4mm 5mm 3mm; border: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
   .inheritance-tax-report-heading { min-height: 18mm; padding: 0 1mm 3mm; gap: 8mm; }
   .inheritance-tax-report-heading h1 { font-size: 21px; }
-  .inheritance-tax-report-heading dl { grid-template-columns: auto auto; gap: 1mm 8mm; }
+  .inheritance-tax-report-heading dl { grid-template-columns: auto; }
   .inheritance-tax-report-heading dl > div { justify-content: flex-start; gap: 2.5mm; }
   .inheritance-tax-report-heading dt { font-size: 9px; }
   .inheritance-tax-report-heading dd { font-size: 9.5px; }
