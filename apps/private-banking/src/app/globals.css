@@ -1359,6 +1359,11 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-share-table th[scope="row"] { min-width: 4em; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .tax-calc-share-table tbody th { color: inherit; background: transparent; font-weight: inherit; }
 .tax-calc-share-table tfoot th, .tax-calc-share-table tfoot td { color: var(--rpt-ink); background: var(--rpt-fill); border-top: 1px solid var(--line); border-bottom: 0; font-weight: 800; }
+/* 狭い画面では余白を詰め、1024px とスマホの幅で金額が6桁（10億円以上）になっても横スクロールなしで収める。左端は「計算根拠」の見出しに揃う。 */
+@media screen and (max-width: 1100px) {
+  .tax-calc-basis ol { padding-inline: 10px; }
+  .tax-calc-share-table th, .tax-calc-share-table td { padding-inline: 2px; }
+}
 .tax-calc-assumptions { margin: 5px 12px 12px; padding: 9px 10px; color: #1e3a8a; background: #eff6ff; border-left: 3px solid #2563eb; }
 .tax-calc-assumptions strong { font-size: var(--font-note); }
 .tax-calc-assumptions p { margin: 3px 0 0; font-size: var(--font-note); line-height: 1.55; }
