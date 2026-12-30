@@ -3249,6 +3249,36 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .bs-detail-table > tfoot { margin-top: auto; }
 .bs-detail-table tfoot tr { height: 36px; }
 @media print { .bs-detail-table tfoot tr { height: 28px; } }
+/* 貸借対照表: 印刷の罫線は太さと色を1種類にする（金融資産の青と税金の赤の帯・接続線は意味を持つ色として残す）。 */
+@media print {
+  .balance-panel { --bs-rule: 1px solid #7b899d; }
+  .balance-panel :is(.panel-header, .classified-bs-side h4) { border-bottom: var(--bs-rule); }
+  .balance-panel .classified-bs-side { border: var(--bs-rule); }
+  .balance-panel .classified-bs-side > footer { border-top: var(--bs-rule); }
+  /* 左の帯を枠線で描くと区画の下線の左端が斜めに削れるので、背景で描いて余白を帯の幅だけ足す。 */
+  .balance-panel .bs-account { padding-left: 14px; border-left: 0; border-bottom: var(--bs-rule); background-image: linear-gradient(var(--bs-accent, transparent), var(--bs-accent, transparent)); background-origin: padding-box; background-position: 0 0; background-size: 5px 100%; background-repeat: no-repeat; }
+  .balance-panel .bs-account.grouped-account.dense-account { padding-left: 18px; }
+  .balance-panel .bs-account.micro-account { border-bottom: 0; }
+  .balance-panel .bs-account.gift-account { --bs-accent: transparent; }
+  /* 最後の区画の下線は、合計の帯の上線と重なって太く見えるので引かない。 */
+  .balance-panel .bs-account:not(:has(~ .bs-account)) { border-bottom: 0; }
+  .balance-panel .bs-financial-tax-line { left: 5px; }
+  .balance-panel .bs-subtotals { border-top: var(--bs-rule); border-left: var(--bs-rule); }
+  /* 区切り線が文字に触れないよう、行の中央に置き、詰めた区画の文字も他の区画と同じ大きさにする。 */
+  .balance-panel .bs-subtotals > div { align-items: center; }
+  .balance-panel .bs-subtotals dd { align-items: center; }
+  .balance-panel .dense-account .bs-subtotals > div { min-height: 12px; }
+  .balance-panel .dense-account .bs-subtotals dt { font-size: 9.5px; }
+  .balance-panel .dense-account:not(:has(.bs-subtotals > div:nth-child(4))) .bs-subtotals dd { font-size: 10.5px; }
+  .balance-panel .dense-account .bs-percent { font-size: 8.5px; }
+  .balance-panel .bs-subtotals > div + div { position: relative; box-shadow: none; }
+  .balance-panel .bs-subtotals > div + div::before { content: ""; position: absolute; inset: 0 0 auto; border-top: var(--bs-rule); }
+  .balance-panel .bs-detail-heading, .balance-panel .bs-detail-table :is(caption, th, td) { border-bottom: var(--bs-rule); }
+  .balance-panel .bs-detail-account-row { border: 0; }
+  .balance-panel .bs-detail-account-row > * { border-top: 0; }
+  .balance-panel .bs-detail-table > tbody { margin-bottom: -1px; }
+  .balance-panel .bs-detail-table > tfoot > tr > * { border-block: var(--bs-rule); }
+}
 
 @media print { body:has(#print-section-balance:not(.print-excluded-document)) .topbar { display: none !important; } }
 
