@@ -31,6 +31,8 @@ interface EditableRowProps {
     onToggle: () => void
     /** 閉じているときに見せる中身 */
     summary: ReactNode
+    /** 並べ替えのつまみ（SortableRow が渡す）。左端に置く */
+    handle?: ReactNode
     /** 開かずに押せるボタン */
     action?: ReactNode
     /** 開いたときに出す入力欄 */
@@ -42,7 +44,7 @@ interface EditableRowProps {
 }
 
 /** ふだんは要点を1行で見せ、押した行だけ入力欄を開く */
-export function EditableRow({ name, isOpen, onToggle, summary, action, children, isHighlighted = false, position }: EditableRowProps) {
+export function EditableRow({ name, isOpen, onToggle, summary, handle, action, children, isHighlighted = false, position }: EditableRowProps) {
     const ref = useRef<HTMLDivElement>(null)
     // 上の行が閉じて位置がずれても、開いた行が見えるところに来るようにする
     useEffect(() => {
@@ -55,8 +57,9 @@ export function EditableRow({ name, isOpen, onToggle, summary, action, children,
     return (
         <div ref={ref} className={`scroll-mb-24 scroll-mt-28 lg:scroll-mt-20 border-l-4 ${isOpen ? "!border-l-blue-600" : isHighlighted ? "!border-l-blue-50" : "!border-l-transparent"}`}>
             <div className={`flex ${isHighlighted ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                {handle}
                 <button type="button" aria-expanded={isOpen} aria-label={`${name}を${isOpen ? "たたむ" : "直す"}`} onClick={onToggle}
-                    className={`flex min-w-0 flex-1 flex-col justify-start py-3 pl-2 text-left text-sm sm:justify-center sm:py-2.5 sm:pr-3 ${INNER_OUTLINE}`}>
+                    className={`flex min-w-0 flex-1 flex-col justify-start py-3 text-left text-sm sm:justify-center sm:py-2.5 sm:pr-3 ${handle ? "" : "pl-2"} ${INNER_OUTLINE}`}>
                     {summary}
                 </button>
                 {/* 狭い画面では1行目の右に「直す」、2行目の右に押せるボタンをそろえて並べる */}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
     addScheduleStep, addYearMonths, chooseScheduleWork, createDefaultScheduleSteps, currentScheduleIndex, INITIAL_SCHEDULE_WORKS,
     formatScheduleMonth, formatScheduleTiming, isDefaultSchedule, isMonthlySchedule, MAX_SCHEDULE_STEPS, resetScheduleSteps, resolveSchedulePlan, resolveScheduleTimings, restoreScheduleSteps, scheduleDeadline, scheduleMonthOptions, scheduleStepChange,
-    scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, dropEmptyScheduleTasks, swapScheduleWorks, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
+    scheduleTaskOptions, scheduleStepTitle, scheduleTasks, scheduleTimingWarnings, scheduleWorksErrors, dropEmptyScheduleTasks, moveById, moveScheduleWork, standardScheduleStep, standardScheduleWorks, toggleScheduleTask, type ScheduleTiming, type ScheduleWork,
 } from "./schedule-plan"
 
 const WORKS = INITIAL_SCHEDULE_WORKS
@@ -196,16 +196,41 @@ describe("設定の標準工程の検査", () => {
         expect(scheduleWorksErrors(works)).toEqual([])
         expect(dropEmptyScheduleTasks(WORKS)).toEqual(WORKS)
     })
-    it("標準工程の中で入れ替えても、間にある「必要に応じて」の内容は動かない", () => {
-        const works = swapScheduleWorks(WORKS, "valuation", "documents")
+    it("標準工程の中で動かしても、間にある「必要に応じて」の内容は動かない", () => {
+        const works = moveScheduleWork(WORKS, "valuation", "documents")
         expect(works.map(work => work.id).slice(0, 4)).toEqual(["kickoff", "valuation", "final-income-tax", "documents"])
         expect(works).toHaveLength(WORKS.length)
-        expect(swapScheduleWorks(WORKS, "valuation", "無い")).toEqual(WORKS)
+        const far = moveScheduleWork(WORKS, "filing", "documents")
+        expect(standardScheduleWorks(far).map(work => work.id)).toEqual(["filing", "documents", "valuation", "division", "review"])
+        expect(far.filter(work => !work.isStandard)).toEqual(WORKS.filter(work => !work.isStandard))
+        expect(far[0].id).toBe("kickoff")
+        // 別のまとまりへは動かさない
+        expect(moveScheduleWork(WORKS, "valuation", "kickoff")).toEqual(WORKS)
+        expect(moveScheduleWork(WORKS, "valuation", "無い")).toEqual(WORKS)
+        expect(moveScheduleWork(WORKS, "無い", "valuation")).toEqual(WORKS)
     })
     it("標準工程は1回から10回まで", () => {
         expect(scheduleWorksErrors(WORKS.map(work => ({ ...work, isStandard: false })))).toHaveLength(1)
         expect(scheduleWorksErrors(WORKS.map(work => ({ ...work, isStandard: true })))).toEqual([])
         expect(scheduleWorksErrors([...WORKS, { id: "z", title: "もう1つ", isStandard: false, client: [], office: [] }].map(work => ({ ...work, isStandard: true })))[0]).toContain("いま11回")
+    })
+})
+
+describe("回の並べ替え", () => {
+    const steps = createDefaultScheduleSteps(WORKS)
+    const ids = (items: readonly { id: string }[]) => items.map(item => item.id)
+    it("上にも下にも、間の回をずらして動かす", () => {
+        expect(ids(moveById(steps, "division", "documents"))).toEqual(["division", "documents", "valuation", "review", "filing"])
+        expect(ids(moveById(steps, "documents", "division"))).toEqual(["valuation", "division", "documents", "review", "filing"])
+        expect(moveById(steps, "documents", "無い")).toEqual(steps)
+    })
+    it("時期の目安は並び順で決まり、決定した日付は回と一緒に動く", () => {
+        const decided = steps.map(step => step.id === "valuation" ? { ...step, decidedDate: "2027-02-10" } : step)
+        const moved = moveById(decided, "division", "valuation")
+        expect(resolveScheduleTimings("2027-01", moved).slice(0, 3)).toEqual(["2027-01", "2027-02", "2027-02-10"])
+        expect(isDefaultSchedule(WORKS, moved)).toBe(false)
+        // 順番だけなら、内容を変えた印は付けない
+        expect(moved.map(step => scheduleStepChange(WORKS, step))).toEqual([null, null, null, null, null])
     })
 })
 

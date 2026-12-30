@@ -359,12 +359,20 @@ export function scheduleTimingWarnings(timings: readonly string[], deadline: str
     return warnings
 }
 
-/** 並びの中の1件を、もう1件と入れ替える（標準工程と「必要に応じて」は別々に並べて見せるので、間にある別のまとまりは動かさない） */
-export function swapScheduleWorks(works: Works, id: string, otherId: string): ScheduleWork[] {
-    const from = works.findIndex(work => work.id === id)
-    const to = works.findIndex(work => work.id === otherId)
-    if (from < 0 || to < 0) return [...works]
-    return works.map((work, index) => index === from ? works[to] : index === to ? works[from] : work)
+/** id の1件を overId の位置へ動かし、間の分を1つずつずらす。どちらかが無ければそのまま */
+export function moveById<T extends { id: string }>(items: readonly T[], id: string, overId: string): T[] {
+    const moving = items.find(item => item.id === id)
+    const to = items.findIndex(item => item.id === overId)
+    if (!moving || to < 0) return [...items]
+    const rest = items.filter(item => item !== moving)
+    return [...rest.slice(0, to), moving, ...rest.slice(to)]
+}
+
+/** 設定の内容を、同じまとまりの中で動かす（標準工程と「必要に応じて」は別々に並べて見せるので、間にある別のまとまりは動かさない） */
+export function moveScheduleWork(works: Works, id: string, overId: string): ScheduleWork[] {
+    const isStandard = findWork(works, id)?.isStandard
+    const moved = moveById(works.filter(work => work.isStandard === isStandard), id, overId)
+    return works.map(work => work.isStandard === isStandard ? moved.shift() ?? work : work)
 }
 
 /** 名前を入れなかった作業の欄を除く（空の欄が残っていても保存できるようにする） */

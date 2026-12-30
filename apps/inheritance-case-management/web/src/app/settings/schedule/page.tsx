@@ -6,6 +6,7 @@ import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
 import { Plus, RotateCcw, Save, Trash2, Undo2 } from "lucide-react"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
 import { EditableRow, EditableRowList, RowActions, RowSummary } from "@/components/schedule/EditableRow"
+import { SortableRow, SortableRows } from "@/components/schedule/SortableRows"
 import { Button } from "@/components/ui/Button"
 import { InlineCheckbox } from "@/components/ui/InlineCheckbox"
 import { Input } from "@/components/ui/Input"
@@ -15,7 +16,7 @@ import { getScheduleStandard, saveScheduleStandard } from "@/lib/api/schedule-st
 import { randomId } from "@/lib/random-id"
 import {
     INITIAL_SCHEDULE_WORKS, MAX_SCHEDULE_WORK_TASKS, MAX_SCHEDULE_WORKS, SCHEDULE_SIDES, dropEmptyScheduleTasks,
-    scheduleStandardCountErrors, scheduleWorkErrors, swapScheduleWorks,
+    scheduleStandardCountErrors, scheduleWorkErrors, moveScheduleWork,
     type ScheduleStandard, type ScheduleWork, type ScheduleWorkTask,
 } from "@/lib/schedule-plan"
 
@@ -68,6 +69,9 @@ function TaskList({ workName, label, tasks, onChange, onRemove }: {
     )
 }
 
+const workName = (work: ScheduleWork) => work.title.trim() || "名前のない内容"
+const sortableItem = (work: ScheduleWork) => ({ id: work.id, name: workName(work), group: String(work.isStandard) })
+
 interface WorkRowProps {
     work: ScheduleWork
     /** 同じまとまり（標準工程／必要に応じて）の中での位置と件数 */
@@ -87,10 +91,10 @@ interface WorkRowProps {
 }
 
 function WorkRow({ work, index, count, canRemove, isOpen, errors, onToggleOpen, onChange, onRemoveTask, onMove, onRemove, undo }: WorkRowProps) {
-    const name = work.title.trim() || "名前のない内容"
+    const name = workName(work)
     return (
-        <li>
-            <EditableRow name={name} isOpen={isOpen} onToggle={onToggleOpen} position={work.isStandard ? index : index + MAX_SCHEDULE_WORKS}
+        <SortableRow item={sortableItem(work)} disabled={isOpen || count < 2}>{handle => (
+            <EditableRow handle={handle} name={name} isOpen={isOpen} onToggle={onToggleOpen} position={work.isStandard ? index : index + MAX_SCHEDULE_WORKS}
                 summary={<RowSummary round={work.isStandard ? `第${index + 1}回` : ""} title={work.title}
                     badges={[errors.length > 0 && { label: "直すところがあります", tone: "amber" }]} />}>
                 {errors.length > 0 && <ErrorList errors={errors} className="mb-3" />}
@@ -117,7 +121,7 @@ function WorkRow({ work, index, count, canRemove, isOpen, errors, onToggleOpen, 
                     {undo && <UndoButton label={undo.label} onClick={undo.onUndo} />}
                 </RowActions>
             </EditableRow>
-        </li>
+        )}</SortableRow>
     )
 }
 
@@ -179,7 +183,7 @@ function ScheduleStandardEditor({ saved }: { saved: ScheduleStandard }) {
         setOpenId(id)
     }
     const remove = (work: ScheduleWork) => {
-        change(works.filter(item => item.id !== work.id), `「${work.title.trim() || "名前のない内容"}」の削除を取り消す`)
+        change(works.filter(item => item.id !== work.id), `「${workName(work)}」の削除を取り消す`)
         setOpenId(null)
     }
     const replaceAll = (next: readonly ScheduleWork[], undoLabel: string) => {
@@ -202,29 +206,32 @@ function ScheduleStandardEditor({ saved }: { saved: ScheduleStandard }) {
 
     return (
         <fieldset disabled={save.isPending} className="min-w-0">
-            <EditableRowList>
-                {/* 印を付け外しして移っても入力欄が作り直されないよう、2つのまとまりを1つの並びに置く */}
-                {GROUPS.flatMap(group => {
-                    const members = works.filter(work => work.isStandard === group.isStandard)
-                    if (members.length === 0 && !group.isStandard) return []
-                    return [
-                        <li key={group.note} className="flex flex-wrap items-baseline gap-x-3 bg-slate-50 px-3 py-2">
-                            <h2 className="text-sm font-semibold">{group.heading(members.length)}</h2>
-                            <p className="text-xs text-slate-600">{group.note}</p>
-                        </li>,
-                        ...members.map((work, index) => (
-                            <WorkRow key={work.id} work={work} index={index} count={members.length} canRemove={works.length > 1} isOpen={openId === work.id}
-                                errors={showErrors ? rowErrors.get(work.id) ?? [] : []}
-                                onToggleOpen={() => setOpenId(openId === work.id ? null : work.id)}
-                                onChange={next => change(replace(next))}
-                                onRemoveTask={next => change(replace(next), "作業の削除を取り消す", work.id)}
-                                onMove={to => change(swapScheduleWorks(works, work.id, members[to].id), "並べ替えを取り消す", work.id)}
-                                onRemove={() => remove(work)}
-                                undo={undo?.workId === work.id ? { label: undo.label, onUndo: applyUndo } : undefined} />
-                        )),
-                    ]
-                })}
-            </EditableRowList>
+            <SortableRows items={GROUPS.flatMap(group => works.filter(work => work.isStandard === group.isStandard)).map(sortableItem)}
+                onMove={(id, overId) => change(moveScheduleWork(works, id, overId), "並べ替えを取り消す")}>
+                <EditableRowList>
+                    {/* 印を付け外しして移っても入力欄が作り直されないよう、2つのまとまりを1つの並びに置く */}
+                    {GROUPS.flatMap(group => {
+                        const members = works.filter(work => work.isStandard === group.isStandard)
+                        if (members.length === 0 && !group.isStandard) return []
+                        return [
+                            <li key={group.note} className="flex flex-wrap items-baseline gap-x-3 bg-slate-50 px-3 py-2">
+                                <h2 className="text-sm font-semibold">{group.heading(members.length)}</h2>
+                                <p className="text-xs text-slate-600">{group.note}</p>
+                            </li>,
+                            ...members.map((work, index) => (
+                                <WorkRow key={work.id} work={work} index={index} count={members.length} canRemove={works.length > 1} isOpen={openId === work.id}
+                                    errors={showErrors ? rowErrors.get(work.id) ?? [] : []}
+                                    onToggleOpen={() => setOpenId(openId === work.id ? null : work.id)}
+                                    onChange={next => change(replace(next))}
+                                    onRemoveTask={next => change(replace(next), "作業の削除を取り消す", work.id)}
+                                    onMove={to => change(moveScheduleWork(works, work.id, members[to].id), "並べ替えを取り消す", work.id)}
+                                    onRemove={() => remove(work)}
+                                    undo={undo?.workId === work.id ? { label: undo.label, onUndo: applyUndo } : undefined} />
+                            )),
+                        ]
+                    })}
+                </EditableRowList>
+            </SortableRows>
 
             <div className="mt-3 flex flex-wrap gap-2">
                 {works.length < MAX_SCHEDULE_WORKS && (
@@ -267,7 +274,7 @@ export default function ScheduleStandardPage() {
         <div className="container mx-auto max-w-4xl px-4 py-10">
             <h1 className="mb-2 text-xl font-bold">標準工程</h1>
             <p className="mb-5 text-sm leading-relaxed text-slate-600">
-                変えたいところだけ「直す」を押してください。案件に保存済みの工程表は変わりません。
+                変えたいところだけ「直す」を押してください。順番は左のつまみで動かせます。案件に保存済みの工程表は変わりません。
             </p>
             {data ? <ScheduleStandardEditor saved={data} />
                 : isError && !isFetching ? <MasterLoadError label="標準工程" message={error.message} onReload={() => refetch()} />
