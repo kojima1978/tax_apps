@@ -13,7 +13,7 @@ export async function writeAuditLog(
   tx: TxClient,
   entity: string,
   entityId: number,
-  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE',
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'PURGE',
   /** 変更した人の氏名。社員台帳から消えても読めるよう、ID ではなく氏名で残す（未選択は null） */
   changedBy: string | null,
   changes?: FieldChange[],

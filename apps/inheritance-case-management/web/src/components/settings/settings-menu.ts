@@ -37,7 +37,7 @@ export const SETTINGS_MENU: readonly SettingsMenuItem[] = [
     { href: "/settings/backup", group: "data", title: "バックアップ / リストア", navLabel: "バックアップ", icon: HardDriveDownload,
         description: "全データをJSONファイルに保存し、保存したファイルから復元します。", action: "データを保存・復元" },
     { href: "/settings/deleted-cases", group: "data", title: "削除した案件", icon: FileX2,
-        description: "削除した案件を元に戻します。変更履歴と、いつ・誰が削除したかも見られます。", action: "削除した案件を見る・戻す" },
+        description: "削除した案件を元に戻すか、完全に消します。変更履歴と、いつ・誰が削除したかも見られます。", action: "削除した案件を見る・戻す・消す" },
 ]
 
 /** 設定の中を移動するタブ行。見出しは短い名前だけ（幅をそろえた1行に収める） */

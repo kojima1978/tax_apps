@@ -49,16 +49,22 @@ export async function removeCases(tx: TxClient, ids: number[], changedBy: string
   });
 }
 
-/** 消したあとに無くなった担当者・紹介元・料金表の項目は空にする（案件が残っていたときの SetNull と同じ結果） */
+/** 消したあとに無くなった担当者・紹介元・料金表の項目は空にする（案件が残っていたときの SetNull と同じ結果）。無くなった相続人・関係者は紐付けを外す */
 async function clearMissingReferences(tx: TxClient, copy: CaseCopy) {
   const { assigneeId, internalReferrerId, referrerId } = copy.case;
   const idsOf = (values: unknown[]) => ({ where: { id: { in: values.filter(v => typeof v === 'number') } }, select: { id: true } });
   const fees = copy.caseAdministrativeFees ?? [];
+  const heirs = copy.caseHeirs ?? [];
+  const parties = copy.caseRelatedParties ?? [];
   const assignees = new Set<unknown>((await tx.assignee.findMany(idsOf([assigneeId, internalReferrerId]))).map(({ id }) => id));
   const referrers = new Set<unknown>((await tx.referrer.findMany(idsOf([referrerId]))).map(({ id }) => id));
   const feeItems = new Set<unknown>((await tx.administrativeFeeItem.findMany(idsOf(fees.map(fee => fee.feeItemId)))).map(({ id }) => id));
+  const heirPersons = new Set<unknown>((await tx.heirPerson.findMany(idsOf(heirs.map(link => link.personId)))).map(({ id }) => id));
+  const partyPersons = new Set<unknown>((await tx.relatedPartyPerson.findMany(idsOf(parties.map(link => link.personId)))).map(({ id }) => id));
   return {
     ...copy,
+    caseHeirs: heirs.filter(link => heirPersons.has(link.personId)),
+    caseRelatedParties: parties.filter(link => partyPersons.has(link.personId)),
     case: {
       ...copy.case,
       assigneeId: assignees.has(assigneeId) ? assigneeId : null,
@@ -100,5 +106,20 @@ export async function restoreDeletedCase(logId: number, changedBy: string | null
     if (isReused) await tx.auditLog.updateMany({ where: logWhere, data: { entityId: id } });
     await writeAuditLog(tx, 'InheritanceCase', id, 'RESTORE', changedBy);
     return id;
+  });
+}
+
+/**
+ * 削除した案件の控えと変更履歴を完全に消す。元に戻せない。対象が無い（もう戻した・もう消した）なら false。
+ * 誰がいつ消したかは、氏名も金額も入らない1行（entity は DeletedCase）だけを残す。
+ */
+export async function purgeDeletedCase(logId: number, changedBy: string | null): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    // 控えを先に消して、同時の「元に戻す」と順番を付ける。戻した方が先なら、次の findOpenDeletion で見つからず履歴も残る
+    await tx.deletedCase.deleteMany({ where: { auditLogId: logId } });
+    const deletion = await findOpenDeletion(tx, logId);
+    if (!deletion || (await tx.auditLog.deleteMany({ where: deletion.logWhere })).count === 0) return false;
+    await writeAuditLog(tx, 'DeletedCase', deletion.entityId, 'PURGE', changedBy);
+    return true;
   });
 }

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { tx } = vi.hoisted(() => {
   const names = [
     'inheritanceCase', 'caseHeir', 'caseRelatedParty', 'caseProgress', 'caseExpense', 'caseSpecialAddition',
-    'caseAdministrativeFee', 'caseSchedule', 'assignee', 'referrer', 'administrativeFeeItem', 'auditLog', 'deletedCase',
+    'caseAdministrativeFee', 'caseSchedule', 'assignee', 'referrer', 'administrativeFeeItem', 'heirPerson', 'relatedPartyPerson', 'auditLog', 'deletedCase',
   ];
   const model = () => Object.fromEntries(['findMany', 'findFirst', 'findUnique', 'count', 'create', 'createMany',
     'createManyAndReturn', 'updateMany', 'deleteMany'].map(name => [name, vi.fn()]));
@@ -14,7 +14,7 @@ const { tx } = vi.hoisted(() => {
 });
 vi.mock('@/lib/prisma', () => ({ prisma: { $transaction: (run: (client: unknown) => unknown) => run(tx) } }));
 import { TABLE_DEFS } from './backup-service';
-import { CASE_CHILD_TABLES, removeCases, restoreDeletedCase } from './deleted-case-service';
+import { CASE_CHILD_TABLES, purgeDeletedCase, removeCases, restoreDeletedCase } from './deleted-case-service';
 
 const ME = '検証　操作者';
 const row = {
@@ -77,6 +77,15 @@ describe('元に戻す', () => {
     expect(tx.auditLog.create.mock.calls[0][0].data).toMatchObject({ entityId: 10, action: 'RESTORE', changedBy: ME });
   });
 
+  it('あとから消された相続人・関係者は、紐付けを外して戻す', async () => {
+    const link = (id: number, personId: number) => ({ id, caseId: 10, personId, sortOrder: 0, memo: '' });
+    tx.deletedCase.findUnique.mockResolvedValue({ id: 5, auditLogId: 100, data: { case: row, caseHeirs: [link(1, 7), link(2, 8)], caseRelatedParties: [link(3, 7)] } });
+    tx.heirPerson.findMany.mockResolvedValue([{ id: 8 }]);
+    expect(await restoreDeletedCase(100, ME)).toBe(10);
+    expect(tx.caseHeir.createMany.mock.calls[0][0].data.map((created: { personId: number }) => created.personId)).toEqual([8]);
+    expect(tx.caseRelatedParty.createMany).not.toHaveBeenCalled();
+  });
+
   it('番号が別の案件に使われていたら新しい番号にし、明細と履歴も移す', async () => {
     tx.inheritanceCase.count.mockResolvedValue(1);
     expect(await restoreDeletedCase(100, ME)).toBe(30);
@@ -93,5 +102,34 @@ describe('元に戻す', () => {
     tx.deletedCase.findUnique.mockResolvedValueOnce(null);
     expect(await restoreDeletedCase(100, ME)).toBeNull();
     expect(tx.inheritanceCase.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('完全に消す', () => {
+  beforeEach(() => {
+    tx.auditLog.findFirst.mockResolvedValue({ entityId: 10 });
+    tx.auditLog.findMany.mockResolvedValue([{ id: 40, entityId: 10, action: 'DELETE' }, { id: 100, entityId: 10, action: 'DELETE' }]);
+    tx.auditLog.deleteMany.mockResolvedValue({ count: 3 });
+  });
+
+  it('控えとその案件の履歴だけを消し、氏名の入らない記録を1行残す', async () => {
+    expect(await purgeDeletedCase(100, ME)).toBe(true);
+    expect(tx.deletedCase.deleteMany).toHaveBeenCalledWith({ where: { auditLogId: 100 } });
+    // 同じ番号を前に使っていた案件（40 まで）の履歴には触らない
+    expect(tx.auditLog.deleteMany).toHaveBeenCalledWith({ where: { entity: 'InheritanceCase', entityId: 10, id: { gt: 40, lte: 100 } } });
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditLog.create.mock.calls[0][0].data).toEqual({ entity: 'DeletedCase', entityId: 10, action: 'PURGE', changedBy: ME, changes: undefined });
+  });
+
+  it('もう元に戻した案件の履歴は消さない', async () => {
+    tx.auditLog.findMany.mockResolvedValue([{ id: 100, entityId: 10, action: 'DELETE' }, { id: 101, entityId: 10, action: 'RESTORE' }]);
+    expect(await purgeDeletedCase(100, ME)).toBe(false);
+    expect(tx.auditLog.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('同時に消されていたら、記録を二重に残さない', async () => {
+    tx.auditLog.deleteMany.mockResolvedValue({ count: 0 });
+    expect(await purgeDeletedCase(100, ME)).toBe(false);
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 });

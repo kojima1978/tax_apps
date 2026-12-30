@@ -165,7 +165,7 @@ model AuditLog {
   id        Int      @id @default(autoincrement())
   entity    String   // InheritanceCase, Assignee, etc.
   entityId  Int
-  action    String   // CREATE, UPDATE, DELETE, RESTORE（削除した案件を元に戻した）
+  action    String   // CREATE, UPDATE, DELETE, RESTORE（削除した案件を元に戻した）, PURGE（完全に消した。entity は DeletedCase）
   changes   Json?    // [{ field, old, new }]
   changedBy String?
   changedAt DateTime @default(now())

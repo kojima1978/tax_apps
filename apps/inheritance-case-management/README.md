@@ -35,7 +35,7 @@
 | 相続人 | `/itcm/settings/heir-persons` | 案件に紐づく相続人の人物マスタ |
 | 関係者 | `/itcm/settings/related-party-persons` | 税理士、司法書士、不動産業者など外部関係者の人物マスタ |
 | バックアップ | `/itcm/settings/backup` | JSONバックアップ、リストア |
-| 削除した案件 | `/itcm/settings/deleted-cases` | 削除した案件の一覧と、1件ごとの変更履歴。「元に戻す」で案件一覧へ戻す |
+| 削除した案件 | `/itcm/settings/deleted-cases` | 削除した案件の一覧と、1件ごとの変更履歴。「元に戻す」で案件一覧へ戻す。「完全に消す」で控えと履歴を消す |
 | 使い方 | `/itcm/help` | 利用者向けの操作説明書（目次＋15節、印刷で紙の手順書にもなる） |
 
 ## 主な機能
@@ -95,8 +95,10 @@
 - 削除した案件の履歴は設定の「削除した案件」で見る。案件の番号は復元後に別の案件へ使われることがあるので、番号ではなく削除の履歴ごとに区切って出す（`audit-service.ts` の `getDeletedCaseLogs`）
 - 案件を削除すると、中身（案件本体と、一緒に消える明細・工程表・人物の紐付け）を `DeletedCase` に控え、「削除した案件」から元に戻せる（`deleted-case-service.ts`）
   - 番号は消す前と同じ。その番号が別の案件に使われていたら新しい番号にし、履歴も移す。戻したら控えは消し、履歴に「元に戻す」（`RESTORE`）を残す
-  - 消したあとに無くなった担当者・紹介元は空になる。会社の統合では控えの紹介元も付け替える
-  - 控えに期限は無い。氏名や金額が残るので、完全に消す必要があるときは DB の `DeletedCase` の行も消す
+  - 消したあとに無くなった担当者・紹介元は空になり、無くなった相続人・関係者は紐付けが外れる。会社の統合では控えの紹介元も付け替える
+  - 控えに期限は無い。氏名や金額を残さないときは「完全に消す」（`purgeDeletedCase`）で、控えとその案件の監査ログを消す。元に戻せない
+    - 残るのは、案件の番号・日時・消した人だけの監査ログ1行（`entity` は `DeletedCase`、`action` は `PURGE`。画面には出さない）
+    - 相続人・関係者マスタの人物は、ほかの案件でも使うので消さない。取ってあるバックアップの中身も消えず、そこから復元すると控えも戻る
   - 案件に Cascade でぶら下がる表を足したら `CASE_CHILD_TABLES` と `removeCases` にも足す（`deleted-case-service.test.ts` が schema との食い違いで落ちる）
 
 ### 進捗管理
@@ -512,6 +514,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 | `GET /itcm/api/audit-logs/[id]` | 案件の監査ログ |
 | `GET /itcm/api/audit-logs/deleted` | 削除した案件の一覧（削除の履歴から作る） |
 | `GET /itcm/api/audit-logs/deleted/[logId]` | 削除した案件1件の監査ログ（`logId` は削除の履歴の番号） |
+| `DELETE /itcm/api/audit-logs/deleted/[logId]` | 削除した案件の控えと監査ログを完全に消す（元に戻せない） |
 | `POST /itcm/api/audit-logs/deleted/[logId]/restore` | 削除した案件を元に戻す（戻した案件の番号を返す） |
 | `/itcm/api/assignees` | 担当者 |
 | `/itcm/api/departments` | 部署 |

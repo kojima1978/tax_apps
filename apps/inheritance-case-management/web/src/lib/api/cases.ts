@@ -181,3 +181,8 @@ export async function getDeletedCaseLogs(logId: number): Promise<AuditLogEntry[]
 export async function restoreDeletedCase(logId: number): Promise<{ id: number }> {
   return apiClient<{ id: number }>(`/audit-logs/deleted/${logId}/restore`, { method: 'POST' });
 }
+
+/** 削除した案件の控えと変更履歴を完全に消す（元に戻せない） */
+export async function purgeDeletedCase(logId: number): Promise<void> {
+  await apiClient<{ success: boolean }>(`/audit-logs/deleted/${logId}`, { method: 'DELETE' });
+}
