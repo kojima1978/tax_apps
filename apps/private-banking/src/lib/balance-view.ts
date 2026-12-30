@@ -40,8 +40,10 @@ function printRequiredHeight(ratio: number, itemCount: number) {
 }
 
 /** 全体図では内訳を出せず、次ページの内訳で番号を頼りに読ませる区画。 */
+/** 印どうしが重ならない間隔（区画エリアの高さに対する %）。いちばん低い表示（326px）で印の16pxに足りる値。 */
+const MARKER_MIN_GAP = 5;
 type BsCalloutTarget = { key: string; side: BsSide; label: string; value: number; tone: string; items: BsItem[]; anchor: number; ratio: number };
-export type BsCallout = Omit<BsCalloutTarget, "ratio"> & { no: number };
+export type BsCallout = Omit<BsCalloutTarget, "ratio"> & { no: number; lane: number };
 
 function calloutTargets(side: BsSide, accounts: ReadonlyArray<BsAccount>, areaTotal: number): BsCalloutTarget[] {
   let offset = 0;
@@ -61,13 +63,21 @@ function calloutTargets(side: BsSide, accounts: ReadonlyArray<BsAccount>, areaTo
  * - 面積比 4% 未満の区画は科目名も出せないので必ず印を付ける
  * - 小分類つきの区画は、内訳まで出し切れないときだけ印を付ける（紙の上の固定高さで計算する。
  *   画面は窓の大きさで区画の高さが変わるが、番号を媒体で変えると読み合わせられないので紙に合わせる）
+ * 薄い区画が続くと印どうしが重なって番号が読めないので、近いものは lane を増やして外側の余白へ逃がす。
  */
 export function balanceCallouts(view: Pick<BalanceView, "assetAccounts" | "fundingAccounts" | "displayedAssetTotal" | "fundingAreaTotal">): BsCallout[] {
   const targets = [...calloutTargets("asset", view.assetAccounts, view.displayedAssetTotal), ...calloutTargets("funding", view.fundingAccounts, view.fundingAreaTotal)];
   const needsMark = (target: BsCalloutTarget) =>
     target.ratio < SMALL_AREA_RATIO ||
     (target.items.length > 0 && target.ratio * PRINT_AREA_HEIGHT < printRequiredHeight(target.ratio, target.items.length));
-  return targets.filter(needsMark).map(({ ratio: _ratio, ...target }, index) => ({ ...target, no: index + 1 }));
+  const lastAnchors: Record<BsSide, number[]> = { asset: [], funding: [] };
+  return targets.filter(needsMark).map(({ ratio: _ratio, ...target }, index) => {
+    const lanes = lastAnchors[target.side];
+    const free = lanes.findIndex((anchor) => target.anchor - anchor >= MARKER_MIN_GAP);
+    const lane = free === -1 ? lanes.length : free;
+    lanes[lane] = target.anchor;
+    return { ...target, no: index + 1, lane };
+  });
 }
 
 /** 中分類（金融資産・保険資産・不動産・事業関連資産）ごとの資産集計。貸借対照表の区画はこの数値で高さを決める。 */

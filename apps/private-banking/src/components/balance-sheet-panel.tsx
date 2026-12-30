@@ -2,7 +2,7 @@
 
 import { AlertTriangle, Calculator } from "lucide-react";
 import Link from "next/link";
-import { Fragment, ReactNode, useState } from "react";
+import { CSSProperties, Fragment, ReactNode, useState } from "react";
 import { PanelHeader } from "@/components/panel-header";
 import { DENSE_AREA_RATIO, MICRO_AREA_RATIO, SMALL_AREA_RATIO, balanceCallouts, type BalanceView, type BsAccount } from "@/lib/balance-view";
 import { compactYen, percent } from "@/lib/format";
@@ -91,7 +91,7 @@ export function BalanceSheetPanel({ view, headingSuffix, subtitle, liabilities, 
         <div className="bs-account-area">
           {entry.accounts.map((account) => <BsAccountBlock key={account.key} account={account} areaTotal={entry.areaTotal} amountTotal={displayedAssetTotal} hasCallout={entry.callouts.some((callout) => callout.key === account.key)} active={account.key === activeKey} hover={hover} taxLineRatio={taxIncluded && account.key === "financial" && account.value > 0 && view.displayedTaxes <= account.value ? view.displayedTaxes / account.value : undefined} />)}
           {taxIncluded && entry.side === "asset" ? <FinancialTaxGuide financial={view.displayedAssets.financial} taxes={view.displayedTaxes} total={displayedAssetTotal} /> : null}
-          {entry.callouts.map((callout) => <span key={callout.key} data-callout-key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%` }} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.no)}</span>)}
+          {entry.callouts.map((callout) => <span key={callout.key} data-callout-key={callout.key} className={`bs-callout-marker${callout.key === activeKey ? " is-active" : ""}`} style={{ top: `${callout.anchor}%`, "--bs-marker-lane": callout.lane } as CSSProperties} aria-hidden="true" {...hover(callout.key)}>{calloutMark(callout.no)}</span>)}
         </div>
         <footer><span>{entry.footerLabel}</span><strong>{compactYen(entry.footerValue)}</strong></footer>
       </section>)}

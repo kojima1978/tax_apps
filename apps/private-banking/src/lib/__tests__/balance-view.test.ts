@@ -212,9 +212,16 @@ describe("buildBalanceView", () => {
     const result = callouts(view("with-tax", { estimatedInheritanceTax: 2_000_000, otherTaxes: 1_000_000 }));
     expect(result.map((callout) => callout.label)).toEqual(["税金", "承継関連費用"]);
     expect(result.map((callout) => callout.no)).toEqual([1, 2]);
+    expect(result.map((callout) => callout.lane)).toEqual([0, 0]);
     expect(result[0].items.map((item) => item.label)).toEqual(["相続税", "その他税金"]);
     // 金融資産（60%）と借入金（20%・字を詰めた1行）は枠内に収まるので、表の中に出したまま。
     expect(result.some((callout) => callout.label === "金融資産・保険資産" || callout.label === "借入金")).toBe(false);
+  });
+
+  it("薄い区画が続いて印が重なるときは、後の番号を外側へずらす", () => {
+    const thin = (key: string, value: number) => ({ key, label: key, value, tone: "" });
+    const result = balanceCallouts({ assetAccounts: [thin("a", 2), thin("b", 98)], fundingAccounts: [thin("c", 2), thin("d", 1), thin("e", 1), thin("f", 90), thin("g", 3), thin("h", 3)], displayedAssetTotal: 100, fundingAreaTotal: 100 });
+    expect(result.map((callout) => [callout.key, callout.no, callout.lane])).toEqual([["a", 1, 0], ["c", 2, 0], ["d", 3, 1], ["e", 4, 2], ["g", 5, 0], ["h", 6, 1]]);
   });
 
   it("印刷で内訳が収まるかは全体図の固定高さと密度クラスの寸法で判定する", () => {
