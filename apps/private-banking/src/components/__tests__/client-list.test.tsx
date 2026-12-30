@@ -19,6 +19,8 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   push.mockReset();
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
   fetchMock = vi.fn().mockResolvedValueOnce(response(clients)).mockResolvedValueOnce(response(portfolio));
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -210,7 +212,8 @@ describe("顧客一覧の表示", () => {
   it("誰か1人でも担当者が付いていれば、空いている行に「担当者未設定」を出す", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response([{ ...clients[0], assignedStaff: "佐藤" }, clients[1]])));
     render(<ClientList />);
-    expect((await screen.findByText("担当 佐藤")).className).toBe("client-list-staff");
+    await screen.findByRole("link", { name: /テスト顧客A/ });
+    expect(document.querySelector(".client-list-row .client-list-staff")?.textContent).toBe("担当 佐藤");
     expect(screen.getAllByText("担当者未設定")).toHaveLength(1);
   });
 
@@ -220,7 +223,7 @@ describe("顧客一覧の表示", () => {
     ])));
     render(<ClientList />);
     expect((await screen.findByText("株式会社テスト商店")).className).toBe("client-list-company");
-    expect(document.querySelector(".client-list-kana")?.textContent).toBe("");
+    expect(document.querySelector(".client-list-row .client-list-kana")?.textContent).toBe("");
   });
 
   it("全員が同じ年度なら行には出さず、件数の横へ1回だけ出す", async () => {
@@ -235,6 +238,70 @@ describe("顧客一覧の表示", () => {
     expect((await screen.findByText("全2件")).className).toBe("client-count");
     expect(screen.getByText("2026年度")).toBeTruthy();
     expect(screen.getByText("年度なし")).toBeTruthy();
+  });
+});
+
+describe("顧客一覧の並べ替えと条件", () => {
+  const critical = { code: "assets-missing", label: "資産明細なし", severity: "critical", href: "positions" };
+  const rows = [
+    { ...clients[0], netWorth: 100, latestUpdatedAt: "2026-03-01T00:00:00Z", qualityIssues: [] },
+    { ...clients[1], netWorth: 300, latestUpdatedAt: "2026-01-01T00:00:00Z", qualityIssues: [critical] },
+  ];
+  const names = () => [...document.querySelectorAll(".client-list-row .client-list-name")].map((element) => element.textContent);
+  beforeEach(() => { vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(rows))); });
+
+  it("見出しを押すとその列で並び、表示順の欄とそろう", async () => {
+    render(<ClientList />);
+    const heading = await screen.findByRole("button", { name: "純資産：純資産の多い順に並べる" });
+    fireEvent.click(heading);
+    expect(names()).toEqual(["テスト顧客B", "テスト顧客A"]);
+    expect(heading.getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByRole("combobox", { name: "顧客一覧の表示順" }) as HTMLSelectElement).value).toBe("net-worth-desc");
+    fireEvent.click(screen.getByRole("button", { name: "最終更新：最終更新の新しい順に並べる" }));
+    expect(names()).toEqual(["テスト顧客A", "テスト顧客B"]);
+  });
+
+  it("0件になっても、条件をまとめて解除して全件へ戻れる", async () => {
+    render(<ClientList />);
+    await screen.findByRole("link", { name: /テスト顧客A/ });
+    expect(screen.queryByRole("button", { name: "条件を解除" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^重要な不備/ }));
+    fireEvent.change(searchBox(), { target: { value: "顧客A" } });
+    expect(rowCount()).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "条件を解除" }));
+    expect(rowCount()).toBe(2);
+    expect(searchBox().value).toBe("");
+    expect(document.activeElement).toBe(searchBox());
+  });
+
+  it("状況のカードをもう一度押すと絞り込みを外す", async () => {
+    render(<ClientList />);
+    const card = await screen.findByRole("button", { name: /^重要な不備/ });
+    fireEvent.click(card);
+    expect(rowCount()).toBe(1);
+    fireEvent.click(card);
+    expect(rowCount()).toBe(2);
+  });
+
+  it("顧客を開いて戻っても検索語と並びが残り、検索語は URL に載せない", async () => {
+    const first = render(<ClientList />);
+    await screen.findByRole("link", { name: /テスト顧客A/ });
+    fireEvent.change(searchBox(), { target: { value: "顧客B" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "顧客一覧の表示順" }), { target: { value: "quality" } });
+    expect(window.location.search).toBe("");
+    first.unmount();
+    render(<ClientList />);
+    await screen.findByRole("link", { name: /テスト顧客B/ });
+    expect(searchBox().value).toBe("顧客B");
+    expect(rowCount()).toBe(1);
+    expect((screen.getByRole("combobox", { name: "顧客一覧の表示順" }) as HTMLSelectElement).value).toBe("quality");
+  });
+
+  it("1ページに収まる件数なら、表示件数とページ送りを出さない", async () => {
+    render(<ClientList />);
+    await screen.findByRole("link", { name: /テスト顧客A/ });
+    expect(screen.queryByRole("combobox", { name: "表示件数" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "顧客一覧のページ切り替え" })).toBeNull();
   });
 });
 

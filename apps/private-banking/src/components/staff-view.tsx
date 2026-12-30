@@ -8,7 +8,7 @@ import { PanelHeader } from "@/components/panel-header";
 import { usePrinting } from "@/components/use-printing";
 import { API_BASE } from "@/lib/api";
 import { matchesSearchTerms, searchTerms } from "@/lib/clients";
-import { PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
+import { needsPaging, PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
 import type { Staff } from "@/lib/staff";
 import type { StaffDirectorySyncResult } from "@/lib/staff-directory/sync";
 
@@ -118,7 +118,7 @@ export function StaffView() {
         <div className="staff-list-toolbar">
           <label className="staff-list-search"><span>検索</span><div><Search aria-hidden="true" /><input type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="氏名・カナ・コード・部署" /></div></label>
           <label><span>在籍状態</span><select value={status} onChange={(event) => { setStatus(event.target.value as StatusFilter); setPage(1); }}>{STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-          <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setPage(1); }} />
+          {needsPaging(staff?.length ?? 0) ? <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setPage(1); }} /> : null}
           <p aria-live="polite">{visibleStaff.length}件（全{staff?.length ?? 0}件中）</p>
         </div>
         {/* 紙には入力欄の代わりに、どの条件で絞った何人かを1行で出す */}
@@ -144,7 +144,7 @@ export function StaffView() {
                   </span>
                 </li>)}
               </ul>
-              <ListPager
+              {needsPaging(staff?.length ?? 0) ? <ListPager
                 label="担当者の一覧のページ切り替え"
                 total={visibleStaff.length}
                 from={paged.from}
@@ -152,7 +152,7 @@ export function StaffView() {
                 current={paged.current}
                 last={paged.last}
                 onChange={setPage}
-              /></>}
+              /> : null}</>}
       </div>
     </article>
   </div>;

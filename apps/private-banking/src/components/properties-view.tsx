@@ -14,7 +14,7 @@ import { usePrinting } from "@/components/use-printing";
 import { API_BASE } from "@/lib/api";
 import { searchTerms } from "@/lib/clients";
 import { yen } from "@/lib/format";
-import { PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
+import { needsPaging, PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
 import { categoryLabels, propertyAreaText, propertyTypeLabels, realEstateCategories } from "@/lib/portfolio-view";
 import {
   PROPERTY_FILTER_ALL,
@@ -193,7 +193,7 @@ export function PropertiesView() {
               {PROPERTY_SORT_MODES.map((mode) => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
             </select>
           </label>
-          <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setPage(1); }} />
+          {needsPaging(rows?.length ?? 0) ? <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setPage(1); }} /> : null}
         </div>}
       />
       <div className="property-plan-filters" role="group" aria-label="方針で絞り込み">
@@ -250,7 +250,7 @@ export function PropertiesView() {
           </tr></tfoot>
         </table>}
       </ScrollRegion>
-      {filtered.length === 0 ? null : <ListPager
+      {filtered.length === 0 || !needsPaging(rows?.length ?? 0) ? null : <ListPager
         label="不動産一覧のページ切り替え"
         total={filtered.length}
         from={paged.from}

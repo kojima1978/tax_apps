@@ -8,6 +8,9 @@
 export const PAGE_SIZES = [25, 50, 100] as const;
 export const PAGE_SIZE_DEFAULT = 25;
 
+/** 全件が最小の表示件数に収まるなら、表示件数の欄もページ送りも役に立たないので出さない。 */
+export const needsPaging = (total: number) => total > PAGE_SIZES[0];
+
 /** 件数から最後のページ番号を出す。0件でも1ページと数える（ページ番号を0にしない）。 */
 export const pageCount = (count: number, size: number) => Math.max(1, Math.ceil(count / size));
 

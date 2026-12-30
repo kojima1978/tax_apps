@@ -130,6 +130,9 @@ export const CLIENT_SORT_MODES = [
   { value: "kana", label: "カナ順" },
   { value: "year-desc", label: "年度の新しい順" },
   { value: "newest", label: "登録の新しい順" },
+  { value: "net-worth-desc", label: "純資産の多い順" },
+  { value: "updated-desc", label: "最終更新の新しい順" },
+  { value: "quality", label: "重要な不備の多い順" },
 ] as const;
 
 export type ClientSortMode = typeof CLIENT_SORT_MODES[number]["value"];
@@ -159,10 +162,19 @@ const kanaSortKey = (client: ClientSummary) => normalizeSearchText(client.nameKa
 /** 年度なしは必ず末尾へ。null 同士を引き算すると NaN になり比較が壊れるので、数値へ寄せる。 */
 const fiscalYearRank = (client: ClientSummary) => client.latestFiscalYear ?? 0;
 
+/** 未更新は必ず末尾へ。 */
+const updatedRank = (client: ClientSummary) => client.latestUpdatedAt ? Date.parse(client.latestUpdatedAt) : 0;
+
+const criticalCount = (client: ClientSummary) => (client.qualityIssues ?? []).filter((issue) => issue.severity === "critical").length;
+
 function compareClients(left: ClientSummary, right: ClientSummary, mode: ClientSortMode) {
   if (mode === "code") return collator.compare(left.clientCode, right.clientCode);
   if (mode === "year-desc") return fiscalYearRank(right) - fiscalYearRank(left);
   if (mode === "newest") return right.id - left.id;
+  if (mode === "net-worth-desc") return (right.netWorth ?? 0) - (left.netWorth ?? 0);
+  if (mode === "updated-desc") return updatedRank(right) - updatedRank(left);
+  // 重要な不備の数が同じなら、要確認も含めた件数の多いほうを先にする。
+  if (mode === "quality") return criticalCount(right) - criticalCount(left) || (right.qualityIssues ?? []).length - (left.qualityIssues ?? []).length;
   return collator.compare(kanaSortKey(left), kanaSortKey(right));
 }
 

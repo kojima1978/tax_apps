@@ -183,6 +183,32 @@ describe("sortClients", () => {
     expect(ids(clients, "newest")).toEqual([3, 2, 1]);
   });
 
+  it("純資産は多い順に並べ、マイナスは末尾へ置く", () => {
+    const clients = [client({ id: 1, netWorth: -5 }), client({ id: 2, netWorth: 0 }), client({ id: 3, netWorth: 100 })];
+    expect(ids(clients, "net-worth-desc")).toEqual([3, 2, 1]);
+  });
+
+  it("最終更新は新しい順に並べ、未更新は末尾へ置く", () => {
+    const clients = [
+      client({ id: 1, latestUpdatedAt: null }),
+      client({ id: 2, latestUpdatedAt: "2026-01-01T00:00:00.000Z" }),
+      client({ id: 3, latestUpdatedAt: "2026-02-01T00:00:00.000Z" }),
+    ];
+    expect(ids(clients, "updated-desc")).toEqual([3, 2, 1]);
+  });
+
+  it("確認事項は重要な不備の数、同じなら全体の件数の多い順に並べる", () => {
+    const warning = { code: "staff-missing", label: "担当者未設定", severity: "warning", href: "profile" } as const;
+    const critical = { code: "assets-missing", label: "資産明細なし", severity: "critical", href: "positions" } as const;
+    const clients = [
+      client({ id: 1 }),
+      client({ id: 2, qualityIssues: [warning, warning] }),
+      client({ id: 3, qualityIssues: [critical] }),
+      client({ id: 4, qualityIssues: [critical, warning] }),
+    ];
+    expect(ids(clients, "quality")).toEqual([4, 3, 2, 1]);
+  });
+
   it("同じ値のときは id の昇順で決着させる（ページ送りで行がぶれないように）", () => {
     const clients = [
       client({ id: 5, nameKana: "ヤマダ タロウ" }),

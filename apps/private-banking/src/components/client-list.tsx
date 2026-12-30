@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Building2, ChevronRight, CircleHelp, DatabaseBackup, LoaderCircle, Menu, Search, Settings, Trash2, Upload, UserCog, UserPlus, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Building2, ChevronRight, CircleHelp, DatabaseBackup, LoaderCircle, Menu, Search, Settings, Trash2, Upload, UserCog, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +13,8 @@ import { DateInput } from "@/components/date-input";
 import { AppBrand, PortalLink } from "@/components/portal-link";
 import { API_BASE } from "@/lib/api";
 import { CLIENT_QUALITY_SHORT_LABELS, CLIENT_SORT_DEFAULT, CLIENT_SORT_MODES, type ClientSortMode, ClientSummary, clientStaffOptions, filterClients, searchTerms, sharedFiscalYear, showsUnassignedStaff, sortClients, sortQualityIssues } from "@/lib/clients";
-import { PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
+import { CLIENT_LIST_STORAGE_KEY, type ClientListState, type ClientQualityFilter, initialClientListState } from "@/lib/client-list-state";
+import { needsPaging, PAGE_SIZE_DEFAULT, pageSlice } from "@/lib/pagination";
 import { defaultAsOfDate } from "@/lib/snapshot-date";
 import { sectionLabels, type Portfolio } from "@/lib/portfolio-view";
 import { compactYen } from "@/lib/format";
@@ -52,9 +53,10 @@ export function ClientList() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZE_DEFAULT);
   const [sortMode, setSortMode] = useState<ClientSortMode>(CLIENT_SORT_DEFAULT);
-  const [qualityFilter, setQualityFilter] = useState<"all" | "attention" | "critical">("all");
+  const [qualityFilter, setQualityFilter] = useState<ClientQualityFilter>("all");
   // 担当者で絞る（PB の担当者ID）。社員台帳の「担当件数」からは ?staffId= で開かれる
   const [staffFilter, setStaffFilterState] = useState<number | null>(null);
+  const [restored, setRestored] = useState(false);
   const [creating, setCreating] = useState(false);
   const [qualityClient, setQualityClient] = useState<ClientSummary | null>(null);
   const [saving, setSaving] = useState(false);
@@ -83,21 +85,44 @@ export function ClientList() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load(); }, [load]);
 
-  // URL の ?staffId= は表示のあとで読む（サーバーで描くときは URL を持たないため）
+  // URL の ?staffId= と前回の条件は表示のあとで読む（サーバーで描くときはどちらも持たないため）
   useEffect(() => {
-    const id = Number(new URLSearchParams(window.location.search).get("staffId"));
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (Number.isInteger(id) && id > 0) setStaffFilterState(id);
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(CLIENT_LIST_STORAGE_KEY); } catch { /* 保存を禁じた環境では毎回既定で開く */ }
+    const state = initialClientListState(raw, Number(new URLSearchParams(window.location.search).get("staffId")));
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setQuery(state.query);
+    setQualityFilter(state.quality);
+    setStaffFilterState(state.staffId);
+    setSortMode(state.sort);
+    setPageSize(state.pageSize);
+    setActiveIndex(state.index);
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    writeStaffIdToUrl(state.staffId);
   }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    const state: ClientListState = { query, quality: qualityFilter, staffId: staffFilter, sort: sortMode, pageSize, index: activeIndex };
+    try { sessionStorage.setItem(CLIENT_LIST_STORAGE_KEY, JSON.stringify(state)); } catch { /* 残せなくても一覧は使える */ }
+  }, [restored, query, qualityFilter, staffFilter, sortMode, pageSize, activeIndex]);
 
   function setStaffFilter(id: number | null) {
     setStaffFilterState(id);
     setActiveIndex(0);
-    // 再読み込みしても同じ担当者で絞ったままにする（履歴は積まない）
-    const url = new URL(window.location.href);
-    if (id === null) url.searchParams.delete("staffId");
-    else url.searchParams.set("staffId", String(id));
-    window.history.replaceState(null, "", url);
+    writeStaffIdToUrl(id);
+  }
+
+  function changeQualityFilter(value: ClientQualityFilter) { setQualityFilter(value); setActiveIndex(0); }
+  function changeSort(value: ClientSortMode) { setSortMode(value); setActiveIndex(0); }
+
+  /** 検索語・確認状況・担当者をまとめて外す。並び順は条件ではないので残す。 */
+  function clearFilters() {
+    setQuery("");
+    setQualityFilter("all");
+    setStaffFilter(null);
+    searchRef.current?.focus();
   }
 
   const terms = useMemo(() => searchTerms(query), [query]);
@@ -116,6 +141,8 @@ export function ClientList() {
   // 次の2つは絞り込みの前（全件）で決める。検索のたびに欄が出入りすると行の形が変わるため。
   const sharedYear = useMemo(() => sharedFiscalYear(clients ?? []), [clients]);
   const showsUnassigned = useMemo(() => showsUnassignedStaff(clients ?? []), [clients]);
+  const showsCompany = useMemo(() => (clients ?? []).some((client) => client.relatedCompany), [clients]);
+  const showsPaging = needsPaging(clients?.length ?? 0);
   const staffOptions = useMemo(() => clientStaffOptions(clients ?? []), [clients]);
   // 絞り込みで件数が減っても範囲外を指さないようにする。
   const highlightedIndex = filtered.length === 0 ? -1 : Math.min(activeIndex, filtered.length - 1);
@@ -224,10 +251,10 @@ export function ClientList() {
       <section className="page-heading"><div><h1>顧客一覧</h1></div></section>
 
       <section className="client-overview" aria-label="顧客管理の状況">
-        <button type="button" aria-pressed={qualityFilter === "all"} onClick={() => { setQualityFilter("all"); setActiveIndex(0); }}><span>管理顧客</span><strong>{clients.length}件</strong></button>
-        <button type="button" aria-pressed={qualityFilter === "attention"} onClick={() => { setQualityFilter("attention"); setActiveIndex(0); }}><span>要確認</span><strong>{clients.filter((client) => qualityIssuesFor(client).length > 0).length}件</strong></button>
-        <button type="button" aria-pressed={qualityFilter === "critical"} onClick={() => { setQualityFilter("critical"); setActiveIndex(0); }}><span>重要な不備</span><strong>{clients.filter((client) => qualityIssuesFor(client).some((issue) => issue.severity === "critical")).length}件</strong></button>
-        <div><span>純資産合計</span><strong>{compactYen(clients.reduce((sum, client) => sum + (client.netWorth ?? 0), 0))}</strong></div>
+        <button type="button" aria-pressed={qualityFilter === "all"} onClick={() => changeQualityFilter("all")}><span>管理顧客</span><strong>{clients.length}件</strong></button>
+        <button type="button" aria-pressed={qualityFilter === "attention"} onClick={() => changeQualityFilter(qualityFilter === "attention" ? "all" : "attention")}><span>要確認</span><strong>{clients.filter((client) => qualityIssuesFor(client).length > 0).length}件</strong></button>
+        <button type="button" aria-pressed={qualityFilter === "critical"} onClick={() => changeQualityFilter(qualityFilter === "critical" ? "all" : "critical")}><span>重要な不備</span><strong>{clients.filter((client) => qualityIssuesFor(client).some((issue) => issue.severity === "critical")).length}件</strong></button>
+        <div><span>{listIsFiltered ? "純資産合計（該当分）" : "純資産合計"}</span><strong>{compactYen(filtered.reduce((sum, client) => sum + (client.netWorth ?? 0), 0))}</strong></div>
       </section>
 
       {error ? <div className="error-banner" role="alert"><AlertTriangle />{error}<button onClick={() => setError("")} aria-label="閉じる"><X /></button></div> : null}
@@ -266,16 +293,21 @@ export function ClientList() {
       </div>
       {/* 削除の通知が role="status" を使うので、件数は aria-live だけで読み上げる。 */}
       <div className="client-list-tools">
+        <div className="client-count-line">
         <p className="client-count" aria-live="polite">
           {qualityFilterLabel ? `${qualityFilterLabel}・` : null}
           {staffFilter !== null ? `担当 ${staffOptions.find((option) => option.id === staffFilter)?.name ?? "（担当の顧客なし）"}・` : null}
           {listIsFiltered ? `${filtered.length}件（全${clients.length}件中）` : `全${clients.length}件`}
           {sharedYear ? `・すべて${sharedYear}年度` : null}
         </p>
+        {/* 0件のときは「該当する顧客がありません」の下に出すので、ここには重ねない。 */}
+        {listIsFiltered && filtered.length > 0 ? <button type="button" className="text-button compact" onClick={clearFilters}><X />条件を解除</button> : null}
+        </div>
         <div className="position-table-tools">
-          <label>
+          {/* 狭い画面では、同じ絞り込みができる上の「要確認」「重要な不備」に任せて隠す。 */}
+          <label className="client-quality-filter">
             <span>確認状況</span>
-            <select aria-label="顧客の確認状況" value={qualityFilter} onChange={(event) => { setQualityFilter(event.target.value as typeof qualityFilter); setActiveIndex(0); }}>
+            <select aria-label="顧客の確認状況" value={qualityFilter} onChange={(event) => changeQualityFilter(event.target.value as ClientQualityFilter)}>
               <option value="all">すべて</option>
               <option value="attention">要確認</option>
               <option value="critical">重要な不備</option>
@@ -294,14 +326,29 @@ export function ClientList() {
           ) : null}
           <label>
             <span>表示順</span>
-            <select aria-label="顧客一覧の表示順" value={sortMode} onChange={(event) => { setSortMode(event.target.value as ClientSortMode); setActiveIndex(0); }}>
+            <select aria-label="顧客一覧の表示順" value={sortMode} onChange={(event) => changeSort(event.target.value as ClientSortMode)}>
               {CLIENT_SORT_MODES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </label>
-          <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setActiveIndex(0); }} />
+          {showsPaging ? <PageSizeSelect value={pageSize} onChange={(size) => { setPageSize(size); setActiveIndex(0); }} /> : null}
         </div>
       </div>
 
+      {filtered.length === 0 ? null : <div className="client-list-head" role="group" aria-label="見出しで並べ替え">
+        <div className="client-list-head-main">
+          <span className="client-list-code"><SortHeading label="コード" mode="code" current={sortMode} onSort={changeSort} /></span>
+          <span className="client-list-name"><SortHeading label="顧客名" mode="kana" current={sortMode} onSort={changeSort} /></span>
+          <span className="client-list-kana">カナ</span>
+          <span className="client-list-staff">{showsUnassigned ? "担当者" : null}</span>
+          <span className="client-list-company">{showsCompany ? "関連法人" : null}</span>
+          <span className="client-list-financial"><SortHeading label="純資産" mode="net-worth-desc" current={sortMode} onSort={changeSort} /></span>
+          <span className="client-list-updated"><SortHeading label="最終更新" mode="updated-desc" current={sortMode} onSort={changeSort} /></span>
+          {sharedYear ? null : <span className="client-list-head-year"><SortHeading label="年度" mode="year-desc" current={sortMode} onSort={changeSort} /></span>}
+          <span className="client-list-head-chevron" />
+        </div>
+        <span className="client-list-quality-cell"><SortHeading label="確認事項" mode="quality" current={sortMode} onSort={changeSort} /></span>
+        <span className="client-list-head-actions" />
+      </div>}
       <div className="client-list" id="client-options" role="grid" aria-label="顧客">
         {paged.rows.map((client, indexInPage) => { const index = paged.from + indexInPage; return <div
           key={client.id}
@@ -321,14 +368,14 @@ export function ClientList() {
           <span className="client-list-code"><Highlighted text={client.clientCode} terms={terms} /></span>
           <strong className="client-list-name"><Highlighted text={client.name} terms={terms} /></strong>
           {/* カナ・担当者・関連法人は列ごとに固定幅で置く（値が無い行も空けたまま。頭の位置が行ごとに動かないため）。
-              関連法人は社名そのものが何の列かを示すので語を付けないが、担当者は氏名だけでは分からないので「担当」を残す。 */}
+              何の列かは見出しが示すので、「担当」「純資産」「最終更新」は読み上げにだけ残す（見出しの無い狭い画面では純資産を見せる）。 */}
           <small className="client-list-kana">{client.nameKana ? <Highlighted text={client.nameKana} terms={terms} /> : null}</small>
           <small className="client-list-staff">
-            {client.assignedStaff ? <>担当 <Highlighted text={client.assignedStaff} terms={terms} /></> : showsUnassigned ? "担当者未設定" : null}
+            {client.assignedStaff ? <><span className="sr-only">担当 </span><Highlighted text={client.assignedStaff} terms={terms} /></> : showsUnassigned ? "担当者未設定" : null}
           </small>
           <small className="client-list-company">{client.relatedCompany ? <Highlighted text={client.relatedCompany} terms={terms} /> : null}</small>
-          <span className="client-list-financial"><strong>{compactYen(client.netWorth ?? 0)}</strong><small>純資産</small></span>
-          <span className="client-list-updated"><strong>{client.latestUpdatedAt ? new Date(client.latestUpdatedAt).toLocaleDateString("ja-JP") : "未更新"}</strong><small>最終更新</small></span>
+          <span className="client-list-financial"><small className="client-list-label">純資産 </small><strong>{compactYen(client.netWorth ?? 0)}</strong></span>
+          <span className="client-list-updated"><small className="client-list-label">最終更新 </small><strong>{client.latestUpdatedAt ? new Date(client.latestUpdatedAt).toLocaleDateString("ja-JP") : "未更新"}</strong></span>
           {/* 全件同じ年度なら件数の横に1回だけ出しているので、行には出さない。 */}
           {sharedYear ? null : <span className="client-list-year">{client.latestFiscalYear ? `${client.latestFiscalYear}年度` : "年度なし"}</span>}
           <ChevronRight />
@@ -339,7 +386,7 @@ export function ClientList() {
           <div role="gridcell"><ClientRowActions client={client} busy={deleteLoadingId !== null} loading={deleteLoadingId === client.id} onDelete={() => { void requestDelete(client); }} /></div>
         </div>; })}
       </div>
-      {filtered.length === 0 ? null : <ListPager
+      {filtered.length === 0 || !showsPaging ? null : <ListPager
         label="顧客一覧のページ切り替え"
         total={filtered.length}
         from={paged.from}
@@ -348,13 +395,30 @@ export function ClientList() {
         last={paged.last}
         onChange={(page) => setActiveIndex((page - 1) * pageSize)}
       />}
-      {filtered.length === 0 ? <div className="client-empty"><Search /><strong>該当する顧客がありません</strong><span>{clients.length === 0 ? "「顧客を追加」から登録してください。" : "検索条件を変更してください。"}</span></div> : null}
+      {filtered.length === 0 ? <div className="client-empty"><Search /><strong>該当する顧客がありません</strong><span>{clients.length === 0 ? "「顧客を追加」から登録してください。" : "検索条件を変えるか、条件を解除してください。"}</span>{listIsFiltered && clients.length > 0 ? <button type="button" className="button secondary" onClick={clearFilters}><X />条件を解除</button> : null}</div> : null}
     </main>
 
     {creating ? <ClientCreateModal error={error} saving={saving} onClose={() => setCreating(false)} onSubmit={createClient} /> : null}
     {qualityClient ? <ClientQualityModal client={qualityClient} onClose={() => setQualityClient(null)} /> : null}
     {deleting ? <ClientDeleteModal household={deleting.household} snapshotCount={deleting.snapshots.length} positionCount={deleting.snapshots.reduce((count, snapshot) => count + snapshot.positions.length, 0)} error={deleteError} saving={saving} onClose={() => setDeleting(null)} onSubmit={deleteClient} /> : null}
   </div>;
+}
+
+/** 再読み込みしても同じ担当者で絞ったままにする（履歴は積まない）。 */
+function writeStaffIdToUrl(id: number | null) {
+  const url = new URL(window.location.href);
+  if (id === null) url.searchParams.delete("staffId");
+  else url.searchParams.set("staffId", String(id));
+  if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+}
+
+/** 押すとその列で並べ替える見出し。向きは列ごとに1つ（「表示順」の選択肢と同じもの）だけ持つ。 */
+function SortHeading({ label, mode, current, onSort }: { label: string; mode: ClientSortMode; current: ClientSortMode; onSort: (mode: ClientSortMode) => void }) {
+  const active = mode === current;
+  const Arrow = mode === "code" || mode === "kana" ? ArrowUp : ArrowDown;
+  return <button type="button" className="client-list-sort" aria-pressed={active} aria-label={`${label}：${CLIENT_SORT_MODES.find((option) => option.value === mode)?.label}に並べる`} onClick={() => onSort(mode)}>
+    {label}{active ? <Arrow aria-hidden="true" /> : null}
+  </button>;
 }
 
 /** 確認状況の印。件数だけだと開くまで中身が分からないので、先に直すものを1件名指しする。 */
