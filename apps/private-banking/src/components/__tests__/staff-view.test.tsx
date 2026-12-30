@@ -36,6 +36,16 @@ describe("担当者の一覧（社員台帳の写し）", () => {
     expect(screen.getByRole("link", { name: /社員台帳を開く/ }).getAttribute("href")).toBe("/staff-directory/");
   });
 
+  it("印刷用の列見出しは行と同じ列数で、フリガナの列に合わせて出入りする", async () => {
+    await open();
+    const headings = () => [...document.querySelectorAll(".staff-print-head .staff-row-fields > span, .staff-print-head > .staff-row-meta")].map((cell) => cell.textContent);
+    expect(headings()).toEqual(["コード", "氏名", "フリガナ", "部署", "担当顧客"]);
+    cleanup();
+    rows = rows.map((item) => ({ ...item, nameKana: "" }));
+    await open();
+    expect(headings()).toEqual(["コード", "氏名", "部署", "担当顧客"]);
+  });
+
   it("既定は在籍だけ。退職と未連携は状態で分けて出す", async () => {
     await open();
     expect(screen.queryByRole("listitem", { name: "高橋" })).toBeNull();

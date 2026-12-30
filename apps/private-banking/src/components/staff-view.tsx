@@ -130,7 +130,19 @@ export function StaffView() {
             ? <p className="staff-empty"><UserCog />担当者がまだいません。社員台帳で登録してください。</p>
             : visibleStaff.length === 0
               ? <p className="staff-empty"><UserCog />条件に一致する担当者がいません。</p>
-              : <><ul className="staff-list">
+              : <>
+              {/* この囲みと見出しは印刷用。紙では表とその見出しとして扱わせ、列見出しを各ページに繰り返す。 */}
+              <div className="staff-table">
+              <div className="staff-print-head-group"><div className="staff-row staff-print-head">
+                <div className={`staff-row-fields${showKana ? "" : " no-kana"}`}>
+                  <span>コード</span>
+                  <span>氏名</span>
+                  {showKana ? <span>フリガナ</span> : null}
+                  <span>部署</span>
+                </div>
+                <span className="staff-row-meta">担当顧客</span>
+              </div></div>
+              <ul className="staff-list">
                 {(printing ? visibleStaff : paged.rows).map((row) => <li key={row.id} className={`staff-row${row.isActive && !isUnlinked(row) ? "" : " is-retired"}`} aria-label={row.name}>
                   <div className={`staff-row-fields${showKana ? "" : " no-kana"}`}>
                     <span className="staff-code">{row.staffCode}</span>
@@ -144,6 +156,7 @@ export function StaffView() {
                   </span>
                 </li>)}
               </ul>
+              </div>
               {needsPaging(staff?.length ?? 0) ? <ListPager
                 label="担当者の一覧のページ切り替え"
                 total={visibleStaff.length}
