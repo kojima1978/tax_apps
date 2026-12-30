@@ -106,7 +106,7 @@ export const SelectedAcquisitionGuidePrint = ({
         <section key={guide.id} className="guide-selection-page" data-guide-id={guide.id} data-dense={DENSE_GUIDE_IDS.has(guide.id) || undefined}>
           <header className="guide-selection-header">
             <div>
-              <p className="text-xs font-bold tracking-[0.16em] text-slate-950">{guide.kind === 'procedure' ? '相続手続きのご案内' : '相続税申告用・資料取得のご案内'}</p>
+              <p className="guide-selection-kicker text-xs font-bold tracking-[0.16em]">{guide.kind === 'procedure' ? '相続手続きのご案内' : '相続税申告用・資料取得のご案内'}</p>
               <h1 className="mt-1 text-3xl font-bold text-slate-950">{guide.title}</h1>
               <p className="mt-1 text-sm text-slate-600">{guide.shortDescription}</p>
             </div>
@@ -160,7 +160,7 @@ export const SelectedAcquisitionGuidePrint = ({
               <div className="mt-3 guide-selection-info-box">
                 <h2><FileCheck2 className="h-4 w-4" aria-hidden="true" />持っていくもの・用意するもの</h2>
                 <ul className="guide-selection-bring-list mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-                  {guide.bring.map((item) => <li key={item}>□ {item}</li>)}
+                  {guide.bring.map((item) => <li key={item}><span className="guide-selection-check" aria-hidden="true" />{item}</li>)}
                 </ul>
               </div>
 

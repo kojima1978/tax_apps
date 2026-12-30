@@ -8,7 +8,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useId, useState, useMemo, useCallback, useEffect } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Printer, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useInheritanceTaxGuide } from '@/hooks/useInheritanceTaxGuide';
 import { useEditableListEditing } from '@/hooks/useEditableListEditing';
@@ -20,6 +20,7 @@ import { EditToolbar } from '@/components/ui/EditToolbar';
 import { CategoryTabs } from '@/components/ui/CategoryTabs';
 import { AddCategoryForm } from '@/components/ui/AddCategoryForm';
 import { PrintSection } from '@/components/ui/PrintSection';
+import { DialogOverlay } from '@/components/ui/ConfirmDialog';
 import { ToastContainer } from '@/components/ui/Toast';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Dialogs } from '@/components/ui/Dialogs';
@@ -111,16 +112,30 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
   const dndId = useId();
   const categoryTabsId = useId();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [pendingOnly, setPendingOnly] = useState(false);
   const activeCategoryId = selectedCategoryId === 'all' || documentList.some((category) => category.id === selectedCategoryId)
     ? selectedCategoryId!
     : documentList[0]?.id ?? 'all';
-  const visibleCategories = activeCategoryId === 'all'
+  const chosenCategories = activeCategoryId === 'all'
     ? documentList
     : documentList.filter((category) => category.id === activeCategoryId);
+  const normalizedQuery = query.trim().normalize('NFKC').toLocaleLowerCase('ja-JP');
+  const filtering = Boolean(normalizedQuery) || pendingOnly;
+  const matches = (value: string) => value.normalize('NFKC').toLocaleLowerCase('ja-JP').includes(normalizedQuery);
+  const visibleCategories = chosenCategories.map(category => ({
+    category,
+    documents: category.documents.map((doc, index) => ({ doc, index })).filter(({ doc }) =>
+      (!pendingOnly || (!category.isDisabled && !doc.checked && !doc.excluded)) &&
+      (matches(category.name) || [doc.name, doc.description, doc.howToGet, ...doc.specificNames.map(item => item.text)].some(matches))),
+  })).filter(item => !filtering || item.documents.length > 0);
+  const visibleCount = visibleCategories.reduce((total, item) => total + item.documents.length, 0);
   const { images: acquisitionGuideImages, reload: reloadAcquisitionGuideImages } = useAcquisitionGuideImages();
   const [showAcquisitionGuideSelector, setShowAcquisitionGuideSelector] = useState(initialAcquisitionGuideSelectorOpen);
   const [selectedAcquisitionGuideIds, setSelectedAcquisitionGuideIds] = useState<AcquisitionGuideId[]>([]);
   const [printOutput, setPrintOutput] = useState<'list' | 'acquisition-guides'>('list');
+  const [showListPreview, setShowListPreview] = useState(false);
+  const [compactPrint, setCompactPrint] = useState(false);
   const [isPreparingGuidePrint, setIsPreparingGuidePrint] = useState(false);
 
   useEffect(() => {
@@ -133,6 +148,7 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
     await nextFrame();
     if (output === 'acquisition-guides') await waitForRenderedGuideImages();
     window.print();
+    setPrintOutput('list');
   }, []);
 
   const printSelectedAcquisitionGuides = useCallback(async () => {
@@ -269,12 +285,17 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
     }
   }, [editing.editingDoc, editing.handleUpdateFields, editing.closeEditModal]);
 
+  const printProps = {
+    documentList, isTwoColumnPrint: compactPrint, hideSubmittedInPrint, currentDate,
+    personInCharge, clientName, deceasedName, docListType, targetYear,
+  };
+
   return (
     <div className="w-full animate-fade-in">
       {/* ヘッダーツールバー */}
       <EditToolbar
         docListType={docListType}
-        onDocListTypeChange={(type) => { setSelectedCategoryId(null); handleDocListTypeChange(type); }}
+        onDocListTypeChange={(type) => { setSelectedCategoryId(null); setQuery(''); setPendingOnly(false); handleDocListTypeChange(type); }}
         targetYear={targetYear}
         onTargetYearChange={handleTargetYearChange}
         clientName={clientName}
@@ -283,11 +304,11 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         onDeceasedNameChange={setDeceasedName}
         personInCharge={personInCharge}
         onPersonInChargeChange={setPersonInCharge}
-        onExpandAll={(expand) => { setSelectedCategoryId('all'); editing.handleExpandAll(expand); }}
+        onExpandAll={(expand) => { setSelectedCategoryId('all'); setQuery(''); setPendingOnly(false); editing.handleExpandAll(expand); }}
         onShowResetDialog={() => editing.setShowResetDialog(true)}
         onJsonExport={handleJsonExportWithToast}
         onFileSelect={editing.handleFileSelect}
-        onPrint={() => { void printAfterRender('list'); }}
+        onPrint={() => setShowListPreview(true)}
         onExcelExport={handleExcelExportWithLoading}
         hideSubmittedInPrint={hideSubmittedInPrint}
         toggleHideSubmitted={toggleHideSubmitted}
@@ -304,10 +325,23 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
       {/* ツールバー（max-w-7xl）と左右を揃える */}
       <div className="max-w-7xl mx-auto p-4 md:px-8 md:py-6 print:hidden">
         {/* カテゴリリスト（画面表示のみ、印刷非表示） */}
-        <div className="no-print">
+        <div className={`no-print ${documentList.length > 0 ? 'lg:grid lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start lg:gap-5' : ''}`}>
           {documentList.length > 0 ? (
             <CategoryTabs categories={documentList} selectedId={activeCategoryId} onSelect={setSelectedCategoryId} id={categoryTabsId} />
           ) : null}
+          <div className="min-w-0">
+            {documentList.length > 0 && <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex min-h-11 min-w-48 flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 focus-within:ring-2 focus-within:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800">
+                  <Search size={18} className="shrink-0 text-slate-500" aria-hidden="true" />
+                  <input type="search" aria-label="書類を検索" placeholder="書類名・取得方法・個別名で検索" className="w-full min-w-0 bg-transparent py-2 text-sm outline-none" value={query}
+                    onChange={event => { setQuery(event.target.value); if (event.target.value.trim()) setSelectedCategoryId('all'); }} />
+                </label>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={pendingOnly} onChange={event => { setPendingOnly(event.target.checked); if (event.target.checked) setSelectedCategoryId('all'); }} />未提出の書類だけ表示</label>
+                {filtering && <button type="button" className="inline-flex min-h-11 items-center gap-1 rounded-lg px-3 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { setQuery(''); setPendingOnly(false); }}><X size={16} />解除</button>}
+              </div>
+              {filtering && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300" role="status">{visibleCount}件表示中　検索・絞り込みは画面表示にのみ適用されます。</p>}
+            </div>}
           {/* 空状態 */}
           {documentList.length === 0 ? (
             <EmptyState />
@@ -324,12 +358,13 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
                 strategy={verticalListSortingStrategy}
               >
                 <div id={`${categoryTabsId}-panel`} role="tabpanel" aria-labelledby={`${categoryTabsId}-tab-${activeCategoryId}`} tabIndex={0} className="space-y-4">
-                  {visibleCategories.map((category) => (
+                  {filtering && visibleCategories.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">条件に一致する書類がありません。</p>}
+                  {visibleCategories.map(({ category, documents }) => (
                     <SortableCategoryCard
                       key={category.id}
                       category={category}
                       categoryNumber={documentList.indexOf(category) + 1}
-                      focused={activeCategoryId !== 'all'}
+                      focused={activeCategoryId !== 'all' || filtering}
                       editState={editing.categoryEditState}
                       handlers={editing.categoryHandlers}
                       toggleAll={editing.docHandlers.toggleAll}
@@ -337,16 +372,17 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
                       <div className="px-2 sm:px-3">
                         {/* 書類リスト */}
                         <SortableContext
-                          items={category.documents.map((d) => d.id)}
+                          items={documents.map(({ doc }) => doc.id)}
                           strategy={verticalListSortingStrategy}
                         >
                           <ul className="divide-y divide-slate-100 dark:divide-slate-700/80">
-                            {category.documents.map((doc, docIdx) => (
+                            {documents.map(({ doc, index }) => (
                               <SortableDocumentItem
                                 key={doc.id}
                                 doc={doc}
                                 categoryId={category.id}
-                                docNumber={`${docIdx + 1}`}
+                                docNumber={`${index + 1}`}
+                                disableSorting={filtering}
                                 docHandlers={editing.docHandlers}
                                 subItemEditState={editing.subItemEditState}
                                 subItemHandlers={editing.subItemHandlers}
@@ -398,21 +434,12 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
               ※チェックを入れると提出済み（取り消し線）になります
             </p>
           </div>
+          </div>
         </div>
       </div>
 
       {/* 印刷専用セクション */}
-      {printOutput === 'list' ? <PrintSection
-        documentList={documentList}
-        isTwoColumnPrint={false}
-        hideSubmittedInPrint={hideSubmittedInPrint}
-        currentDate={currentDate}
-        personInCharge={personInCharge}
-        personInChargeContact=""
-        clientName={clientName}
-        deceasedName={deceasedName}
-        docListType={docListType}
-      /> : <SelectedAcquisitionGuidePrint
+      {printOutput === 'list' ? <PrintSection {...printProps} /> : <SelectedAcquisitionGuidePrint
         selectedIds={selectedAcquisitionGuideIds}
         currentDate={currentDate}
         clientName={clientName}
@@ -420,6 +447,35 @@ export const EditableListStep = ({ initialAcquisitionGuideSelectorOpen = false }
         personInCharge={personInCharge}
         imageUrls={Object.fromEntries(acquisitionGuideImages.map((image) => [image.guideId, image.contentUrl]))}
       />}
+
+      {showListPreview && <div className="no-print">
+        <DialogOverlay labelledBy="customer-print-title" onClose={() => setShowListPreview(false)} maxWidth="w-[calc(100vw-2rem)] max-w-[1200px]">
+          <div className="flex max-h-[84vh] flex-col gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div><h2 id="customer-print-title" className="text-xl font-bold">お客様向け書類リストの確認</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300">A4横の原稿です。ページ数・区切りは印刷／PDF保存で確認できます。</p></div>
+              <button className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700" aria-label="閉じる" onClick={() => setShowListPreview(false)}><X size={20} /></button>
+            </div>
+            <div className="flex flex-wrap items-end gap-3 text-sm">
+              <label className="font-bold">印刷対象
+                <select className="mt-1 block min-h-10 rounded-lg border border-slate-300 bg-white px-3 dark:bg-slate-900" value={hideSubmittedInPrint ? 'remaining' : 'all'} onChange={event => { if (hideSubmittedInPrint !== (event.target.value === 'remaining')) toggleHideSubmitted(); }}>
+                  <option value="all">すべての対象書類</option><option value="remaining">未提出のみ</option>
+                </select>
+              </label>
+              <label className="font-bold">レイアウト
+                <select className="mt-1 block min-h-10 rounded-lg border border-slate-300 bg-white px-3 dark:bg-slate-900" value={compactPrint ? 'compact' : 'readable'} onChange={event => setCompactPrint(event.target.value === 'compact')}>
+                  <option value="readable">読みやすい（1列）</option><option value="compact">コンパクト（2列）</option>
+                </select>
+              </label>
+              <button className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800" onClick={() => void printAfterRender('list')}><Printer size={17} />印刷／PDF保存</button>
+            </div>
+            {!clientName && <p className="text-sm text-slate-600 dark:text-slate-300">依頼者名が未入力です。必要に応じて元の画面で入力してください。</p>}
+            <div className="min-h-0 flex-1 overflow-auto rounded-lg bg-slate-100 p-4 dark:bg-slate-900" tabIndex={0} aria-label="印刷内容">
+              <PrintSection {...printProps} preview />
+            </div>
+          </div>
+        </DialogOverlay>
+      </div>}
 
       {showAcquisitionGuideSelector ? <AcquisitionGuideSelectorDialog
         selectedIds={selectedAcquisitionGuideIds}

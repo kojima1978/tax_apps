@@ -1,75 +1,15 @@
-import { Fragment, useState, useRef, useEffect, useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Printer,
-  FileSpreadsheet,
-  ChevronsUpDown,
-  ChevronsDownUp,
-  RotateCcw,
-  Download,
-  Upload,
-  Menu,
-  Home,
-  Trash2,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Printer, FileSpreadsheet, ChevronsUpDown, ChevronsDownUp, RotateCcw, Download, Upload, Menu, Home, Trash2 } from 'lucide-react';
 import { DOC_LIST_TYPE_LABELS, usesDeceasedName, type DocListType } from '@/constants';
 import type { CompanyInfo } from '@/shared/staff-directory/company';
 import { CompanyField } from './CompanyField';
 import { APP_PAGES, REGISTER_LINKS } from '@/constants/navigation';
 
-// ─── 型定義 ───
-
-type ToolbarAction = {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  onClick?: () => void;
-  onFileSelect?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  colorClass?: string;
-  /** 区切り線で分けるまとまり（印刷／ファイル） */
-  group: 'print' | 'file';
-};
-
-// 色を付けるのは印刷だけ。ほかは枠線のボタンにそろえて、強い色が並ばないようにする
-const OUTLINE_BUTTON_CLASS = 'bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600';
-
-/** 補助画面はヘッダーに並べず、1つのメニューへまとめる（サイドバーが無い狭い画面用。いまの書類リストは除く） */
-const NAV_LINKS = APP_PAGES.filter((page) => page.to !== '/');
-
-// ─── 印刷対象の設定（2択の切り替え） ───
-
-type PrintSetting = {
-  id: string;
-  label: string;
-  options: { label: string; active: boolean }[];
-  toggle: () => void;
-};
-
-const PrintSettingSegment = ({ setting, large = false }: { setting: PrintSetting; large?: boolean }) => (
-  <div className="flex border border-slate-300 dark:border-slate-600 rounded overflow-hidden" role="group" aria-label={`印刷の${setting.label}`}>
-    {setting.options.map((option, index) => (
-      <Fragment key={option.label}>
-        {index > 0 && <div className="w-px bg-slate-300 dark:bg-slate-600" aria-hidden="true" />}
-        <button
-          type="button"
-          // 2択なので、押されていない方を押したときだけ切り替える
-          onClick={() => { if (!option.active) setting.toggle(); }}
-          className={`${large ? 'px-3 py-2 text-sm min-h-11' : 'px-2 xl:px-2.5 py-1 text-xs'} font-medium whitespace-nowrap transition-colors ${
-            option.active
-              ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300'
-              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
-          }`}
-          aria-pressed={option.active}
-        >
-          {option.label}
-        </button>
-      </Fragment>
-    ))}
-  </div>
-);
-
-// ─── Props ───
+const control = 'inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700';
+const inputClass = 'min-h-10 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100';
+const navItem = 'flex min-h-11 items-center gap-3 px-4 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:hover:bg-slate-700';
+const NAV_LINKS = APP_PAGES.filter(page => page.to !== '/');
 
 type EditToolbarProps = {
   docListType: DocListType;
@@ -96,299 +36,89 @@ type EditToolbarProps = {
   onCompanySwitched: (company: CompanyInfo) => void;
 };
 
-// ─── コンポーネント ───
-
-export const EditToolbar = ({
-  docListType,
-  onDocListTypeChange,
-  targetYear,
-  onTargetYearChange,
-  clientName,
-  onClientNameChange,
-  deceasedName,
-  onDeceasedNameChange,
-  personInCharge,
-  onPersonInChargeChange,
-  onExpandAll,
-  onShowResetDialog,
-  onJsonExport,
-  onFileSelect,
-  onPrint,
-  onExcelExport,
-  hideSubmittedInPrint,
-  toggleHideSubmitted,
-  isExporting,
-  trashCount,
-  onOpenTrash,
-  onCompanySwitched,
-}: EditToolbarProps) => {
-  const [showMobileMenu, setShowMobileMenu] = useState(false);
+export function EditToolbar({
+  docListType, onDocListTypeChange, targetYear, onTargetYearChange, clientName, onClientNameChange,
+  deceasedName, onDeceasedNameChange, personInCharge, onPersonInChargeChange,
+  onExpandAll, onShowResetDialog, onJsonExport, onFileSelect, onPrint, onExcelExport,
+  hideSubmittedInPrint, toggleHideSubmitted, isExporting, trashCount, onOpenTrash, onCompanySwitched,
+}: EditToolbarProps) {
   const [showNavMenu, setShowNavMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const navMenuRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
-    if (!showMobileMenu && !showNavMenu) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (showMobileMenu && menuRef.current && !menuRef.current.contains(target)) {
-        setShowMobileMenu(false);
-      }
-      if (showNavMenu && navMenuRef.current && !navMenuRef.current.contains(target)) setShowNavMenu(false);
+    if (!showNavMenu) return;
+    const dismiss = (event: MouseEvent) => {
+      if (!navMenuRef.current?.contains(event.target as Node)) setShowNavMenu(false);
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [showMobileMenu, showNavMenu]);
+    document.addEventListener('mousedown', dismiss);
+    return () => document.removeEventListener('mousedown', dismiss);
+  }, [showNavMenu]);
 
-  const ACTIONS: ToolbarAction[] = useMemo(() => [
-    { id: 'excel', label: 'Excel', icon: FileSpreadsheet, onClick: isExporting ? undefined : onExcelExport, group: 'file', colorClass: isExporting ? `${OUTLINE_BUTTON_CLASS} cursor-not-allowed opacity-50` : OUTLINE_BUTTON_CLASS },
-    { id: 'json-export', label: 'ファイルに保存', icon: Download, onClick: onJsonExport, group: 'file', colorClass: OUTLINE_BUTTON_CLASS },
-    { id: 'json-import', label: 'ファイルを読込', icon: Upload, onFileSelect, group: 'file', colorClass: OUTLINE_BUTTON_CLASS },
-  ], [onExcelExport, onJsonExport, onFileSelect, isExporting]);
+  const caseFields = [
+    { id: 'client-name', label: '依頼者名', value: clientName, onChange: onClientNameChange },
+    ...(usesDeceasedName(docListType) ? [{ id: 'deceased-name', label: '被相続人名', value: deceasedName, onChange: onDeceasedNameChange }] : []),
+    { id: 'person-in-charge', label: '担当者', value: personInCharge, onChange: onPersonInChargeChange },
+  ];
 
-  const PRINT_SETTINGS: PrintSetting[] = useMemo(() => [
-    { id: 'scope', label: '載せる書類', options: [{ label: '全書類', active: !hideSubmittedInPrint }, { label: '未提出のみ', active: hideSubmittedInPrint }], toggle: toggleHideSubmitted },
-  ], [hideSubmittedInPrint, toggleHideSubmitted]);
-
-  // モバイルでは44x44pxのタップ領域を確保し、PCでは既存の密度を維持する
-  const touchTargetClass = 'min-w-11 min-h-11 justify-center sm:min-w-6 sm:min-h-6';
-
-  const inputClass = 'px-2.5 py-1.5 text-sm border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500';
-
-  // 案件情報の入力欄（可視ラベル付き）。md以上は中身に合った固定幅にする
-  // （残りの幅を埋めさせると、名前の欄が400px を超えて間延びしていた）
-  const CASE_FIELDS = useMemo(() => [
-    { id: 'client-name', label: '依頼者名', value: clientName, onChange: onClientNameChange, widthClass: 'md:w-28 xl:w-44' },
-    ...(usesDeceasedName(docListType)
-      ? [{ id: 'deceased-name', label: '被相続人名', value: deceasedName, onChange: onDeceasedNameChange, widthClass: 'md:w-28 xl:w-44' }]
-      : []),
-    { id: 'person-in-charge', label: '担当者', value: personInCharge, onChange: onPersonInChargeChange, widthClass: 'md:w-20 xl:w-36' },
-  ], [docListType, clientName, onClientNameChange, deceasedName, onDeceasedNameChange, personInCharge, onPersonInChargeChange]);
-
-  return (
-    <div className="sticky top-0 z-10 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm no-print">
-      <div className="max-w-7xl mx-auto px-4 py-2.5">
-        {/* 1行目: 今見ているリストだけを表示し、補助画面はメニューへまとめる */}
-        <div className="flex items-center gap-x-2 gap-y-1 md:gap-3 flex-wrap">
-          <a href="/" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-emerald-400 sm:min-h-8 sm:min-w-8 lg:hidden" aria-label="ポータルに戻る" title="ポータルに戻る">
-            <Home className="h-5 w-5" />
-          </a>
-          <h1 className="hidden whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300 lg:block">必要書類</h1>
-          <select
-            value={docListType}
-            onChange={(e) => onDocListTypeChange(e.target.value as DocListType)}
-            className={`${inputClass} font-bold cursor-pointer max-w-[132px] truncate md:max-w-none`}
-            aria-label="書類リスト種別"
-          >
-            {(Object.entries(DOC_LIST_TYPE_LABELS) as [DocListType, string][]).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-          {docListType === 'income-tax' && (
-            <label className="flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-              対象年度
-              <select
-                value={targetYear}
-                onChange={(event) => onTargetYearChange(Number(event.target.value))}
-                className={`${inputClass} cursor-pointer font-bold`}
-                aria-label="対象年度"
-              >
-                {Array.from({ length: 7 }, (_, index) => new Date().getFullYear() + 1 - index).map((year) => (
-                  <option key={year} value={year}>{year}年</option>
-                ))}
-              </select>
-            </label>
-          )}
-          <CompanyField onSwitched={onCompanySwitched} />
-          <div className="order-last flex w-full flex-wrap items-center justify-end gap-x-2 gap-y-2 lg:order-none lg:ml-auto lg:w-auto lg:flex-nowrap xl:gap-x-4" aria-label="案件情報">
-            {CASE_FIELDS.map((field) => (
-              <div key={field.id} className="flex min-w-0 items-center gap-1.5">
-                <label htmlFor={`case-${field.id}`} className="whitespace-nowrap text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {field.label}
-                </label>
-                <input
-                  id={`case-${field.id}`}
-                  type="text"
-                  value={field.value}
-                  onChange={(e) => field.onChange(e.target.value)}
-                  className={`w-full min-w-0 ${field.widthClass} ${inputClass}`}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="relative ml-auto lg:hidden" ref={navMenuRef}>
-            <button
-              type="button"
-              onClick={() => setShowNavMenu((open) => !open)}
-              className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 sm:min-h-8 sm:min-w-8 sm:py-1"
-              aria-label="画面メニューを開く"
-              aria-expanded={showNavMenu}
-              aria-haspopup="menu"
-            >
-              <Menu className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">メニュー</span>
-            </button>
-            {showNavMenu ? (
-              <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                {NAV_LINKS.map((link) => (
-                  <Link key={link.to} to={link.to} role="menuitem" onClick={() => setShowNavMenu(false)} className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:text-slate-200 dark:hover:bg-slate-700">
-                    <link.icon className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-                    {link.label}
-                  </Link>
-                ))}
-                <div className="my-1.5 border-t border-slate-200 dark:border-slate-700" role="separator" />
-                {REGISTER_LINKS.map((link) => (
-                  <a key={link.href} href={link.href} target="_blank" rel="noopener" title={link.title} role="menuitem" onClick={() => setShowNavMenu(false)} className="flex min-h-11 items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500 dark:text-slate-200 dark:hover:bg-slate-700">
-                    <link.icon className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-                    {link.label}
-                  </a>
-                ))}
-              </div>
-            ) : null}
-          </div>
+  return <header className="no-print z-10 border-b border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:sticky lg:top-0">
+    <div className="mx-auto max-w-7xl px-4 py-4 md:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <a href="/" className={control + ' lg:hidden'} aria-label="ポータルに戻る"><Home size={18} /></a>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">必要書類管理</h1>
         </div>
-
-        {/* 2行目: 左に印刷・出力、右にリスト操作をまとめる */}
-        <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-700/70">
-          <div className="flex items-center gap-1.5">
-            <button onClick={onPrint} className="hidden items-center rounded bg-slate-700 px-2 py-1 text-xs text-white hover:bg-slate-800 lg:flex" aria-label="印刷">
-              <Printer className="mr-1 h-3 w-3" aria-hidden="true" />印刷
-            </button>
-
-            {/* 印刷の設定（両方の選択肢を並べ、今の設定に色を付ける） */}
-            <div className="hidden sm:flex items-center gap-1.5">
-              {PRINT_SETTINGS.map((setting) => <PrintSettingSegment key={setting.id} setting={setting} />)}
-            </div>
-
-            {/* PC: アクションボタン群（まとまりの変わり目に区切り線） */}
-            <div className="hidden lg:flex items-center gap-1.5">
-              {ACTIONS.map((action, index) => {
-                const separator = index > 0 && ACTIONS[index - 1].group !== action.group
-                  ? <span className="w-px h-5 mx-1 bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
-                  : null;
-                if (action.onFileSelect) {
-                  return (
-                    <Fragment key={action.id}>
-                      {separator}
-                      <label className={`flex items-center px-2 xl:px-2.5 py-1 text-xs rounded cursor-pointer whitespace-nowrap ${action.colorClass}`}>
-                        <action.icon className="w-3 h-3 mr-1" />{action.label}
-                        {/* sr-only（hiddenではない）でキーボードから到達可能にする */}
-                        <input type="file" accept=".json" onChange={action.onFileSelect} className="sr-only" />
-                      </label>
-                    </Fragment>
-                  );
-                }
-                return (
-                  <Fragment key={action.id}>
-                    {separator}
-                    <button onClick={action.onClick} className={`flex items-center px-2 xl:px-2.5 py-1 text-xs rounded whitespace-nowrap ${action.colorClass}`} aria-label={action.label}>
-                      <action.icon className="w-3 h-3 mr-1" />{action.label}
-                    </button>
-                  </Fragment>
-                );
-              })}
-            </div>
-
-            {/* モバイル: ハンバーガーメニュー */}
-            <div className="relative lg:hidden" ref={menuRef}>
-              <button
-                onClick={() => setShowMobileMenu(!showMobileMenu)}
-                className={`p-1.5 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center ${touchTargetClass}`}
-                aria-label="メニューを開く"
-                aria-expanded={showMobileMenu}
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-
-              {showMobileMenu && (
-                <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 z-50 animate-fade-in">
-                  <button type="button" onClick={() => { onPrint(); setShowMobileMenu(false); }} className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700">
-                    <Printer className="h-4 w-4" aria-hidden="true" />印刷
-                  </button>
-                  {/* 印刷設定（モバイル。sm 未満はツールバーに出ないのでここで選ぶ） */}
-                  <div className="px-4 py-1.5 space-y-2">
-                    {PRINT_SETTINGS.map((setting) => (
-                      <div key={setting.id} className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{setting.label}</span>
-                        <PrintSettingSegment setting={setting} large />
-                      </div>
-                    ))}
-                  </div>
-                  <hr className="my-1 border-slate-200 dark:border-slate-700" />
-                  <button type="button" onClick={() => { onExpandAll(true); setShowMobileMenu(false); }} className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                    <ChevronsUpDown className="h-4 w-4" aria-hidden="true" />すべて展開
-                  </button>
-                  <button type="button" onClick={() => { onExpandAll(false); setShowMobileMenu(false); }} className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                    <ChevronsDownUp className="h-4 w-4" aria-hidden="true" />すべて折りたたみ
-                  </button>
-                  <button type="button" onClick={() => { onShowResetDialog(); setShowMobileMenu(false); }} className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />リセット
-                  </button>
-                  <button type="button" onClick={() => { onOpenTrash(); setShowMobileMenu(false); }} className="flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700">
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />ゴミ箱{trashCount > 0 ? `（${trashCount}件）` : ''}
-                  </button>
-                  <hr className="my-1 border-slate-200 dark:border-slate-700" />
-                  {ACTIONS.map((action, index) => {
-                    const separator = index > 0 && ACTIONS[index - 1].group !== action.group
-                      ? <hr className="my-1 border-slate-200 dark:border-slate-700" />
-                      : null;
-                    if (action.onFileSelect) {
-                      return (
-                        <Fragment key={action.id}>
-                          {separator}
-                          <label className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">
-                            <action.icon className="w-4 h-4" />{action.label}
-                            <input type="file" accept=".json" onChange={(e) => { action.onFileSelect!(e); setShowMobileMenu(false); }} className="sr-only" />
-                          </label>
-                        </Fragment>
-                      );
-                    }
-                    return (
-                      <Fragment key={action.id}>
-                        {separator}
-                        <button onClick={() => { action.onClick?.(); setShowMobileMenu(false); }} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700">
-                          <action.icon className="w-4 h-4" />{action.label}
-                        </button>
-                      </Fragment>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="hidden shrink-0 overflow-hidden rounded-lg border border-slate-300 lg:flex" aria-label="リスト操作">
-            <button type="button" onClick={() => onExpandAll(true)} className="flex min-h-8 cursor-pointer items-center px-2.5 py-1 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500" title="すべて展開" aria-label="すべて展開">
-              <ChevronsUpDown className="mr-1 h-3.5 w-3.5" aria-hidden="true" />展開
-            </button>
-            <div className="w-px bg-slate-300" aria-hidden="true" />
-            <button type="button" onClick={() => onExpandAll(false)} className="flex min-h-8 cursor-pointer items-center px-2.5 py-1 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500" title="すべて折りたたみ" aria-label="すべて折りたたみ">
-              <ChevronsDownUp className="mr-1 h-3.5 w-3.5" aria-hidden="true" />折り畳み
-            </button>
-            <div className="w-px bg-slate-300" aria-hidden="true" />
-            <button type="button" onClick={onShowResetDialog} className="flex min-h-8 cursor-pointer items-center px-2.5 py-1 text-xs text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500" title="リセット" aria-label="リセット">
-              <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden="true" />リセット
-            </button>
-            <div className="w-px bg-slate-300" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={onOpenTrash}
-              className="flex min-h-8 min-w-9 cursor-pointer items-center justify-center px-2 text-slate-500 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
-              aria-label={`ゴミ箱（削除した書類・カテゴリ ${trashCount}件）`}
-              title="ゴミ箱"
-            >
-              <span className="relative flex items-center">
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                {trashCount > 0 ? (
-                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
-                    {trashCount > 99 ? '99+' : trashCount}
-                  </span>
-                ) : null}
-              </span>
-            </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={onPrint} className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+            <Printer size={17} aria-hidden="true" />印刷プレビュー
+          </button>
+          <button type="button" onClick={onExcelExport} disabled={isExporting} className={control}><FileSpreadsheet size={17} aria-hidden="true" />{isExporting ? '出力中…' : 'Excel'}</button>
+          <div className="relative lg:hidden" ref={navMenuRef} onKeyDown={event => { if (event.key === 'Escape') setShowNavMenu(false); }}>
+            <button type="button" className={control} onClick={() => setShowNavMenu(open => !open)} aria-label="画面メニューを開く" aria-expanded={showNavMenu} aria-haspopup="menu"><Menu size={18} /></button>
+            {showNavMenu && <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+              {NAV_LINKS.map(link => <Link key={link.to} to={link.to} role="menuitem" className={navItem} onClick={() => setShowNavMenu(false)}><link.icon size={17} aria-hidden="true" />{link.label}</Link>)}
+              <div className="my-1 border-t border-slate-200 dark:border-slate-700" role="separator" />
+              {REGISTER_LINKS.map(link => <a key={link.href} href={link.href} target="_blank" rel="noopener" title={link.title} role="menuitem" className={navItem} onClick={() => setShowNavMenu(false)}><link.icon size={17} aria-hidden="true" />{link.label}</a>)}
+            </div>}
           </div>
         </div>
       </div>
+
+      <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/60" aria-label="案件情報">
+        <label className="min-w-44 flex-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+          書類リスト種別
+          <select className={inputClass + ' mt-1 font-bold'} value={docListType} onChange={event => onDocListTypeChange(event.target.value as DocListType)}>
+            {(Object.entries(DOC_LIST_TYPE_LABELS) as [DocListType, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {docListType === 'income-tax' && <label className="min-w-24 text-xs font-bold text-slate-600 dark:text-slate-300">対象年度
+          <select className={inputClass + ' mt-1'} value={targetYear} onChange={event => onTargetYearChange(Number(event.target.value))}>
+            {Array.from({ length: 7 }, (_, index) => new Date().getFullYear() + 1 - index).map(year => <option key={year} value={year}>{year}年</option>)}
+          </select>
+        </label>}
+        <CompanyField onSwitched={onCompanySwitched} />
+        {caseFields.map(field => <label key={field.id} className="min-w-36 flex-1 text-xs font-bold text-slate-600 dark:text-slate-300" htmlFor={'case-' + field.id}>{field.label}
+          <input id={'case-' + field.id} type="text" className={inputClass + ' mt-1 font-normal'} value={field.value} onChange={event => field.onChange(event.target.value)} />
+        </label>)}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">印刷対象
+            <select className={control} value={hideSubmittedInPrint ? 'remaining' : 'all'} onChange={event => { if (hideSubmittedInPrint !== (event.target.value === 'remaining')) toggleHideSubmitted(); }}>
+              <option value="all">全書類</option><option value="remaining">未提出のみ</option>
+            </select>
+          </label>
+          <button type="button" className={control} onClick={onJsonExport}><Download size={16} aria-hidden="true" />ファイルに保存</button>
+          <label className={control + ' cursor-pointer focus-within:ring-2 focus-within:ring-emerald-500'}><Upload size={16} aria-hidden="true" />ファイルを読込
+            <input type="file" accept=".json" onChange={onFileSelect} className="sr-only" />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="リスト操作">
+          <button type="button" className={control} onClick={() => onExpandAll(true)} title="すべて展開" aria-label="すべて展開"><ChevronsUpDown size={16} aria-hidden="true" />展開</button>
+          <button type="button" className={control} onClick={() => onExpandAll(false)} title="すべて折りたたみ" aria-label="すべて折りたたみ"><ChevronsDownUp size={16} aria-hidden="true" />折りたたみ</button>
+          <button type="button" className={control} onClick={onShowResetDialog}><RotateCcw size={16} aria-hidden="true" />リセット</button>
+          <button type="button" className={control} onClick={onOpenTrash} aria-label={`ゴミ箱（削除した書類・カテゴリ ${trashCount}件）`}><Trash2 size={16} aria-hidden="true" />ゴミ箱{trashCount > 0 && <span className="rounded-full bg-slate-200 px-1.5 text-xs text-slate-700">{trashCount}</span>}</button>
+        </div>
+      </div>
     </div>
-  );
-};
+  </header>;
+}

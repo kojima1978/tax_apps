@@ -37,13 +37,13 @@ export const CompanyField = ({ onSwitched }: CompanyFieldProps) => {
   };
 
   return (
-    <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+    <div className="min-w-52 flex-[1.4] text-xs font-bold text-slate-600 dark:text-slate-300">
       <span id={labelId}>会社</span>
       {status === 'ok' ? (
         <select
           value={company.id ?? ''}
           onChange={(e) => handleChange(e.target.value)}
-          className="px-2.5 py-1.5 text-sm font-bold border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer max-w-[200px] lg:max-w-[170px] xl:max-w-xs truncate"
+          className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
           aria-labelledby={labelId}
         >
           {companies.map((c) => (
@@ -53,7 +53,7 @@ export const CompanyField = ({ onSwitched }: CompanyFieldProps) => {
           <option value={MANAGE_OPTION}>会社を追加・編集…</option>
         </select>
       ) : (
-        <span className="text-sm font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+        <span className="mt-1 block min-h-10 py-2 text-sm font-bold text-slate-800 dark:text-slate-100">
           {status === 'loading' ? '…' : company.name}
         </span>
       )}

@@ -310,10 +310,11 @@ label:has(input[type="file"]:focus-visible) {
     gap: 16px;
     margin-bottom: 2mm;
     padding-bottom: 1.5mm;
-    border-bottom: 2px solid #171717;
+    border-bottom: 2px solid #176653;
     break-inside: avoid;
     page-break-inside: avoid;
   }
+  .guide-selection-kicker { color: #176653; }
 
   .guide-selection-layout {
     display: grid;
@@ -323,7 +324,7 @@ label:has(input[type="file"]:focus-visible) {
   }
 
   .guide-selection-counter-box {
-    border: 2px solid #171717;
+    border: 2px solid #176653;
     border-radius: 5px;
     background: #ffffff;
     padding: 2.5mm;
@@ -334,7 +335,7 @@ label:has(input[type="file"]:focus-visible) {
   .guide-selection-counter-label {
     display: inline-block;
     border-radius: 3px;
-    background: #171717;
+    background: #176653;
     padding: 1.5mm 2.5mm;
     color: white;
     font-size: 9px;
@@ -370,7 +371,7 @@ label:has(input[type="file"]:focus-visible) {
     align-items: center;
     gap: 1.5mm;
     margin-bottom: 1.5mm;
-    color: #171717;
+    color: #174c3e;
     font-size: 10px;
     font-weight: 700;
   }
@@ -387,11 +388,13 @@ label:has(input[type="file"]:focus-visible) {
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: #171717;
+    background: #176653;
     color: white;
     font-size: 9px;
     font-weight: 700;
   }
+  .guide-selection-bring-list li { display: flex; align-items: baseline; gap: 1.3mm; }
+  .guide-selection-check { display: inline-block; flex: 0 0 3mm; width: 3mm; height: 3mm; border: 1px solid #526963; align-self: flex-start; margin-top: 0.35mm; border-radius: 1px; }
 
   .guide-selection-sample-placeholder,
   .guide-selection-sample-image {
@@ -554,6 +557,88 @@ label:has(input[type="file"]:focus-visible) {
   .resource-preview-image { page: resourceImage; max-width: 100%; max-height: 270mm; object-fit: contain; }
 }
 
+/* お客様向けの書類リスト。画面上の原稿確認・実際の印刷で同じスタイルを使用する。 */
+.customer-list-sheet {
+  --customer-accent: #176653;
+  --customer-border: #c7d6d1;
+  color: #182e2b;
+  background: #fff;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.customer-list-preview {
+  width: 267mm;
+  max-width: 100%;
+  margin: auto;
+  padding: 5mm;
+  box-sizing: content-box;
+  box-shadow: 0 1px 8px #0002;
+}
+.customer-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4mm;
+  border-top: 2mm solid var(--customer-accent);
+  border-bottom: 0.4mm solid var(--customer-border);
+  padding: 3mm 0;
+  margin-bottom: 3mm;
+}
+.customer-list-company { font-weight: 700; color: var(--customer-accent); font-size: 11pt; }
+.customer-list-header h1 { font-size: 21pt; line-height: 1.3; font-weight: 750; margin: 1mm 0 2mm; }
+.customer-list-year { font-weight: 700; }
+.customer-list-names { display: flex; flex-wrap: wrap; gap: 1mm 5mm; }
+.customer-list-names p span, .customer-list-issuer { font-size: 9.5pt; color: #455c56; }
+.customer-list-names strong { font-size: 12pt; }
+.customer-list-issuer { text-align: right; flex: 0 1 32%; }
+.customer-list-notice { border-left: 1mm solid var(--customer-accent); padding: 1mm 2.5mm; margin-bottom: 4mm; font-size: 9.5pt; }
+.customer-list-notice strong { color: var(--customer-accent); }
+.customer-list-category { margin-bottom: 4mm; }
+.customer-list-category h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  background: #eaf3ef;
+  color: #174c3e;
+  border-top: 0.3mm solid var(--customer-accent);
+  padding: 1.5mm 2mm;
+  font-weight: 700;
+  font-size: 12pt;
+}
+.customer-list-category-number { font-variant-numeric: tabular-nums; color: var(--customer-accent); }
+.customer-list-category h2 small { font-size: 9pt; font-weight: 600; margin-left: auto; white-space: nowrap; }
+.customer-list-rows { list-style: none; padding: 0; margin: 0; }
+.customer-list-row { display: flex; gap: 2mm; padding: 2mm 1.5mm; border-bottom: 1px solid var(--customer-border); }
+.customer-list-check { flex: 0 0 4.5mm; width: 4.5mm; height: 4.5mm; border: 1.2px solid #526963; border-radius: 2px; display: grid; place-items: center; margin-top: 0.5mm; font-weight: 700; line-height: 1; }
+.customer-list-check.is-checked { color: #176653; border-color: #176653; }
+.customer-list-number { min-width: 5mm; text-align: right; color: #526963; font-size: 9pt; }
+.customer-list-body { flex: 1; min-width: 0; }
+.customer-list-document-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1mm 2mm; }
+.customer-list-document-title strong { font-size: 11pt; color: #152a26; }
+.customer-list-body p { margin-top: 0.6mm; color: #354b44; font-size: 10pt; white-space: pre-wrap; }
+.customer-list-badge { border: 1px solid #a7bdb5; border-radius: 2px; padding: 0 1.2mm; color: #27594c; font-size: 8.5pt; font-weight: 700; white-space: nowrap; }
+.customer-list-badge.is-urgent { border-color: #b56552; color: #8a3526; }
+.customer-list-badge.is-checked { color: #455c56; }
+.customer-list-how { font-size: 9pt; font-weight: 700; color: var(--customer-accent); }
+.customer-list-specific { list-style: none; margin: 1mm 0 0; padding: 0 0 0 2mm; border-left: 1px solid var(--customer-border); font-size: 9.5pt; color: #354b44; }
+.customer-list-specific li { display: flex; gap: 2mm; }
+.customer-list-specific li span { flex-shrink: 0; color: #526963; }
+.customer-list-empty { padding: 4mm; border: 1px solid var(--customer-border); }
+.customer-list-footer { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 5mm; border-top: 0.4mm solid var(--customer-accent); margin-top: 4mm; padding-top: 3mm; font-size: 9.5pt; }
+.customer-list-footer h2 { font-size: 10pt; font-weight: 700; color: var(--customer-accent); margin-bottom: 1mm; }
+.customer-list-important { font-weight: 700; }
+.customer-list-compact .customer-list-category { margin-bottom: 3mm; }
+.customer-list-compact .customer-list-categories { columns: 2; column-gap: 5mm; column-rule: 1px solid var(--customer-border); }
+.customer-list-compact .customer-list-category h2 { font-size: 10.5pt; padding: 1mm 1.5mm; }
+.customer-list-compact .customer-list-row { padding: 1.2mm 1mm; gap: 1.5mm; }
+.customer-list-compact .customer-list-document-title strong { font-size: 10pt; }
+.customer-list-compact .customer-list-body p, .customer-list-compact .customer-list-specific { font-size: 9pt; }
+.customer-list-compact .customer-list-check { width: 4mm; height: 4mm; flex-basis: 4mm; }
+@media screen and (max-width: 700px) {
+  .customer-list-preview { min-width: 267mm; }
+}
+
 /* 必要書類リストの印刷 — 下余白の中央に「ページ / 総ページ」。番号は書類リストにだけ付ける
    （名前付きページに閉じて、取得案内・委任状など1枚ものの印刷には出さない）。
    番号は紙の下端から約10mm。余白の中央に置くと下端から4mmほどになり、
@@ -571,10 +656,13 @@ label:has(input[type="file"]:focus-visible) {
     }
   }
   .doc-list-print { page: doclist; }
+  body:has(.doc-list-print) #root > div,
+  body:has(.guide-selection-print) #root > div { min-height: 0; background: white !important; }
   /* 区分の見出しだけがページの末尾に残らないように、書類1件と末尾の留意事項が途中で分かれないようにする */
-  .doc-list-print h3 { break-after: avoid; }
-  .doc-list-print li,
-  .doc-list-print > div:last-child { break-inside: avoid; }
+  .doc-list-print h2 { break-after: avoid; }
+  .doc-list-print .customer-list-row,
+  .doc-list-print .customer-list-footer,
+  .doc-list-print .customer-list-header { break-inside: avoid; }
 }
 
 /* 相続対策の基本ガイドライン */
@@ -586,7 +674,8 @@ label:has(input[type="file"]:focus-visible) {
   background: white;
 }
 .guideline-document h1 { font-size: 1.5em; font-weight: bold; text-align: center; margin-bottom: 0.85em; }
-.guideline-document h2 { font-size: 1.136em; font-weight: bold; margin: 1.1em 0 0.4em; }
+.guideline-document h1 { color: #174c3e; }
+.guideline-document h2 { font-size: 1.136em; font-weight: bold; margin: 1.1em 0 0.4em; color: #174c3e; }
 .guideline-document p { margin-bottom: 0.6em; white-space: pre-wrap; }
 .guideline-document .guideline-details { text-align: right; font-size: 0.9em; }
 .guideline-item { margin: 0.5em 0 0.5em 1em; padding-left: 0.8em; position: relative; }
@@ -611,21 +700,22 @@ label:has(input[type="file"]:focus-visible) {
 
 /* 対策一覧表は画面の編集欄を隠し、原稿をA4横に流す。 */
 @media print {
-  @page strategies {
-    size: A4 landscape;
-    margin: 12mm;
-  }
+  body:has(.strategy-document) #root > div { min-height: 0; background: none !important; }
+  body:has(.strategy-document) #root main { max-width: none; padding: 0 !important; }
   .strategy-document {
-    page: strategies;
     padding: 0 !important;
     border: 0 !important;
     background: white !important;
     color: #171717 !important;
   }
   .strategy-document .strategy-table-wrap { overflow: visible !important; }
-  .strategy-document table { min-width: 0 !important; font-size: 10px; }
-  .strategy-document th, .strategy-document td { padding: 2mm !important; overflow-wrap: anywhere; color: #171717 !important; }
-  .strategy-document th { background: #f0fdf4 !important; }
+  .strategy-document h2 { font-size: 18pt; color: #174c3e; border-top: 1.5mm solid #176653; padding-top: 2mm; margin-bottom: 3mm; }
+  .strategy-document table { min-width: 0 !important; font-size: 9.5pt; line-height: 1.4; }
+  .strategy-document th, .strategy-document td { padding: 1.8mm !important; overflow-wrap: anywhere; color: #172e29 !important; border-color: #c7d6d1 !important; }
+  .strategy-document th { background: #eaf3ef !important; border-top: 0.5mm solid #176653 !important; }
+  .strategy-document td:first-child { font-weight: 700; color: #174c3e !important; }
+  .strategy-document tbody tr:nth-child(even) { background: #f6f9f7; }
+  .strategy-document > p { font-size: 9.5pt; border-left: 1mm solid #176653; padding-left: 2mm; }
 }
 
 /* 使い方（/help）の印刷 — 書類リストの A4 横とは別に、名前付きページで A4 縦・複数枚に流す。

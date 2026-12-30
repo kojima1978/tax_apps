@@ -21,9 +21,9 @@ function wordParagraphs(block: GuidelineBlock, scale: number): Paragraph[] {
   const spacing = (points: number, before = 0, after = 0) => ({ line: scaled(points * 20, scale), lineRule: LineRuleType.EXACT, before: scaled(before, scale), after: scaled(after, scale) });
   switch (block.kind) {
     case 'title':
-      return [paragraph(block.text, { heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: spacing(24, 0, 180), keepNext: true }, { size: scaled(33, scale), bold: true })];
+      return [paragraph(block.text, { heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, spacing: spacing(24, 0, 180), keepNext: true }, { size: scaled(33, scale), bold: true, color: '174C3E' })];
     case 'heading':
-      return [paragraph(block.text, { heading: HeadingLevel.HEADING_1, spacing: spacing(19, 150, 60), keepNext: true }, { size: scaled(25, scale), bold: true })];
+      return [paragraph(block.text, { heading: HeadingLevel.HEADING_1, spacing: spacing(19, 150, 60), keepNext: true }, { size: scaled(25, scale), bold: true, color: '174C3E' })];
     case 'item': {
       const [heading, ...body] = block.text.split(/\r\n|\r|\n/);
       return [

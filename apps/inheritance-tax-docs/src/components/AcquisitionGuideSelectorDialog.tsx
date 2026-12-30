@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   BookOpenCheck,
   Building2,
@@ -5,6 +6,7 @@ import {
   Landmark,
   LoaderCircle,
   Printer,
+  Search,
   ShieldCheck,
   Square,
   WalletCards,
@@ -41,6 +43,12 @@ export const AcquisitionGuideSelectorDialog = ({
   isPreparing = false,
 }: AcquisitionGuideSelectorDialogProps) => {
   const selectedSet = new Set(selectedIds);
+  const [query, setQuery] = useState('');
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const normalizedQuery = query.trim().normalize('NFKC').toLocaleLowerCase('ja-JP');
+  const visibleGuides = ACQUISITION_GUIDES.filter(guide =>
+    (!selectedOnly || selectedSet.has(guide.id)) &&
+    [guide.title, guide.shortDescription, guide.destination].some(value => value.normalize('NFKC').toLocaleLowerCase('ja-JP').includes(normalizedQuery)));
   const toggle = (id: AcquisitionGuideId) => {
     onSelectedIdsChange(selectedSet.has(id)
       ? selectedIds.filter((selectedId) => selectedId !== id)
@@ -80,8 +88,16 @@ export const AcquisitionGuideSelectorDialog = ({
           </div>
         </div>
 
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <label className="flex min-w-48 flex-1 items-center gap-2 rounded-lg border border-slate-300 px-3 dark:border-slate-600">
+            <Search size={17} aria-hidden="true" className="shrink-0 text-slate-500" />
+            <input className="min-h-10 w-full bg-transparent text-sm outline-none" value={query} onChange={event => setQuery(event.target.value)} aria-label="取得案内を検索" placeholder="書類名・取得先で検索" />
+          </label>
+          <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={selectedOnly} onChange={event => setSelectedOnly(event.target.checked)} />選択済みのみ</label>
+        </div>
         <div className="mt-3 grid min-h-0 flex-1 auto-rows-max content-start grid-cols-1 gap-3 overflow-y-auto overscroll-contain px-1 pr-2 [scrollbar-gutter:stable] sm:grid-cols-2">
-          {ACQUISITION_GUIDES.map((guide) => {
+          {visibleGuides.length === 0 && <p className="p-4 text-sm text-slate-500">該当する案内がありません。</p>}
+          {visibleGuides.map((guide) => {
             const selected = selectedSet.has(guide.id);
             const Icon = VISUAL_ICONS[guide.visual];
             return (
@@ -107,7 +123,7 @@ export const AcquisitionGuideSelectorDialog = ({
           <button type="button" onClick={onClose} className="min-h-11 cursor-pointer rounded-lg px-5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700">キャンセル</button>
           <button type="button" onClick={onPrint} disabled={selectedIds.length === 0 || isPreparing} className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-emerald-600 dark:hover:bg-emerald-500">
             {isPreparing ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Printer className="h-4 w-4" aria-hidden="true" />}
-            {isPreparing ? '画像を準備中…' : `選択した案内を印刷（${selectedIds.length}）`}
+            {isPreparing ? '画像を準備中…' : `印刷プレビュー（${selectedIds.length}枚）`}
           </button>
         </div>
       </div>

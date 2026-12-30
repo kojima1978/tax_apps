@@ -26,7 +26,7 @@ const docNumberClass = 'shrink-0 mr-2 mt-1 text-xs tabular-nums text-slate-500 d
 const subItemNumberClass = 'flex-shrink-0 mr-2 text-xs font-medium text-slate-500 dark:text-slate-400 min-w-[2.5rem] text-right';
 
 // モバイルでは44x44pxのタップ領域を確保し、PCでは既存の密度を維持する
-const touchTargetClass = 'min-w-11 min-h-11 flex items-center justify-center sm:min-w-6 sm:min-h-6';
+const touchTargetClass = 'min-w-11 min-h-11 flex items-center justify-center sm:min-w-8 sm:min-h-8';
 
 const CheckboxIcon = ({ checked }: { checked: boolean }) => (
   <div className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all ${
@@ -75,6 +75,7 @@ type SortableDocumentItemProps = {
   subItemEditState: SubItemEditState;
   subItemHandlers: SubItemHandlers;
   onOpenAcquisitionGuide?: (guideId: AcquisitionGuideId) => void;
+  disableSorting?: boolean;
 };
 
 // ─── ドラッグ可能な書類アイテム ───
@@ -87,6 +88,7 @@ export const SortableDocumentItem = memo(({
   subItemEditState,
   subItemHandlers,
   onOpenAcquisitionGuide,
+  disableSorting = false,
 }: SortableDocumentItemProps) => {
   const { editingSubItem, editSubItemText, setEditSubItemText, addingSubItemTo, newSubItemText, setNewSubItemText } = subItemEditState;
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -98,7 +100,7 @@ export const SortableDocumentItem = memo(({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: doc.id });
+  } = useSortable({ id: doc.id, disabled: disableSorting });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -125,7 +127,7 @@ export const SortableDocumentItem = memo(({
         } ${isDragging ? 'shadow-lg ring-2 ring-emerald-400' : ''}`}
       >
         {/* ドラッグハンドル */}
-        <button
+        {!disableSorting && <button
           {...attributes}
           {...listeners}
           className={`flex-shrink-0 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-grab active:cursor-grabbing touch-none rounded hover:bg-black/5 dark:hover:bg-white/5 transition-colors ${touchTargetClass}`}
@@ -134,7 +136,7 @@ export const SortableDocumentItem = memo(({
           aria-roledescription="ドラッグ可能な書類"
         >
           <GripVertical className="w-4 h-4" />
-        </button>
+        </button>}
 
         {/* チェックボックス */}
         <button
@@ -154,12 +156,12 @@ export const SortableDocumentItem = memo(({
         <div className="flex-1 basis-0 min-w-0 pt-1 [overflow-wrap:anywhere]">
           {/* 書類名 */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`font-medium ${
+            <span className={`font-semibold text-sm leading-relaxed sm:text-base ${
               doc.checked
                 ? 'text-slate-500 dark:text-slate-400 line-through'
                 : doc.excluded
                 ? 'text-slate-500 dark:text-slate-400'
-                : 'text-slate-700 dark:text-slate-200'
+                : 'text-slate-900 dark:text-slate-100'
             }`}>
               {doc.name}
             </span>
@@ -187,7 +189,7 @@ export const SortableDocumentItem = memo(({
             <div className="mt-1">
               <button
                 onClick={() => setIsDetailOpen(!isDetailOpen)}
-                className="flex items-center gap-1 py-1 min-h-6 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                className="flex items-center gap-1 py-1 min-h-8 text-sm text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-slate-200 transition-colors"
                 aria-expanded={isDetailOpen}
               >
                 {isDetailOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
@@ -196,10 +198,10 @@ export const SortableDocumentItem = memo(({
               {isDetailOpen && (
                 <div className="mt-1 space-y-1 pl-1">
                   {doc.description && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{doc.description}</p>
+                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{doc.description}</p>
                   )}
                   {doc.howToGet && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 flex items-start gap-1">
+                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300 flex items-start gap-1">
                       <Info className="w-3 h-3 mt-0.5 flex-shrink-0" aria-hidden="true" />
                       {doc.howToGet}
                     </p>
@@ -211,7 +213,7 @@ export const SortableDocumentItem = memo(({
         </div>
 
         {/* 状態の切り替え＋直接操作 — 狭幅では2行目へ回して右寄せ */}
-        <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-x-0.5 sm:ml-2 sm:w-auto">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-x-1 xl:ml-2 xl:w-auto">
           {DOC_TOGGLES.map((toggle) => {
             const active = doc[toggle.flag];
             return (

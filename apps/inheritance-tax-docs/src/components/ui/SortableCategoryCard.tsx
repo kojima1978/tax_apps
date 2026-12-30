@@ -36,7 +36,7 @@ export type CategoryHandlers = {
 };
 
 // モバイルでは44x44pxのタップ領域を確保し、PCでは密度を維持しつつ最低24x24pxを保つ
-const touchTargetClass = 'min-w-11 min-h-11 justify-center sm:min-w-6 sm:min-h-6';
+const touchTargetClass = 'min-w-11 min-h-11 justify-center sm:min-w-8 sm:min-h-8';
 
 // ─── カテゴリ名表示（カード・オーバーレイ共通） ───
 
@@ -107,7 +107,7 @@ export const SortableCategoryCard = memo(({
   // 内部テキストのコントラストが一律に落ちて WCAG 1.4.3 を満たせなくなるため使わない
   const headerBg = category.isDisabled
     ? 'bg-slate-100 dark:bg-slate-800/50'
-    : 'bg-white dark:bg-slate-800';
+    : 'bg-emerald-50/70 dark:bg-emerald-950/30';
 
   const progressBg = allChecked
     ? 'bg-emerald-500'
@@ -123,7 +123,7 @@ export const SortableCategoryCard = memo(({
     >
       {/* カテゴリヘッダー */}
       <div
-        className={`flex flex-wrap items-center px-4 py-3 transition-colors ${headerBg}`}
+        className={`flex flex-wrap items-center gap-y-2 px-4 py-3 transition-colors ${headerBg}`}
       >
         {/* ドラッグハンドル */}
         {!focused && <button
@@ -139,7 +139,7 @@ export const SortableCategoryCard = memo(({
         </button>}
 
         <div
-          className={`flex items-center gap-3 flex-1 basis-40 min-w-0 ${focused ? '' : 'cursor-pointer'}`}
+          className={`flex flex-wrap items-center gap-2 flex-1 basis-40 min-w-0 ${focused ? '' : 'cursor-pointer'}`}
           onClick={() => { if (!focused) handlers.toggleExpand(category.id); }}
           onKeyDown={(e) => {
             if (!focused && (e.key === 'Enter' || e.key === ' ')) {
@@ -186,6 +186,7 @@ export const SortableCategoryCard = memo(({
           ) : (
             <CategoryNameDisplay category={category} categoryNumber={categoryNumber} />
           )}
+          {!category.isDisabled && totalCount > 0 && <span className="shrink-0 rounded-full bg-white px-2 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100">{checkedCount}/{totalCount}件 提出済み</span>}
         </div>
         {/* 操作群 — 狭幅では2行目へ回して右寄せ */}
         <div className="flex items-center gap-1 w-full justify-end mt-2 pt-2 border-t border-black/5 dark:border-white/10 sm:gap-2 sm:w-auto sm:mt-0 sm:pt-0 sm:border-t-0">
@@ -254,7 +255,7 @@ export const SortableCategoryCard = memo(({
 
       {/* 進捗バー */}
       {totalCount > 0 && (
-        <div className="h-0.5 bg-slate-100 dark:bg-slate-700/50">
+        <div className="h-1 bg-slate-100 dark:bg-slate-700/50">
           <div
             className={`h-full transition-all ${progressBg}`}
             style={{ width: `${(checkedCount / totalCount) * 100}%` }}
