@@ -15,13 +15,13 @@ import {
   toSpecialAdditionCreateData,
 } from '@/lib/prisma-includes';
 import type { CaseListItem, CaseStatus } from '@/types/shared';
-import { resolveNextPlan } from '@/lib/next-plan';
+import { resolveNextPlan, isTimingPast } from '@/lib/next-plan';
 import type { ScheduleStep } from '@/lib/schedule-plan';
 import { CASE_STATUS_OPTIONS, MILESTONE_DATES, isMilestoneTriggered } from '@/types/constants';
 import { diffScalar, writeAuditLog } from './audit-service';
 import { todayDate } from './case-date-utils';
 import { resolveHeirs, resolveRelatedParties } from './case-person-resolvers';
-import { buildHeirOnlyMatchCondition } from './case-query';
+import { buildHeirOnlyMatchCondition, buildCaseWhereClause, type CaseWhereParams } from './case-query';
 import { compareCases, type CaseSortKey, type CaseSortOrder } from '@/lib/case-sort';
 
 export { buildCaseWhereClause } from './case-query';
@@ -36,6 +36,29 @@ async function getFilteredAmountTotals(where: Prisma.InheritanceCaseWhereInput) 
   const confirmed = confirmedResult._sum.feeAmount ?? 0;
   const estimate = estimateResult._sum.estimateAmount ?? 0;
   return { confirmed, estimate, total: confirmed + estimate };
+}
+
+function getRecordNextPlan(caseItem: Pick<CaseListRecord, "progress" | "schedule">) {
+  return resolveNextPlan(
+    caseItem.progress.map(({ stepId, name, date }) => ({ id: stepId, name, date: toDateStr(date) })),
+    caseItem.schedule && { startMonth: caseItem.schedule.startMonth, steps: caseItem.schedule.steps as unknown as ScheduleStep[] },
+  );
+}
+
+/** Resolve schedule-based filters before pagination and aggregation. */
+export async function resolveCaseWhereClause(params: CaseWhereParams): Promise<Prisma.InheritanceCaseWhereInput> {
+  const where = buildCaseWhereClause(params);
+  if (params.attention !== 'planMissing' && params.attention !== 'planOverdue') return where;
+  const records = await prisma.inheritanceCase.findMany({
+    where,
+    select: { id: true, progress: CASE_LIST_SELECT.progress, schedule: CASE_LIST_SELECT.schedule },
+  });
+  const today = todayDate().toISOString().slice(0, 10);
+  const ids = records.filter(item => {
+    const plan = getRecordNextPlan(item);
+    return params.attention === 'planMissing' ? !plan?.timing : Boolean(plan && isTimingPast(plan.timing, today));
+  }).map(item => item.id);
+  return { AND: [where, { id: { in: ids } }] };
 }
 
 function serializeCaseListItem(caseItem: CaseListRecord): CaseListItem {
@@ -57,10 +80,7 @@ function serializeCaseListItem(caseItem: CaseListRecord): CaseListItem {
     paidDate: toDateStr(caseItem.paidDate),
     assignee: caseItem.assignee,
     internalReferrer: caseItem.internalReferrer,
-    nextPlan: resolveNextPlan(
-      caseItem.progress.map(({ stepId, name, date }) => ({ id: stepId, name, date: toDateStr(date) })),
-      caseItem.schedule && { startMonth: caseItem.schedule.startMonth, steps: caseItem.schedule.steps as unknown as ScheduleStep[] },
-    ),
+    nextPlan: getRecordNextPlan(caseItem),
   };
 }
 

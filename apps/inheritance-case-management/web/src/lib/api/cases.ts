@@ -26,6 +26,7 @@ function buildCaseSearchParams(params?: CasesQueryParams): URLSearchParams {
   if (params?.noReferrer) searchParams.set('noReferrer', 'true');
   if (params?.deadlineSoon) searchParams.set('deadlineSoon', 'true');
   if (params?.deadlineOverdue) searchParams.set('deadlineOverdue', 'true');
+  if (params?.attention) searchParams.set('attention', params.attention);
   if (params?.department) searchParams.set('department', params.department);
   if (params?.caseAddedFrom) searchParams.set('caseAddedFrom', params.caseAddedFrom);
   if (params?.caseAddedTo) searchParams.set('caseAddedTo', params.caseAddedTo);

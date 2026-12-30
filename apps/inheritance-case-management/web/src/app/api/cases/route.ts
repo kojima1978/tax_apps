@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError } from '@/lib/api-error-handler';
 import { createCaseSchema, listQuerySchema } from '@/types/validation';
-import { buildCaseWhereClause, listCases, createCase } from '@/lib/services/case-service';
+import { resolveCaseWhereClause, listCases, createCase } from '@/lib/services/case-service';
 
 export async function GET(request: NextRequest) {
   try {
     const searchParams = Object.fromEntries(request.nextUrl.searchParams);
     const query = listQuerySchema.parse(searchParams);
 
-    const where = buildCaseWhereClause(query);
+    const where = await resolveCaseWhereClause(query);
     const result = await listCases({
       where,
       page: query.page,

@@ -315,6 +315,7 @@ export const listQuerySchema = z.object({
   noReferrer: z.coerce.boolean().optional(),
   deadlineSoon: z.coerce.boolean().optional(),
   deadlineOverdue: z.coerce.boolean().optional(),
+  attention: z.enum(['unbilled', 'unpaid', 'unassigned', 'planMissing', 'planOverdue', 'deadline30', 'feeMissing']).optional(),
   department: z.string().optional(),
   caseAddedFrom: dateQuerySchema,
   caseAddedTo: dateQuerySchema,

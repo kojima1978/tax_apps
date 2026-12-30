@@ -31,9 +31,9 @@ export function KPICards({ data, scopeLabel, activeFilter, onFilterClick }: KPIC
             {KPI_CARD_DEFS.map(({ key, label, icon: Icon, color }) => {
                 const isActive = activeFilter === key
                 const className = [
-                    "flex min-h-11 items-center gap-2 rounded-md px-2 py-2 sm:px-3 text-left transition-colors",
-                    onFilterClick ? "cursor-pointer hover:border-black/30 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" : "",
-                    isActive ? "bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-300" : "",
+                    "flex min-h-11 items-center gap-2 rounded-lg border bg-white px-2 py-2 sm:px-3 text-left transition-colors",
+                    onFilterClick ? "cursor-pointer hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" : "",
+                    isActive ? color + " ring-2 ring-inset ring-current" : "border-slate-200",
                 ].filter(Boolean).join(" ")
 
                 const content = (
@@ -43,7 +43,7 @@ export function KPICards({ data, scopeLabel, activeFilter, onFilterClick }: KPIC
                         </div>
                         <div className="flex min-w-0 items-baseline gap-2">
                             <span className="whitespace-nowrap text-sm">{label}</span>
-                            <span className="text-base font-semibold tabular-nums">{data[key]}</span>
+                            <span className={`text-base font-bold tabular-nums ${color.split(" ").at(-1)}`}>{data[key]}件</span>
                         </div>
                     </>
                 )
@@ -56,7 +56,7 @@ export function KPICards({ data, scopeLabel, activeFilter, onFilterClick }: KPIC
                             className={className}
                             onClick={() => onFilterClick(key)}
                             aria-pressed={isActive}
-                            aria-label={`${label}で絞り込み${isActive ? "（選択中）" : ""}`}
+                            aria-label={`${label} ${data[key]}件で絞り込み${isActive ? "（選択中）" : ""}`}
                             title={`${label}で絞り込み`}
                         >
                             {content}
@@ -72,7 +72,7 @@ export function KPICards({ data, scopeLabel, activeFilter, onFilterClick }: KPIC
             })}
             </div>
             <span className="py-2 text-xs text-slate-500" title="検索・年度などの基本条件に一致する総件数です。終了案件を含み、上の状態・期限の選択では変わりません。">
-                {scopeLabel} · 全{data.total}件（終了含む）
+                {scopeLabel} · 集計対象 {data.total}件（終了含む）
             </span>
         </div>
     )

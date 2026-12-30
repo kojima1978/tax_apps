@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueries } from "@tanstack/react-query";
 import { getCaseKpis, getCaseList, type CasesQueryParams } from "@/lib/api/cases";
 
 export const CASES_QUERY_KEY = ["cases"];
@@ -21,6 +21,15 @@ export function useCaseCount(params: CasesQueryParams | null) {
     queryKey: [...CASES_QUERY_KEY, "count", params],
     queryFn: async () => (await getCaseList(params ?? undefined)).pagination.total,
     enabled: params !== null,
+  });
+}
+
+export function useCaseCounts(params: CasesQueryParams[]) {
+  return useQueries({
+    queries: params.map(query => ({
+      queryKey: [...CASES_QUERY_KEY, "count", query],
+      queryFn: async () => (await getCaseList(query)).pagination.total,
+    })),
   });
 }
 

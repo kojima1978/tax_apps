@@ -2,9 +2,9 @@
 
 import Link from "next/link"
 import { CalendarClock, ChevronRight, CircleDollarSign, UserRound } from "lucide-react"
-import type { CaseListItem } from "@/types/shared"
+import type { CaseListItem, CaseStatus } from "@/types/shared"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
-import { isDeadlineTracked, isHandlingEnded } from "@/types/constants"
+import { isDeadlineTracked, isHandlingEnded, STATUS_STYLES } from "@/types/constants"
 import { AssigneeSummary } from "./AssigneeSummary"
 import { AmountSummary } from "./AmountSummary"
 import { NextPlanNote } from "./NextPlanNote"
@@ -16,6 +16,7 @@ interface CaseMobileListProps {
     visibleColumnIds?: readonly string[]
     /** 複数の年度が並ぶときだけ、案件ごとの年度を出す */
     showFiscalYear: boolean
+    onPreview: (item: CaseListItem) => void
 }
 
 function formatDate(date: string | Date): string {
@@ -25,7 +26,7 @@ function formatDate(date: string | Date): string {
     return `${value.getFullYear()}/${month}/${day}`
 }
 
-export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleColumnIds, showFiscalYear }: CaseMobileListProps) {
+export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleColumnIds, showFiscalYear, onPreview }: CaseMobileListProps) {
     const shows = (id: string) => !visibleColumnIds || visibleColumnIds.includes(id)
     return (
         <ul className="space-y-2 md:hidden" aria-label="案件一覧">
@@ -56,7 +57,7 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                     )}
                                 </div>
                                 <div className="flex shrink-0 items-center gap-2">
-                                    {shows("status") && <span className="rounded-full border bg-muted px-2 py-1 text-xs font-medium">
+                                    {shows("status") && <span className={`rounded-full border px-2 py-1 text-xs font-medium ${STATUS_STYLES[caseItem.status as CaseStatus].bg} ${STATUS_STYLES[caseItem.status as CaseStatus].text}`}>
                                         {caseItem.status}
                                     </span>}
                                     <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
@@ -73,10 +74,6 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                         {formatDate(deadline)}
                                         {tracked && <span className={`mt-1 block w-fit rounded px-1.5 py-0.5 text-xs ${deadlineStatus.badgeClassName}`}>{deadlineStatus.badge}</span>}
                                     </dd>
-                                </div>}
-                                {shows("status") && tracked && caseItem.nextPlan && <div className="order-last col-span-2">
-                                    <dt className="text-xs text-muted-foreground">次の予定</dt>
-                                    <dd className="mt-1 font-medium"><NextPlanNote plan={caseItem.nextPlan} /></dd>
                                 </div>}
                                 {shows("assignee") && <div>
                                     <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -102,6 +99,10 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                 </div>}
                             </dl>
                         </Link>
+                        <button type="button" onClick={() => onPreview(caseItem)} className="mt-1 min-h-10 rounded-lg border bg-white px-4 text-sm text-blue-800 hover:bg-blue-50">案件概要{caseItem.hasMemo ? "・メモ" : ""}</button>
+                        {shows("status") && tracked && caseItem.nextPlan && <Link href={`/${caseItem.id}?tab=progress`} className="mt-1 block rounded-lg border bg-blue-50 px-4 py-3 text-sm text-blue-800 hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                            <NextPlanNote plan={caseItem.nextPlan} compact />
+                        </Link>}
                     </li>
                 )
             })}

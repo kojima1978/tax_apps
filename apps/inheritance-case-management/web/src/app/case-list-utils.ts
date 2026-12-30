@@ -19,6 +19,7 @@ const KPI_CARD_STATUS_VALUES: readonly string[] = [ONGOING_STATUS, COMPLETED_STA
 const KPI_QUICK_FILTER_KEYS = [
     "deadlineSoon",
     "deadlineOverdue",
+    "attention",
     "caseAddedFrom",
     "caseAddedTo",
     "caseCompletedFrom",
@@ -133,6 +134,8 @@ export function parseCaseListUrlParams(searchParams: URLSearchParams, applyDefau
         if (value) params[key] = Number(value)
     }
 
+    const attention = searchParams.get("attention")
+    if (attention && ["unbilled", "unpaid", "unassigned", "planMissing", "planOverdue", "deadline30", "feeMissing"].includes(attention)) params.attention = attention as CasesQueryParams["attention"]
     const referrerCompany = searchParams.get("referrerCompany")
     if (referrerCompany) params.referrerCompany = referrerCompany
     for (const key of BOOLEAN_FILTER_KEYS) {
@@ -185,6 +188,7 @@ export function toCaseListUrlSearch(params: CasesQueryParams): string {
     if (params.noReferrer) sp.set("noReferrer", "true")
     if (params.deadlineSoon) sp.set("deadlineSoon", "true")
     if (params.deadlineOverdue) sp.set("deadlineOverdue", "true")
+    if (params.attention) sp.set("attention", params.attention)
     for (const key of DATE_FILTER_KEYS) {
         if (params[key]) sp.set(key, params[key])
     }

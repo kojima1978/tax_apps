@@ -7,7 +7,7 @@ import { SelectField } from "@/components/ui/SelectField"
 import { MultiSelectDropdown } from "@/components/ui/MultiSelectDropdown"
 import { Search, X, SlidersHorizontal, RotateCcw } from "lucide-react"
 import type { CasesQueryParams } from "@/lib/api/cases"
-import { CASE_STATUS_FILTER_OPTIONS } from "@/types/constants"
+import { CASE_STATUS_FILTER_OPTIONS, ATTENTION_FILTERS, type AttentionFilter } from "@/types/constants"
 import { filterFiscalYearOptions } from "@/lib/fiscal-year-options"
 import { CASE_SORT_OPTIONS, type CaseSort } from "@/lib/case-sort"
 import type { Assignee, Department } from "@/types/shared"
@@ -128,6 +128,7 @@ export function FilterBar({
         referrerCompany: (v) => `紹介会社: ${v}`,
         deadlineSoon: () => `申告期限: 14日以内`,
         deadlineOverdue: () => `申告期限: 超過`,
+        attention: (v) => ATTENTION_FILTERS[v as AttentionFilter],
         unassigned: () => `担当者: 未設定`,
         noReferrer: () => `紹介者: なし`,
     }
@@ -257,16 +258,17 @@ export function FilterBar({
     const searchPending = searchInput !== (queryParams.search ?? "")
 
     return (
-        <section className="space-y-3 p-3 sm:p-4" aria-label="案件の検索と絞り込み">
+        <section className="space-y-2 p-3 sm:p-4" aria-label="案件の検索と絞り込み">
             {/* Row 1: 検索 + 件数表示 */}
             <div className="flex items-center gap-2 flex-wrap">
-                <div className="relative min-w-0 basis-full sm:min-w-[240px] sm:basis-auto sm:flex-1">
+                <div className="relative min-w-0 basis-full sm:min-w-[240px] sm:basis-auto sm:w-[420px] sm:max-w-full">
                     <label htmlFor="case-search" className="sr-only">被相続人・相続人名で検索</label>
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         id="case-search"
                         type="search"
                         placeholder="被相続人・相続人名で検索..."
+                        title="検索（Ctrl+K）"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
                         className="h-11 pl-9 pr-10 text-base sm:h-10 sm:text-sm"
@@ -321,11 +323,8 @@ export function FilterBar({
             <section aria-label="現在の絞り込み条件" aria-busy={isUpdating || searchPending} className="border-t border-slate-100 pt-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <div className="flex w-full shrink-0 items-center gap-3 md:w-auto">
-                        <p role="status" className="whitespace-nowrap text-xs text-slate-600">{isUpdating || searchPending ? "検索結果を更新中…" : totalCount !== undefined ? <>検索結果 <strong className="text-sm font-semibold tabular-nums text-slate-900">{totalCount}件</strong></> : "検索結果を読み込み中…"}</p>
-                        <div className="flex items-center gap-2" role="status">
-                        <h2 className="text-xs font-medium text-slate-600">{activeFilters.length ? "絞り込み中" : "絞り込みなし"}</h2>
-                        {activeFilters.length > 0 && <span className="text-xs font-semibold tabular-nums text-slate-600">{activeFilters.length}条件</span>}
-                        </div>
+                        <p role="status" className="whitespace-nowrap text-xs text-slate-600">{isUpdating || searchPending ? "検索結果を更新中…" : totalCount !== undefined ? <>表示対象 <strong className="text-sm font-semibold tabular-nums text-slate-900">{totalCount}件</strong></> : "検索結果を読み込み中…"}</p>
+                        <span className="text-xs text-slate-500">{activeFilters.length ? `${activeFilters.length}条件` : "条件なし"}</span>
                         <button type="button" onClick={onToggleMobile} aria-expanded={mobileOpen} aria-controls="mobile-case-filters"
                             className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 md:hidden">
                             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{mobileOpen ? "閉じる" : "条件を変更"}
@@ -347,8 +346,8 @@ export function FilterBar({
                     <div className={`ml-auto ${mobileVisibility} md:flex max-w-full flex-wrap items-center gap-x-1`}>
                     <button type="button" onClick={onClearAll} disabled={!canClear} aria-label="条件をすべてクリア"
                         title="年度・担当者などを解除し、終了案件も含む全件を表示"
-                        className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />条件をすべてクリア
+                        className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />すべて解除
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); onResetDefaults() }} title="今年度・終了案件を除外した初期状態に戻す" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />初期表示に戻す

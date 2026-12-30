@@ -3,17 +3,17 @@ import type { CaseStatus } from "./shared"
 // Field length limits
 export const MAX_SUMMARY_LENGTH = 10
 
-// Badge styles for status display（色は控えめにグレースケール中心）
+// Badge styles for status display
 export const STATUS_STYLES: Record<CaseStatus, { dot: string; bg: string; text: string }> = {
-    '見積前': { dot: 'bg-gray-300', bg: 'bg-white', text: 'text-black' },
-    '見積中': { dot: 'bg-gray-400', bg: 'bg-white', text: 'text-black' },
-    '見送り': { dot: 'bg-gray-400', bg: 'bg-white', text: 'text-muted-foreground' },
-    '受託': { dot: 'bg-gray-600', bg: 'bg-white', text: 'text-black' },
-    '手続中': { dot: 'bg-gray-800', bg: 'bg-white', text: 'text-black' },
-    '最終確認': { dot: 'bg-gray-900', bg: 'bg-white', text: 'text-black' },
-    '申告済': { dot: 'bg-black', bg: 'bg-white', text: 'text-black' },
-    '請求済': { dot: 'bg-black', bg: 'bg-white', text: 'text-black' },
-    '入金済': { dot: 'bg-black', bg: 'bg-white', text: 'text-black' },
+    '見積前': { dot: 'bg-slate-400', bg: 'bg-slate-50', text: 'text-slate-700' },
+    '見積中': { dot: 'bg-slate-500', bg: 'bg-slate-100', text: 'text-slate-800' },
+    '見送り': { dot: 'bg-slate-400', bg: 'bg-slate-100', text: 'text-slate-600' },
+    '受託': { dot: 'bg-blue-500', bg: 'bg-blue-50', text: 'text-blue-800' },
+    '手続中': { dot: 'bg-blue-700', bg: 'bg-blue-100', text: 'text-blue-900' },
+    '最終確認': { dot: 'bg-orange-600', bg: 'bg-orange-100', text: 'text-orange-900' },
+    '申告済': { dot: 'bg-teal-600', bg: 'bg-teal-100', text: 'text-teal-900' },
+    '請求済': { dot: 'bg-purple-600', bg: 'bg-purple-100', text: 'text-purple-900' },
+    '入金済': { dot: 'bg-emerald-600', bg: 'bg-emerald-100', text: 'text-emerald-900' },
 }
 
 // Status options for filters and selects（統合ステータスの全選択肢・フロー順）
@@ -72,8 +72,19 @@ export const isMilestoneTriggered = (field: MilestoneDateField, status?: string 
 // Filter-specific labels
 export const CASE_STATUS_FILTER_OPTIONS = CASE_STATUS_OPTIONS.map(s => ({ value: s, label: s }))
 
+export const ATTENTION_FILTERS = {
+    unbilled: "申告済・未請求",
+    unpaid: "請求済・未入金",
+    unassigned: "担当者未設定",
+    planMissing: "次回予定未設定",
+    planOverdue: "工程予定超過",
+    deadline30: "申告期限30日以内",
+    feeMissing: "報酬未入力",
+} as const
+export type AttentionFilter = keyof typeof ATTENTION_FILTERS
+
 // Filter keys used for hasFilters check and KPI dependency
-export const FILTER_KEYS = ['search', 'status', 'fiscalYear', 'fiscalYears', 'department', 'assigneeId', 'internalReferrerId', 'staffId', 'referrerCompany', 'unassigned', 'noReferrer', 'deadlineSoon', 'deadlineOverdue', 'caseAddedFrom', 'caseAddedTo', 'caseCompletedFrom', 'caseCompletedTo', 'billedFrom', 'billedTo', 'paidFrom', 'paidTo'] as const
+export const FILTER_KEYS = ['search', 'status', 'fiscalYear', 'fiscalYears', 'department', 'assigneeId', 'internalReferrerId', 'staffId', 'referrerCompany', 'unassigned', 'noReferrer', 'deadlineSoon', 'deadlineOverdue', 'attention', 'caseAddedFrom', 'caseAddedTo', 'caseCompletedFrom', 'caseCompletedTo', 'billedFrom', 'billedTo', 'paidFrom', 'paidTo'] as const
 
 // Referrer mode toggle options
 export const REFERRER_MODE_OPTIONS = [

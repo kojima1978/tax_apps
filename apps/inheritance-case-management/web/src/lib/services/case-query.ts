@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { toDate } from '@/lib/prisma-includes';
 import { normalizePersonSearchText } from '@/lib/person-search';
 import { buildDeadlineCondition } from './case-deadline-query';
-import { CLOSED_STATUSES } from '@/types/constants';
+import { CLOSED_STATUSES, ACCEPTED_STATUSES, DEADLINE_TRACKED_STATUSES, type AttentionFilter } from '@/types/constants';
 
 export interface CaseWhereParams {
   status?: string;
@@ -19,6 +19,7 @@ export interface CaseWhereParams {
   noReferrer?: boolean;
   deadlineSoon?: boolean;
   deadlineOverdue?: boolean;
+  attention?: AttentionFilter;
   department?: string;
   caseAddedFrom?: string;
   caseAddedTo?: string;
@@ -142,6 +143,16 @@ export function buildCaseWhereClause(params: CaseWhereParams): Prisma.Inheritanc
   }
 
   applyStaffFilters(where, params);
+
+  switch (params.attention) {
+    case 'unbilled': appendAnd(where, { status: '申告済' }); break;
+    case 'unpaid': appendAnd(where, { status: '請求済' }); break;
+    case 'unassigned': appendAnd(where, { assigneeId: null, status: { notIn: [...CLOSED_STATUSES] } }); break;
+    case 'planMissing':
+    case 'planOverdue': appendAnd(where, { status: { in: [...DEADLINE_TRACKED_STATUSES] }, isUndivided: false }); break;
+    case 'deadline30': appendAnd(where, buildDeadlineCondition('soon', undefined, 30)); break;
+    case 'feeMissing': appendAnd(where, { status: { in: ACCEPTED_STATUSES.filter(status => status !== '入金済') }, OR: [{ feeAmount: null }, { feeAmount: { lte: 0 } }], AND: [{ OR: [{ estimateAmount: null }, { estimateAmount: { lte: 0 } }] }] }); break;
+  }
 
   if (params.noReferrer) {
     where.referrerId = null;

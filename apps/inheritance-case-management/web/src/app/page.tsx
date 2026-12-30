@@ -12,12 +12,15 @@ import dynamic from "next/dynamic"
 import { TableSkeleton } from "@/components/ui/Skeleton"
 import { useToast } from "@/components/ui/Toast"
 import { useAsyncMasters } from "@/hooks/use-async-masters"
-import { useCaseCount, useCaseKpis, useCases } from "@/hooks/use-cases"
+import { useCaseCount, useCaseCounts, useCaseKpis, useCases } from "@/hooks/use-cases"
 import { useExportCSV } from "@/hooks/use-export-csv"
 import { bulkDeleteCases } from "@/lib/api/cases"
 import type { CasesQueryParams } from "@/lib/api/cases"
 import { nextCaseSort, type CaseSort, type CaseSortKey } from "@/lib/case-sort"
 import type { CaseListItem } from "@/types/shared"
+import { ATTENTION_FILTERS, type AttentionFilter } from "@/types/constants"
+import { Star } from "lucide-react"
+import { CasePreviewPanel } from "@/components/cases/CasePreviewPanel"
 import { CaseListTableSection } from "./CaseListTableSection"
 import { CaseListToolbar } from "./CaseListToolbar"
 import { CaseListPreferences } from "./CaseListPreferences"
@@ -53,7 +56,7 @@ function InheritanceMockupPageContent() {
     const toast = useToast()
     const router = useRouter()
     const searchParams = useSearchParams()
-    const { preferences } = useWorkspacePreferences()
+    const { preferences, updatePreferences } = useWorkspacePreferences()
     const visibleColumnIds: readonly string[] = preferences.columns ?? LIST_VIEWS[preferences.listView].columns
 
     const [queryParams, setQueryParams] = useState<CasesQueryParams>(() => parseCaseListUrlParams(searchParams))
@@ -84,6 +87,7 @@ function InheritanceMockupPageContent() {
     // 狭い画面では絞り込みの欄を閉じておき、最初の案件を1画面目に出す
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
     const [showImportModal, setShowImportModal] = useState(false)
+    const [preview, setPreview] = useState<CaseListItem | null>(null)
     const [showBulkDelete, setShowBulkDelete] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const cases = data?.data ?? EMPTY_CASES
@@ -126,7 +130,7 @@ function InheritanceMockupPageContent() {
     // 1つの年度に絞っていれば全行同じなので、年度は出さない
     const showFiscalYear = !queryParams.fiscalYear
     const tableColumns = useMemo(
-        () => createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear }).filter(column => {
+        () => createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear, onPreview: setPreview }).filter(column => {
             const id = column.id ?? ("accessorKey" in column ? column.accessorKey : "")
             return !["dateOfDeath", "status", "assignee", "amount", "paymentDates", "summary"].includes(String(id)) || visibleColumnIds.includes(String(id))
         }),
@@ -138,9 +142,42 @@ function InheritanceMockupPageContent() {
         Object.keys(kpiFilters).length > 0 ? kpiFilters : undefined
     )
 
+    const quickFilters = Object.entries(ATTENTION_FILTERS) as [AttentionFilter, string][]
+    const quickFilterParams = (params: CasesQueryParams, attention: AttentionFilter | undefined): CasesQueryParams => ({
+        ...params,
+        attention,
+        status: undefined, unassigned: undefined,
+        ...(attention === "unassigned" ? { assigneeId: undefined, staffId: undefined, department: undefined } : {}),
+        deadlineSoon: undefined, deadlineOverdue: undefined,
+        caseAddedFrom: undefined, caseAddedTo: undefined, caseCompletedFrom: undefined, caseCompletedTo: undefined,
+        hideClosed: true, page: 1,
+    })
+    const quickCounts = useCaseCounts(quickFilters.map(([key]) => ({
+        ...quickFilterParams(queryParams, key), pageSize: 1, sortBy: undefined, sortOrder: undefined,
+    })))
     const { assignees, departments, refetch: refetchMasters } = useAsyncMasters()
-    const activeKpiFilter = useMemo(() => getActiveKpiFilter(queryParams), [queryParams])
+    const activeKpiFilter = useMemo(() => queryParams.attention ? null : getActiveKpiFilter(queryParams), [queryParams])
     const hasFilters = useMemo(() => getHasCaseFilters(queryParams), [queryParams])
+
+    useEffect(() => {
+        const focusSearch = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !document.querySelector('[aria-modal="true"]')) {
+                event.preventDefault()
+                document.getElementById("case-search")?.focus()
+            }
+        }
+        window.addEventListener("keydown", focusSearch)
+        return () => window.removeEventListener("keydown", focusSearch)
+    }, [])
+    const saveFavoriteAssignee = () => {
+        const id = queryParams.assigneeId
+        if (!id) return
+        if (!updatePreferences(current => ({
+            ...current, favoriteAssigneeIds: current.favoriteAssigneeIds.includes(id)
+                ? current.favoriteAssigneeIds.filter(item => item !== id)
+                : [id, ...current.favoriteAssigneeIds].slice(0, 12),
+        }))) toast.error("担当者の設定を保存できませんでした")
+    }
 
     const handleSearch = useCallback(() => {
         setQueryParams((prev) => (prev.search ?? "") === searchInput ? prev : ({ ...prev, search: searchInput, page: 1 }))
@@ -150,6 +187,8 @@ function InheritanceMockupPageContent() {
         const parsed = parseCaseListFilterValue(key, value)
         setQueryParams((prev) => ({
             ...prev,
+            ...(key === "status" || key === "assigneeId" && prev.attention === "unassigned" ? { attention: undefined } : {}),
+            ...(key === "assigneeId" ? { unassigned: undefined, staffId: undefined } : {}),
             ...(key === "fiscalYear" ? { fiscalYears: undefined } : {}),
             [key]: parsed,
             page: 1,
@@ -157,7 +196,7 @@ function InheritanceMockupPageContent() {
     }, [])
 
     const handleKpiFilterClick = useCallback((filter: KPICardFilterKey) => {
-        setQueryParams((prev) => applyKpiCardFilter(prev, filter))
+        setQueryParams((prev) => applyKpiCardFilter({ ...prev, attention: undefined }, filter))
     }, [])
 
     const handleClearAll = useCallback(() => {
@@ -189,8 +228,9 @@ function InheritanceMockupPageContent() {
     const refetchAll = useCallback(() => {
         void refetch()
         void refetchKpis()
+        quickCounts.forEach(count => void count.refetch())
         if (getAllYearsParams(queryParams)) void refetchAllYears()
-    }, [refetch, refetchKpis, refetchAllYears, queryParams])
+    }, [refetch, refetchKpis, refetchAllYears, queryParams, quickCounts])
 
     const handleBulkDelete = useCallback(async () => {
         setIsDeleting(true)
@@ -207,7 +247,7 @@ function InheritanceMockupPageContent() {
     }, [deleteTargets, refetchAll, toast])
 
     return (
-        <div className="case-workspace mx-auto max-w-[1600px] px-3 py-4 lg:px-6" onClickCapture={event => {
+        <div className="case-workspace mx-auto max-w-[2000px] px-3 py-4 lg:px-6 2xl:px-8" onClickCapture={event => {
             const anchor = (event.target as HTMLElement).closest("a")
             if (!anchor) return
             const match = new URL(anchor.href).pathname.match(/\/(\d+)\/?$/)
@@ -265,19 +305,24 @@ function InheritanceMockupPageContent() {
                 onSortChange={handleSortChange}
             />
 
+            <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 sm:px-4" aria-label="よく使う担当者">
+                <span className="text-xs font-medium text-slate-600">よく使う担当者</span>
+                {preferences.favoriteAssigneeIds.map(id => {
+                    const staff = assignees.find(item => item.id === id)
+                    return staff && <button key={id} type="button" aria-pressed={queryParams.assigneeId === id} className={`min-h-9 rounded-md border px-3 text-xs font-medium ${queryParams.assigneeId === id ? "bg-blue-100 text-blue-800" : "bg-white hover:bg-slate-100"}`} onClick={() => handleFilterChange("assigneeId", queryParams.assigneeId === id ? undefined : String(id))}>{staff.name}</button>
+                })}
+                {queryParams.assigneeId && <button type="button" onClick={saveFavoriteAssignee} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border bg-white px-3 text-xs text-blue-800 hover:bg-blue-50"><Star className={`h-3.5 w-3.5 ${preferences.favoriteAssigneeIds.includes(queryParams.assigneeId) ? "fill-blue-600" : ""}`} />{preferences.favoriteAssigneeIds.includes(queryParams.assigneeId) ? "登録解除" : "選択中の担当者を登録"}</button>}
+                {!queryParams.assigneeId && preferences.favoriteAssigneeIds.length === 0 && <span className="text-xs text-slate-500">担当者を選ぶと登録できます。</span>}
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t bg-slate-50/70 px-3 py-2 sm:px-4">
                 <div className={`${mobileFiltersOpen ? "flex" : "hidden"} min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:flex`} role="group" aria-label="対応待ち案件">
-                    <span className="mr-1 text-xs font-medium text-slate-500">クイック絞り込み</span>
-                    {[{ label: "申告済・未請求", status: "申告済" }, { label: "請求済・未入金", status: "請求済" }, { label: "担当者未設定", status: null }].map(item => {
-                        const active = item.status ? queryParams.status === item.status : Boolean(queryParams.unassigned)
-                        return <button key={item.label} type="button" aria-pressed={active} className={`min-h-11 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-blue-100 text-blue-800" : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"}`} onClick={() => setQueryParams(prev => ({ ...prev,
-                            status: active ? undefined : item.status ?? undefined,
-                            unassigned: !active && !item.status ? true : undefined,
-                            ...(!active && !item.status ? { assigneeId: undefined, staffId: undefined } : {}),
-                            deadlineSoon: undefined, deadlineOverdue: undefined,
-                            caseAddedFrom: undefined, caseAddedTo: undefined, caseCompletedFrom: undefined, caseCompletedTo: undefined,
-                            hideClosed: true, page: 1,
-                        }))}>{item.label}</button>
+                    <span className="mr-1 text-xs font-medium text-slate-600">対応待ち</span>
+                    {quickFilters.map(([key, label], index) => {
+                        const active = queryParams.attention === key
+                        const count = quickCounts[index].data
+                        return <button key={key} type="button" aria-pressed={active} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-blue-100 text-blue-800 ring-1 ring-blue-400" : "bg-white text-slate-700 hover:bg-blue-50"}`} onClick={() => setQueryParams(prev => quickFilterParams(prev, active ? undefined : key))}>
+                            {label}<span className={`rounded-full px-2 py-0.5 font-semibold tabular-nums ${(count ?? 0) > 0 ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{count === undefined ? "—" : `${count}件`}</span>
+                        </button>
                     })}
                 </div>
             <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label="一覧の便利機能">
@@ -292,6 +337,21 @@ function InheritanceMockupPageContent() {
                 <span>{selectedIds.size}件を選択中</span>
                 <button type="button" className="min-h-11 px-2 underline" onClick={() => setSelection({ data, ids: new Set() })}>選択を解除</button>
             </div>}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div role="group" aria-label="業務別の一覧表示" className="inline-flex flex-wrap rounded-lg border bg-white p-0.5">
+                    {Object.entries(LIST_VIEWS).map(([key, view]) => <button key={key} type="button" aria-pressed={preferences.listView === key && !preferences.columns} className={`min-h-9 rounded-md px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring ${preferences.listView === key && !preferences.columns ? "bg-blue-100 text-blue-800" : "text-slate-600 hover:bg-slate-100"}`} onClick={() => { if (!updatePreferences(current => ({ ...current, listView: key as keyof typeof LIST_VIEWS, columns: undefined }))) toast.error("表示設定を保存できませんでした") }}>{view.label}</button>)}
+                </div>
+                <div className="hidden items-center gap-2 md:flex">
+                <span className="text-xs text-slate-600">表示密度</span>
+                <div role="group" aria-label="一覧の表示密度" className="inline-flex rounded-lg border bg-white p-0.5">
+                    {(["standard", "compact"] as const).map(density => <button key={density} type="button" aria-pressed={preferences.density === density}
+                        className={`min-h-9 rounded-md px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring ${preferences.density === density ? "bg-blue-100 text-blue-800" : "text-slate-600 hover:bg-slate-100"}`}
+                        onClick={() => { if (!updatePreferences(current => ({ ...current, density }))) toast.error("表示設定を保存できませんでした") }}>
+                        {density === "standard" ? "標準" : "コンパクト"}
+                    </button>)}
+                </div>
+                </div>
+            </div>
             <CaseListTableSection
                 isLoading={isLoading}
                 isError={isError}
@@ -306,6 +366,7 @@ function InheritanceMockupPageContent() {
                 density={preferences.density}
                 visibleColumnIds={visibleColumnIds}
                 showFiscalYear={showFiscalYear}
+                onPreview={setPreview}
                 pagination={pagination}
                 clearFiltersAction={clearFiltersAction}
                 allYears={allYears}
@@ -317,6 +378,7 @@ function InheritanceMockupPageContent() {
                 onPageChange={(newPage) => setQueryParams((prev) => ({ ...prev, page: newPage }))}
             />
 
+            {preview && <CasePreviewPanel item={preview} onClose={() => setPreview(null)} />}
             {showImportModal && <ImportCSVModal
                 isOpen={showImportModal}
                 onClose={() => setShowImportModal(false)}

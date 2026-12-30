@@ -10,9 +10,9 @@ function nearDeathDate(target: Date, offset: number): Date {
   return candidate;
 }
 
-export function buildDeadlineCondition(kind: 'soon' | 'overdue', today = todayDate()): Prisma.InheritanceCaseWhereInput {
+export function buildDeadlineCondition(kind: 'soon' | 'overdue', today = todayDate(), days = 14): Prisma.InheritanceCaseWhereInput {
   const end = new Date(today);
-  end.setUTCDate(end.getUTCDate() + 15); // Include today and the following 14 days.
+  end.setUTCDate(end.getUTCDate() + days + 1); // Include today and the following 14 days.
   // 月末と休み明けは複数の死亡日が同じ期限になるので、10か月引くだけでは逆算できない。
   // 境目の前後だけ1日ずつ getDeadlineDate で確かめ、当てはまる日を範囲にまとめる。
   // 休み明けへ延びる分（最長は2019年の10連休）を見て、手前は広めに取る。

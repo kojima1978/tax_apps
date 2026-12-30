@@ -1,5 +1,6 @@
 "use client"
 
+import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { flushSync } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -95,6 +96,17 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
     const [isScheduleDirty, setIsScheduleDirty] = useState(false)
     const [scheduleDraft, setScheduleDraft] = useState<ScheduleDraft | null>(null)
     const isDirty = isCaseDirty || isScheduleDirty
+    const saveButton = useRef<HTMLButtonElement>(null)
+    useEffect(() => {
+        const saveShortcut = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && !document.querySelector('[aria-modal="true"]')) {
+                event.preventDefault()
+                saveButton.current?.click()
+            }
+        }
+        window.addEventListener("keydown", saveShortcut)
+        return () => window.removeEventListener("keydown", saveShortcut)
+    }, [])
     const changedSections = useMemo(() => getChangedCaseSections(formData, baselineData), [formData, baselineData])
     const tabs = useMemo(() => getAvailableCaseDetailTabs(isCreateMode), [isCreateMode])
     // タブは URL に入れる（再読込・貼り付け・戻る／進むで同じタブが開く）。
@@ -366,6 +378,12 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 </>
             )}
 
+            {isCreateMode && <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border bg-slate-50 px-4 py-3 text-sm" aria-live="polite">
+                <span className="font-semibold">必須項目 {Number(Boolean(formData.deceasedName.trim())) + Number(Boolean(formData.dateOfDeath))}/2</span>
+                <span className={formData.deceasedName.trim() ? "text-emerald-800" : "text-slate-600"}>氏名 {formData.deceasedName.trim() ? "入力済" : "未入力"}</span>
+                <span className={formData.dateOfDeath ? "text-emerald-800" : "text-slate-600"}>相続開始日 {formData.dateOfDeath ? "入力済" : "未入力"}</span>
+                {formData.dateOfDeath && <span className="font-semibold text-blue-800">申告期限 {getDeadlineDate(formData.dateOfDeath).toISOString().slice(0, 10)} · {getDeadlineStatus(getDeadlineDate(formData.dateOfDeath)).badge}</span>}
+            </div>}
             {!isCreateMode && <CaseTabNavigation tabs={tabs} activeTab={activeTab} onSelect={selectTab} />}
 
             {/* 新規登録は、まだ何も入れていない画面で不足を並べない。登録を押して足りなかったときから出す */}
@@ -523,9 +541,10 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 <span role="status" className={`min-w-0 flex-1 text-xs ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
                     {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length + (isScheduleDirty ? 1 : 0)}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>
-                <div className="flex shrink-0 justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                     {!isCreateMode && (
-                        <>
+                        <div role="group" aria-label="帳票出力・その他の操作" className="flex items-center gap-2 border-r border-slate-300 pr-3">
+                            <span className="hidden text-xs font-medium text-slate-500 xl:inline">帳票</span>
                             {printPapers.map(paper => (
                                 <Button key={paper.label} variant="outline" className="hidden lg:inline-flex" title={paper.name} onClick={paper.onClick} disabled={isBusy}>
                                     <Printer className="mr-1.5 h-4 w-4" />{paper.label}
@@ -539,10 +558,10 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             <Button variant="outline" className="!px-3" aria-haspopup="dialog" onClick={() => setShowOtherActions(true)} disabled={isBusy}>
                                 {isDeleting ? "削除中..." : "その他"}
                             </Button>
-                        </>
+                        </div>
                     )}
                     {/* 変更が無いときに押しても何も起きないので、押せる形にしない（設定画面と同じ） */}
-                    <Button onClick={() => void handleSave()} disabled={isBusy || !(isCreateMode || isDirty || saveFailed)} className="min-w-[110px] !px-3">
+                    <Button ref={saveButton} title="保存（Ctrl+S）" onClick={() => void handleSave()} disabled={isBusy || !(isCreateMode || isDirty || saveFailed)} className="min-w-[130px] !px-4 font-semibold">
                         {isSaving ? "処理中..." : isCreateMode ? "新規登録" : "変更を保存"}
                     </Button>
                 </div>

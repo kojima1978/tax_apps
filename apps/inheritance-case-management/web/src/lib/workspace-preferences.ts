@@ -23,6 +23,7 @@ const preferencesSchema = z.object({
     favorites: z.array(caseLinkSchema).max(50).default([]),
     listView: z.enum(["standard", "deadlines", "finance"]).default("standard"),
     columns: z.array(z.enum(["dateOfDeath", "status", "assignee", "amount", "paymentDates", "summary"])).max(6).optional(),
+    favoriteAssigneeIds: z.array(z.number().int().positive()).max(12).default([]),
     density: z.enum(["standard", "compact"]).default("standard"),
 })
 

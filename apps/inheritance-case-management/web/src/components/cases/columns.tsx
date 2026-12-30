@@ -9,7 +9,7 @@ import Link from "next/link"
 import { AssigneeSummary } from "./AssigneeSummary"
 import { AmountSummary } from "./AmountSummary"
 import { ProgressSummary } from "./ProgressSummary"
-import { FileText, PencilLine } from "lucide-react"
+import { FileText, PencilLine, Eye } from "lucide-react"
 
 interface ColumnOptions {
     rowNumberOffset: number
@@ -19,6 +19,7 @@ interface ColumnOptions {
     onToggleAll: () => void
     /** 複数の年度が並ぶときだけ、案件ごとの年度を出す */
     showFiscalYear: boolean
+    onPreview: (item: CaseListItem) => void
 }
 
 function formatCompactWareki(date: string | Date): string {
@@ -97,21 +98,25 @@ function DateWithEra({ date }: { date: string | Date }) {
     )
 }
 
-export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear }: ColumnOptions): ColumnDef<CaseListItem>[] {
+export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear, onPreview }: ColumnOptions): ColumnDef<CaseListItem>[] {
     return [
     {
-        id: "select", size: 38,
+        id: "select", size: 52,
         header: () => <label className="flex min-h-11 min-w-9 items-center justify-center"><input type="checkbox" aria-label="このページの案件をすべて選択" checked={allSelected} onChange={onToggleAll} className="h-4 w-4 accent-blue-700" /></label>,
         cell: ({ row }) => <label className="flex min-h-11 min-w-9 items-center justify-center"><input type="checkbox" aria-label={`${row.original.deceasedName}様の案件を選択`} checked={selectedIds.has(row.original.id)} onChange={() => onToggleSelected(row.original.id)} className="h-4 w-4 accent-blue-700" /></label>,
     },
     // ── 操作列：狭い画面でも常に左端に表示 ─────────────────────
     {
         id: "actions",
-        size: 56,
+        size: 104,
         header: () => <span className="sr-only">操作</span>,
         cell: ({ row }) => {
             const c = row.original
             return (
+                <div className="flex items-center gap-1">
+                <button type="button" onClick={() => onPreview(c)} className="inline-flex h-10 w-10 items-center justify-center rounded-lg border bg-white text-slate-600 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${c.deceasedName}様の案件概要`} title="案件概要">
+                    <Eye className="h-4 w-4" />
+                </button>
                 <Link
                     href={`/${c.id}`}
                     onClick={(event) => event.stopPropagation()}
@@ -120,13 +125,14 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
                 >
                     <PencilLine className="h-4 w-4" />
                 </Link>
+                </div>
             )
         },
     },
     // ── NO列 ──────────────────────────────────────────────────
     {
         id: "rowNumber",
-        size: 36,
+        size: 48,
         header: () => <span className="inline-flex items-center h-8">NO</span>,
         cell: ({ row }) => (
             <div className="text-center text-xs text-muted-foreground tabular-nums">
@@ -151,9 +157,9 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
                         {c.deceasedNameKana && (
                             <div className="truncate text-[11px] text-muted-foreground">{c.deceasedNameKana}</div>
                         )}
-                        <div className="block truncate text-sm font-bold text-foreground">
+                        <Link href={`/${c.id}`} className="block truncate rounded text-sm font-bold text-blue-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={c.deceasedName}>
                             {c.deceasedName || "(氏名未入力)"}
-                        </div>
+                        </Link>
                     </div>
                     {c.matchedHeirNames && (
                         <div className="mt-0.5 break-words text-[11px] text-slate-600">相続人 {c.matchedHeirNames.join("、")}</div>
@@ -247,7 +253,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
                 <div className="min-w-0 leading-tight">
                     <div className="flex items-center gap-1">
                         <span className="truncate text-xs font-medium text-foreground" title={c.summary || undefined}>{c.summary || "-"}</span>
-                        {hasMemo && <FileText role="img" aria-label="メモあり" className="h-3 w-3 shrink-0 text-muted-foreground/60" />}
+                        {hasMemo && <button type="button" onClick={() => onPreview(c)} title="メモを確認" aria-label={`${c.deceasedName}様のメモを確認`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-ring"><FileText className="h-4 w-4" /></button>}
                     </div>
                     {showFiscalYear && <div className="mt-0.5 text-[11px] text-muted-foreground">{c.fiscalYear}年度</div>}
                 </div>
