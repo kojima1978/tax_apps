@@ -7,7 +7,7 @@ export default function SettingsMenuPage() {
         <div className="mx-auto max-w-5xl px-4 py-6 lg:py-10">
             <div className="mb-6">
                 <h1 className="text-xl font-bold tracking-tight text-slate-900">設定</h1>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">案件で使う基本情報の管理と、データの保存・復元ができます。上のタブからも移動できます。</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">案件で使う基本情報の管理と、データの保存・復元、削除した案件の履歴の確認ができます。上のタブからも移動できます。</p>
             </div>
             <div className="grid gap-x-3 gap-y-7 md:grid-cols-2">
                 {SETTINGS_GROUPS.map(group => {

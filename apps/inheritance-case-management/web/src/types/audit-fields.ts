@@ -1,5 +1,5 @@
 // 変更履歴（AuditLog）のフィールド定義。
-// サーバ（lib/services/audit-service.ts）とクライアント（app/[id]/AuditLogSection.tsx）の
+// サーバ（lib/services/audit-service.ts）とクライアント（components/AuditLogList.tsx）の
 // 両方から参照するため、Prisma に依存しないここへ1本化している。
 // 以前は同じ表を2箇所に持っていて、クライアント側だけ deceasedNameKana が欠けていた。
 

@@ -301,6 +301,15 @@ export interface AuditLogEntry {
   changedAt: string;
 }
 
+/** 削除した案件。logId は削除の履歴の番号（案件の番号ではない） */
+export interface DeletedCase {
+  logId: number;
+  /** 被相続人の氏名。氏名を残していない古い履歴は null */
+  deceasedName: string | null;
+  deletedBy: string | null;
+  deletedAt: string;
+}
+
 // Company Merge Result
 export interface MergeResult {
   sourceCompany: string;

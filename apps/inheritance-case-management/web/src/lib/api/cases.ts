@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { CaseListItem, InheritanceCase, PaginatedResponse, AuditLogEntry } from '@/types/shared';
+import type { CaseListItem, InheritanceCase, PaginatedResponse, AuditLogEntry, DeletedCase } from '@/types/shared';
 import type { CreateCaseInput, UpdateCaseInput, ListQueryInput } from '@/types/validation';
 import type { SavedSchedule, ScheduleContent } from '@/lib/schedule-plan';
 import type { KPIData } from '@/lib/kpi-utils';
@@ -167,4 +167,12 @@ export async function saveCaseSchedule(caseId: number, content: ScheduleContent,
 
 export async function getCaseAuditLogs(caseId: number): Promise<AuditLogEntry[]> {
   return apiClient<AuditLogEntry[]>(`/audit-logs/${caseId}/`);
+}
+
+export async function getDeletedCases(): Promise<DeletedCase[]> {
+  return apiClient<DeletedCase[]>('/audit-logs/deleted', { cache: 'no-store' });
+}
+
+export async function getDeletedCaseLogs(logId: number): Promise<AuditLogEntry[]> {
+  return apiClient<AuditLogEntry[]>(`/audit-logs/deleted/${logId}`);
 }

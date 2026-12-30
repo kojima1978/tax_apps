@@ -619,7 +619,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                             <Button variant="outline" className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => { setShowOtherActions(false); onDelete() }}>
                                 <Trash2 className="mr-2 h-4 w-4" />この案件を削除
                             </Button>
-                            <p className="text-xs text-muted-foreground">押すと確認が出ます。削除した案件は元に戻せません。</p>
+                            <p className="text-xs text-muted-foreground">押すと確認が出ます。削除した案件は元に戻せません（変更履歴は設定の「削除した案件」に残ります）。</p>
                         </div>
                     )}
                 </div>

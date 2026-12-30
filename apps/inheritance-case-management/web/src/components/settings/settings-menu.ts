@@ -1,12 +1,12 @@
 import type { LucideIcon } from "lucide-react"
-import { Briefcase, CalendarRange, Contact, HardDriveDownload, Network, ScrollText, Users } from "lucide-react"
+import { Briefcase, CalendarRange, Contact, FileX2, HardDriveDownload, Network, ScrollText, Users } from "lucide-react"
 
 export const SETTINGS_GROUPS = [
     { id: "organization", title: "担当・紹介", description: "案件の担当体制と紹介元を管理します。" },
     { id: "fees", title: "報酬・料金", description: "報酬の見積りに使う料金表を管理します。" },
     { id: "schedule", title: "工程表", description: "お客様にお渡しする工程表のひな形を管理します。" },
     { id: "persons", title: "人物情報", description: "案件で利用する人物の連絡先を管理します。" },
-    { id: "data", title: "データ管理", description: "データの保存と復元を行います。" },
+    { id: "data", title: "データ管理", description: "データの保存・復元と、削除した案件の履歴の確認を行います。" },
 ] as const
 
 type SettingsMenuItem = {
@@ -36,6 +36,8 @@ export const SETTINGS_MENU: readonly SettingsMenuItem[] = [
         description: "税理士・弁護士・司法書士など、外部関係者の連絡先を管理します。", action: "関係者の情報を管理" },
     { href: "/settings/backup", group: "data", title: "バックアップ / リストア", navLabel: "バックアップ", icon: HardDriveDownload,
         description: "全データをJSONファイルに保存し、保存したファイルから復元します。", action: "データを保存・復元" },
+    { href: "/settings/deleted-cases", group: "data", title: "削除した案件", icon: FileX2,
+        description: "削除した案件の変更履歴を見ます。いつ・誰が削除したかも分かります。", action: "削除した案件の履歴を見る" },
 ]
 
 /** 設定の中を移動するタブ行。見出しは短い名前だけ（幅をそろえた1行に収める） */

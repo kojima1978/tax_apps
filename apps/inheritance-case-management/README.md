@@ -27,7 +27,7 @@
 | 案件詳細 | `/itcm/[id]` | 基本情報、進捗、報酬/見積、遺産整理業務、立替金、相続人/関係者、初回面談シート・工程表の印刷、帳票出力、監査ログ |
 | 印刷用紙 | `/itcm/papers` | お名前が空欄の初回面談シート・工程表（ご相談用）の印刷（案件の登録前に使う）。面談シートは「入力して印刷」もできる |
 | 経営分析 | `/itcm/analytics` | 売上、入金日基準の年計表、部門・担当者、紹介者分析 |
-| 設定 | `/itcm/settings` | 担当者・紹介元・料金表・標準工程・人物の登録、バックアップ/リストア |
+| 設定 | `/itcm/settings` | 担当者・紹介元・料金表・標準工程・人物の登録、バックアップ/リストア、削除した案件の履歴 |
 | 担当者 | `/itcm/settings/staff` | 部署、担当者、社内紹介者に使う担当者マスタ（社員台帳の写し。退職日の翌日から使用停止＝候補から外れる。退職予定の人は退職日まで候補に残る。判定は `shared/staff-retirement`） |
 | 紹介元 | `/itcm/settings/referral-sources` | 会社、支店、社外紹介者のマスタ |
 | 遺産整理料金表 | `/itcm/settings/administrative-fees` | 遺産整理業務の手続きと料金のマスタ（Excel の書き出し・取込つき）。案件の「遺産整理」タブの選択肢になる |
@@ -35,6 +35,7 @@
 | 相続人 | `/itcm/settings/heir-persons` | 案件に紐づく相続人の人物マスタ |
 | 関係者 | `/itcm/settings/related-party-persons` | 税理士、司法書士、不動産業者など外部関係者の人物マスタ |
 | バックアップ | `/itcm/settings/backup` | JSONバックアップ、リストア |
+| 削除した案件 | `/itcm/settings/deleted-cases` | 削除した案件の一覧と、1件ごとの変更履歴（読むだけ。復元はできない） |
 | 使い方 | `/itcm/help` | 利用者向けの操作説明書（目次＋15節、印刷で紙の手順書にもなる） |
 
 ## 主な機能
@@ -91,6 +92,7 @@
 - 遺産総額・申告納税額は 999,999,999,999 円まで（DB は BIGINT。API・バックアップでは数値のまま）。報酬・見積額などほかの金額は 2,147,483,647 円まで。超えたら保存せず、どの欄かを知らせる
 - 監査ログで案件の作成、更新、削除履歴を確認。変更した人（`changedBy`）は、サイドバー（狭い画面はヘッダーの下）の操作者ボタンで自分を選んだときだけ氏名で残る。
   未選択でも保存は止めず「変更した人の記録なし」と出す。画面は `apiClient` が `x-operator-name` で送り、API は `lib/operator-name.ts` で読む（本人確認ではなく、選んだ名前の記録）
+- 削除した案件の履歴は設定の「削除した案件」で見る。案件の番号は復元後に別の案件へ使われることがあるので、番号ではなく削除の履歴ごとに区切って出す（`audit-service.ts` の `getDeletedCaseLogs`）
 
 ### 進捗管理
 
@@ -346,7 +348,7 @@ inheritance-case-management/
 | `HeirListEditor.tsx`, `RelatedPartyListEditor.tsx` | 案件内の相続人/関係者の紐付け編集 |
 | `AdministrativeFeeEditor.tsx`, `ExpenseEditor.tsx` | 遺産整理業務の明細、立替金の明細 |
 | `DocumentExportModal.tsx` | 見積書・請求書・依頼票の出力（宛先、プレビュー、確認） |
-| `AuditLogSection.tsx` | 変更履歴 |
+| `AuditLogSection.tsx` | 変更履歴（1件ごとの見せ方は `components/AuditLogList.tsx`。設定の「削除した案件」と共通） |
 
 ## 起動と管理
 
@@ -503,6 +505,8 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 | `GET /itcm/api/cases/kpi` | 一覧の KPI カード |
 | `GET /itcm/api/cases/analytics` | 経営分析の集計 |
 | `GET /itcm/api/audit-logs/[id]` | 案件の監査ログ |
+| `GET /itcm/api/audit-logs/deleted` | 削除した案件の一覧（削除の履歴から作る） |
+| `GET /itcm/api/audit-logs/deleted/[logId]` | 削除した案件1件の監査ログ（`logId` は削除の履歴の番号） |
 | `/itcm/api/assignees` | 担当者 |
 | `/itcm/api/departments` | 部署 |
 | `/itcm/api/companies` | 会社 |
