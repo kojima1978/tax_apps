@@ -66,9 +66,7 @@ model InheritanceCase {
 
   // Indexes for common queries
   @@index([status])
-  @@index([fiscalYear])
   @@index([isUndivided])
-  @@index([createdAt])
   @@index([caseAddedDate])
   @@index([caseCompletedDate])
   @@index([billedDate])
@@ -76,8 +74,6 @@ model InheritanceCase {
   @@index([assigneeId])
   @@index([internalReferrerId])
   @@index([referrerId])
-  @@index([deceasedNameKana])
-  @@index([deceasedNameKanaNormalized])
   @@index([fiscalYear, status, dateOfDeath], map: "InheritanceCase_list_status_idx")
   @@index([fiscalYear, assigneeId, dateOfDeath], map: "InheritanceCase_list_assignee_idx")
   @@index([fiscalYear, internalReferrerId, dateOfDeath], map: "InheritanceCase_list_internal_referrer_idx")
@@ -96,8 +92,6 @@ model Department {
 
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
-
-  @@index([active])
 }
 
 model Assignee {
@@ -118,7 +112,6 @@ model Assignee {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@index([active])
   @@index([name])
   @@index([departmentId])
 }
@@ -132,8 +125,6 @@ model Company {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@index([active])
 }
 
 model CompanyBranch {
@@ -149,8 +140,6 @@ model CompanyBranch {
 
   @@unique([companyId, name])
   @@unique([id, companyId]) // Referrer が会社と組で参照するため
-  @@index([active])
-  @@index([companyId])
 }
 
 model Referrer {
@@ -168,9 +157,7 @@ model Referrer {
   updatedAt  DateTime @updatedAt
 
   // ユニーク制約はCOALESCE付き機能インデックスで実装（migration SQL参照）
-  // NULL同士を同一視するため @@unique ではなく raw SQL を使用
-  @@index([active])
-  @@index([companyId])
+  // NULL同士を同一視するため @@unique ではなく raw SQL を使用。companyId だけの検索もこの一意索引で引く
   @@index([branchId])
 }
 
@@ -184,7 +171,6 @@ model AuditLog {
   changedAt DateTime @default(now())
 
   @@index([entity, entityId])
-  @@index([changedAt])
 }
 
 model HeirPerson {
@@ -206,9 +192,6 @@ model HeirPerson {
   updatedAt           DateTime @updatedAt
 
   @@index([name])
-  @@index([nameKana])
-  @@index([nameKanaNormalized])
-  @@index([active])
 }
 
 model RelatedPartyPerson {
@@ -230,10 +213,6 @@ model RelatedPartyPerson {
   updatedAt           DateTime @updatedAt
 
   @@index([name])
-  @@index([nameKana])
-  @@index([nameKanaNormalized])
-  @@index([profession])
-  @@index([active])
 }
 
 model CaseHeir {
@@ -247,7 +226,6 @@ model CaseHeir {
   memo                  String          @default("")
 
   @@unique([caseId, personId])
-  @@index([caseId])
   @@index([personId])
 }
 
@@ -261,7 +239,6 @@ model CaseRelatedParty {
   memo      String             @default("")
 
   @@unique([caseId, personId])
-  @@index([caseId])
   @@index([personId])
 }
 
@@ -277,7 +254,6 @@ model CaseProgress {
   isDynamic Boolean         @default(false)
 
   @@unique([caseId, stepId])
-  @@index([caseId])
   @@index([caseId, sortOrder])
 }
 
@@ -293,7 +269,6 @@ model CaseExpense {
   // 立て替えた自社グループの法人（社員台帳の略式名称をそのとき写した値。台帳で名前が変わっても過去の明細は動かさない）
   payerCompany String?        @db.VarChar(100)
 
-  @@index([caseId])
   @@index([caseId, sortOrder])
 }
 
@@ -328,7 +303,6 @@ model CaseSpecialAddition {
   description String          @db.VarChar(100)
   amount      Int             @default(0)
 
-  @@index([caseId])
   @@index([caseId, sortOrder])
 }
 
@@ -380,6 +354,6 @@ model CaseAdministrativeFee {
   unitPrice Int                    @default(0)
   memo      String?                @db.VarChar(200)
 
-  @@index([caseId])
   @@index([caseId, sortOrder])
+  @@index([feeItemId])
 }

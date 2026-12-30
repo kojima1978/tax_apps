@@ -309,4 +309,5 @@ erDiagram
 - `ScheduleStandard`は会社の標準工程で、全体で1行だけ持ちます（`works`の形は同じファイルの`ScheduleWork`）。工程表は内容の名前と作業を写して持つので、外部キーは無く、標準工程を変えても保存済みの工程表は動きません。
 - 年計表は`paidDate`（入金日）を計上月として集計します。
 - 案件一覧は`fiscalYear`＋（`status` / `assigneeId` / `internalReferrerId`）＋`dateOfDeath`の複合索引で引きます（`InheritanceCase_list_*_idx`）。
+- 索引は「絞り込み・結合・外部キーの確認で実際に引く列」だけに張ります。複合索引や一意索引の先頭の列には単独の索引を重ねません。部分一致で探す列（カナなど）と`active`には張りません。
 - Mermaidの属性欄では任意項目も型名のみで表記しています。NULL可否・既定値・索引の正確な定義はPrismaスキーマを参照してください。
