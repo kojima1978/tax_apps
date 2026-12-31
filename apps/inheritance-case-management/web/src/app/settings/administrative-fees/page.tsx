@@ -291,7 +291,7 @@ function AdministrativeFeesContent() {
             }
             columns={COLUMNS}
             getItemLabel={(item) => item.name}
-            searchPlaceholder="手続き分類・手続き内容・備考・料金で検索"
+            searchPlaceholder="分類・手続き・備考・料金で検索"
             newItemForm={renderFields({
                 idPrefix: "administrative-fee-new",
                 values: newFields,
@@ -343,7 +343,7 @@ function AdministrativeFeesContent() {
 
 export default function AdministrativeFeesPage() {
     return (
-        <Suspense fallback={<div className="container mx-auto px-4 py-10"><p className="text-muted-foreground">読み込み中...</p></div>}>
+        <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
             <AdministrativeFeesContent />
         </Suspense>
     )

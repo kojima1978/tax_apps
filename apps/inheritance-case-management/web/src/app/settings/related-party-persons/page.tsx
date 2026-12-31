@@ -86,13 +86,13 @@ const MASTER_CONFIG = createPersonMasterConfig({
 
 export default function RelatedPartyPersonsPage() {
     return (
-        <Suspense fallback={<div className="container mx-auto py-10 px-4"><p className="text-muted-foreground">読み込み中...</p></div>}>
+        <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
             <PersonMasterSettingsPage
                 config={MASTER_CONFIG}
                 title="関係者"
                 idPrefix="related-party-person"
                 columns={COLUMNS}
-                searchPlaceholder="氏名・フリガナ・業種・電話番号・住所で検索"
+                searchPlaceholder="氏名・フリガナ・業種・電話・住所で検索"
                 newPlaceholders={{ name: "例: 田中 太郎", nameKana: "例: タナカ タロウ" }}
                 extraField={PROFESSION_FIELD}
                 memoPlaceholder="用途・連絡時の注意点など"

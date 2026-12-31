@@ -61,7 +61,8 @@ export function MasterListTable<T extends MasterListItem>({
     return (
         /* 狭い画面では列を潰さず横スクロールさせる（table-fixed は幅が足りないと1文字ずつ折り返す） */
         <div className="border-y overflow-x-auto">
-            <Table className="table-fixed min-w-[600px] max-md:[&_td]:px-2 max-md:[&_th]:px-2">
+            {/* 罫線はセルに引く。行に引くと、右端に留めた操作列の地の色に隠れて途切れる */}
+            <Table className="table-fixed border-separate border-spacing-0 min-w-[600px] [&_td]:border-b [&_th]:border-b [&_tbody>tr:last-child>td]:border-b-0 max-md:[&_td]:px-2 max-md:[&_th]:px-2">
                 <TableHeader>
                     <TableRow>
                         {columns.map(col => {
@@ -97,7 +98,7 @@ export function MasterListTable<T extends MasterListItem>({
                                         </TableCell>
                                     </TableRow>
                                 )}
-                                <TableRow className={item.active === false ? "bg-muted/50" : ""}>
+                                <TableRow className={item.active === false ? "bg-slate-100" : ""}>
                                     {editingId === item.id ? (
                                         <TableCell colSpan={columns.length + 1} className="bg-muted/10 p-0 align-top">
                                             {renderEditRow(item)}
@@ -105,12 +106,12 @@ export function MasterListTable<T extends MasterListItem>({
                                     ) : (
                                         <>
                                             {columns.map((col, i) => (
-                                                <TableCell key={col.key} className={cn("whitespace-normal break-words align-top", i === 0 && "font-medium", col.cellClassName)}>
+                                                <TableCell key={col.key} className={cn("whitespace-normal break-words align-middle", i === 0 && "font-medium", col.cellClassName)}>
                                                     {col.renderCell ? col.renderCell(item) : String((item as Record<string, unknown>)[col.key] || "-")}
                                                     {i === 0 && <RowMarks active={item.active !== false} change={rowChanges.get(item.id)} />}
                                                 </TableCell>
                                             ))}
-                                            <TableCell className={cn("py-1 text-right align-top max-md:!px-1", ACTION_CELL_CLASS)}>
+                                            <TableCell className={cn("py-1 text-right align-middle max-md:!px-1", ACTION_CELL_CLASS, item.active === false && "max-xl:bg-slate-100")}>
                                                 <RowActionButtons
                                                     item={item}
                                                     label={getItemLabel(item)}

@@ -16,7 +16,7 @@ export function StaffGroupList({ groups, expandedDepts, forceExpanded, onToggleD
     }
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-2">
             {groups.map(({ dept, members }) => {
                 const expandKey = dept ? String(dept.id) : "none"
                 const isExpanded = forceExpanded || expandedDepts.has(expandKey)

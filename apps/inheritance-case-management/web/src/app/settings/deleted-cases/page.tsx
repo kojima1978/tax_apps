@@ -8,7 +8,7 @@ import { AuditLogList, formatDateTime } from "@/components/AuditLogList"
 import { Button } from "@/components/ui/Button"
 import { EmptyState } from "@/components/ui/EmptyState"
 import { ErrorDisplay } from "@/components/ui/ErrorDisplay"
-import { Input } from "@/components/ui/Input"
+import { MasterSearchControl } from "@/components/master-list/MasterSearchControl"
 import { useToast } from "@/components/ui/Toast"
 import { CASES_QUERY_KEY } from "@/hooks/use-cases"
 import { getAssignees } from "@/lib/api/assignees"
@@ -120,7 +120,7 @@ export default function DeletedCasesPage() {
     const items = data?.filter(item => normalize(`${item.deceasedName ?? ""} ${item.deletedBy ?? ""}`).includes(keyword)) ?? []
 
     return (
-        <div className="mx-auto max-w-4xl px-4 py-6 lg:py-10">
+        <div className="max-w-4xl">
             <h1 className="text-xl font-bold tracking-tight text-slate-900">削除した案件</h1>
             <p className="mb-5 mt-2 text-sm leading-relaxed text-slate-600">
                 行を押すと、作成から削除までの変更履歴が開きます。「元に戻す」で、削除したときの内容のまま案件一覧に戻せます。残す必要がなくなった案件は、行を開いて「完全に消す」で消せます。
@@ -134,13 +134,11 @@ export default function DeletedCasesPage() {
             ) : (
                 <>
                     <div className="mb-3 flex flex-wrap items-center gap-3">
-                        <Input
-                            type="search"
-                            aria-label="削除した案件を探す"
-                            placeholder="被相続人・削除した人で探す"
+                        <MasterSearchControl
+                            label="削除した案件を検索"
+                            placeholder="被相続人・削除した人で検索"
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-full sm:w-72"
+                            onChange={setSearch}
                         />
                         <span className="text-sm text-slate-600" aria-live="polite">{keyword ? `${data.length}件中 ${items.length}件` : `${data.length}件`}</span>
                     </div>

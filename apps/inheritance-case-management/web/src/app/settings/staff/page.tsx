@@ -97,14 +97,14 @@ function StaffContent() {
     }, [toast])
 
     if (loading) {
-        return <div className="container mx-auto py-10 max-w-3xl px-4"><p className="text-muted-foreground">読み込み中...</p></div>
+        return <p className="text-muted-foreground">読み込み中...</p>
     }
 
     return (
-        <div className="container mx-auto py-10 max-w-3xl px-4">
+        <div className="max-w-5xl">
             <MasterReturnLink returnTo={returnTo} />
 
-            <h1 className="mb-3 text-xl font-bold">担当者</h1>
+            <h1 className="mb-4 text-xl font-bold">担当者</h1>
 
             <StaffDirectoryNotice sync={sync} onResync={handleResync} />
 
@@ -139,7 +139,7 @@ function StaffContent() {
 
 export default function StaffPage() {
     return (
-        <Suspense fallback={<div className="container mx-auto py-10 px-4"><p className="text-muted-foreground">読み込み中...</p></div>}>
+        <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
             <StaffContent />
         </Suspense>
     )

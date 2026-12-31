@@ -90,12 +90,12 @@ function BackupContent() {
   const isLegacyBackup = !!backupData && (backupData.data.administrativeFeeItems === undefined || backupData.data.caseAdministrativeFees === undefined)
 
   return (
-    <div className="container mx-auto py-10 max-w-2xl px-4">
-      <h1 className="mb-5 text-xl font-bold">バックアップと復元</h1>
+    <div className="max-w-3xl">
+      <h1 className="mb-4 text-xl font-bold">バックアップと復元</h1>
 
       {/* Export Section */}
-      <section className="border rounded-xl bg-white p-6 mb-6">
-        <h2 className="text-lg font-semibold mb-2">データを保存する</h2>
+      <section className="mb-4 rounded-lg border bg-white p-4 sm:p-5">
+        <h2 className="mb-1 text-base font-semibold">データを保存する</h2>
         <p className="text-sm text-muted-foreground mb-4">
           案件・担当者・料金表など、全部のデータを1つのファイルにして、このパソコンへ保存します。
         </p>
@@ -106,8 +106,8 @@ function BackupContent() {
       </section>
 
       {/* Import Section */}
-      <section className="border rounded-xl bg-white p-6">
-        <h2 className="text-lg font-semibold mb-2">保存したファイルから復元する</h2>
+      <section className="rounded-lg border bg-white p-4 sm:p-5">
+        <h2 className="mb-1 text-base font-semibold">保存したファイルから復元する</h2>
         <p className="text-sm text-muted-foreground mb-4">
           ファイルを選ぶと中身の件数を確認できます。選んだだけでは、今のデータは変わりません。
         </p>
@@ -117,7 +117,7 @@ function BackupContent() {
           type="button"
           aria-label="復元するファイルを選択"
           disabled={restoring}
-          className={`block w-full border border-dashed rounded-lg p-6 sm:p-8 text-center cursor-pointer transition-colors mb-4 ${
+          className={`block w-full border border-dashed rounded-lg p-6 sm:p-8 text-center cursor-pointer transition-colors ${
             dragging ? "border-primary bg-primary/5" : "border-muted-foreground/30 hover:border-primary/50"
           }`}
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}

@@ -4,7 +4,7 @@ import { SETTINGS_GROUPS, SETTINGS_MENU } from "@/components/settings/settings-m
 
 export default function SettingsMenuPage() {
     return (
-        <div className="mx-auto max-w-5xl px-4 py-6 lg:py-8">
+        <div>
             <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-900">設定</h1>
             <div className="grid gap-x-3 gap-y-5 md:grid-cols-2">
                 {SETTINGS_GROUPS.map(group => {

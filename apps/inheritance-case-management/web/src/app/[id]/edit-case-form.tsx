@@ -537,7 +537,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
             </>}
 
             {/* 変更履歴は見るだけなので普段は出さない。ほかのタブに未保存の変更があるときは出す */}
-            {(activeTab !== "history" || isDirty) && <StickyActionBar className="items-center gap-2 !p-3">
+            {(activeTab !== "history" || isDirty) && <StickyActionBar>
                 <span role="status" className={`min-w-0 flex-1 text-xs ${saveFailed || isDirty ? "text-amber-800" : "text-muted-foreground"}`}>
                     {isSaving ? "保存中…" : saveFailed ? "保存に失敗しました（未保存）" : isDirty ? `未保存 · ${changedSections.length + (isScheduleDirty ? 1 : 0)}区分に変更` : isCreateMode ? "未登録" : lastSavedAt ? `保存済み · ${lastSavedAt}` : "保存済み"}
                 </span>

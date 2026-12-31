@@ -249,7 +249,7 @@ function ScheduleStandardEditor({ saved }: { saved: ScheduleStandard }) {
 
             {showErrors && countErrors.length > 0 && <ErrorList errors={countErrors} className="mt-4" />}
 
-            <StickyActionBar className="items-center gap-2 !p-3">
+            <StickyActionBar>
                 <p role="status" className={`min-w-0 flex-1 text-sm ${isDirty ? "text-amber-800" : "text-slate-600"}`}>
                     {isDirty ? "未保存" : savedAt ? "保存済み" : "初期の内容のまま"}
                 </p>
@@ -271,7 +271,7 @@ export default function ScheduleStandardPage() {
         retry: false,
     })
     return (
-        <div className="container mx-auto max-w-4xl px-4 py-10">
+        <div className="max-w-4xl">
             <h1 className="mb-2 text-xl font-bold">標準工程</h1>
             <p className="mb-5 text-sm leading-relaxed text-slate-600">
                 変えたいところだけ「直す」を押してください。順番は左のつまみで動かせます。案件に保存済みの工程表は変わりません。

@@ -130,13 +130,13 @@ function HeirPersonsCsvButton({ persons }: { persons: HeirPerson[] }) {
 
 export default function HeirPersonsPage() {
     return (
-        <Suspense fallback={<div className="container mx-auto py-10 px-4"><p className="text-muted-foreground">読み込み中...</p></div>}>
+        <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
             <PersonMasterSettingsPage
                 config={MASTER_CONFIG}
                 title="相続人"
                 idPrefix="heir-person"
                 columns={COLUMNS}
-                searchPlaceholder="氏名・フリガナ・電話番号・住所で検索"
+                searchPlaceholder="氏名・フリガナ・電話・住所で検索"
                 newPlaceholders={{ name: "例: 山田 花子", nameKana: "例: ヤマダ ハナコ" }}
                 extraField={DATE_OF_BIRTH_FIELD}
                 memoPlaceholder="備考・メールアドレスなど"

@@ -89,7 +89,9 @@ export function ReferralSourceTree({
                                 >
                                     <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                     <span className="min-w-0 flex-1 break-words">{company.name}</span>
-                                    {isCompanyReferrer(company.id) && <span className={BADGE_CLASS}>会社</span>}
+                                    {/* 部門の無い会社は選べるのが普通なので、選べないときだけ印を付ける */}
+                                    {branchCount > 0 && isCompanyReferrer(company.id) && <span className={BADGE_CLASS}>会社</span>}
+                                    {branchCount === 0 && !isCompanyReferrer(company.id) && <span className={BADGE_CLASS}>選択肢に出さない</span>}
                                     {branchCount > 0 && <span className={BADGE_CLASS}>{branchCount}部門</span>}
                                 </button>
                             </div>

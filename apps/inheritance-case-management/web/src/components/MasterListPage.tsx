@@ -86,7 +86,7 @@ export function MasterListPage<T extends MasterListItem>({
     }
 
     return (
-        <div className="container mx-auto py-10 max-w-[1180px] relative pb-24 px-4">
+        <div>
             <MasterReturnLink returnTo={ml.returnTo} />
 
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -195,7 +195,7 @@ export function MasterListPage<T extends MasterListItem>({
                 </div>
             </div>
 
-            <StickyActionBar className="items-center">
+            <StickyActionBar>
                 <p className="mr-auto min-w-0 text-sm" aria-live="polite">
                     {isDirty && <span className="font-bold">未保存: {ml.changeSummary}</span>}
                 </p>

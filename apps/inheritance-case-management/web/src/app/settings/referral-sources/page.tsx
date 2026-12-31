@@ -174,14 +174,14 @@ function ReferralSourcesContent() {
     }
 
     if (loading) {
-        return <div className="container mx-auto py-10 max-w-4xl px-4"><p className="text-muted-foreground">読み込み中...</p></div>
+        return <p className="text-muted-foreground">読み込み中...</p>
     }
 
     return (
-        <div className="container mx-auto py-10 max-w-4xl px-4">
+        <div>
             <MasterReturnLink returnTo={returnTo} />
 
-            <h1 className="mb-5 text-xl font-bold">紹介元</h1>
+            <h1 className="mb-4 text-xl font-bold">紹介元</h1>
 
             {loadError && (
                 <div className="mb-6">
@@ -241,7 +241,7 @@ function ReferralSourcesContent() {
 
 export default function ReferralSourcesPage() {
     return (
-        <Suspense fallback={<div className="container mx-auto py-10 px-4"><p className="text-muted-foreground">読み込み中...</p></div>}>
+        <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
             <ReferralSourcesContent />
         </Suspense>
     )
