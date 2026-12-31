@@ -101,14 +101,13 @@ function DateWithEra({ date }: { date: string | Date }) {
 export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, allSelected, onToggleAll, showFiscalYear, onPreview }: ColumnOptions): ColumnDef<CaseListItem>[] {
     return [
     {
-        id: "select", size: 52,
+        id: "select",
         header: () => <label className="flex min-h-11 min-w-9 items-center justify-center"><input type="checkbox" aria-label="このページの案件をすべて選択" checked={allSelected} onChange={onToggleAll} className="h-4 w-4 accent-blue-700" /></label>,
         cell: ({ row }) => <label className="flex min-h-11 min-w-9 items-center justify-center"><input type="checkbox" aria-label={`${row.original.deceasedName}様の案件を選択`} checked={selectedIds.has(row.original.id)} onChange={() => onToggleSelected(row.original.id)} className="h-4 w-4 accent-blue-700" /></label>,
     },
     // ── 操作列：狭い画面でも常に左端に表示 ─────────────────────
     {
         id: "actions",
-        size: 104,
         header: () => <span className="sr-only">操作</span>,
         cell: ({ row }) => {
             const c = row.original
@@ -132,7 +131,6 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── NO列 ──────────────────────────────────────────────────
     {
         id: "rowNumber",
-        size: 48,
         header: () => <span className="inline-flex items-center h-8">NO</span>,
         cell: ({ row }) => (
             <div className="text-center text-xs text-muted-foreground tabular-nums">
@@ -143,7 +141,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第1列：識別と基本属性 ─────────────────────────────────
     {
         accessorKey: "deceasedName",
-        size: 140,
+        size: 111,
         header: "被相続人",
         cell: ({ row }) => {
             const c = row.original
@@ -155,7 +153,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
                 >
                     <div className="min-w-0 leading-tight">
                         {c.deceasedNameKana && (
-                            <div className="truncate text-[11px] text-muted-foreground">{c.deceasedNameKana}</div>
+                            <div className="truncate text-[11px] text-muted-foreground" title={c.deceasedNameKana}>{c.deceasedNameKana}</div>
                         )}
                         <Link href={`/${c.id}`} className="block truncate rounded text-sm font-bold text-blue-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={c.deceasedName}>
                             {c.deceasedName || "(氏名未入力)"}
@@ -176,7 +174,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第2列：時間管理（デッドライン） ───────────────────────
     {
         accessorKey: "dateOfDeath",
-        size: 172,
+        size: 183,
         header: "申告期限",
         cell: ({ row }) => {
             const c = row.original
@@ -209,7 +207,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第3列：フェーズと詳細進捗 ─────────────────────────────
     {
         accessorKey: "status",
-        size: 132,
+        size: 156,
         header: "進捗",
         cell: ({ row }) => {
             const c = row.original
@@ -219,21 +217,21 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第4列：担当・リレーション ──────────────────────────────
     {
         id: "assignee",
-        size: 100,
+        size: 83,
         header: "担当",
         cell: ({ row }) => <AssigneeSummary caseData={row.original} />,
     },
     // ── 第5列：報酬・売上管理 ──────────────────────────────────
     {
         id: "amount",
-        size: 124,
+        size: 120,
         header: "売上",
         cell: ({ row }) => <AmountSummary caseData={row.original} />,
     },
     // ── 第6列：補足と年度 ──────────────────────────────────────
     {
         id: "paymentDates",
-        size: 120,
+        size: 118,
         header: () => <span>請求・入金日</span>,
         cell: ({ row }) => (
             <div className="space-y-1 text-xs tabular-nums">
@@ -244,7 +242,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     },
     {
         accessorKey: "summary",
-        size: 120,
+        size: 96,
         header: () => <span className="inline-flex items-center h-8">特記事項</span>,
         cell: ({ row }) => {
             const c = row.original

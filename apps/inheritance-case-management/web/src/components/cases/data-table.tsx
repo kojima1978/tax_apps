@@ -70,9 +70,20 @@ function getAriaSort(columnId: string, sort: CaseSort): "ascending" | "descendin
     return sort.sortOrder === "desc" ? "descending" : "ascending"
 }
 
-/** 右寄せの売上と左寄せの特記事項が続けて読めないよう、特記事項の左を空ける */
+/** 幅を固定する列。表の枠が狭いとき（画面幅1240pxくらいまで）は、行を2段に収めるため連番を出さず余白も詰める */
+const FIXED_COLUMN_WIDTHS: Record<string, string> = {
+    select: "var(--select-width)",
+    actions: "var(--actions-width)",
+    rowNumber: "48px",
+}
+const FIXED_WIDTH_VARS = "[--select-width:52px] [--actions-width:104px] [--fixed-width:204px] @max-[1100px]:[--select-width:40px] @max-[1100px]:[--actions-width:96px] @max-[1100px]:[--fixed-width:136px]"
+
 function getColumnClass(columnId: string): string {
-    return columnId === "summary" ? "pl-5" : ""
+    if (columnId === "select") return "@max-[1100px]:px-0.5"
+    if (columnId === "rowNumber") return "@max-[1100px]:hidden"
+    // 右寄せの売上と左寄せの特記事項が続けて読めないよう、特記事項の左を空ける
+    if (columnId === "summary") return "pl-5 @max-[1100px]:pl-3 @max-[1100px]:pr-1.5"
+    return "@max-[1100px]:px-1.5"
 }
 
 function DataTableComponent({
@@ -99,14 +110,11 @@ function DataTableComponent({
     })
 
     const rows = table.getRowModel().rows
-    const fixedColumnIds = ["select", "actions", "rowNumber"]
-    const fixedWidth = table.getAllLeafColumns().filter(column => fixedColumnIds.includes(column.id)).reduce((sum, column) => sum + column.getSize(), 0)
-    const flexibleWidth = table.getTotalSize() - fixedWidth
-    const minWidth = columns.length > 6 ? 860 : 680
+    const flexibleWidth = table.getAllLeafColumns().filter(column => !(column.id in FIXED_COLUMN_WIDTHS)).reduce((sum, column) => sum + column.getSize(), 0)
+    const minWidth = columns.length > 6 ? 885 : 680
     // table-layout: fixed の列は「% の入った calc」を無視して均等割りにするので、表の枠の幅（cqw）から計算する
-    const getColumnWidth = (column: { id: string; getSize: () => number }) => fixedColumnIds.includes(column.id)
-        ? column.getSize()
-        : `calc((max(100cqw, ${minWidth}px) - ${fixedWidth}px) * ${column.getSize() / flexibleWidth})`
+    const getColumnWidth = (column: { id: string; getSize: () => number }) => FIXED_COLUMN_WIDTHS[column.id]
+        ?? `calc((max(100cqw, ${minWidth}px) - var(--fixed-width)) * ${column.getSize() / flexibleWidth})`
     const emptyState = emptyNotice ? (
         <EmptyState icon={FolderOpen} {...emptyNotice} />
     ) : hasFilters ? (
@@ -132,7 +140,7 @@ function DataTableComponent({
             {rows.length === 0 && <div className="rounded-xl border md:hidden">{emptyState}</div>}
             <div className="@container hidden w-full overflow-x-auto rounded-md border bg-white md:block lg:overflow-visible">
                 {/* 見出しは画面の上端に固定する。横スクロールの枠の中では効かないので、列が収まる lg 以上だけ枠を外す */}
-                <Table containerClassName="lg:overflow-visible" className={cn("w-full table-fixed", density === "standard" ? "case-list-readable text-sm" : "text-xs")} style={{ minWidth }}>
+                <Table containerClassName="lg:overflow-visible" className={cn("w-full table-fixed", FIXED_WIDTH_VARS, density === "standard" ? "case-list-readable text-sm" : "text-xs")} style={{ minWidth }}>
                     <TableHeader>
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id}>
