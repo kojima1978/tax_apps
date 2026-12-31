@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Upload, FileJson, ChevronRight, Loader2, Download, CircleCheck, Info, FolderOpen } from 'lucide-react';
+import { Upload, FileJson, ChevronRight, Loader2, Download, CircleCheck, Info, FolderOpen, PencilLine } from 'lucide-react';
 import { parseCsvFile } from '@/utils/csvParser';
 import type { CsvData } from '@/utils/csvParser';
 import { normalizeCaseJson } from '@/domain/intake';
@@ -14,6 +14,8 @@ interface Props {
   /** 開いている案件（データ確認・編集まで進んだもの）。あれば戻る導線を出す */
   openCase: { caseName: string; assetCount: number } | null;
   onResumeCase: () => void;
+  /** CSV を使わず、1件ずつ入力して始める */
+  onStartManual: () => void;
 }
 
 export function CsvImportStep({
@@ -23,6 +25,7 @@ export function CsvImportStep({
   csvData,
   openCase,
   onResumeCase,
+  onStartManual,
 }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export function CsvImportStep({
     setIsDragOver(false);
     const file = e.dataTransfer.files[0];
     if (!file) return;
-    if (file.name.endsWith('.json')) {
+    if (file.name.toLowerCase().endsWith('.json')) {
       handleJsonFile(file);
     } else {
       handleCsvFile(file);
@@ -91,11 +94,11 @@ export function CsvImportStep({
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <h2 className="text-xl font-bold text-gray-800">
-        CSV取り込み・JSON復元
+        データの取り込み
       </h2>
 
       <p className="text-sm leading-relaxed text-gray-600">
-        CSVファイルを取り込むか、保存したJSONファイルから作業を復元してください。
+        CSVファイルを取り込むか、保存したJSONファイルから作業を復元してください。CSVが無いときは1件ずつ入力して始められます。
         案件名・課税時期は、取り込み後の「データ確認・編集」で入力します。
       </p>
 
@@ -161,6 +164,16 @@ export function CsvImportStep({
             <FileJson size={16} />
             JSONファイルから復元
           </button>
+          {!openCase && (
+            <button
+              type="button"
+              onClick={onStartManual}
+              className="min-h-11 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors cursor-pointer flex items-center justify-center gap-2"
+            >
+              <PencilLine size={16} aria-hidden="true" />
+              手入力で始める
+            </button>
+          )}
         </div>
         <input
           ref={csvInputRef}
@@ -169,6 +182,8 @@ export function CsvImportStep({
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
+            // 同じファイルを直して選び直したときも change が起きるように空へ戻す
+            e.target.value = '';
             if (file) handleCsvFile(file);
           }}
         />
@@ -179,6 +194,7 @@ export function CsvImportStep({
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
+            e.target.value = '';
             if (file) handleJsonFile(file);
           }}
         />
@@ -208,7 +224,7 @@ export function CsvImportStep({
             <button
               type="button"
               onClick={downloadTemplate}
-              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-md border border-blue-300 bg-white px-3 py-2 font-medium text-blue-800 transition-colors hover:bg-blue-100"
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-md border border-blue-300 bg-white px-3 py-2 font-medium text-blue-800 transition-colors hover:bg-blue-100 cursor-pointer"
             >
               <Download size={16} aria-hidden="true" />
               CSVテンプレートをダウンロード

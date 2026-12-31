@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -17,6 +17,8 @@ import type { SortDirection, SortKey } from '@/hooks/useAssetData';
 import { CategorySelect } from '@/components/CategorySelect';
 import { categorySectionId } from '@/components/CategoryNav';
 import { calcGroupTotals, formatDate, formatYen } from '@/utils/formatters';
+import { NumberInput } from '@/components/NumberInput';
+import { toWareki } from '@/domain/date';
 import { assetCardId } from './anchors';
 
 interface Props {
@@ -56,6 +58,11 @@ export function MobileAssetCards({
   const [openAsset, setOpenAsset] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
+  // 一覧から移ってきた資産と、いま追加した資産は、すぐ直せるように開いておく
+  useEffect(() => {
+    if (flashAssetId) setOpenAsset(flashAssetId);
+  }, [flashAssetId]);
+
   const changeCategory = (asset: Asset, category: AssetCategory) => {
     onUpdateAsset(asset.id, { category, categoryLabel: category });
   };
@@ -94,7 +101,7 @@ export function MobileAssetCards({
                 <button
                   type="button"
                   onClick={() => onAddEmptyAsset(category, label)}
-                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 cursor-pointer"
                 >
                   <Plus size={16} aria-hidden="true" /> 行追加
                 </button>
@@ -110,7 +117,7 @@ export function MobileAssetCards({
                       type="button"
                       onClick={() => onMoveCategory(label, -1)}
                       disabled={groupIndex === 0}
-                      className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm disabled:opacity-40"
+                      className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowUp size={16} aria-hidden="true" /> 上へ
                     </button>
@@ -118,23 +125,23 @@ export function MobileAssetCards({
                       type="button"
                       onClick={() => onMoveCategory(label, 1)}
                       disabled={groupIndex === groups.length - 1}
-                      className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm disabled:opacity-40"
+                      className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ArrowDown size={16} aria-hidden="true" /> 下へ
                     </button>
                     <button
                       type="button"
                       onClick={() => onSortAssets(label, 'no', 'asc')}
-                      className="min-h-11 rounded-md border border-slate-300 px-2 text-sm"
+                      className="min-h-11 rounded-md border border-slate-300 px-2 text-sm cursor-pointer"
                     >
                       NO順
                     </button>
                     <button
                       type="button"
                       onClick={() => onSortAssets(label, 'acquisitionDate', 'asc')}
-                      className="min-h-11 rounded-md border border-slate-300 px-2 text-sm"
+                      className="min-h-11 rounded-md border border-slate-300 px-2 text-sm cursor-pointer"
                     >
-                      取得年月順
+                      取得年月日順
                     </button>
                   </div>
                   {config.hasFixedAssetTaxRecord && (
@@ -175,13 +182,15 @@ export function MobileAssetCards({
                             {asset.name || '名称未入力'}
                           </h4>
                           <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">
-                            <Calendar size={14} aria-hidden="true" /> {formatDate(asset.acquisitionDate) || '取得年月未入力'}
+                            <Calendar size={14} aria-hidden="true" /> {asset.acquisitionDate
+                              ? `${formatDate(asset.acquisitionDate)}（${toWareki(asset.acquisitionDate)}）`
+                              : '取得年月日未入力'}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setOpenAsset(isOpen ? null : asset.id)}
-                          className="flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-700"
+                          className="flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-700 cursor-pointer"
                           aria-expanded={isOpen}
                         >
                           <Pencil size={15} aria-hidden="true" /> {isOpen ? '閉じる' : '編集'}
@@ -209,6 +218,7 @@ export function MobileAssetCards({
                             id={`mobile-name-${asset.id}`}
                             value={asset.name}
                             onChange={(event) => onUpdateAsset(asset.id, { name: event.target.value })}
+                            data-col="name"
                             className={fieldClass}
                           />
                         </div>
@@ -225,12 +235,11 @@ export function MobileAssetCards({
                           </div>
                           <div>
                             <label htmlFor={`mobile-life-${asset.id}`} className="mb-1 block text-sm font-medium text-slate-700">耐用年数</label>
-                            <input
+                            <NumberInput
                               id={`mobile-life-${asset.id}`}
-                              type="number"
-                              inputMode="numeric"
-                              value={asset.usefulLife || ''}
-                              onChange={(event) => onUpdateAsset(asset.id, { usefulLife: Number(event.target.value) })}
+                              value={asset.usefulLife}
+                              onChange={(value) => onUpdateAsset(asset.id, { usefulLife: value })}
+                              dataCol="usefulLife"
                               className={numberFieldClass}
                             />
                           </div>
@@ -242,29 +251,31 @@ export function MobileAssetCards({
                             type="date"
                             value={asset.acquisitionDate}
                             onChange={(event) => onUpdateAsset(asset.id, { acquisitionDate: event.target.value })}
+                            data-col="acquisitionDate"
                             className={fieldClass}
                           />
+                          {asset.acquisitionDate && (
+                            <p className="mt-1 text-sm text-slate-600">{toWareki(asset.acquisitionDate)}</p>
+                          )}
                         </div>
                         <div className="grid grid-cols-1 gap-3">
                           <div>
                             <label htmlFor={`mobile-acq-${asset.id}`} className="mb-1 block text-sm font-medium text-slate-700">取得価額</label>
-                            <input
+                            <NumberInput
                               id={`mobile-acq-${asset.id}`}
-                              type="number"
-                              inputMode="numeric"
-                              value={asset.acquisitionCost || ''}
-                              onChange={(event) => onUpdateAsset(asset.id, { acquisitionCost: Number(event.target.value) })}
+                              value={asset.acquisitionCost}
+                              onChange={(value) => onUpdateAsset(asset.id, { acquisitionCost: value })}
+                              dataCol="acquisitionCost"
                               className={numberFieldClass}
                             />
                           </div>
                           <div>
                             <label htmlFor={`mobile-book-${asset.id}`} className="mb-1 block text-sm font-medium text-slate-700">期末簿価</label>
-                            <input
+                            <NumberInput
                               id={`mobile-book-${asset.id}`}
-                              type="number"
-                              inputMode="numeric"
-                              value={asset.bookValue || ''}
-                              onChange={(event) => onUpdateAsset(asset.id, { bookValue: Number(event.target.value) })}
+                              value={asset.bookValue}
+                              onChange={(value) => onUpdateAsset(asset.id, { bookValue: value })}
+                              dataCol="bookValue"
                               className={numberFieldClass}
                             />
                           </div>
@@ -311,7 +322,7 @@ export function MobileAssetCards({
                               if (target) onMoveAsset(label, asset.id, target.id);
                             }}
                             disabled={assetIndex === 0}
-                            className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm disabled:opacity-40"
+                            className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <ChevronUp size={16} aria-hidden="true" /> 上へ
                           </button>
@@ -322,7 +333,7 @@ export function MobileAssetCards({
                               if (target) onMoveAsset(label, asset.id, target.id);
                             }}
                             disabled={assetIndex === assets.length - 1}
-                            className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm disabled:opacity-40"
+                            className="flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-300 text-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <ChevronDown size={16} aria-hidden="true" /> 下へ
                           </button>
@@ -336,7 +347,8 @@ export function MobileAssetCards({
                                 setPendingDelete(asset.id);
                               }
                             }}
-                            className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-md border border-red-300 text-sm font-medium text-red-700"
+                            onBlur={() => setPendingDelete(null)}
+                            className="col-span-2 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-red-300 text-sm font-medium text-red-700"
                           >
                             <Trash2 size={16} aria-hidden="true" />
                             {pendingDelete === asset.id ? 'もう一度押して削除' : 'この資産を削除'}

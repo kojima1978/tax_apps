@@ -8,7 +8,10 @@ export interface ValidationResult {
   assetId: string;
 }
 
-export function validateAsset(asset: Asset): ValidationResult[] {
+/**
+ * hasTaxDate=false（課税時期が未入力）の間は経過年数が意味を持たないので、経過年数を使う警告は出さない
+ */
+export function validateAsset(asset: Asset, hasTaxDate: boolean): ValidationResult[] {
   const results: ValidationResult[] = [];
 
   if (asset.usefulLife < 0 || asset.usefulLife > 50) {
@@ -59,11 +62,13 @@ export function validateAsset(asset: Asset): ValidationResult[] {
     });
   }
 
+  if (!hasTaxDate) return results;
+
   if (asset.elapsedYears < 0) {
     results.push({
       type: 'warning',
       field: 'acquisitionDate',
-      message: '取得年月が課税時期より未来です',
+      message: '取得年月日が課税時期より未来です',
       assetId: asset.id,
     });
   }
@@ -83,8 +88,8 @@ export function validateAsset(asset: Asset): ValidationResult[] {
   return results;
 }
 
-export function validateAllAssets(assets: Asset[]): ValidationResult[] {
-  return assets.flatMap(validateAsset);
+export function validateAllAssets(assets: Asset[], hasTaxDate: boolean): ValidationResult[] {
+  return assets.flatMap((asset) => validateAsset(asset, hasTaxDate));
 }
 
 export function hasErrors(results: ValidationResult[]): boolean {

@@ -58,3 +58,15 @@ input:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 計算結果の印刷。列が11あるので A4 横に置く */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+}

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import type { StepId, ColumnMapping, CategoryMapping } from '@/domain/types';
 import { normalizeAssets } from '@/domain/intake';
 import type { IntakeResult } from '@/domain/intake';
@@ -41,6 +41,12 @@ export default function App() {
   // マッピング
   const [columnMapping, setColumnMapping] = useState<ColumnMapping>(EMPTY_MAPPING);
   const [categoryMapping, setCategoryMapping] = useState<CategoryMapping>({});
+  // いまの資産データを作ったときの CSV と割り当て（変わっていなければ作り直さない）
+  const importedFrom = useRef<{
+    csvData: CsvData;
+    columnMapping: ColumnMapping;
+    categoryMapping: CategoryMapping;
+  } | null>(null);
 
   // アセット管理
   const {
@@ -51,8 +57,8 @@ export default function App() {
     moveCategoryTo,
     applyCategoryOrder,
     resetCategoryOrder,
-    undoOrder,
-    canUndoOrder,
+    undo,
+    undoTarget,
     importFromCsv,
     recalculateAll,
     updateAsset,
@@ -106,6 +112,14 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [currentStep]);
 
+  // 復元していない前回の作業がある間に別の案件を始めると、自動保存がそれを上書きする。その前に確かめる
+  const confirmDropDraft = () => {
+    if (!restorable || assets.length > 0) return true;
+    return window.confirm(
+      `復元していない前回の作業（${restorable.caseName || '案件名未入力'}・${restorable.assets.length}件）が残っています。\nこのまま進めると、前回の作業は新しい案件で上書きされて復元できなくなります。\n進めてよろしいですか？`
+    );
+  };
+
   // Step1 → Step2
   const handleStep1Next = () => {
     goToStep(2);
@@ -116,6 +130,14 @@ export default function App() {
     setCsvData(data);
     setCurrentStep(2);
     setMaxReachedStep((prev) => (prev < 2 ? 2 : prev));
+  };
+
+  // CSV を使わず、空の案件に1件ずつ入力して始める
+  const handleStartManual = () => {
+    if (!confirmDropDraft()) return;
+    dismissRestore();
+    setCurrentStep(3);
+    setMaxReachedStep((prev) => (prev < 3 ? 3 : prev));
   };
 
   // 新しい案件を始める（いまの案件は自動保存の下書きに残るので、次に開いたときに復元できる）
@@ -133,6 +155,7 @@ export default function App() {
     setCsvData(null);
     setColumnMapping(EMPTY_MAPPING);
     setCategoryMapping({});
+    importedFrom.current = null;
     loadFromJson([], [], '');
     dismissRestore();
     setCurrentStep(1);
@@ -142,7 +165,27 @@ export default function App() {
   // Step2 → Step3
   const handleStep2Next = () => {
     if (csvData) {
-      importFromCsv(csvData, columnMapping, categoryMapping);
+      const last = importedFrom.current;
+      const unchanged =
+        assets.length > 0 &&
+        last?.csvData === csvData &&
+        JSON.stringify([last.columnMapping, last.categoryMapping]) ===
+          JSON.stringify([columnMapping, categoryMapping]);
+      // 割り当てを変えずに戻ってきただけなら、直した内容を残したまま進む
+      if (!unchanged) {
+        if (
+          assets.length > 0 &&
+          !window.confirm(
+            `いまの資産データ（${assets.length}件）を、CSVの内容（${csvData.rows.length}件）で作り直します。\n「データ確認・編集」で直した内容は消えて、元に戻せません。\n作り直してよろしいですか？`
+          )
+        ) {
+          return;
+        }
+        if (!confirmDropDraft()) return;
+        dismissRestore();
+        importFromCsv(csvData, columnMapping, categoryMapping);
+        importedFrom.current = { csvData, columnMapping, categoryMapping };
+      }
     }
     goToStep(3);
   };
@@ -162,10 +205,21 @@ export default function App() {
 
   // JSON案件インポート
   const handleJsonImport = (data: IntakeResult['caseData']) => {
+    if (
+      assets.length > 0 &&
+      !window.confirm(
+        `いまの案件（${caseName.trim() || '案件名未入力'}・${assets.length}件）を閉じて、JSONの案件（${data.caseName || '案件名未入力'}・${data.assets.length}件）を開きます。\nよろしいですか？（JSONバックアップを保存していない場合は、先に保存してください）`
+      )
+    ) {
+      return;
+    }
+    if (!confirmDropDraft()) return;
+    dismissRestore();
     setCaseName(data.caseName);
     setTaxDate(data.taxDate);
     loadFromJson(data.assets, data.categoryOrder, data.taxDate);
     setCsvData(null);
+    importedFrom.current = null;
     // Step3に直接遷移
     setCurrentStep(3);
     setMaxReachedStep(4);
@@ -179,9 +233,23 @@ export default function App() {
     // 古い版で保存した下書きも、JSON の取込と同じ正規化を通して今の形へ寄せる
     loadFromJson(normalizeAssets(restorable.assets).assets, restorable.labelOrder, restorable.taxDate);
     setCsvData(null);
-    setCurrentStep(restorable.currentStep);
+    importedFrom.current = null;
+    // CSV は下書きに残らないので、割り当ての途中だった案件はデータ確認・編集から再開する
+    setCurrentStep(restorable.currentStep === 2 ? 3 : restorable.currentStep);
     setMaxReachedStep(restorable.maxReachedStep);
     dismissRestore();
+  };
+
+  // 前回の作業を破棄（元に戻せないので確かめる）
+  const handleDiscardDraft = () => {
+    if (!restorable) return;
+    if (
+      window.confirm(
+        `前回の作業（${restorable.caseName || '案件名未入力'}・${restorable.assets.length}件）を破棄します。\n元に戻せません。よろしいですか？`
+      )
+    ) {
+      discardDraft();
+    }
   };
 
   // Excel出力
@@ -238,7 +306,7 @@ export default function App() {
                 復元する
               </button>
               <button
-                onClick={discardDraft}
+                onClick={handleDiscardDraft}
                 className="flex min-h-11 items-center gap-1 rounded-md border border-amber-300 px-3 py-2 text-amber-800 transition-colors hover:bg-amber-100 cursor-pointer"
               >
                 <X size={15} aria-hidden="true" /> 破棄
@@ -273,6 +341,7 @@ export default function App() {
                 : null
             }
             onResumeCase={() => goToStep(3)}
+            onStartManual={handleStartManual}
           />
         )}
 
@@ -316,15 +385,15 @@ export default function App() {
             onMoveCategoryTo={moveCategoryTo}
             onApplyCategoryOrder={applyCategoryOrder}
             onResetCategoryOrder={resetCategoryOrder}
-            onUndoOrder={undoOrder}
-            canUndoOrder={canUndoOrder}
+            onUndo={undo}
+            undoTarget={undoTarget}
             orderPresets={orderPresets}
             onSaveOrderPreset={saveOrderPreset}
             onDeleteOrderPreset={deleteOrderPreset}
             isCustomCategoryOrder={labelOrder.length > 0}
             onBack={() => setCurrentStep(csvData ? 2 : 1)}
             onNext={handleStep3Next}
-            onExportPresets={exportPresetsToJson}
+            onExportJson={handleExportJson}
             onGoToStep1={() => setCurrentStep(1)}
           />
         )}

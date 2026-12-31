@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GripVertical, AlertTriangle, CircleAlert, Check, CloudOff, Settings } from 'lucide-react';
+import { GripVertical, AlertTriangle, CircleAlert, Check, CloudOff, FileJson, Plus, Undo2 } from 'lucide-react';
 import { StepNavigation } from '@/components/StepNavigation';
 import { CategoryNav } from '@/components/CategoryNav';
-import type { Asset, AnyAssetCategory, CategoryOrderPreset } from '@/domain/types';
+import { CategorySelect } from '@/components/CategorySelect';
+import type { Asset, AnyAssetCategory, AssetCategory, CategoryOrderPreset } from '@/domain/types';
 import type { SortKey, SortDirection } from '@/hooks/useAssetData';
 import { validateAllAssets, hasErrors } from '@/utils/validators';
 import type { ValidationResult } from '@/utils/validators';
@@ -32,7 +33,8 @@ interface Props {
   /** 取込の行を確認済みにする（ids 省略で取込の行すべて） */
   onConfirmAssets: (ids?: readonly string[]) => void;
   onDeleteAsset: (id: string) => void;
-  onAddEmptyAsset: (category: AnyAssetCategory, categoryLabel: string) => void;
+  /** 空の行を足し、その行の id を返す */
+  onAddEmptyAsset: (category: AnyAssetCategory, categoryLabel: string) => string;
   onToggleFixedAssetTaxBulk: (label: string, checked: boolean) => void;
   onSortAssets: (label: string, sortBy: SortKey, direction: SortDirection) => void;
   onMoveAsset: (label: string, sourceId: string, targetId: string) => void;
@@ -41,8 +43,9 @@ interface Props {
   onMoveCategoryTo: (label: string, index: number) => void;
   onApplyCategoryOrder: (order: string[]) => void;
   onResetCategoryOrder: () => void;
-  onUndoOrder: () => void;
-  canUndoOrder: boolean;
+  onUndo: () => void;
+  /** 「元に戻す」で戻るもの。無ければ null */
+  undoTarget: '並べ替え' | '行の削除' | null;
   orderPresets: CategoryOrderPreset[];
   onSaveOrderPreset: (name: string, order: string[]) => void;
   onDeleteOrderPreset: (name: string) => void;
@@ -50,7 +53,7 @@ interface Props {
   isCustomCategoryOrder: boolean;
   onBack: () => void;
   onNext: () => void;
-  onExportPresets: () => void;
+  onExportJson: () => void;
   onGoToStep1: () => void;
 }
 
@@ -75,30 +78,34 @@ export function DataEditStep({
   onMoveCategoryTo,
   onApplyCategoryOrder,
   onResetCategoryOrder,
-  onUndoOrder,
-  canUndoOrder,
+  onUndo,
+  undoTarget,
   orderPresets,
   onSaveOrderPreset,
   onDeleteOrderPreset,
   isCustomCategoryOrder,
   onBack,
   onNext,
-  onExportPresets,
+  onExportJson,
   onGoToStep1,
 }: Props) {
   const missingBasicInfo = !caseName.trim() || !taxDate;
   const taxDateWareki = useMemo(() => toWareki(taxDate), [taxDate]);
-  const validationResults = useMemo(() => validateAllAssets(assets), [assets]);
+  const validationResults = useMemo(() => validateAllAssets(assets, Boolean(taxDate)), [assets, taxDate]);
   const errors = useMemo(() => validationResults.filter((r) => r.type === 'error'), [validationResults]);
   const warnings = useMemo(() => validationResults.filter((r) => r.type === 'warning'), [validationResults]);
   const nextHint = missingBasicInfo
     ? `${[!caseName.trim() && '案件名', !taxDate && '課税時期'].filter(Boolean).join('・')}を入力すると次へ進めます`
     : hasErrors(validationResults)
       ? `エラー ${errors.length}件を直すと次へ進めます`
-      : null;
+      : assets.length === 0
+        ? '資産を1件以上追加すると次へ進めます'
+        : null;
   const navGroups = useMemo(() => Array.from(groupedAssets.entries()), [groupedAssets]);
   // 横スクロールを抑えるため、計算結果の列は既定で隠す
   const [showDetail, setShowDetail] = useState(false);
+  // 下の「資産を追加」で選んでいるカテゴリ
+  const [newCategory, setNewCategory] = useState<AssetCategory | ''>('');
   // エラー一覧からジャンプした直後の行（一時的に強調する）
   const [flashAssetId, setFlashAssetId] = useState<string | null>(null);
 
@@ -136,10 +143,16 @@ export function DataEditStep({
   }, [flashAssetId]);
 
   /** エラー・警告から該当行へ移動する */
-  const jumpToAsset = (assetId: string) => {
+  const jumpToAsset = (assetId: string, field?: string) => {
     setFlashAssetId(assetId);
-    // requestAnimationFrame は非表示タブでは発火しないため、スクロールは直接呼ぶ
-    scrollToAsset(assetId);
+    // 追加した行やスマホのカードの入力欄は、描き終わってからでないと見つからない。
+    // requestAnimationFrame は非表示タブでは発火しないため setTimeout を使う
+    setTimeout(() => scrollToAsset(assetId, field), 0);
+  };
+
+  /** 行を足して、その行の名称欄へ移る */
+  const addAsset = (category: AnyAssetCategory, label: string) => {
+    jumpToAsset(onAddEmptyAsset(category, label), 'name');
   };
 
   /** エラー・警告の一覧（クリックで該当行へジャンプ） */
@@ -151,7 +164,7 @@ export function DataEditStep({
           <li key={`${result.assetId}-${result.field}-${i}`}>
             <button
               type="button"
-              onClick={() => jumpToAsset(result.assetId)}
+              onClick={() => jumpToAsset(result.assetId, result.field)}
               className={`flex w-full items-baseline gap-2 rounded px-1 py-0.5 text-left transition-colors cursor-pointer ${
                 type === 'error' ? 'hover:bg-red-100' : 'hover:bg-yellow-100'
               }`}
@@ -182,10 +195,12 @@ export function DataEditStep({
         </h2>
         <button
           type="button"
-          onClick={onExportPresets}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm transition-colors hover:bg-gray-50 cursor-pointer"
+          onClick={onExportJson}
+          disabled={assets.length === 0}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm transition-colors hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-white"
+          title="いまの入力内容をファイルに保存します（Step 1 の「JSONファイルから復元」で開けます）"
         >
-          <Settings size={16} aria-hidden="true" /> マッピング設定ファイルを出力
+          <FileJson size={16} aria-hidden="true" /> JSONバックアップ
         </button>
       </div>
 
@@ -202,16 +217,27 @@ export function DataEditStep({
         </span>
         <span className="shrink-0 text-green-700">
           相続税評価額合計{' '}
-          <strong className="font-mono text-sm text-green-800">
-            {taxDate ? `¥${formatYen(totals.evaluation)}` : '課税時期を入力してください'}
-          </strong>
+          {taxDate ? (
+            <strong className="font-mono text-sm text-green-800">¥{formatYen(totals.evaluation)}</strong>
+          ) : (
+            <span className="text-gray-600">（課税時期を入れると計算します）</span>
+          )}
         </span>
         {errors.length > 0 && (
           <span className="flex shrink-0 items-center gap-1 text-red-700">
             <CircleAlert size={13} aria-hidden="true" /> エラー {errors.length}件
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1 text-gray-500">
+        <button
+          type="button"
+          onClick={onUndo}
+          disabled={!undoTarget}
+          className="ml-auto flex shrink-0 items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-gray-700 transition-colors hover:border-green-400 hover:text-green-700 cursor-pointer disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400"
+          title="直前の並べ替え・行の削除を取り消す（ほかの修正はそのまま残ります）"
+        >
+          <Undo2 size={12} aria-hidden="true" /> {undoTarget ? `${undoTarget}を元に戻す` : '元に戻す'}
+        </button>
+        <span className="flex shrink-0 items-center gap-1 text-gray-500">
           {saveError ? (
             <>
               <CloudOff size={13} className="text-red-600" aria-hidden="true" />
@@ -225,6 +251,20 @@ export function DataEditStep({
           ) : null}
         </span>
       </div>
+
+      {/* スマホでは合計の帯が無いので、戻せるものがあるときだけ出す */}
+      {undoTarget && (
+        <div className="sticky top-14 z-30 -mx-4 flex items-center justify-between gap-3 border-b border-gray-200 bg-white/95 px-4 py-1 text-sm text-gray-700 backdrop-blur md:hidden">
+          <span>直前の操作: {undoTarget}</span>
+          <button
+            type="button"
+            onClick={onUndo}
+            className="flex min-h-11 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 cursor-pointer"
+          >
+            <Undo2 size={16} aria-hidden="true" /> 元に戻す
+          </button>
+        </div>
+      )}
 
       {/* 基本情報（計算結果へ進むのに必須） */}
       <section
@@ -275,6 +315,8 @@ export function DataEditStep({
         )}
       </section>
 
+      {assets.length > 0 && (
+      <>
       {/* 凡例・操作の案内 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-600">
         <span className="flex items-center gap-1.5">
@@ -297,7 +339,7 @@ export function DataEditStep({
         </label>
       </div>
 
-      {/* カテゴリ順の操作（Undo・標準に戻す・プリセット） */}
+      {/* カテゴリ順の操作（標準に戻す・プリセット） */}
       <div className="hidden md:block">
         <CategoryOrderBar
           currentOrder={navGroups.map(([label]) => label)}
@@ -305,8 +347,6 @@ export function DataEditStep({
           onApplyOrder={onApplyCategoryOrder}
           onSavePreset={onSaveOrderPreset}
           onDeletePreset={onDeleteOrderPreset}
-          onUndoOrder={onUndoOrder}
-          canUndoOrder={canUndoOrder}
           onResetCategoryOrder={onResetCategoryOrder}
           isCustomCategoryOrder={isCustomCategoryOrder}
         />
@@ -356,7 +396,7 @@ export function DataEditStep({
         flashAssetId={flashAssetId}
         onUpdateAsset={onUpdateAsset}
         onDeleteAsset={onDeleteAsset}
-        onAddEmptyAsset={onAddEmptyAsset}
+        onAddEmptyAsset={addAsset}
         onToggleFixedAssetTaxBulk={onToggleFixedAssetTaxBulk}
         onSortAssets={onSortAssets}
         onMoveAsset={onMoveAsset}
@@ -364,6 +404,30 @@ export function DataEditStep({
         onMoveCategory={onMoveCategory}
         onMoveCategoryTo={onMoveCategoryTo}
       />
+
+      </>
+      )}
+
+      {/* まだ無いカテゴリの資産を足す（あるカテゴリへは見出しの「行追加」でも足せる） */}
+      <section
+        aria-label="資産を追加"
+        className="flex flex-col gap-3 rounded-md border border-dashed border-gray-300 bg-white px-4 py-3 md:flex-row md:items-center"
+      >
+        <span className="shrink-0 text-sm font-medium text-gray-700">
+          {assets.length === 0 ? '最初の資産のカテゴリを選んで追加してください' : 'カテゴリを選んで資産を追加'}
+        </span>
+        <div className="flex min-w-0 md:w-[26rem]">
+          <CategorySelect value={newCategory} onChange={setNewCategory} />
+        </div>
+        <button
+          type="button"
+          onClick={() => newCategory && addAsset(newCategory, newCategory)}
+          disabled={!newCategory}
+          className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700 cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+        >
+          <Plus size={16} aria-hidden="true" /> 資産を追加
+        </button>
+      </section>
 
       <StepNavigation
         onBack={onBack}

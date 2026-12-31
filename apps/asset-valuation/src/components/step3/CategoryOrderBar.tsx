@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpDown, RotateCcw, Undo2, Save, Trash2, Check, X } from 'lucide-react';
+import { ArrowUpDown, RotateCcw, Save, Trash2, Check, X } from 'lucide-react';
 import type { CategoryOrderPreset } from '@/domain/types';
 
 interface Props {
@@ -9,8 +9,6 @@ interface Props {
   onApplyOrder: (order: string[]) => void;
   onSavePreset: (name: string, order: string[]) => void;
   onDeletePreset: (name: string) => void;
-  onUndoOrder: () => void;
-  canUndoOrder: boolean;
   onResetCategoryOrder: () => void;
   /** カテゴリ順を入れ替え済みか（標準に戻すボタンの出し分け） */
   isCustomCategoryOrder: boolean;
@@ -22,8 +20,6 @@ export function CategoryOrderBar({
   onApplyOrder,
   onSavePreset,
   onDeletePreset,
-  onUndoOrder,
-  canUndoOrder,
   onResetCategoryOrder,
   isCustomCategoryOrder,
 }: Props) {
@@ -68,14 +64,6 @@ export function CategoryOrderBar({
       </span>
 
       <div className="flex items-center gap-1.5 ml-auto">
-        <button
-          onClick={onUndoOrder}
-          disabled={!canUndoOrder}
-          className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 text-gray-600 cursor-pointer transition-colors hover:border-green-400 hover:text-green-700 disabled:text-gray-300 disabled:border-gray-200 disabled:cursor-not-allowed disabled:hover:border-gray-200 disabled:hover:text-gray-300"
-          title="直前の並べ替えを取り消す（行・カテゴリとも）"
-        >
-          <Undo2 size={12} /> 元に戻す
-        </button>
         {isCustomCategoryOrder && (
           <button
             onClick={onResetCategoryOrder}
@@ -85,8 +73,6 @@ export function CategoryOrderBar({
             <RotateCcw size={12} /> 標準の順序に戻す
           </button>
         )}
-
-        <span className="text-gray-300">|</span>
 
         {orderPresets.length > 0 && (
           <select

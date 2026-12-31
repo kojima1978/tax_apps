@@ -19,6 +19,8 @@ import { CATEGORY_CONFIG } from '@/domain/types';
 import type { SortKey, SortDirection } from '@/hooks/useAssetData';
 import { CategorySelect } from '@/components/CategorySelect';
 import { categorySectionId } from '@/components/CategoryNav';
+import { NumberInput } from '@/components/NumberInput';
+import { toWareki } from '@/domain/date';
 import { assetRowId } from './anchors';
 import { formatYen, formatDepreciation, calcGroupTotals } from '@/utils/formatters';
 import { MobileAssetCards } from './MobileAssetCards';
@@ -47,40 +49,9 @@ const JUMP_ROWS = 5;
 const stickyBg = (isHighlight: boolean, isSelected = false) =>
   isSelected ? 'bg-green-100' : isHighlight ? 'bg-yellow-50' : 'bg-white';
 
-/** 金額入力: フォーカス時は生数値、ブラー時はカンマフォーマット */
-function MoneyInput({
-  value,
-  onChange,
-  ariaLabel,
-  dataCol,
-  onKeyDown,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  ariaLabel: string;
-  dataCol: string;
-  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [raw, setRaw] = useState('');
-  return (
-    <input
-      type="text"
-      value={editing ? raw : value ? formatYen(value) : ''}
-      onFocus={() => { setEditing(true); setRaw(value ? String(value) : ''); }}
-      onChange={(e) => setRaw(e.target.value)}
-      onBlur={() => {
-        const v = Number(raw.replace(/,/g, ''));
-        if (!isNaN(v)) onChange(v);
-        setEditing(false);
-      }}
-      onKeyDown={onKeyDown}
-      data-col={dataCol}
-      className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums"
-      aria-label={ariaLabel}
-    />
-  );
-}
+/** 行内の数値欄（金額・耐用年数）の見た目 */
+const NUMBER_CELL =
+  'w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums';
 
 interface Props {
   groupedAssets: Map<string, Asset[]>;
@@ -301,7 +272,7 @@ export function AssetTable({
 
   /**
    * Enterで同じ列の次の行へ移動（Shift+Enterで前の行）。
-   * ↑↓ を使わないのは、数値入力では値の増減、日付入力では日付の変更に既に割り当たっているため。
+   * ↑↓ を使わないのは、日付入力では日付の変更に既に割り当たっているため。
    */
   const handleCellKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
@@ -515,7 +486,7 @@ export function AssetTable({
                     </th>
                     <th className="px-2 py-1.5 text-right w-20 sticky left-[60px] bg-gray-50 z-10">NO</th>
                     <th className="px-2 py-1.5 text-left w-40 sticky left-[140px] bg-gray-50 z-10">名称</th>
-                    <th className="px-2 py-1.5 text-left w-24">取得年月</th>
+                    <th className="px-2 py-1.5 text-left w-28">取得年月日</th>
                     {showDetail && (
                       <th className="px-2 py-1.5 text-right w-14">経過年数</th>
                     )}
@@ -651,8 +622,13 @@ export function AssetTable({
                           onKeyDown={handleCellKey}
                           data-col="acquisitionDate"
                           className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs"
-                          aria-label={`${asset.name || '資産'} 取得年月`}
+                          aria-label={`${asset.name || '資産'} 取得年月日`}
                         />
+                        {asset.acquisitionDate && (
+                          <span className="block whitespace-nowrap px-1 text-[10px] text-gray-500">
+                            {toWareki(asset.acquisitionDate)}
+                          </span>
+                        )}
                         {asset.isWithin3Years && (
                           <span className="inline-block mt-0.5 px-1 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-[10px]">
                             3年以内 → 簿価
@@ -665,22 +641,22 @@ export function AssetTable({
                         </td>
                       )}
                       <td className="px-2 py-1">
-                        <input
-                          type="number"
-                          value={asset.usefulLife || ''}
-                          onChange={(e) => onUpdateAsset(asset.id, { usefulLife: Number(e.target.value) })}
+                        <NumberInput
+                          value={asset.usefulLife}
+                          onChange={(v) => onUpdateAsset(asset.id, { usefulLife: v })}
                           onKeyDown={handleCellKey}
-                          data-col="usefulLife"
-                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums"
-                          aria-label={`${asset.name || '資産'} 耐用年数`}
+                          dataCol="usefulLife"
+                          className={NUMBER_CELL}
+                          ariaLabel={`${asset.name || '資産'} 耐用年数`}
                         />
                       </td>
                       <td className="px-2 py-1">
-                        <MoneyInput
+                        <NumberInput
                           value={asset.acquisitionCost}
                           onChange={(v) => onUpdateAsset(asset.id, { acquisitionCost: v })}
                           ariaLabel={`${asset.name || '資産'} 取得価額`}
                           dataCol="acquisitionCost"
+                          className={NUMBER_CELL}
                           onKeyDown={handleCellKey}
                         />
                       </td>
@@ -699,11 +675,12 @@ export function AssetTable({
                         )}
                       </td>
                       <td className="px-2 py-1">
-                        <MoneyInput
+                        <NumberInput
                           value={asset.bookValue}
                           onChange={(v) => onUpdateAsset(asset.id, { bookValue: v })}
                           ariaLabel={`${asset.name || '資産'} 期末簿価`}
                           dataCol="bookValue"
+                          className={NUMBER_CELL}
                           onKeyDown={handleCellKey}
                         />
                       </td>
@@ -824,9 +801,9 @@ export function AssetTable({
       })}
       </div>
 
-      {/* 移動中のフローティングバー。長距離スクロールしても操作を見失わないよう画面下に固定する */}
+      {/* 移動中のフローティングバー。長距離スクロールしても操作を見失わないよう画面下（操作列の上）に固定する */}
       {selection && (
-        <div className="fixed inset-x-0 bottom-4 z-40 hidden justify-center px-4 md:flex">
+        <div className="fixed inset-x-0 bottom-20 z-40 hidden justify-center px-4 md:flex">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-green-500 bg-white px-4 py-2 text-xs shadow-lg">
             <strong className="text-sm text-green-800">
               {selection.ids.length}件を移動中

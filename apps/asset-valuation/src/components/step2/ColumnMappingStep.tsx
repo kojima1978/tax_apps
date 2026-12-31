@@ -13,10 +13,17 @@ import type {
   AssetCategory,
   MappingPreset,
 } from '@/domain/types';
+import { parseYen } from '@/domain/intake';
+import { formatYen } from '@/utils/formatters';
 import type { CsvData } from '@/utils/csvParser';
 import { StepNavigation } from '@/components/StepNavigation';
 import { PresetManager } from './PresetManager';
 import { CategorySelect } from '@/components/CategorySelect';
+
+/** プレビューで右寄せ・カンマ区切りにする列 */
+const MONEY_FIELDS = new Set<MappingFieldKey>(['acquisitionCost', 'bookValue']);
+/** 数字として右寄せにする列 */
+const isNumeric = (key: MappingFieldKey) => MONEY_FIELDS.has(key) || key === 'usefulLife';
 
 interface Props {
   csvData: CsvData;
@@ -131,7 +138,10 @@ export function ColumnMappingStep({
     const colName = columnMapping[field];
     if (!colName) return '—';
     const idx = csvData.headers.indexOf(colName);
-    return idx >= 0 ? (row[idx] ?? '') : '';
+    const raw = idx >= 0 ? (row[idx] ?? '') : '';
+    if (!MONEY_FIELDS.has(field)) return raw;
+    const { value, warning } = parseYen(raw, '');
+    return warning ? raw : formatYen(value);
   };
 
   return (
@@ -156,7 +166,7 @@ export function ColumnMappingStep({
       />
 
       {/* カラムマッピング */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
         <h3 className="text-sm font-bold text-gray-700 mb-1">
           カラム割り当て
         </h3>
@@ -166,7 +176,7 @@ export function ColumnMappingStep({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {MAPPING_FIELDS.map((field) => (
             <div key={field.key}>
-              <label className="text-sm text-gray-600">
+              <label htmlFor={`map-${field.key}`} className="text-sm text-gray-600">
                 {field.label}
                 {field.required && (
                   <span className="text-red-500 ml-1">*</span>
@@ -176,11 +186,12 @@ export function ColumnMappingStep({
                 )}
               </label>
               <select
+                id={`map-${field.key}`}
                 value={columnMapping[field.key] || ''}
                 onChange={(e) =>
                   handleFieldChange(field.key, e.target.value)
                 }
-                className={`w-full mt-1 px-2 py-1.5 text-sm border rounded-md cursor-pointer focus:outline-none focus:ring-1 focus:ring-green-500 ${
+                className={`w-full mt-1 min-h-11 px-2 py-1.5 text-base sm:text-sm border rounded-md cursor-pointer focus:outline-none focus:ring-1 focus:ring-green-500 ${
                   field.required && !columnMapping[field.key]
                     ? 'border-red-300 bg-red-50'
                     : 'border-gray-300'
@@ -200,7 +211,7 @@ export function ColumnMappingStep({
 
       {/* カテゴリマッピング */}
       {uniqueCategories.length > 0 && (
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
           <h3 className="text-sm font-bold text-gray-700 mb-4">
             カテゴリ名の割り当て
           </h3>
@@ -212,11 +223,11 @@ export function ColumnMappingStep({
               const suggestions = mapped ? [] : suggestAssetClasses(csvCat);
               return (
                 <div key={csvCat}>
-                  <div className="flex items-center gap-4">
-                    <span className="w-48 text-sm text-gray-600 truncate">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 sm:flex-nowrap">
+                    <span className="w-full break-words text-sm text-gray-600 sm:w-48 sm:shrink-0">
                       {csvCat}
                     </span>
-                    <span className="text-gray-500">→</span>
+                    <span className="hidden text-gray-500 sm:inline">→</span>
                     <CategorySelect
                       value={mapped}
                       onChange={(cat) => handleCategoryMap(csvCat, cat)}
@@ -238,7 +249,7 @@ export function ColumnMappingStep({
                   </div>
                   {/* 自動判定できなかった名称に近い区分を提案する */}
                   {!mapped && (
-                    <div className="flex flex-wrap items-center gap-1.5 mt-1 ml-52 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1 text-xs sm:ml-52">
                       <span className="text-red-600">
                         {suggestions.length > 0
                           ? 'この名称は自動判定できません。もしかして:'
@@ -265,7 +276,7 @@ export function ColumnMappingStep({
       )}
 
       {/* プレビュー */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
+      <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6">
         <h3 className="text-sm font-bold text-gray-700 mb-4">
           プレビュー（先頭5行）
         </h3>
@@ -276,7 +287,7 @@ export function ColumnMappingStep({
                 {MAPPING_FIELDS.map((f) => (
                   <th
                     key={f.key}
-                    className="px-2 py-1 text-left font-medium text-gray-600"
+                    className={`px-2 py-1 font-medium text-gray-600 whitespace-nowrap ${isNumeric(f.key) ? 'text-right' : 'text-left'}`}
                   >
                     {f.label}
                   </th>
@@ -289,7 +300,7 @@ export function ColumnMappingStep({
                   {MAPPING_FIELDS.map((f) => (
                     <td
                       key={f.key}
-                      className="px-2 py-1 text-gray-700 truncate max-w-[150px]"
+                      className={`px-2 py-1 text-gray-700 truncate max-w-[150px] ${isNumeric(f.key) ? 'text-right tabular-nums' : ''}`}
                     >
                       {getPreviewValue(row, f.key)}
                     </td>

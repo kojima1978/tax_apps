@@ -1,9 +1,17 @@
+import { toWareki } from '@/domain/date';
 import type { AnyAssetCategory } from '@/domain/types';
 import { CATEGORY_CONFIG } from '@/domain/types';
 
 /** 金額を3桁カンマ区切りでフォーマット */
 export function formatYen(value: number): string {
   return value.toLocaleString('ja-JP');
+}
+
+/** 日付に元号の年を添える（例: 1998/03/31（平成10年）） */
+export function formatDateWithEra(value: string | Date): string {
+  const text = formatDate(value);
+  const era = toWareki(text.replace(/\//g, '-')).split('年')[0];
+  return era ? `${text}（${era}年）` : text;
 }
 
 /** 日付をYYYY/MM/DD形式に変換（Dateも可） */
