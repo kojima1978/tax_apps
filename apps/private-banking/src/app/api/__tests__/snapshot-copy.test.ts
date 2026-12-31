@@ -44,7 +44,7 @@ describe("年度の作成", () => {
     expect(copied).not.toHaveProperty("id");
     expect(copied).not.toHaveProperty("snapshotId");
     expect(copied).not.toHaveProperty("createdAt");
-    expect(copied.allocations.create).toEqual([{ familyMemberId: 3, role: "ACQUIRER", numerator: 1, denominator: 1 }]);
+    expect(copied.allocations.create).toEqual([{ householdId: 2, familyMemberId: 3, role: "ACQUIRER", numerator: 1, denominator: 1 }]);
   });
 
   it("二次相続の試算は配偶者の固有財産だけ写し、結果は新しい年度で試算し直す", async () => {

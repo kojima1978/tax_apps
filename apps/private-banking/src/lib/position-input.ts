@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { positionSideSchema, valuationFormulaSchema } from "@/lib/coded-columns";
 import { normalizePropertyLocationFields } from "@/lib/municipality";
 import { propertyPlanValues } from "@/lib/property-plan";
 import { categoryLabels, fractionTotal, manualValuationLabel, realEstateCategories, unitRateBaseLabel, unitRateCategories, valuationFromFormula } from "@/lib/portfolio-view";
 
 const positionCategorySchema = z.enum(["DEPOSIT", "SECURITIES", "HOME_REAL_ESTATE", "REAL_ESTATE", "BUSINESS_REAL_ESTATE", "IDLE_REAL_ESTATE", "OTHER_REAL_ESTATE", "PRIVATE_SHARES", "BUSINESS_ASSETS", "LOAN_RECEIVABLE", "INSURANCE", "INSURANCE_RIGHTS", "PERSONAL_ANNUITY", "RETIREMENT_ALLOWANCE", "COLLECTIBLES", "LOAN_HOME", "LOAN_INVESTMENT_PROPERTY", "LOAN_SECURITIES", "LOAN_BUSINESS", "LOAN_OTHER", "LOAN", "LEASE_OBLIGATION", "ACCOUNTS_PAYABLE", "FUNERAL_EXPENSES", "DEPOSITS_RECEIVED", "GUARANTEE"]);
-const valuationFormulaSchema = z.enum(["MANUAL", "STOCK", "UNIT_RATE", "LAND_ROADSIDE", "LAND_MULTIPLIER", "BUILDING"]);
 const optionalNonnegativeNumber = z.preprocess(
   (value) => value === "" || value === undefined ? null : value,
   z.coerce.number().nonnegative().nullable(),
@@ -110,7 +110,7 @@ const positionAllocationSchema = z.object({
 });
 
 export const positionInputSchema = z.object({
-  side: z.enum(["ASSET", "LIABILITY"]),
+  side: positionSideSchema,
   category: positionCategorySchema,
   name: z.string().trim().max(100).default(""),
   institution: z.string().trim().max(100).default(""),

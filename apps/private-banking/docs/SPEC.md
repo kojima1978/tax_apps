@@ -965,7 +965,10 @@ PBが持っているのは受取人の氏名であって相続人の資格では
 
 - `Position 1 : N PositionAllocation`、`FamilyMember 1 : N PositionAllocation`
 - `role`（`ACQUIRER` 取得者／`DEBT_BEARER` 負担者）・`numerator` / `denominator`。`(positionId, familyMemberId, role)` は一意
-- 明細・家族のどちらを消しても連鎖削除
+- `snapshotId`・`householdId` も持ち、複合外部キーで「明細と家族が同じ顧客のもの」であることを DB が保証する。別の顧客の家族は結び付けられない。全体バックアップの復元でも、何かを消す前に確かめて断る
+- 明細・年度・顧客を消すと連鎖削除。家族は、割り振りが残っているうちは消せない
+
+決まった値しか取らない列（`side`・`liquidity`・`valuationFormula`・`role`・`relationship`・`acquisitionReason`・`disabilityCategory`・`heirRank`）は DB の CHECK で守り、バックアップの読み込みでも同じ一覧（`src/lib/coded-columns.ts`）で確かめる。値を増やすときは CHECK を作り直す migration も足す。科目（`category`）は増えやすいのでアプリの検証だけで守る
 
 ### 15.6 Staff・StaffAssignment
 

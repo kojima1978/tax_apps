@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { ActivityLog, FamilyMember, Household, Position, PositionAllocation, Snapshot } from "@prisma/client";
 import { z } from "zod";
+import { acquisitionReasonSchema, allocationRoleSchema, disabilityCategorySchema, heirRankSchema, liquiditySchema, positionSideSchema, relationshipSchema, valuationFormulaSchema } from "@/lib/coded-columns";
 import { type AppCurrencyInput, addableAppCurrencies, appCurrencySchema } from "@/lib/app-currencies";
 import { parseFxRates } from "@/lib/fx-rates";
 import { parseSecondaryInheritanceSimulation } from "@/lib/secondary-inheritance";
@@ -290,7 +291,7 @@ const householdFieldsSchema = z.object({
   successionCosts: decimalLike.default(0),
   inheritanceTaxUpdatedAt: z.string().nullable().default(null),
   hasSpouse: z.boolean().default(false),
-  heirRank: z.string().default("rank1"),
+  heirRank: heirRankSchema.default("rank1"),
   heirCount: z.number().int().min(0).default(1),
 });
 
@@ -313,7 +314,7 @@ const snapshotFieldsSchema = z.object({
 });
 
 const positionFieldsSchema = z.object({
-  side: z.enum(["ASSET", "LIABILITY"]),
+  side: positionSideSchema,
   category: z.string().min(1),
   name: z.string(),
   institution: z.string().default(""),
@@ -321,13 +322,13 @@ const positionFieldsSchema = z.object({
   originalAmount: decimalLike,
   fxRate: decimalLike.default(1),
   valueJpy: decimalLike,
-  liquidity: z.string().default("MEDIUM"),
+  liquidity: liquiditySchema.default("MEDIUM"),
   includedInNetWorth: z.boolean().default(true),
   // 列を持たない旧バックアップでも取り込めるようにしておく。既定値をここに書くと
   // 評価方法の文字列がサーバ側1箇所という前提が崩れるので、無ければ下の
   // positionData で算式と科目から引き直す。
   valuationMethod: z.string().optional(),
-  valuationFormula: z.string().default("MANUAL"),
+  valuationFormula: valuationFormulaSchema.default("MANUAL"),
   valuationQuantity: nullableDecimalLike,
   valuationUnitPrice: nullableDecimalLike,
   adjustmentRate: nullableDecimalLike,
@@ -348,14 +349,14 @@ const positionFieldsSchema = z.object({
 const familyMemberFieldsSchema = z.object({
   name: z.string().trim().min(1).max(100),
   nameKana: z.string().max(100).default(""),
-  relationship: z.string().min(1),
-  acquisitionReason: z.string().default("INHERITANCE"),
+  relationship: relationshipSchema,
+  acquisitionReason: acquisitionReasonSchema.default("INHERITANCE"),
   civilShareNumerator: z.number().int().min(0).nullable().optional(),
   civilShareDenominator: z.number().int().positive().nullable().optional(),
   taxShareNumerator: z.number().int().min(0).nullable().optional(),
   taxShareDenominator: z.number().int().positive().nullable().optional(),
   specialTaxAddition: z.boolean().default(false),
-  disabilityCategory: z.string().default("NONE"),
+  disabilityCategory: disabilityCategorySchema.default("NONE"),
   birthDate: dateOnlyText.nullable().optional(),
   note: z.string().default(""),
   sortOrder: z.number().int().default(0),
@@ -376,10 +377,10 @@ const activityLogFieldsSchema = z.object({
 const timestampsSchema = z.object({ createdAt: timestamp, updatedAt: timestamp });
 const fullPositionAllocationSchema = z.object({
   id: z.number().int().positive(), positionId: z.number().int().positive(), familyMemberId: z.number().int().positive(),
-  role: z.enum(["ACQUIRER", "DEBT_BEARER"]), numerator: z.number().int().positive(), denominator: z.number().int().positive(),
+  role: allocationRoleSchema, numerator: z.number().int().positive(), denominator: z.number().int().positive(),
 }).merge(timestampsSchema);
 const portablePositionAllocationSchema = z.object({
-  familyMemberIndex: z.number().int().min(0), role: z.enum(["ACQUIRER", "DEBT_BEARER"]),
+  familyMemberIndex: z.number().int().min(0), role: allocationRoleSchema,
   numerator: z.number().int().positive(), denominator: z.number().int().positive(),
 });
 
@@ -680,10 +681,14 @@ export async function restoreAll(backup: FullBackup): Promise<BackupCounts> {
       if ([...giftMemberIds(snapshot.giftAdjustments)].some((id) => !ownIds.has(id))) throw new Error();
     }
   } catch { throw new BackupError("贈与記録または受贈者の参照が正しくありません。"); }
-  const positionIds = new Set(positions.map((position) => position.id));
-  const familyMemberIds = new Set(familyMembers.map((member) => member.id));
-  const orphanAllocation = positionAllocations.find((allocation) => !positionIds.has(allocation.positionId) || !familyMemberIds.has(allocation.familyMemberId));
+  const householdIdOfSnapshot = new Map(snapshots.map((snapshot) => [snapshot.id, snapshot.householdId]));
+  const snapshotIdOfPosition = new Map(positions.map((position) => [position.id, position.snapshotId]));
+  const householdIdOfMember = new Map(familyMembers.map((member) => [member.id, member.householdId]));
+  const householdIdOfPosition = (positionId: number) => householdIdOfSnapshot.get(snapshotIdOfPosition.get(positionId)!)!;
+  const orphanAllocation = positionAllocations.find((allocation) => !snapshotIdOfPosition.has(allocation.positionId) || !householdIdOfMember.has(allocation.familyMemberId));
   if (orphanAllocation) throw new BackupError(`取得者・負担者（ID ${orphanAllocation.id}）の明細または家族が見つかりません。バックアップが壊れている可能性があります。`);
+  const foreignAllocation = positionAllocations.find((allocation) => householdIdOfPosition(allocation.positionId) !== householdIdOfMember.get(allocation.familyMemberId));
+  if (foreignAllocation) throw new BackupError(`取得者・負担者（ID ${foreignAllocation.id}）に別の顧客の家族が登録されています。バックアップが壊れている可能性があります。`);
   const orphanActivityLog = activityLogs.find((log) => log.householdId !== null && !householdIds.has(log.householdId));
   if (orphanActivityLog) throw new BackupError(`操作履歴（ID ${orphanActivityLog.id}）の顧客が見つかりません。バックアップが壊れている可能性があります。`);
   if (backup.data.staffAssignments.some((row) => !householdIds.has(row.householdId))) throw new BackupError("担当履歴の顧客が見つかりません。");
@@ -739,7 +744,7 @@ export async function restoreAll(backup: FullBackup): Promise<BackupCounts> {
     }
     if (positionAllocations.length > 0) {
       await tx.positionAllocation.createMany({
-        data: positionAllocations.map((row) => ({ id: row.id, positionId: row.positionId, familyMemberId: row.familyMemberId, role: row.role, numerator: row.numerator, denominator: row.denominator, createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt) })),
+        data: positionAllocations.map((row) => ({ id: row.id, positionId: row.positionId, snapshotId: snapshotIdOfPosition.get(row.positionId)!, householdId: householdIdOfPosition(row.positionId), familyMemberId: row.familyMemberId, role: row.role, numerator: row.numerator, denominator: row.denominator, createdAt: new Date(row.createdAt), updatedAt: new Date(row.updatedAt) })),
       });
     }
     if (activityLogs.length > 0) {
@@ -822,6 +827,8 @@ export async function importHousehold(backup: HouseholdBackup) {
         const createdPosition = await tx.position.create({ data: { snapshotId: createdSnapshot.id, ...positionData({ ...positionFields, assetDetails: importBenefitReferences(positionFields.assetDetails, memberIds) as Record<string, unknown> | null }), lineageKey: lineageKeys[snapshotIndex][positionIndex] }, select: { id: true } });
         if (allocations.length > 0) await tx.positionAllocation.createMany({ data: allocations.map((allocation) => ({
           positionId: createdPosition.id,
+          snapshotId: createdSnapshot.id,
+          householdId: household.id,
           familyMemberId: memberIds[allocation.familyMemberIndex]!,
           role: allocation.role,
           numerator: allocation.numerator,

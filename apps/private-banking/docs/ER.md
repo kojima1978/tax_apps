@@ -1,6 +1,6 @@
 # Private BankingのER図と正規化レビュー
 
-Prismaスキーマ、SQLマイグレーション、更新APIに基づく設計レビュー。稼働DBはDocker Engineへの接続権限がなく、適用済みマイグレーションおよび実データの整合性は未確認。
+Prismaスキーマ、SQLマイグレーション、更新APIに基づく設計レビュー。2026-12-31に稼働DBを点検し、適用済みマイグレーションと実データの整合（食い違い0件）を確認した。
 
 ## ER図
 
@@ -16,7 +16,14 @@ erDiagram
     Household o|..o{ ActivityLog : "操作履歴"
     Snapshot ||..o{ Position : "資産・負債明細"
     Position ||..o{ PositionAllocation : "配分"
+    Snapshot ||..o{ PositionAllocation : "顧客の一致を保証"
     FamilyMember ||..o{ PositionAllocation : "取得・負担"
+    Position ||..o{ BenefitRecipient : "受取人"
+    FamilyMember o|..o{ BenefitRecipient : "受取"
+    Snapshot ||..o{ GiftAssetRecord : "生前贈与"
+    FamilyMember ||..o{ GiftAssetRecord : "受贈"
+    Snapshot ||..o{ GiftTaxRecord : "贈与税額"
+    FamilyMember ||..o{ GiftTaxRecord : "納付"
 
     Household {
         int id PK
@@ -54,10 +61,39 @@ erDiagram
     PositionAllocation {
         int id PK
         int positionId FK
+        int snapshotId FK
+        int householdId FK
         int familyMemberId FK
         string role
         int numerator
         int denominator
+    }
+    BenefitRecipient {
+        int positionId PK
+        int sortOrder PK
+        int snapshotId FK
+        int householdId FK
+        int familyMemberId FK
+        int numerator
+        int denominator
+    }
+    GiftAssetRecord {
+        int snapshotId PK
+        uuid id PK
+        int householdId FK
+        int familyMemberId FK
+        decimal giftValueJpy
+        decimal additionJpy
+        string regime
+    }
+    GiftTaxRecord {
+        int snapshotId PK
+        uuid id PK
+        int householdId FK
+        int familyMemberId FK
+        int year
+        decimal taxCreditJpy
+        string regime
     }
     FamilyMember {
         int id PK
@@ -105,7 +141,9 @@ erDiagram
 |---|---|
 | Snapshot | 顧客ID＋年度で一意。現在年度は顧客ごとに最大1件（部分一意索引）。 |
 | Position | 年度ID＋系譜キーで一意。系譜キーにより年度をまたいだ同一明細を追跡できる。 |
-| PositionAllocation | 明細ID＋親族ID＋役割で一意。分子・分母の正値はSQLのCHECKで保証。 |
+| PositionAllocation | 明細ID＋親族ID＋役割で一意。分子・分母の正値はSQLのCHECKで保証。年度ID・顧客IDを含む複合外部キーで、明細と親族が同じ顧客のものであることを保証する。 |
+| 区分の列 | 資産／負債・換金性・算式・取得／負担・続柄・取得理由・障害者区分・相続順位は、決まった値だけをSQLのCHECKで受け付ける（一覧は`src/lib/coded-columns.ts`）。科目は増えやすいのでアプリの検証だけ。 |
+| BenefitRecipient・GiftAssetRecord・GiftTaxRecord | 死亡保険金等の受取人と生前贈与。どれも顧客IDを含む複合外部キーで、親族が同じ顧客のものであることを保証する。 |
 | StaffAssignment | 終了日時が空の履歴は顧客ごとに最大1件（部分一意索引）。 |
 | AppCurrency | 追加通貨の台帳。既定通貨はアプリ定義で、通貨列との外部キーはない。 |
 | StaffDirectorySyncRun | 社員台帳の同期ログ。Staff.staffDirectoryIdは外部台帳のIDで、このDB内の外部キーはない。 |
@@ -116,7 +154,7 @@ erDiagram
 
 | 優先度 | 確認事項 | 現状と判断 |
 |---|---|---|
-| 高 | 別顧客の親族への配分 | 二つの外部キーは実在する明細と親族を保証する。両者の顧客ID一致は外部キーだけでは保証されない。通常の登録・更新APIは顧客IDで親族を絞り込む。直接SQLや別の取込経路も使うならDB側の保証を検討する。 |
+| 対応済み | 別顧客の親族への配分 | 2026-12-31に複合外部キーを追加し、直接SQLや別の取込経路でもDBが拒否する。全体バックアップの復元でも事前に確かめる。 |
 | 中 | 現在担当者と担当履歴 | Household.staffIdと終了日時が空の担当履歴が現在担当者を表す。共通更新処理が顧客行をロックし、同一トランザクションで両方を更新する。部分一意索引は履歴件数を制限するが、両者の担当者一致までは保証しない。 |
 | 中 | 円換算額・持分 | 円換算額は元通貨額とレートから計算して保存。持分も分数と小数を併せて持つ。どちらも入力を変更する経路で同期が必要。換算額を保持する場合は丸め規則と再計算経路をそろえる。 |
 | 維持 | 親族明細と簡易入力 | 親族明細がある場合はそこから家族構成を導出し、空の場合に限って顧客の簡易入力値を使用する。簡易入力には独自の役割がある。 |

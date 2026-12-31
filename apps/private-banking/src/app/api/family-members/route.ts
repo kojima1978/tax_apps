@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { acquisitionReasonSchema, disabilityCategorySchema, relationshipSchema } from "@/lib/coded-columns";
 import { familyComposition } from "@/lib/family";
 import { prisma } from "@/lib/prisma";
 import { parseDateOnlyUtc } from "@/lib/snapshot-date";
@@ -20,14 +21,14 @@ const familyMemberSchema = z.object({
   // 氏名・フリガナの空白は保存する形へ揃える（姓と名の間は全角スペース1つ。規則は shared/person-name）
   name: z.string().trim().min(1, "氏名を入力してください。").max(100).transform(normalizePersonNameSpacing),
   nameKana: z.string().trim().max(100).transform(normalizePersonNameSpacing).default(""),
-  relationship: z.enum(["SPOUSE", "CHILD", "GRANDCHILD", "PARENT", "GRANDPARENT", "SIBLING", "NIECE_NEPHEW", "OTHER"]),
-  acquisitionReason: z.enum(["INHERITANCE", "BEQUEST", "GIFT", "OTHER"]),
+  relationship: relationshipSchema.exclude(["SELF"]),
+  acquisitionReason: acquisitionReasonSchema,
   civilShareNumerator: optionalFractionPart.nullable(),
   civilShareDenominator: optionalFractionPart.nullable(),
   taxShareNumerator: optionalFractionPart.nullable(),
   taxShareDenominator: optionalFractionPart.nullable(),
   specialTaxAddition: z.boolean(),
-  disabilityCategory: z.enum(["NONE", "GENERAL", "SPECIAL"]),
+  disabilityCategory: disabilityCategorySchema,
   // 形だけでなく実在する日付か見る（`2026-02-31` は `new Date` が 3月3日 へ繰り上げる）
   birthDate: z.string().refine((value) => parseDateOnlyUtc(value) !== null, "生年月日は正しい日付を入力してください。").nullable(),
   note: z.string().trim().max(500).default(""),

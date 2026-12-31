@@ -103,6 +103,7 @@ export async function POST(request: Request) {
                 ...position,
                 assetDetails: (assetDetailsWithRecipients({ assetDetails, benefitRecipients }) as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
                 allocations: allocations.length > 0 ? { create: allocations.map((allocation) => ({
+                  householdId: source.householdId,
                   familyMemberId: allocation.familyMemberId,
                   role: allocation.role,
                   numerator: allocation.numerator,

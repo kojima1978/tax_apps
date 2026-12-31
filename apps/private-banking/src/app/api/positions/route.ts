@@ -99,6 +99,7 @@ export async function POST(request: Request) {
         sortOrder,
         allocations: allocations.length > 0 ? { create: allocations.map((allocation) => ({
           ...allocation,
+          householdId: household.id,
           role: data.side === "ASSET" ? "ACQUIRER" : "DEBT_BEARER",
         })) } : undefined,
       },

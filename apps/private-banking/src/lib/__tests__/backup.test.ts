@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fullBackupSchema, householdBackupSchema, positionData } from "@/lib/backup";
+import { fullBackupSchema, householdBackupSchema, positionData, restoreAll } from "@/lib/backup";
 
 // 評価方法は算式と科目から決まる派生値なので、復元経路にも既定の文字列を置けない。
 // 以前は取り込みスキーマが `.default("手動入力")` を持っていて、ここだけが
@@ -113,6 +113,37 @@ describe("バックアップの復元：追加データ", () => {
     expect(parsed.data.activityLogs).toEqual([]);
     // 削除済みのシナリオ（2026-11-17）は読み飛ばす
     expect(parsed.data).not.toHaveProperty("planningScenarios");
+  });
+});
+
+describe("バックアップの復元：取得者・負担者と区分", () => {
+  const at = "2026-04-01T00:00:00.000Z";
+  const stamps = { createdAt: at, updatedAt: at };
+  const twoClients = (familyMemberId: number, memberExtra: Record<string, unknown> = {}) => ({
+    schemaVersion: 2,
+    kind: "full",
+    data: {
+      households: [1, 2].map((id) => ({ id, clientCode: `TEST-${id}`, name: `検証${id}`, ...stamps })),
+      snapshots: [1, 2].map((id) => ({ id, householdId: id, label: "現在", asOfDate: "2026-04-01", fiscalYear: 2026, isCurrent: true, ...stamps })),
+      positions: [{ id: 1, snapshotId: 1, side: "ASSET", category: "DEPOSIT", name: "普通預金", originalAmount: "100", valueJpy: "100", ...stamps }],
+      familyMembers: [1, 2].map((id) => ({ id, householdId: id, name: `家族${id}`, relationship: "CHILD", ...stamps, ...memberExtra })),
+      positionAllocations: [{ id: 5, positionId: 1, familyMemberId, role: "ACQUIRER", numerator: 1, denominator: 1, ...stamps }],
+    },
+  });
+
+  it("別の顧客の家族が取得者になっている全体バックアップは、何も消さずに断る", async () => {
+    // 確認は DB へ触る前に終わる（テスト環境に DB は無いので、触っていれば別のエラーになる）
+    await expect(restoreAll(fullBackupSchema.parse(twoClients(2)))).rejects.toThrow("別の顧客の家族");
+  });
+
+  it("決まった値でない区分は読み込まず、以前の「本人」は読み込める", () => {
+    expect(fullBackupSchema.safeParse(twoClients(1)).success).toBe(true);
+    expect(fullBackupSchema.safeParse(twoClients(1, { relationship: "SELF" })).success).toBe(true);
+    for (const extra of [{ relationship: "COUSIN" }, { acquisitionReason: "" }, { disabilityCategory: "一般" }]) {
+      expect(fullBackupSchema.safeParse(twoClients(1, extra)).success).toBe(false);
+    }
+    expect(() => restoredPosition({ liquidity: "VERY_HIGH" })).toThrow();
+    expect(() => restoredPosition({ valuationFormula: "OTHER" })).toThrow();
   });
 });
 

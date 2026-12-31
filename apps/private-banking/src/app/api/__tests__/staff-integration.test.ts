@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as createStaff } from "@/app/api/staff/route";
 import { POST as createClient, PATCH as updateClient } from "@/app/api/clients/route";
 import { exportAll, exportHousehold, fullBackupSchema, householdBackupSchema, importHousehold, restoreAll } from "@/lib/backup";
@@ -14,6 +14,9 @@ let householdId: number;
 
 // 担当者は社員台帳の写しなので、ここでは prisma で直接「写し」の行を作る。
 // 全体復元を含むため、明示した検証専用DBでだけ実行する。
+// 社員台帳へ届かない環境では、取り込み・復元のたびに台帳の応答待ち（3秒）が入る
+vi.setConfig({ testTimeout: 30_000 });
+
 describe.runIf(enabled)("担当者の履歴・バックアップの実DB検証", () => {
   beforeAll(async () => {
     if (!process.env.DATABASE_URL || new URL(process.env.DATABASE_URL).pathname !== "/pb_staff_verification") throw new Error("検証専用DBを指定してください。");

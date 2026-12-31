@@ -71,6 +71,8 @@ export async function PATCH(request: Request) {
           const divisor = gcd(amount.amountJpy, valueJpy);
           return {
             positionId: position.id,
+            snapshotId,
+            householdId: snapshot.householdId,
             familyMemberId: amount.familyMemberId,
             role: position.side === "ASSET" ? "ACQUIRER" : "DEBT_BEARER",
             numerator: amount.amountJpy / divisor,

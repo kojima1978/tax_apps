@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as getClients } from "@/app/api/clients/route";
 import { POST as bulkAssignStaff } from "@/app/api/clients/bulk-staff/route";
 import { PATCH as savePositionAllocations } from "@/app/api/positions/allocations/route";
@@ -16,6 +16,9 @@ const jsonRequest = (url: string, method: string, body: unknown) => new Request(
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
+
+// 社員台帳へ届かない環境では、取り込み・復元のたびに台帳の応答待ち（3秒）が入る
+vi.setConfig({ testTimeout: 30_000 });
 
 describe.runIf(runIntegrationTests)("private-banking API integration", () => {
   beforeAll(async () => {
@@ -131,5 +134,31 @@ describe.runIf(runIntegrationTests)("private-banking API integration", () => {
       { familyMemberId: first.id, numerator: 1, denominator: 4, role: "ACQUIRER" },
       { familyMemberId: second.id, numerator: 3, denominator: 4, role: "ACQUIRER" },
     ]);
+  });
+
+  it("別の顧客の家族と決まった値でない区分は、DB が受け付けない", async () => {
+    const other = await prisma.household.create({ data: { clientCode: `${clientCode}-OTHER`, name: "別の顧客", familyMembers: { create: { name: "別の家族", relationship: "CHILD" } } }, include: { familyMembers: true } });
+    const position = await prisma.position.findFirstOrThrow({ where: { snapshot: { householdId }, name: "割り振りテスト預金" }, include: { allocations: true } });
+    const outsider = { positionId: position.id, snapshotId: position.snapshotId, familyMemberId: other.familyMembers[0].id, role: "ACQUIRER", numerator: 1, denominator: 1 };
+    // 顧客IDをどちらに合わせても、明細か家族のどちらかと食い違う
+    await expect(prisma.positionAllocation.create({ data: { ...outsider, householdId } })).rejects.toThrow();
+    await expect(prisma.positionAllocation.create({ data: { ...outsider, householdId: other.id } })).rejects.toThrow();
+    await expect(prisma.position.update({ where: { id: position.id }, data: { liquidity: "VERY_HIGH" } })).rejects.toThrow();
+    // 割り振りが残っている家族は消せない。顧客ごとなら消せる
+    await expect(prisma.familyMember.delete({ where: { id: position.allocations[0].familyMemberId } })).rejects.toThrow();
+    expect(await prisma.positionAllocation.count({ where: { positionId: position.id } })).toBe(2);
+    await prisma.household.delete({ where: { id: other.id } });
+  });
+
+  it("年度コピーと顧客データの取り込みで、取得者の割り振りも顧客ごとに写る", async () => {
+    const source = await prisma.snapshot.findFirstOrThrow({ where: { householdId }, orderBy: { fiscalYear: "asc" } });
+    const copied = await createSnapshot(jsonRequest("http://integration.test/api/snapshots", "POST", { sourceSnapshotId: source.id, fiscalYear: 2035, creationMode: "COPY" }));
+    expect(copied.status).toBe(201);
+    const { snapshot } = await copied.json() as { snapshot: { id: number } };
+    expect(await prisma.positionAllocation.count({ where: { snapshotId: snapshot.id, householdId } })).toBe(2);
+    const imported = await importHousehold(householdBackupSchema.parse(JSON.parse(JSON.stringify(await exportHousehold(householdId)))));
+    expect(await prisma.positionAllocation.count({ where: { householdId: imported.household.id } })).toBe(4);
+    await prisma.household.delete({ where: { id: imported.household.id } });
+    expect(await prisma.positionAllocation.count({ where: { householdId: imported.household.id } })).toBe(0);
   });
 });

@@ -61,7 +61,6 @@ model ActivityLog {
   @@index([createdAt])
 }
 
-/// 現在のB/Sを動かさずに比較できる保存済みプラン。
 /// 担当者の台帳。氏名は同姓同名を許し、業務用の担当者コードで一意に識別する。
 model Staff {
   id          Int         @id @default(autoincrement())
@@ -143,11 +142,12 @@ model Snapshot {
   successionCosts         Decimal    @default(0) @db.Decimal(24, 0)
   /// 相続税を計算（または手で入力）した時刻。年度ごとに持つ。
   inheritanceTaxUpdatedAt DateTime?
-  /// 通貨→円換算レート。明細ではなく年度で持つ（例: {"USD": 150.25}）。
   /// 旧形式の書き込み口。DBで明細へ移し、列には保存しない。
   giftAdjustments         Json?
+  /// 通貨→円換算レート。明細ではなく年度で持つ（例: {"USD": 150.25}）。
   fxRates                 Json?
   positions               Position[]
+  allocations             PositionAllocation[]
   benefitRecipients       BenefitRecipient[]
   giftAssets              GiftAssetRecord[]
   giftTaxes               GiftTaxRecord[]
@@ -260,12 +260,17 @@ model GiftTaxRecord {
 }
 
 /// 資産の取得者、または負債・偶発債務の負担者。分数で複数人へ按分する。
+/// 資産の取得者・負債の負担者。明細と家族が同じ顧客のものであることを、
+/// 顧客IDを含む外部キーで DB が保証する（BenefitRecipient と同じ持ち方）。
 model PositionAllocation {
   id             Int          @id @default(autoincrement())
   positionId     Int
-  position       Position     @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  snapshotId     Int
+  householdId    Int
+  position       Position     @relation(fields: [positionId, snapshotId], references: [id, snapshotId], onDelete: Cascade, onUpdate: NoAction)
+  snapshot       Snapshot     @relation(fields: [snapshotId, householdId], references: [id, householdId], onDelete: Cascade, onUpdate: NoAction)
   familyMemberId Int
-  familyMember   FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  familyMember   FamilyMember @relation(fields: [familyMemberId, householdId], references: [id, householdId], onDelete: NoAction, onUpdate: NoAction)
   role           String
   numerator      Int
   denominator    Int
@@ -273,7 +278,8 @@ model PositionAllocation {
   updatedAt      DateTime     @updatedAt
 
   @@unique([positionId, familyMemberId, role])
-  @@index([familyMemberId])
+  @@index([familyMemberId, householdId])
+  @@index([snapshotId, householdId])
 }
 
 // 社員台帳からの写しの記録。1回につき1行、直近20回と最後に成功した回だけを残す（src/lib/staff-directory/run-log.ts）
