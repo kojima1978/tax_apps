@@ -34,6 +34,13 @@ export function calcNetPersonal(c: InheritanceCase, baseType: "fee" | "estimate"
     return base - calcReferralFee(c, baseType)
 }
 
+/** 集計に使う金額（確定は確定報酬額、見込は見積額）が入っておらず、0円で数えている案件か */
+export function isAmountMissing(c: InheritanceCase): boolean {
+    const baseType = getAnalyticsBaseType(c)
+    if (!baseType) return false
+    return ((baseType === "fee" ? c.feeAmount : c.estimateAmount) ?? 0) <= 0
+}
+
 export const LABEL_NONE = "なし"
 export const LABEL_UNSET = "未設定"
 

@@ -70,6 +70,22 @@ function assigneeDepartmentName(name: string | null | undefined, deptMap: Map<st
     return deptMap.get(name) || LABEL_UNSET
 }
 
+/** 確定売上のうち、集計に入れる金額。部門を選んだときは担当分と社内紹介分に分かれ、その部門の分だけを返す */
+function confirmedShares(c: InheritanceCase, departmentName: string | undefined, deptMap: Map<string, string>): number[] {
+    if (!departmentName) return [calcNet(c, "fee")]
+    const shares: number[] = []
+    if (assigneeDepartmentName(c.assignee?.name, deptMap) === departmentName) shares.push(calcNetPersonal(c, "fee"))
+    const referralFee = calcReferralFee(c, "fee")
+    if (referralFee > 0 && c.internalReferrerId != null && assigneeDepartmentName(c.internalReferrer?.name, deptMap) === departmentName) shares.push(referralFee)
+    return shares
+}
+
+/** 請求済・未入金の件数と金額。金額と部門の付け方は年計表と同じ */
+export function computeUnpaid(cases: InheritanceCase[], departmentName?: string, deptMap: Map<string, string> = new Map()): { fee: number; count: number } {
+    const shares = cases.filter(c => c.status === "請求済").flatMap(c => confirmedShares(c, departmentName, deptMap))
+    return { fee: shares.reduce((sum, fee) => sum + fee, 0), count: shares.length }
+}
+
 export function computeRollingAnnual(
     cases: InheritanceCase[],
     baseMonth?: string,
@@ -82,24 +98,7 @@ export function computeRollingAnnual(
         if (!c.paidDate) return
         const d = new Date(c.paidDate)
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-
-        if (!departmentName) {
-            addMonthlyRollup(monthlyMap, key, calcNet(c, "fee"))
-            return
-        }
-
-        const assignedDeptName = assigneeDepartmentName(c.assignee?.name, deptMap)
-        if (assignedDeptName === departmentName) {
-            addMonthlyRollup(monthlyMap, key, calcNetPersonal(c, "fee"))
-        }
-
-        const referralFee = calcReferralFee(c, "fee")
-        if (referralFee > 0 && c.internalReferrerId != null) {
-            const refDeptName = assigneeDepartmentName(c.internalReferrer?.name, deptMap)
-            if (refDeptName === departmentName) {
-                addMonthlyRollup(monthlyMap, key, referralFee)
-            }
-        }
+        confirmedShares(c, departmentName, deptMap).forEach(fee => addMonthlyRollup(monthlyMap, key, fee))
     })
 
     const now = new Date()

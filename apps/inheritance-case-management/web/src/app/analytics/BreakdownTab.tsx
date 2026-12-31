@@ -79,7 +79,6 @@ export function BreakdownTab({ departmentGroups, selectedYears }: BreakdownTabPr
                 </button>
             </div>
             <p className="text-sm text-slate-600">担当分と社内紹介分の合計です。件数は担当と社内紹介の延べで、担当者名から対象案件を開けます。</p>
-            <AnalyticsRules />
             {groups.length === 0 ? <div className="rounded-xl border bg-white p-8 text-center text-slate-600">選択年度の部門・担当者実績はありません。</div> : <>
                 <div className="space-y-3 md:hidden" aria-label="部門・担当者のモバイル表示">
                     <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -108,7 +107,7 @@ export function BreakdownTab({ departmentGroups, selectedYears }: BreakdownTabPr
                         </section>
                     })}
                 </div>
-                <div className="hidden overflow-x-auto rounded-lg border bg-card shadow-sm md:block" role="region" aria-label="部門・担当者の実績表" tabIndex={0}>
+                <div className="hidden overflow-x-auto rounded-lg border bg-card md:block" role="region" aria-label="部門・担当者の実績表" tabIndex={0}>
                     <table className="w-full min-w-[700px] text-left text-sm">
                         <caption className="sr-only">部門・担当者別の確定売上・見込売上・構成比・延べ件数</caption>
                         <colgroup>
@@ -144,6 +143,7 @@ export function BreakdownTab({ departmentGroups, selectedYears }: BreakdownTabPr
                     </table>
                 </div>
             </>}
+            <AnalyticsRules />
         </div>
     )
 }

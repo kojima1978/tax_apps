@@ -35,13 +35,13 @@ export function ReferrerTab({ companyRanking, companySort, onCompanySort, select
                 <span className="tabular-nums text-slate-600">紹介のあった案件 {countTotal}件</span>
             </div>
             <p className="text-sm text-slate-600">会社名から対象案件を開けます。支店の内訳は左の矢印で開きます。</p>
-            <AnalyticsRules referral />
             <RankingTable
                 data={companyRanking}
                 onSort={onCompanySort}
                 sortState={companySort}
                 buildHref={(name) => buildCompanyHref(name, selectedYears)}
             />
+            <AnalyticsRules referral />
         </div>
     )
 }

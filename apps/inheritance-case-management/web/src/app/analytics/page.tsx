@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { getAnalyticsCases } from "@/lib/api/cases"
 import { getAssignees } from "@/lib/api/assignees"
-import { calcNet, calcReferralFee, getAnalyticsBaseType, aggregateCases, computeRollingAnnual, LABEL_UNSET } from "@/lib/analytics-utils"
+import { calcNet, calcReferralFee, getAnalyticsBaseType, isAmountMissing, aggregateCases, computeRollingAnnual, computeUnpaid, LABEL_UNSET } from "@/lib/analytics-utils"
 import { isAccepted } from "@/types/constants"
 import { RefreshCw } from "lucide-react"
 import { ErrorDisplay } from "@/components/ui/ErrorDisplay"
@@ -115,6 +115,8 @@ export default function AnalyticsPage() {
         [activeTab, annualBaseMonth, annualDepartmentName, data, deptMap]
     )
 
+    const unpaid = useMemo(() => computeUnpaid(data, annualDepartmentName, deptMap), [data, annualDepartmentName, deptMap])
+
     const handleAnnualBaseMonthChange = useCallback((value: string) => {
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return
         const normalized = value > getCurrentMonth() ? getCurrentMonth() : value
@@ -145,6 +147,7 @@ export default function AnalyticsPage() {
 
         let salesTotalNet = 0, salesTotalGross = 0, salesCount = 0
         let estimateTotalNet = 0, estimateTotalGross = 0, estimateCount = 0
+        let salesMissing = 0, estimateMissing = 0
         let salesReferralInternal = 0, salesReferralExternal = 0
         let estimateReferralInternal = 0, estimateReferralExternal = 0
 
@@ -161,21 +164,23 @@ export default function AnalyticsPage() {
                 salesTotalNet += net
                 salesTotalGross += gross
                 salesCount++
+                if (isAmountMissing(c)) salesMissing++
                 if (isInternal) salesReferralInternal += referral
                 else salesReferralExternal += referral
             } else {
                 estimateTotalNet += net
                 estimateTotalGross += gross
                 estimateCount++
+                if (isAmountMissing(c)) estimateMissing++
                 if (isInternal) estimateReferralInternal += referral
                 else estimateReferralExternal += referral
             }
         }
 
         return {
-            salesTotalNet, salesTotalGross, salesCount,
+            salesTotalNet, salesTotalGross, salesCount, salesMissing,
             salesReferralInternal, salesReferralExternal,
-            estimateTotalNet, estimateTotalGross, estimateCount,
+            estimateTotalNet, estimateTotalGross, estimateCount, estimateMissing,
             estimateReferralInternal, estimateReferralExternal,
             grandTotalNet: salesTotalNet + estimateTotalNet,
             grandTotalGross: salesTotalGross + estimateTotalGross,
@@ -204,13 +209,13 @@ export default function AnalyticsPage() {
 
     return (
         <div className="case-workspace analytics-workspace mx-auto max-w-[1600px] space-y-3 px-3 py-4 text-sm lg:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h1 className="text-xl font-bold">経営分析</h1><p className="mt-1 text-sm text-slate-600">売上の見通しから、部門・紹介者ごとの内訳まで確認できます。</p></div>
-                <div className="flex flex-wrap items-center gap-3"><span role="status" className="text-xs text-slate-600">{isFetching ? "最新データを取得中…" : `最終更新 ${new Date(dataUpdatedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" })}`}</span><Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />{isFetching ? "更新中…" : "データを更新"}</Button></div>
+            <div className="flex items-center justify-between gap-3">
+                <h1 className="shrink-0 text-xl font-bold">経営分析</h1>
+                <div className="flex items-center gap-2 sm:gap-3"><span role="status" className="text-xs text-slate-600">{isFetching ? "最新データを取得中…" : `最終更新 ${new Date(dataUpdatedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" })}`}</span><Button type="button" variant="outline" aria-label="データを更新" className="min-h-11 px-3" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={`h-4 w-4 sm:mr-2 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" /><span className="hidden sm:inline">{isFetching ? "更新中…" : "データを更新"}</span></Button></div>
             </div>
 
             {/* Tab Navigation */}
-            <div className="sticky top-14 z-20 lg:top-0 rounded-xl border bg-white shadow-sm">
+            <div className="sticky top-14 z-20 lg:top-0 rounded-xl border bg-white">
             <div className="flex gap-1 p-1.5 sm:p-2" role="tablist" aria-label="分析の表示切替">
                 {TABS.map((tab, index) => (
                     <button
@@ -235,7 +240,7 @@ export default function AnalyticsPage() {
             </div>
 
             {activeTab !== "trend" ? <div className="border-t px-3 py-2">
-                <YearFilter years={years} selected={selectedYears} onChange={setSelectedYears} />
+                <YearFilter years={years} selected={selectedYears} onChange={setSelectedYears} mode={activeTab === "overview" ? "compare" : "total"} />
             </div> : <p className="border-t px-3 py-2 text-sm text-slate-600">入金日基準 · {annualBaseMonth.replace("-", "年")}月までの24か月 · {annualDepartmentName || "全部門"}</p>}
             </div>
 
@@ -253,6 +258,7 @@ export default function AnalyticsPage() {
             {activeTab === "trend" && (
                 <AnnualTrendTab
                     data={rollingAnnualData}
+                    unpaid={unpaid}
                     baseMonth={annualBaseMonth}
                     onBaseMonthChange={handleAnnualBaseMonthChange}
                     departmentOptions={annualDepartmentOptions}

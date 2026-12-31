@@ -77,6 +77,13 @@ describe('URL から絞り込み条件を読む', () => {
 });
 
 describe('URL へ書き戻す', () => {
+  it('経営分析から開く「金額未入力」を保ち、知らない条件は捨てる', () => {
+    const params = parse('fiscalYear=2026&status=受託&hideClosed=false&attention=amountMissing');
+    expect(params.attention).toBe('amountMissing');
+    expect(new URLSearchParams(toCaseListUrlSearch(params)).get('attention')).toBe('amountMissing');
+    expect(parse('attention=unknown').attention).toBeUndefined();
+  });
+
   it('全年度は明示し、再読み込みで当年度に戻らない', () => {
     const search = toCaseListUrlSearch({ page: 1, pageSize: CASE_LIST_PAGE_SIZE, hideClosed: true });
     expect(search).toBe('fiscalYear=all');
@@ -247,6 +254,10 @@ describe('絞り込みの説明文（印刷の見出しに出る）', () => {
       assignees
     );
     expect(text).toBe('2026年度 / ステータス: 手続中 / 担当者: 佐藤 一郎 / 担当者: 未設定 / 検索: 山田');
+  });
+
+  it('対応待ち・金額未入力の条件も入れる', () => {
+    expect(getCaseListFilterDescription({ fiscalYear: 2026, attention: 'amountMissing' }, assignees)).toBe('2026年度 / 売上の金額が未入力');
   });
 
   it('条件が無ければ「全案件」', () => {

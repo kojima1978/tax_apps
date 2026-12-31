@@ -81,7 +81,13 @@ export const ATTENTION_FILTERS = {
     deadline30: "申告期限30日以内",
     feeMissing: "報酬未入力",
 } as const
-export type AttentionFilter = keyof typeof ATTENTION_FILTERS
+/** 一覧の「対応待ち」のボタンに加えて、経営分析から開くときだけ使う条件も含めた全部 */
+export const ATTENTION_LABELS = {
+    ...ATTENTION_FILTERS,
+    amountMissing: "売上の金額が未入力",
+} as const
+export type AttentionFilter = keyof typeof ATTENTION_LABELS
+export const ATTENTION_KEYS = Object.keys(ATTENTION_LABELS) as [AttentionFilter, ...AttentionFilter[]]
 
 // Filter keys used for hasFilters check and KPI dependency
 export const FILTER_KEYS = ['search', 'status', 'fiscalYear', 'fiscalYears', 'department', 'assigneeId', 'internalReferrerId', 'staffId', 'referrerCompany', 'unassigned', 'noReferrer', 'deadlineSoon', 'deadlineOverdue', 'attention', 'caseAddedFrom', 'caseAddedTo', 'caseCompletedFrom', 'caseCompletedTo', 'billedFrom', 'billedTo', 'paidFrom', 'paidTo'] as const

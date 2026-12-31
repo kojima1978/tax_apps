@@ -48,7 +48,7 @@ export function RankingTable({ data, onSort, sortState, buildHref }: RankingTabl
                 {row.departments.length > 0 && <details className="mt-1 text-sm"><summary className="min-h-11 cursor-pointer py-3 text-blue-800">支店の内訳（{row.departments.length}支店）</summary><ul className="divide-y">{row.departments.map(dept => <li key={dept.name} className="flex flex-wrap justify-between gap-2 py-3"><span>{dept.name}</span><span className="tabular-nums">{formatCurrency(dept.feeTotal)} / {dept.count}件</span></li>)}</ul></details>}
             </article>)}
         </div>
-        <div className="hidden overflow-x-auto rounded-lg border bg-card shadow-sm md:block" role="region" aria-label="紹介者別実績表" tabIndex={0}>
+        <div className="hidden overflow-x-auto rounded-lg border bg-card md:block" role="region" aria-label="紹介者別実績表" tabIndex={0}>
             <table className="w-full min-w-[680px] text-left text-sm">
                 <caption className="sr-only">紹介会社別の紹介料（確定・見込・合計）と件数</caption>
                 <colgroup>

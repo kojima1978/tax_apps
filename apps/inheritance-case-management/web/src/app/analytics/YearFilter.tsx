@@ -2,10 +2,17 @@
 
 import { useState } from "react"
 
-export function YearFilter({ years, selected, onChange }: {
+/** 年度を横に並べるタブと、選んだ年度を1つに合計するタブがある */
+const MODE_LABELS = {
+    compare: { toggle: "複数年度で比較", group: "比較する年度" },
+    total: { toggle: "複数年度を合計", group: "合計する年度" },
+} as const
+
+export function YearFilter({ years, selected, onChange, mode }: {
     years: number[]
     selected: Set<number>
     onChange: (years: Set<number>) => void
+    mode: keyof typeof MODE_LABELS
 }) {
     // 複数年度が選ばれていれば必ず比較の形にする（ブックマークから複数年度で開くことがある）
     const [manualCompare, setManualCompare] = useState(false)
@@ -24,9 +31,9 @@ export function YearFilter({ years, selected, onChange }: {
             <input type="checkbox" checked={compare} className="h-4 w-4 accent-blue-700" onChange={e => {
                 setManualCompare(e.target.checked)
                 if (!e.target.checked && selected.size > 1) onChange(new Set([Math.max(...selected)]))
-            }} />複数年度で比較
+            }} />{MODE_LABELS[mode].toggle}
         </label>
-        {compare && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="比較する年度">
+        {compare && <div className="flex flex-wrap items-center gap-2" role="group" aria-label={MODE_LABELS[mode].group}>
             {years.map(year => <label key={year} className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm ${selected.has(year) ? "border-blue-300 bg-blue-50 text-blue-800" : "bg-white"}`}>
                 <input type="checkbox" checked={selected.has(year)} className="accent-blue-700" onChange={() => {
                     setManualCompare(true)

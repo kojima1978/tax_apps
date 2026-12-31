@@ -1,6 +1,6 @@
 import type { CasesQueryParams } from "@/lib/api/cases"
 import { calcGrossAmount } from "@/lib/case-amount-utils"
-import { COMPLETED_STATUSES, FILTER_KEYS, ONGOING_STATUSES } from "@/types/constants"
+import { ATTENTION_KEYS, ATTENTION_LABELS, COMPLETED_STATUSES, FILTER_KEYS, ONGOING_STATUSES } from "@/types/constants"
 import { isCaseSortKey } from "@/lib/case-sort"
 import type { CaseListItem } from "@/types/shared"
 import type { KPICardFilterKey } from "@/lib/kpi-utils"
@@ -134,8 +134,8 @@ export function parseCaseListUrlParams(searchParams: URLSearchParams, applyDefau
         if (value) params[key] = Number(value)
     }
 
-    const attention = searchParams.get("attention")
-    if (attention && ["unbilled", "unpaid", "unassigned", "planMissing", "planOverdue", "deadline30", "feeMissing"].includes(attention)) params.attention = attention as CasesQueryParams["attention"]
+    const attention = ATTENTION_KEYS.find(key => key === searchParams.get("attention"))
+    if (attention) params.attention = attention
     const referrerCompany = searchParams.get("referrerCompany")
     if (referrerCompany) params.referrerCompany = referrerCompany
     for (const key of BOOLEAN_FILTER_KEYS) {
@@ -269,6 +269,7 @@ export function getCaseListFilterDescription(params: CasesQueryParams, assignees
         parts.push(`入金日: ${params.paidFrom || ""}〜${params.paidTo || ""}`)
     }
     if (params.status) parts.push(`ステータス: ${params.status}`)
+    if (params.attention) parts.push(ATTENTION_LABELS[params.attention])
     if (params.department) parts.push(`部門: ${params.department}`)
     if (params.assigneeId) {
         const matched = assignees.find((item) => item.id === params.assigneeId)

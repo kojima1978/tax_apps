@@ -142,7 +142,7 @@ function InheritanceMockupPageContent() {
         Object.keys(kpiFilters).length > 0 ? kpiFilters : undefined
     )
 
-    const quickFilters = Object.entries(ATTENTION_FILTERS) as [AttentionFilter, string][]
+    const quickFilters = Object.entries(ATTENTION_FILTERS) as [keyof typeof ATTENTION_FILTERS, string][]
     const quickFilterParams = (params: CasesQueryParams, attention: AttentionFilter | undefined): CasesQueryParams => ({
         ...params,
         attention,

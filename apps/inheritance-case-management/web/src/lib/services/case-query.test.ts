@@ -87,6 +87,15 @@ describe('案件一覧の絞り込み条件（buildCaseWhereClause）', () => {
     });
   });
 
+  it('金額未入力は、見込は見積額・確定は確定報酬額だけを見て、担当の指定とも両方効く', () => {
+    const where = buildCaseWhereClause({ attention: 'amountMissing', staffId: 1 });
+    expect(where.OR).toEqual([{ assigneeId: 1 }, { internalReferrerId: 1 }]);
+    expect(andClauses(where)).toEqual([{ OR: [
+      { status: { in: ['受託', '手続中', '最終確認', '申告済'] }, OR: [{ estimateAmount: null }, { estimateAmount: { lte: 0 } }] },
+      { status: { in: ['請求済', '入金済'] }, OR: [{ feeAmount: null }, { feeAmount: { lte: 0 } }] },
+    ] }]);
+  });
+
   describe('紹介元', () => {
     it('紹介なしは社外・社内の紹介者がどちらもいない案件', () => {
       const where = buildCaseWhereClause({ noReferrer: true });

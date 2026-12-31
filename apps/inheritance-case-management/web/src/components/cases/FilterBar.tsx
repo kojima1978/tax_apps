@@ -7,7 +7,7 @@ import { SelectField } from "@/components/ui/SelectField"
 import { MultiSelectDropdown } from "@/components/ui/MultiSelectDropdown"
 import { Search, X, SlidersHorizontal, RotateCcw } from "lucide-react"
 import type { CasesQueryParams } from "@/lib/api/cases"
-import { CASE_STATUS_FILTER_OPTIONS, ATTENTION_FILTERS, type AttentionFilter } from "@/types/constants"
+import { CASE_STATUS_FILTER_OPTIONS, ATTENTION_LABELS, type AttentionFilter } from "@/types/constants"
 import { filterFiscalYearOptions } from "@/lib/fiscal-year-options"
 import { CASE_SORT_OPTIONS, type CaseSort } from "@/lib/case-sort"
 import type { Assignee, Department } from "@/types/shared"
@@ -128,7 +128,7 @@ export function FilterBar({
         referrerCompany: (v) => `紹介会社: ${v}`,
         deadlineSoon: () => `申告期限: 14日以内`,
         deadlineOverdue: () => `申告期限: 超過`,
-        attention: (v) => ATTENTION_FILTERS[v as AttentionFilter],
+        attention: (v) => ATTENTION_LABELS[v as AttentionFilter],
         unassigned: () => `担当者: 未設定`,
         noReferrer: () => `紹介者: なし`,
     }

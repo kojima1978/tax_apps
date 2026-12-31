@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
+import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react"
 import { formatCurrency, formatSignedCount, formatSignedCurrency, LABEL_UNSET } from "@/lib/analytics-utils"
 import type { RollingAnnualPoint } from "@/lib/analytics-utils"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
@@ -12,6 +12,8 @@ import { formatMan, pickMonthTicks, shiftMonth, shortMonth } from "./trend-utils
 
 interface AnnualTrendTabProps {
     data: RollingAnnualPoint[]
+    /** 請求済・未入金。基準月に関係なく、いまの分 */
+    unpaid: { fee: number; count: number }
     baseMonth: string
     onBaseMonthChange: (value: string) => void
     departmentOptions: string[]
@@ -36,8 +38,17 @@ function buildMonthHref(point: RollingAnnualPoint, department: string | null): s
     return `/?${params.toString()}`
 }
 
+function buildUnpaidHref(department: string | null): string {
+    const params = new URLSearchParams({ status: "請求済", fiscalYear: "all" })
+    if (department) params.set("department", department)
+    return `/?${params}`
+}
+
+const NO_PAYMENT = <span className="text-slate-400">—</span>
+
 export function AnnualTrendTab({
     data,
+    unpaid,
     baseMonth,
     onBaseMonthChange,
     departmentOptions,
@@ -131,12 +142,10 @@ export function AnnualTrendTab({
                     ].map(item => <div key={item.label} className={`min-w-0 rounded-xl border p-3 sm:p-4 ${item.primary ? "bg-blue-700 text-white" : "bg-white"}`}><h3 className="text-sm font-medium">{item.label}</h3><p className="mt-2 break-all text-lg font-bold sm:text-2xl tabular-nums">{item.value}</p><p className={`mt-2 text-xs ${item.primary ? "text-blue-100" : "text-slate-600"}`}>{item.detail}</p></div>)}
                 </section>}
 
-                <RulesDisclosure>
-                    <li>対象：入金済で入金日が入力されている案件。入金日の月に計上します。</li>
-                    <li>金額：確定報酬額から社外紹介手数料を控除した金額です（税抜）。</li>
-                    <li>部門を選んだとき：社内紹介分は紹介した側の部門に付け、件数は担当と社内紹介の延べです。</li>
-                    <li>直近12か月累計：各月を含む過去12か月の合計です。入金の無い月も0円・0件で表示します。</li>
-                </RulesDisclosure>
+                {unpaid.count > 0 && <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-xl border bg-white px-3 py-1 sm:px-4">
+                    <p className="py-1"><span className="font-semibold">請求済・未入金 <span className="tabular-nums">{unpaid.count}件　{formatCurrency(unpaid.fee)}</span></span><span className="block text-xs text-slate-600">いま入金を待っている分です。入金日が無いので、この画面の売上・件数には入っていません。</span></p>
+                    <Link href={buildUnpaidHref(linkDepartment)} className="inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-medium text-blue-800 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600 sm:px-2">{isAllDepartments ? "対象案件を見る" : linkDepartment ? "担当者がこの部門の案件を見る" : "全部門の対象案件を見る"}<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
+                </div>}
 
                 <div className="flex flex-wrap items-center gap-2" role="group" aria-label="グラフの集計単位">
                     {([['annual', '直近12か月累計'], ['monthly', '月間実績']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={chartMode === value} onClick={() => setChartMode(value)} className={`min-h-11 rounded-lg px-3 text-sm ${chartMode === value ? "bg-blue-50 text-blue-800 ring-1 ring-blue-200" : "bg-white"}`}>{label}</button>)}
@@ -145,7 +154,7 @@ export function AnnualTrendTab({
                 {CHART_DEFS.map((chart) => (
                     <div key={chart.name} className="min-w-0 space-y-2">
                         <h3 className="text-base font-semibold">{modeLabel}の{chart.name}</h3>
-                        <div className="bg-card rounded-lg border shadow-sm p-2 sm:p-4">
+                        <div className="bg-card rounded-lg border p-2 sm:p-4">
                             <ResponsiveContainer width="100%" height={240}>
                                 <LineChart data={data} margin={{ top: 10, right: 24, left: 0, bottom: 5 }} accessibilityLayer>
                                     <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -182,7 +191,7 @@ export function AnnualTrendTab({
                         <span className="text-xs text-muted-foreground">{isAllDepartments ? "月を選ぶと対象案件を開きます。" : linkDepartment ? "月を選ぶと、担当者がこの部門の案件を開きます（社内紹介分は含みません）。" : "月を選ぶと、全部門の案件を開きます。"}</span>
                     </div>
                     <p className="text-xs text-slate-600 md:hidden">表は横にスクロールできます。数値の単位は円・件です。</p>
-                    <div className="overflow-x-auto rounded-lg border bg-card shadow-sm" role="region" aria-label="月別実績表・横スクロール可能" tabIndex={0}>
+                    <div className="overflow-x-auto rounded-lg border bg-card" role="region" aria-label="月別実績表・横スクロール可能" tabIndex={0}>
                         <table className="min-w-[640px] w-full table-fixed text-left text-sm">
                             <caption className="sr-only">基準月までの24か月の月間実績と直近12か月累計</caption>
                             <colgroup>
@@ -212,16 +221,24 @@ export function AnnualTrendTab({
                                                 {point.label}
                                             </Link>
                                         </td>
-                                        <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(point.monthlyFee)}</td>
-                                        <td className="px-2 py-2 text-right tabular-nums">{point.monthlyCount}件</td>
-                                        <td className="px-2 py-2 text-right font-medium tabular-nums">{formatCurrency(point.feeTotal)}</td>
-                                        <td className="px-2 py-2 text-right font-medium tabular-nums">{point.count}件</td>
+                                        <td className="px-2 py-2 text-right font-semibold tabular-nums">{point.monthlyCount === 0 ? NO_PAYMENT : formatCurrency(point.monthlyFee)}</td>
+                                        <td className="px-2 py-2 text-right font-semibold tabular-nums">{point.monthlyCount === 0 ? NO_PAYMENT : `${point.monthlyCount}件`}</td>
+                                        <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(point.feeTotal)}</td>
+                                        <td className="px-2 py-2 text-right tabular-nums">{point.count}件</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
                 </section>
+
+                <RulesDisclosure>
+                    <li>対象：入金済で入金日が入力されている案件。入金日の月に計上します。</li>
+                    <li>金額：確定報酬額から社外紹介手数料を控除した金額です（税抜）。</li>
+                    <li>部門を選んだとき：社内紹介分は紹介した側の部門に付け、件数は担当と社内紹介の延べです。</li>
+                    <li>直近12か月累計：各月を含む過去12か月の合計です。月間の「—」は入金の無い月です。</li>
+                    <li>請求済・未入金：基準月に関係なく、いま請求済の案件すべてです。</li>
+                </RulesDisclosure>
             </div>
         </div>
     )

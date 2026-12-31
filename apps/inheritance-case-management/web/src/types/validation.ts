@@ -1,6 +1,6 @@
 import { CASE_SORT_KEYS } from '@/lib/case-sort';
 import { z } from 'zod';
-import { MAX_SUMMARY_LENGTH } from './constants';
+import { ATTENTION_KEYS, MAX_SUMMARY_LENGTH } from './constants';
 import { normalizePostalCodeDigits } from '@/lib/postal-code-format';
 import { isRealIsoDate } from '@/lib/japanese-era';
 import { MAX_SCHEDULE_STEPS, MAX_SCHEDULE_WORK_TASKS, MAX_SCHEDULE_WORKS, scheduleWorksErrors } from '@/lib/schedule-plan';
@@ -326,7 +326,7 @@ export const listQuerySchema = z.object({
   noReferrer: z.coerce.boolean().optional(),
   deadlineSoon: z.coerce.boolean().optional(),
   deadlineOverdue: z.coerce.boolean().optional(),
-  attention: z.enum(['unbilled', 'unpaid', 'unassigned', 'planMissing', 'planOverdue', 'deadline30', 'feeMissing']).optional(),
+  attention: z.enum(ATTENTION_KEYS).optional(),
   department: z.string().optional(),
   caseAddedFrom: dateQuerySchema,
   caseAddedTo: dateQuerySchema,

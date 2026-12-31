@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { toDate } from '@/lib/prisma-includes';
 import { normalizePersonSearchText } from '@/lib/person-search';
 import { buildDeadlineCondition } from './case-deadline-query';
-import { CLOSED_STATUSES, ACCEPTED_STATUSES, DEADLINE_TRACKED_STATUSES, type AttentionFilter } from '@/types/constants';
+import { ACCEPTED_STATUSES, ANALYTICS_CONFIRMED_STATUSES, ANALYTICS_ESTIMATE_STATUSES, CLOSED_STATUSES, DEADLINE_TRACKED_STATUSES, type AttentionFilter } from '@/types/constants';
 
 export interface CaseWhereParams {
   status?: string;
@@ -152,6 +152,11 @@ export function buildCaseWhereClause(params: CaseWhereParams): Prisma.Inheritanc
     case 'planOverdue': appendAnd(where, { status: { in: [...DEADLINE_TRACKED_STATUSES] }, isUndivided: false }); break;
     case 'deadline30': appendAnd(where, buildDeadlineCondition('soon', undefined, 30)); break;
     case 'feeMissing': appendAnd(where, { status: { in: ACCEPTED_STATUSES.filter(status => status !== '入金済') }, OR: [{ feeAmount: null }, { feeAmount: { lte: 0 } }], AND: [{ OR: [{ estimateAmount: null }, { estimateAmount: { lte: 0 } }] }] }); break;
+    // 経営分析が0円で数えている案件。見込は見積額、確定は確定報酬額を見る（isAmountMissing と同じ条件）
+    case 'amountMissing': appendAnd(where, { OR: [
+      { status: { in: [...ANALYTICS_ESTIMATE_STATUSES] }, OR: [{ estimateAmount: null }, { estimateAmount: { lte: 0 } }] },
+      { status: { in: [...ANALYTICS_CONFIRMED_STATUSES] }, OR: [{ feeAmount: null }, { feeAmount: { lte: 0 } }] },
+    ] }); break;
   }
 
   if (params.noReferrer) {

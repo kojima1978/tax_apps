@@ -10,6 +10,7 @@ import {
   formatSignedCurrency,
   formatDateWithWareki,
   getAnalyticsBaseType,
+  isAmountMissing,
   pinBottomCompare,
   toWareki,
   LABEL_NONE,
@@ -49,6 +50,18 @@ describe('集計に使う金額の種類', () => {
     for (const status of ['見積前', '見積中', '見送り'] as const) {
       expect(getAnalyticsBaseType(mkCase({ status })), status).toBeNull();
     }
+  });
+});
+
+describe('金額未入力', () => {
+  it('見込は見積額、確定は確定報酬額だけを見る', () => {
+    expect(isAmountMissing(mkCase({ status: '申告済', estimateAmount: 0, feeAmount: 500_000 }))).toBe(true);
+    expect(isAmountMissing(mkCase({ status: '受託', estimateAmount: 500_000 }))).toBe(false);
+    expect(isAmountMissing(mkCase({ status: '請求済', estimateAmount: 500_000, feeAmount: 0 }))).toBe(true);
+    expect(isAmountMissing(mkCase({ status: '入金済', feeAmount: 500_000 }))).toBe(false);
+  });
+  it('集計に入れない状態は数えない', () => {
+    expect(isAmountMissing(mkCase({ status: '見積中' }))).toBe(false);
   });
 });
 
