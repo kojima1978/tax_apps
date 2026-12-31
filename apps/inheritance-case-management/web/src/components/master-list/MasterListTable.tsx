@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils"
 import { RowActionButtons } from "@/components/master-list/MasterListActions"
 import type { ColumnDef, MasterListItem } from "@/components/master-list/types"
 
-/** 狭い画面では表が横に流れるので、操作の列だけ右端に留めて、横に動かさなくても押せるようにする。 */
-const ACTION_CELL_CLASS = "max-md:sticky max-md:right-0 max-md:bg-slate-50"
+/** 画面が狭いと表が横に流れるので、操作の列だけ右端に留めて、横に動かさなくても押せるようにする。 */
+const ACTION_CELL_CLASS = "max-xl:sticky max-xl:right-0 max-xl:bg-slate-50"
 
 const BADGE_CLASS = "rounded border px-1.5 text-[11px] font-normal leading-5"
 
@@ -70,7 +70,8 @@ export function MasterListTable<T extends MasterListItem>({
                             return (
                                 <TableHead
                                     key={col.key}
-                                    style={col.width ? { width: col.width } : undefined}
+                                    className="w-[var(--col-narrow)] md:w-[var(--col)]"
+                                    style={{ "--col": col.width ?? "auto", "--col-narrow": col.narrowWidth ?? col.width ?? "auto" } as React.CSSProperties}
                                     aria-sort={isSortable && direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
                                 >
                                     {isSortable

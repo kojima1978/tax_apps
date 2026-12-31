@@ -26,23 +26,25 @@ const COLUMNS: ColumnDef<HeirPerson>[] = [
         key: "name",
         label: "氏名",
         width: "190px",
+        narrowWidth: "120px",
         renderCell: (item) => <PersonNameCell name={item.name} nameKana={item.nameKana} />,
     },
     {
         key: "dateOfBirth",
         label: "生年月日",
         width: "150px",
+        narrowWidth: "138px",
         renderCell: (item) => item.dateOfBirth ? (
             <span className="text-sm">{formatWareki(item.dateOfBirth)}</span>
         ) : (
             <span className="text-muted-foreground">-</span>
         ),
     },
-    { key: "phone", label: "電話番号", width: "140px" },
+    { key: "phone", label: "電話番号", width: "130px" },
     {
         key: "address",
         label: "住所",
-        width: "320px",
+        width: "260px",
         renderCell: (item) => (
             <AddressCell
                 postalCode={item.postalCode}
@@ -64,7 +66,7 @@ const COLUMNS: ColumnDef<HeirPerson>[] = [
             />
         ),
     },
-    { key: "memo", label: "メモ", renderCell: (item) => <PersonMemoCell memo={item.memo} /> },
+    { key: "memo", label: "メモ", width: "160px", renderCell: (item) => <PersonMemoCell memo={item.memo} /> },
 ]
 
 /** 生年月日は編集でだけ入れる（追加欄には出さない）。 */

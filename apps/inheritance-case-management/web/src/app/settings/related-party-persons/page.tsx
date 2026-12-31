@@ -20,12 +20,14 @@ const COLUMNS: ColumnDef<RelatedPartyPerson>[] = [
         key: "name",
         label: "氏名",
         width: "190px",
+        narrowWidth: "120px",
         renderCell: (item) => <PersonNameCell name={item.name} nameKana={item.nameKana} />,
     },
     {
         key: "profession",
         label: "業種",
-        width: "130px",
+        width: "150px",
+        narrowWidth: "138px",
         renderCell: (item) =>
             item.profession ? (
                 <span className="inline-flex items-center rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[11px]">{item.profession}</span>
@@ -33,11 +35,11 @@ const COLUMNS: ColumnDef<RelatedPartyPerson>[] = [
                 <span className="text-muted-foreground">-</span>
             ),
     },
-    { key: "phone", label: "電話番号", width: "140px" },
+    { key: "phone", label: "電話番号", width: "130px" },
     {
         key: "address",
         label: "住所",
-        width: "320px",
+        width: "260px",
         renderCell: (item) => (
             <AddressCell
                 postalCode={item.postalCode}
@@ -47,7 +49,7 @@ const COLUMNS: ColumnDef<RelatedPartyPerson>[] = [
             />
         ),
     },
-    { key: "memo", label: "メモ", renderCell: (item) => <PersonMemoCell memo={item.memo} /> },
+    { key: "memo", label: "メモ", width: "160px", renderCell: (item) => <PersonMemoCell memo={item.memo} /> },
 ]
 
 /** 業種は追加欄でも選べる（選択肢にないものは「その他」から手入力）。 */
