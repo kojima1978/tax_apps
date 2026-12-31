@@ -26,6 +26,16 @@ import type { CaseSort, CaseSortKey } from "@/lib/case-sort"
 import { SortableHeader } from "@/components/ui/SortableHeader"
 import { CaseMobileList } from "./CaseMobileList"
 
+type EmptyNoticeAction = { label: string; onClick: () => void }
+
+/** 0件の理由が年度や終了案件の除外だと分かっているときの案内 */
+export interface EmptyNotice {
+    title: string
+    description: string
+    primaryAction: EmptyNoticeAction
+    action?: EmptyNoticeAction
+}
+
 interface DataTableProps {
     columns: ColumnDef<CaseListItem>[]
     selectedIds: Set<number>
@@ -35,6 +45,7 @@ interface DataTableProps {
     clearFiltersAction?: { label: string; onClick: () => void }
     /** 年度の外に該当があるとき、その件数と年度を外す操作 */
     allYears?: { count: number; onShow: () => void }
+    emptyNotice?: EmptyNotice
     sort: CaseSort
     onToggleSort: (key: CaseSortKey) => void
     density?: "standard" | "compact"
@@ -72,6 +83,7 @@ function DataTableComponent({
     hasFilters,
     clearFiltersAction,
     allYears,
+    emptyNotice,
     sort,
     onToggleSort,
     density = "standard",
@@ -90,7 +102,14 @@ function DataTableComponent({
     const fixedColumnIds = ["select", "actions", "rowNumber"]
     const fixedWidth = table.getAllLeafColumns().filter(column => fixedColumnIds.includes(column.id)).reduce((sum, column) => sum + column.getSize(), 0)
     const flexibleWidth = table.getTotalSize() - fixedWidth
-    const emptyState = hasFilters ? (
+    const minWidth = columns.length > 6 ? 860 : 680
+    // table-layout: fixed の列は「% の入った calc」を無視して均等割りにするので、表の枠の幅（cqw）から計算する
+    const getColumnWidth = (column: { id: string; getSize: () => number }) => fixedColumnIds.includes(column.id)
+        ? column.getSize()
+        : `calc((max(100cqw, ${minWidth}px) - ${fixedWidth}px) * ${column.getSize() / flexibleWidth})`
+    const emptyState = emptyNotice ? (
+        <EmptyState icon={FolderOpen} {...emptyNotice} />
+    ) : hasFilters ? (
         <EmptyState
             icon={Search}
             title="条件に一致する案件がありません"
@@ -111,9 +130,9 @@ function DataTableComponent({
         <div className="w-full">
             {rows.length > 0 && <CaseMobileList data={data} selectedIds={selectedIds} onToggleSelected={onToggleSelected} visibleColumnIds={visibleColumnIds} showFiscalYear={showFiscalYear} onPreview={onPreview} />}
             {rows.length === 0 && <div className="rounded-xl border md:hidden">{emptyState}</div>}
-            <div className="hidden w-full overflow-x-auto rounded-md border bg-white md:block lg:overflow-visible">
+            <div className="@container hidden w-full overflow-x-auto rounded-md border bg-white md:block lg:overflow-visible">
                 {/* 見出しは画面の上端に固定する。横スクロールの枠の中では効かないので、列が収まる lg 以上だけ枠を外す */}
-                <Table containerClassName="lg:overflow-visible" className={cn("w-full table-fixed", columns.length > 6 ? "min-w-[860px]" : "min-w-[680px]", density === "standard" ? "case-list-readable text-sm" : "text-xs")}>
+                <Table containerClassName="lg:overflow-visible" className={cn("w-full table-fixed", density === "standard" ? "case-list-readable text-sm" : "text-xs")} style={{ minWidth }}>
                     <TableHeader>
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id}>
@@ -125,7 +144,7 @@ function DataTableComponent({
                                         key={header.id}
                                         aria-sort={getAriaSort(header.column.id, sort)}
                                         className={cn("h-11 bg-slate-100 px-2 py-2 text-xs lg:sticky lg:top-0 lg:z-[5] lg:shadow-[inset_0_-1px_0_#cbd5e1]", getColumnClass(header.column.id))}
-                                        style={{ width: fixedColumnIds.includes(header.column.id) ? header.getSize() : `calc((100% - ${fixedWidth}px) * ${header.getSize() / flexibleWidth})` }}
+                                        style={{ width: getColumnWidth(header.column) }}
                                     >
                                         {sortKey && typeof label === "string"
                                             ? <SortableHeader
@@ -159,7 +178,7 @@ function DataTableComponent({
                                         <TableCell
                                             key={cell.id}
                                             className={cn("px-2 py-2 align-top text-xs leading-snug", getColumnClass(cell.column.id))}
-                                            style={{ width: fixedColumnIds.includes(cell.column.id) ? cell.column.getSize() : `calc((100% - ${fixedWidth}px) * ${cell.column.getSize() / flexibleWidth})` }}
+                                            style={{ width: getColumnWidth(cell.column) }}
                                         >
                                             {flexRender(
                                                 cell.column.columnDef.cell,

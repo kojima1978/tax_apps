@@ -2,7 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table"
 import { RefreshCw } from "lucide-react"
-import { DataTable } from "@/components/cases/data-table"
+import { DataTable, type EmptyNotice } from "@/components/cases/data-table"
 import { Pagination } from "@/components/cases/Pagination"
 import { ErrorDisplay } from "@/components/ui/ErrorDisplay"
 import { TableSkeleton } from "@/components/ui/Skeleton"
@@ -37,6 +37,7 @@ interface CaseListTableSectionProps {
     pagination?: CaseListPagination
     clearFiltersAction: { label: string; onClick: () => void }
     allYears?: { count: number; onShow: () => void }
+    emptyNotice?: EmptyNotice
     sort: CaseSort
     onToggleSort: (key: CaseSortKey) => void
     onRetry: () => void
@@ -61,6 +62,7 @@ export function CaseListTableSection({
     pagination,
     clearFiltersAction,
     allYears,
+    emptyNotice,
     sort,
     onToggleSort,
     onRetry,
@@ -107,6 +109,7 @@ export function CaseListTableSection({
                 hasFilters={hasFilters}
                 clearFiltersAction={clearFiltersAction}
                 allYears={allYears}
+                emptyNotice={emptyNotice}
                 sort={sort}
                 onToggleSort={onToggleSort}
             />

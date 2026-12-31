@@ -38,7 +38,7 @@ export function CaseListPreferences({ params, onApply }: { params: CasesQueryPar
                     }}>現在の条件を保存</Button>
                 </div>
                 <ul className="flex flex-wrap gap-2">{preferences.savedSearches.map(item => <li key={item.id} className="flex max-w-full items-center rounded-md border">
-                    <button type="button" className="min-h-11 min-w-0 px-3 text-sm hover:bg-blue-50" onClick={() => { onApply(parseCaseListUrlParams(new URLSearchParams(item.query), false)); setIsOpen(false) }}>{item.name}</button>
+                    <button type="button" className="min-h-11 min-w-0 px-3 text-sm hover:bg-blue-50" onClick={() => { onApply(parseCaseListUrlParams(new URLSearchParams(item.query))); setIsOpen(false) }}>{item.name}</button>
                     <button type="button" aria-label={`${item.name}の保存条件を削除`} className="min-h-11 px-3 text-muted-foreground hover:bg-red-50" onClick={() => update(p => ({ ...p, savedSearches: p.savedSearches.filter(s => s.id !== item.id) }))}>×</button>
                 </li>)}</ul>
                 <div className="flex flex-wrap gap-4">

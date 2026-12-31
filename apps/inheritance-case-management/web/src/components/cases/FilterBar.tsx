@@ -349,7 +349,7 @@ export function FilterBar({
                         className="ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border bg-white px-3 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
                         <X className="h-3.5 w-3.5" aria-hidden="true" />すべて解除
                     </button>
-                    <button type="button" onClick={() => { setAdvancedOpen(false); onResetDefaults() }} title="今年度・終了案件を除外した初期状態に戻す" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
+                    <button type="button" onClick={() => { setAdvancedOpen(false); onResetDefaults() }} title="全年度・終了案件を除外した初期状態に戻す" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />初期表示に戻す
                     </button>
 

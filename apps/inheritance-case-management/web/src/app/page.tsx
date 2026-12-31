@@ -33,6 +33,7 @@ import {
     getActiveKpiFilter,
     getAllYearsParams,
     getCaseListKpiFilters,
+    getEmptyListNotice,
     getHasCaseFilters,
     parseCaseListFilterValue,
     parseCaseListUrlParams,
@@ -81,7 +82,7 @@ function InheritanceMockupPageContent() {
     }, [])
 
     const { data, isLoading, isError, error, refetch, isFetching } = useCases(queryParams)
-    // 年度の外にも該当があることを知らせる（検索・クイック絞り込みの初期の年度は今年だけのため）
+    // 年度の外にも該当があることを知らせる（年度で絞ったまま検索したときのため）
     const { data: allYearsCount, refetch: refetchAllYears } = useCaseCount(useMemo(() => getAllYearsParams(queryParams), [queryParams]))
     const { exportCSV, isExporting } = useExportCSV()
     // 狭い画面では絞り込みの欄を閉じておき、最初の案件を1画面目に出す
@@ -121,10 +122,8 @@ function InheritanceMockupPageContent() {
     const handleSortChange = useCallback((next: CaseSort) => setQueryParams(prev => ({ ...prev, ...next, page: 1 })), [])
     const handleToggleSort = useCallback((key: CaseSortKey) => setQueryParams(prev => ({ ...prev, ...nextCaseSort(prev, key), page: 1 })), [])
     const hiddenByYear = !isFetching && allYearsCount !== undefined && pagination !== undefined && allYearsCount > pagination.total
-    const allYears = useMemo(() => hiddenByYear ? {
-        count: allYearsCount,
-        onShow: () => setQueryParams(prev => ({ ...prev, fiscalYear: undefined, fiscalYears: undefined, page: 1 })),
-    } : undefined, [hiddenByYear, allYearsCount])
+    const showAllYears = useCallback(() => setQueryParams(prev => ({ ...prev, fiscalYear: undefined, fiscalYears: undefined, page: 1 })), [])
+    const allYears = useMemo(() => hiddenByYear ? { count: allYearsCount, onShow: showAllYears } : undefined, [hiddenByYear, allYearsCount, showAllYears])
 
     const rowNumberOffset = ((queryParams.page || 1) - 1) * (queryParams.pageSize || CASE_LIST_PAGE_SIZE)
     // 1つの年度に絞っていれば全行同じなので、年度は出さない
@@ -142,6 +141,15 @@ function InheritanceMockupPageContent() {
         Object.keys(kpiFilters).length > 0 ? kpiFilters : undefined
     )
 
+    const emptyNotice = useMemo(() => {
+        const notice = getEmptyListNotice(queryParams, kpiData?.total)
+        if (!notice) return undefined
+        const [primaryAction, action] = notice.actions.map(key => key === "allYears"
+            ? { label: "全年度を見る", onClick: showAllYears }
+            : { label: "終了案件も表示", onClick: () => setQueryParams(prev => ({ ...prev, hideClosed: false, page: 1 })) })
+        return { title: notice.title, description: notice.description, primaryAction, action }
+    }, [queryParams, kpiData?.total, showAllYears])
+
     const quickFilters = Object.entries(ATTENTION_FILTERS) as [keyof typeof ATTENTION_FILTERS, string][]
     const quickFilterParams = (params: CasesQueryParams, attention: AttentionFilter | undefined): CasesQueryParams => ({
         ...params,
@@ -158,6 +166,8 @@ function InheritanceMockupPageContent() {
     const { assignees, departments, refetch: refetchMasters } = useAsyncMasters()
     const activeKpiFilter = useMemo(() => queryParams.attention ? null : getActiveKpiFilter(queryParams), [queryParams])
     const hasFilters = useMemo(() => getHasCaseFilters(queryParams), [queryParams])
+    // 画面に出している案件と同じものを書き出す（終了案件を除外しているだけのときも）
+    const exportsFiltered = hasFilters || Boolean(queryParams.hideClosed)
 
     useEffect(() => {
         const focusSearch = (event: KeyboardEvent) => {
@@ -222,7 +232,7 @@ function InheritanceMockupPageContent() {
     const handleResetDefaults = useCallback(() => {
         setQueryParams(parseCaseListUrlParams(new URLSearchParams()))
         setSearchInput("")
-        toast.success("初期表示に戻しました（今年度・終了案件を除外）")
+        toast.success("初期表示に戻しました（全年度・終了案件を除外）")
     }, [toast])
 
     const refetchAll = useCallback(() => {
@@ -261,12 +271,12 @@ function InheritanceMockupPageContent() {
                 <CaseListToolbar
                     isFetching={isFetching}
                     isExporting={isExporting}
-                    hasFilters={hasFilters}
+                    hasFilters={exportsFiltered}
                     selectedCount={selectedIds.size}
                     onRefresh={refetchAll}
                     onImport={() => setShowImportModal(true)}
                     onExport={() => {
-                        void exportCSV(hasFilters ? queryParams : undefined)
+                        void exportCSV(exportsFiltered ? queryParams : undefined)
                     }}
                     onBulkDelete={() => {
                         setDeleteTargets(cases.filter(c => selectedIds.has(c.id)))
@@ -328,7 +338,7 @@ function InheritanceMockupPageContent() {
             <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label="一覧の便利機能">
                 <CaseListPreferences params={{ ...queryParams, search: searchInput }} onApply={params => { setQueryParams(params); setSearchInput(params.search ?? "") }} />
                 <CaseShortcuts />
-                {preferences.savedSearches.slice(0, 3).map(item => <button type="button" key={item.id} className="min-h-11 max-w-full truncate rounded-lg px-2.5 text-xs text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { const params = parseCaseListUrlParams(new URLSearchParams(item.query), false); setQueryParams(params); setSearchInput(params.search ?? "") }}>{item.name}</button>)}
+                {preferences.savedSearches.slice(0, 3).map(item => <button type="button" key={item.id} className="min-h-11 max-w-full truncate rounded-lg px-2.5 text-xs text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { const params = parseCaseListUrlParams(new URLSearchParams(item.query)); setQueryParams(params); setSearchInput(params.search ?? "") }}>{item.name}</button>)}
             </div>
             </div>
             </div>
@@ -370,6 +380,7 @@ function InheritanceMockupPageContent() {
                 pagination={pagination}
                 clearFiltersAction={clearFiltersAction}
                 allYears={allYears}
+                emptyNotice={emptyNotice}
                 sort={sort}
                 onToggleSort={handleToggleSort}
                 onRetry={() => {

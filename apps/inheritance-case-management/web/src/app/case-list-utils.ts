@@ -113,7 +113,7 @@ export function applyKpiCardFilter(params: CasesQueryParams, filter: KPICardFilt
     return { ...next, ...getKpiCardFilterPatch(filter) }
 }
 
-export function parseCaseListUrlParams(searchParams: URLSearchParams, applyDefaultYear = true): CasesQueryParams {
+export function parseCaseListUrlParams(searchParams: URLSearchParams): CasesQueryParams {
     const params: CasesQueryParams = {
         page: 1,
         pageSize: CASE_LIST_PAGE_SIZE,
@@ -156,8 +156,6 @@ export function parseCaseListUrlParams(searchParams: URLSearchParams, applyDefau
         params.fiscalYear = Number(fiscalYear)
     } else if (fiscalYears) {
         params.fiscalYears = fiscalYears
-    } else if (applyDefaultYear && fiscalYear !== "all" && !getHasCaseFilters(params)) {
-        params.fiscalYear = new Date().getFullYear()
     }
     // 終了案件（見送り・入金済）の表示制御:
     //   URLに hideClosed があればそれに従う（総案件数カードで全件表示=false）
@@ -175,7 +173,6 @@ export function toCaseListUrlSearch(params: CasesQueryParams): string {
     const sp = new URLSearchParams()
     if (params.fiscalYear) sp.set("fiscalYear", String(params.fiscalYear))
     if (params.fiscalYears) sp.set("fiscalYears", params.fiscalYears)
-    if (!params.fiscalYear && !params.fiscalYears) sp.set("fiscalYear", "all")
     if (params.search) sp.set("search", params.search)
     if (params.status) sp.set("status", params.status)
     if (params.hideClosed === false) sp.set("hideClosed", "false")
@@ -221,6 +218,36 @@ export function getAllYearsParams(params: CasesQueryParams): CasesQueryParams | 
     if (!params.fiscalYear && !params.fiscalYears) return null
     const allYears: CasesQueryParams = { ...params, fiscalYear: undefined, fiscalYears: undefined, page: 1, pageSize: 1, sortBy: undefined, sortOrder: undefined }
     return getHasCaseFilters(allYears) ? allYears : null
+}
+
+export interface CaseListEmptyNotice {
+    title: string
+    description: string
+    /** 出すボタン。先に勧めたいものから並べる */
+    actions: ("allYears" | "showClosed")[]
+}
+
+/**
+ * 一覧が0件のとき、年度や「終了案件を除外」のせいで空なのかを言葉にする。
+ * 検索や担当者などほかの条件が付いているとき・1件も登録が無いときは null（呼び出し側の案内を出す）
+ * @param totalIncludingClosed 終了案件も含めた件数。まだ読めていなければ undefined
+ */
+export function getEmptyListNotice(params: CasesQueryParams, totalIncludingClosed: number | undefined): CaseListEmptyNotice | null {
+    if (getHasCaseFilters({ ...params, fiscalYear: undefined, fiscalYears: undefined })) return null
+    const year = params.fiscalYear ? `${params.fiscalYear}年度` : params.fiscalYears ? `${params.fiscalYears.split(",").join("・")}年度` : ""
+    if (params.hideClosed && totalIncludingClosed) {
+        return {
+            title: year ? `${year}の案件は終了したものだけです` : "進行中の案件はありません",
+            description: `見送り・入金済の案件が${totalIncludingClosed}件あります`,
+            actions: year ? ["showClosed", "allYears"] : ["showClosed"],
+        }
+    }
+    if (!year) return null
+    return {
+        title: totalIncludingClosed === 0 ? `${year}の案件はまだありません` : `${year}に表示する案件はありません`,
+        description: "ほかの年度の案件は「全年度を見る」で確かめられます",
+        actions: ["allYears"],
+    }
 }
 
 export function getCaseListFilters(params: CasesQueryParams): FilterOnlyQueryParams {

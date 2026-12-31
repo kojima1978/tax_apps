@@ -12,6 +12,7 @@ import {
   getCaseListFilterDescription,
   getCaseListFilters,
   getCaseListKpiFilters,
+  getEmptyListNotice,
   getHasCaseFilters,
   getThisMonthRange,
   parseCaseListFilterValue,
@@ -21,7 +22,7 @@ import {
 
 const parse = (search: string) => parseCaseListUrlParams(new URLSearchParams(search));
 
-// 「当年度を既定にする」「当月の範囲」を含むので時刻を固定する。
+// 「当月の範囲」を含むので時刻を固定する。
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-04T09:00:00+09:00'));
@@ -31,16 +32,15 @@ afterEach(() => {
 });
 
 describe('URL から絞り込み条件を読む', () => {
-  it('何も付いていなければ当年度・終了案件は除外・1ページ目', () => {
+  it('何も付いていなければ全年度・終了案件は除外・1ページ目', () => {
     expect(parse('')).toEqual({
       page: 1,
       pageSize: CASE_LIST_PAGE_SIZE,
-      fiscalYear: 2026,
       hideClosed: true,
     });
   });
 
-  it('他の絞り込みがあるときは年度を勝手に足さない（検索結果が当年度に隠れないように）', () => {
+  it('他の絞り込みがあっても年度を勝手に足さない', () => {
     const params = parse('search=山田');
     expect(params.search).toBe('山田');
     expect(params.fiscalYear).toBeUndefined();
@@ -84,10 +84,12 @@ describe('URL へ書き戻す', () => {
     expect(parse('attention=unknown').attention).toBeUndefined();
   });
 
-  it('全年度は明示し、再読み込みで当年度に戻らない', () => {
+  it('標準の表示は何も書かず、読み直しても全年度のまま', () => {
     const search = toCaseListUrlSearch({ page: 1, pageSize: CASE_LIST_PAGE_SIZE, hideClosed: true });
-    expect(search).toBe('fiscalYear=all');
+    expect(search).toBe('');
     expect(parse(search).fiscalYear).toBeUndefined();
+    // 以前の URL や経営分析のリンクに付いている「全年度」も読める
+    expect(parse('fiscalYear=all').fiscalYear).toBeUndefined();
   });
 
   it('既定から外れたものだけ書く', () => {
@@ -279,5 +281,32 @@ describe('年度の外の該当を調べる条件', () => {
   it('年度だけ、または年度なしなら調べない', () => {
     expect(getAllYearsParams({ fiscalYear: 2026, hideClosed: true })).toBeNull();
     expect(getAllYearsParams({ search: '架空' })).toBeNull();
+  });
+});
+
+describe('一覧が0件のときの案内', () => {
+  it('その年度に1件も無ければ、全年度を見る操作を勧める', () => {
+    const notice = getEmptyListNotice({ fiscalYear: 2027, hideClosed: true }, 0);
+    expect(notice?.title).toBe('2027年度の案件はまだありません');
+    expect(notice?.actions).toEqual(['allYears']);
+  });
+
+  it('終了案件だけが残っていれば、件数と終了案件を出す操作を勧める', () => {
+    const inYear = getEmptyListNotice({ fiscalYear: 2024, hideClosed: true }, 3);
+    expect(inYear).toEqual({
+      title: '2024年度の案件は終了したものだけです',
+      description: '見送り・入金済の案件が3件あります',
+      actions: ['showClosed', 'allYears'],
+    });
+    expect(getEmptyListNotice({ hideClosed: true }, 3)).toMatchObject({ title: '進行中の案件はありません', actions: ['showClosed'] });
+  });
+
+  it('件数がまだ読めないうちは、無いと言い切らない', () => {
+    expect(getEmptyListNotice({ fiscalYears: '2026,2027', hideClosed: true }, undefined)?.title).toBe('2026・2027年度に表示する案件はありません');
+  });
+
+  it('ほかの条件があるとき・登録が1件も無いときは出さない', () => {
+    expect(getEmptyListNotice({ fiscalYear: 2027, search: '架空', hideClosed: true }, 0)).toBeNull();
+    expect(getEmptyListNotice({ hideClosed: true }, 0)).toBeNull();
   });
 });
