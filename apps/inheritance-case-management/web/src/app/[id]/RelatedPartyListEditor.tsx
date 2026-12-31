@@ -136,13 +136,20 @@ export function RelatedPartyListEditor({ parties, persons, onChange, onPersonsCh
         onChange(updateRelatedPartyMemo(parties, index, memo))
     }
 
+    const openAddModal = () => {
+        setShowAddModal(true)
+        setShowCreateForm(false)
+        setSearchQuery("")
+    }
+
     return (
         <div className="space-y-3">
-            <div className="flex items-center justify-end">
-                <Button type="button" variant="outline" size="sm" onClick={() => { setShowAddModal(true); setShowCreateForm(false); setSearchQuery("") }}>
+            {/* 0件のときの追加ボタンは、下の案内の中の1つだけにする */}
+            {parties.length > 0 && <div className="flex items-center justify-end">
+                <Button type="button" variant="outline" size="sm" onClick={openAddModal}>
                     <Plus className="h-3.5 w-3.5 mr-1" />関係者を追加
                 </Button>
-            </div>
+            </div>}
 
             {parties.map((party, index) => (
                 <RelatedPartyCard
@@ -157,10 +164,11 @@ export function RelatedPartyListEditor({ parties, persons, onChange, onPersonsCh
 
             {parties.length === 0 && (
                 <EmptyState
+                    compact
                     icon={UserPlus}
                     title="関係者が登録されていません"
                     description="税理士・司法書士・不動産業者など、案件に関わる外部の関係者を登録できます"
-                    action={{ label: "+ 追加", onClick: () => setShowAddModal(true) }}
+                    action={{ label: "関係者を追加", icon: Plus, onClick: openAddModal }}
                 />
             )}
 

@@ -284,14 +284,14 @@ export function AdministrativeFeeEditor({ fees, onChange, discount, onDiscountCh
                         <Plus className="mr-1 h-3.5 w-3.5" />料金表から追加
                     </Button>
                     <Button type="button" variant="ghost" size="sm" className="h-10 px-2.5 text-xs lg:h-9" onClick={() => onChange([...fees, emptyAdministrativeFeeRow()])}>
-                        + 自由入力の行
+                        <Plus className="mr-1 h-3.5 w-3.5" />自由入力の行
                     </Button>
                 </div>
             </div>
 
             {fees.length > 0 && (
                 <div className={`${ROW_LAYOUT} hidden px-2 text-xs text-muted-foreground lg:grid`}>
-                    <span className="w-6" /><span>手続き分類</span><span>手続き内容</span><span className="text-right">件数</span><span className="text-right">単価</span><span className="text-right">小計</span><span>備考</span><span className="w-[44px]">操作</span>
+                    <span className="w-6" /><span className="pl-3">手続き分類</span><span className="pl-3">手続き内容</span><span className="pr-3 text-right">件数</span><span className="pr-3 text-right">単価</span><span className="pr-1 text-right">小計</span><span className="pl-3">備考</span><span className="w-[44px]">操作</span>
                 </div>
             )}
 
@@ -342,7 +342,7 @@ export function AdministrativeFeeEditor({ fees, onChange, discount, onDiscountCh
                 </label>
                 {discount.enabled && (
                     <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-t pt-2">
-                        <div className="w-56 max-w-full space-y-1">
+                        <div className="w-full space-y-1 sm:w-56">
                             <Label htmlFor="administrativeDiscountAmount" className="text-[11px]">値引額</Label>
                             <CurrencyField
                                 id="administrativeDiscountAmount"

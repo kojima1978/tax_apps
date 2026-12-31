@@ -20,7 +20,8 @@ export function CaseDetailHeader({ formData, actions }: { formData: InheritanceC
     return (
         <div className="mb-2 border-b pb-2">
             <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-                <div className="min-w-0 max-w-full">
+                {/* スマホは「氏名とお気に入り」「状態と期限」の2段。sm 以上は1段に並べる */}
+                <div className="min-w-0 flex-1 sm:max-w-full sm:flex-none">
                     {formData.deceasedNameKana && (
                         <div className="truncate text-[11px] text-muted-foreground">{formData.deceasedNameKana}</div>
                     )}
@@ -29,7 +30,7 @@ export function CaseDetailHeader({ formData, actions }: { formData: InheritanceC
                         <span className="ml-1 text-xs font-normal text-muted-foreground">様の案件</span>
                     </h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-xs">
+                <div className="order-2 flex w-full flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-xs sm:order-none sm:w-auto">
                     {statusStyle && (
                         <span className={`inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 font-medium ${statusStyle.bg} ${statusStyle.text}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} />
@@ -52,7 +53,7 @@ export function CaseDetailHeader({ formData, actions }: { formData: InheritanceC
                     )}
                     <span className="text-muted-foreground">{formData.fiscalYear}年度</span>
                 </div>
-                {actions && <div className="ml-auto">{actions}</div>}
+                {actions && <div className="order-1 ml-auto sm:order-none">{actions}</div>}
             </div>
         </div>
     )

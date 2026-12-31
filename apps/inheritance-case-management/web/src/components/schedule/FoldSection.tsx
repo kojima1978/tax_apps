@@ -19,7 +19,7 @@ export function FoldSection({ title, note, trailing, defaultOpen = false, childr
                 <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />
                 {title}
                 {note && <span className="ml-1 text-xs font-normal text-muted-foreground">{note}</span>}
-                {trailing && <span className="ml-auto text-xs font-normal">{trailing}</span>}
+                {trailing && <span className="ml-auto text-xs font-normal text-muted-foreground">{trailing}</span>}
             </summary>
             <div className="mt-3">{children}</div>
         </details>

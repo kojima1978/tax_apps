@@ -58,7 +58,7 @@ export function ReferrerToggleSelect({
 
     return (
         <div className="space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2">
                 <Label className="shrink-0 text-xs">紹介者</Label>
                 <div className="inline-flex gap-px bg-muted rounded p-px">
                     {REFERRER_MODE_OPTIONS.map(({ value: m, label }) => (
@@ -73,6 +73,11 @@ export function ReferrerToggleSelect({
                         </button>
                     ))}
                 </div>
+                {mode === "external" && (
+                    <Link href={`/settings/referral-sources?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="ml-auto inline-flex min-h-9 items-center text-[11px] text-muted-foreground hover:underline hover:text-primary">
+                        紹介元を追加・編集
+                    </Link>
+                )}
             </div>
 
             {mode === "internal" ? (
@@ -86,22 +91,15 @@ export function ReferrerToggleSelect({
                     onChange={(value) => setFormData(prev => ({ ...prev, internalReferrerId: value ? Number(value) : null }))}
                 />
             ) : mode === "external" ? (
-                <>
-                    <SearchableSelect
-                        id="referrerId"
-                        ariaLabel="社外紹介者"
-                        value={externalId == null ? "" : String(externalId)}
-                        groups={externalGroups}
-                        placeholder="社外紹介者を選択"
-                        searchPlaceholder="会社名・支店名で検索"
-                        onChange={(value) => setFormData(prev => ({ ...prev, referrerId: value ? Number(value) : null }))}
-                    />
-                    <div className="text-right text-[11px]">
-                        <Link href={`/settings/referral-sources?returnTo=${encodeURIComponent(returnToPath)}`} onClick={onMasterEditNavigate} className="inline-flex min-h-9 items-center text-muted-foreground hover:underline hover:text-primary">
-                            紹介元を追加・編集
-                        </Link>
-                    </div>
-                </>
+                <SearchableSelect
+                    id="referrerId"
+                    ariaLabel="社外紹介者"
+                    value={externalId == null ? "" : String(externalId)}
+                    groups={externalGroups}
+                    placeholder="社外紹介者を選択"
+                    searchPlaceholder="会社名・支店名で検索"
+                    onChange={(value) => setFormData(prev => ({ ...prev, referrerId: value ? Number(value) : null }))}
+                />
             ) : null}
         </div>
     )

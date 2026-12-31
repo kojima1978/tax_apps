@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowDown, Lightbulb } from "lucide-react"
+import { ArrowDown, ChevronRight, Lightbulb, Plus } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { CurrencyField } from "@/components/ui/CurrencyField"
 import { Input } from "@/components/ui/Input"
@@ -122,21 +122,22 @@ export function FinancialEstimatePanel({ formData, currencyChange, setFormData, 
                 open={isSpecialAdditionsOpen}
                 onToggle={(event) => setIsSpecialAdditionsOpen(event.currentTarget.open)}
             >
-                <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold">
-                    <span>特別業務報酬額</span>
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="-mr-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+                    <span className="whitespace-nowrap">特別業務報酬額</span>
                     <span className="text-[11px] font-normal text-muted-foreground">{specialAdditions.length}/2件</span>
-                    <span className="ml-auto text-[11px] font-normal text-muted-foreground group-open:hidden">必要な場合のみ入力</span>
+                    <span className="ml-auto hidden text-[11px] font-normal text-muted-foreground sm:inline sm:group-open:hidden">必要な場合のみ入力</span>
                 </summary>
                 <div className="mt-2 space-y-2 border-t pt-2">
                     <div className="flex justify-end">
                         <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={addSpecialAddition} disabled={specialAdditions.length >= 2}>
-                            + 追加
+                            <Plus className="mr-1 h-3.5 w-3.5" />追加
                         </Button>
                     </div>
                     {specialAdditions.map((addition, index) => (
                         <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_14rem_auto]">
                             <Input className="col-span-2 sm:col-span-1" value={addition.description} onChange={(e) => updateSpecialAddition(index, "description", e.target.value)} placeholder="内容" aria-label={`${index + 1}件目の特別業務報酬の内容`} />
-                            <CurrencyField className="w-56 max-w-full" value={addition.amount || undefined} onValueChange={(value) => updateSpecialAddition(index, "amount", value ? Number(value) : 0)} placeholder="金額" aria-label={`${index + 1}件目の特別業務報酬の金額`} />
+                            <CurrencyField className="w-full sm:w-56" value={addition.amount || undefined} onValueChange={(value) => updateSpecialAddition(index, "amount", value ? Number(value) : 0)} placeholder="金額" aria-label={`${index + 1}件目の特別業務報酬の金額`} />
                             <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-gray-500 hover:text-gray-800" onClick={() => deleteSpecialAddition(index)}>
                                 削除
                             </Button>
@@ -152,31 +153,31 @@ export function FinancialEstimatePanel({ formData, currencyChange, setFormData, 
             {administrativeDiscount > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md border bg-muted/20 px-2.5 py-1.5 text-[11px]">
                     <span className="text-muted-foreground">値引額（遺産整理業務分）</span>
-                    <div className="flex items-center gap-2">
+                    <div className="ml-auto flex items-center gap-2">
                         <span className="text-sm font-semibold tabular-nums">△{formatCurrency(administrativeDiscount)}</span>
                         {onOpenAdministrativeFees && (
-                            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={onOpenAdministrativeFees}>
+                            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={onOpenAdministrativeFees}>
                                 遺産整理タブで直す
                             </Button>
                         )}
                     </div>
                 </div>
             )}
-            <div className="flex flex-wrap items-end justify-between gap-2 border-t pt-2">
-                <div className="w-56 max-w-full space-y-1">
+            <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1 border-t pt-2">
+                <div className="w-full space-y-1 sm:w-56">
                     <Label htmlFor="discountAmount" className="text-[11px]">値引額{administrativeDiscount > 0 && <span className="ml-1 text-muted-foreground">（遺産整理業務分を除く）</span>}</Label>
                     <CurrencyField id="discountAmount" name="discountAmount" value={formData.discountAmount} onValueChange={currencyChange("discountAmount")} />
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:min-h-11 sm:w-auto">
                     {/* 差引額は見出しの右に金額（1行）。まとめ枠の主要な金額と同じ並べ方 */}
-                    <div className="mr-1 flex items-baseline gap-2">
+                    <div className="flex w-full items-baseline justify-between gap-2 py-1 sm:mr-1 sm:w-auto sm:py-0">
                         <span className="text-[11px] text-muted-foreground">差引額</span>
                         <span className="text-sm font-bold tabular-nums">{formatCurrency(netEstimate)}</span>
                     </div>
-                    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={applyToEstimate}>
+                    <Button type="button" variant="outline" size="sm" className="h-9 flex-1 px-2.5 text-xs sm:h-8 sm:flex-none" onClick={applyToEstimate}>
                         <ArrowDown className="mr-1 h-3 w-3" />見積へ反映
                     </Button>
-                    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={applyToFee}>
+                    <Button type="button" variant="outline" size="sm" className="h-9 flex-1 px-2.5 text-xs sm:h-8 sm:flex-none" onClick={applyToFee}>
                         <ArrowDown className="mr-1 h-3 w-3" />報酬へ反映
                     </Button>
                 </div>

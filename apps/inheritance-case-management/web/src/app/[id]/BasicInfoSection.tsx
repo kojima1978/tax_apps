@@ -34,19 +34,19 @@ export function BasicInfoSection({
             <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2">
                 <div className="space-y-1.5">
                     <Label htmlFor="deceasedName" className="text-xs">被相続人氏名 <span className="text-gray-500">*</span></Label>
-                    <Input id="deceasedName" name="deceasedName" value={formData.deceasedName} onChange={handleChange} placeholder="例：山田 太郎" />
+                    <Input id="deceasedName" name="deceasedName" value={formData.deceasedName} onChange={handleChange} placeholder="例：山田 太郎" className="max-w-md" />
                 </div>
 
                 <div className="space-y-1.5">
                     <Label htmlFor="deceasedNameKana" className="text-xs">被相続人フリガナ</Label>
-                    <Input id="deceasedNameKana" name="deceasedNameKana" value={formData.deceasedNameKana || ""} onChange={handleChange} placeholder="例：ヤマダ タロウ" />
+                    <Input id="deceasedNameKana" name="deceasedNameKana" value={formData.deceasedNameKana || ""} onChange={handleChange} placeholder="例：ヤマダ タロウ" className="max-w-md" />
                 </div>
 
                 {nameNotice && <div className="sm:col-span-2">{nameNotice}</div>}
 
                 <div className="space-y-1.5">
                     <Label htmlFor="fiscalYear" className="text-xs">年度（{toWareki(new Date(formData.fiscalYear, 0, 1))}度）</Label>
-                    <SelectField id="fiscalYear" name="fiscalYear" value={formData.fiscalYear} onChange={handleChange}>
+                    <SelectField id="fiscalYear" name="fiscalYear" wrapperClassName="w-40" value={formData.fiscalYear} onChange={handleChange}>
                         {inputFiscalYearOptions(new Date().getFullYear(), formData.fiscalYear).map(year => (
                             <option key={year} value={year}>{year}年度</option>
                         ))}
@@ -55,7 +55,7 @@ export function BasicInfoSection({
 
                 <div className="space-y-1.5">
                     <Label htmlFor="dateOfDeath" className="text-xs">相続開始日{formData.dateOfDeath ? `（${toWareki(formData.dateOfDeath)}）` : ""} <span className="text-gray-500">*</span></Label>
-                    <Input id="dateOfDeath" name="dateOfDeath" type="date" value={formData.dateOfDeath} onChange={handleChange} />
+                    <Input id="dateOfDeath" name="dateOfDeath" type="date" className="w-44" value={formData.dateOfDeath} onChange={handleChange} />
                 </div>
 
                 <div className="space-y-1.5">

@@ -36,11 +36,9 @@ const emptyCase: InheritanceCase = {
 export default function NewCasePage() {
     return (
         <div className="case-workspace container mx-auto max-w-7xl px-2.5 py-3 lg:px-3">
-            <div className="rounded-lg border bg-card p-3 text-card-foreground shadow-sm lg:p-3.5">
-                <Suspense fallback={<div>Loading...</div>}>
-                    <EditCaseForm initialData={emptyCase} isCreateMode={true} />
-                </Suspense>
-            </div>
+            <Suspense fallback={<div>Loading...</div>}>
+                <EditCaseForm initialData={emptyCase} isCreateMode={true} />
+            </Suspense>
         </div>
     )
 }

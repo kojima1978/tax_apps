@@ -24,7 +24,7 @@ function RevenueBlock({ title, amount, referral, netRevenue, highlight = false }
             <h4 className="text-sm font-semibold">{title}</h4>
             <div className={FIELD_ROW}>
                 <Label htmlFor={amount.id} className="text-xs">{amount.label}{highlight && <span className="ml-1 text-black">← 入力してください</span>}</Label>
-                <CurrencyField id={amount.id} name={amount.id} className="w-56 max-w-full" value={amount.value} onValueChange={amount.onChange} />
+                <CurrencyField id={amount.id} name={amount.id} className="w-full sm:w-56" value={amount.value} onValueChange={amount.onChange} />
             </div>
             <div className={FIELD_ROW}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -38,10 +38,10 @@ function RevenueBlock({ title, amount, referral, netRevenue, highlight = false }
                         </Button>
                     )}
                 </div>
-                <CurrencyField id={referral.id} name={referral.id} className="w-56 max-w-full" value={referral.value} onValueChange={referral.onChange} />
+                <CurrencyField id={referral.id} name={referral.id} className="w-full sm:w-56" value={referral.value} onValueChange={referral.onChange} />
             </div>
-            <div className="flex items-end justify-between border-t pt-1.5">
-                <span className="text-[11px] font-medium">手取り</span>
+            <div className="flex items-baseline justify-between border-t pt-1.5">
+                <span className="text-xs font-medium">手取り</span>
                 <span className="text-sm font-bold tabular-nums">{formatCurrency(netRevenue)}</span>
             </div>
         </section>

@@ -378,7 +378,7 @@ export function EditCaseForm({ initialData, isCreateMode = false, onDelete, isDe
                 </>
             )}
 
-            {isCreateMode && <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border bg-slate-50 px-4 py-3 text-sm" aria-live="polite">
+            {isCreateMode && <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm" aria-live="polite">
                 <span className="font-semibold">必須項目 {Number(Boolean(formData.deceasedName.trim())) + Number(Boolean(formData.dateOfDeath))}/2</span>
                 <span className={formData.deceasedName.trim() ? "text-emerald-800" : "text-slate-600"}>氏名 {formData.deceasedName.trim() ? "入力済" : "未入力"}</span>
                 <span className={formData.dateOfDeath ? "text-emerald-800" : "text-slate-600"}>相続開始日 {formData.dateOfDeath ? "入力済" : "未入力"}</span>

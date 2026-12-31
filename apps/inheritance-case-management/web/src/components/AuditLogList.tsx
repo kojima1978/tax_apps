@@ -92,12 +92,12 @@ export function AuditLogList({ logs, assignees, referrers }: AuditLogListProps) 
     }), [assignees, referrers])
 
     return (
-        <div className="space-y-2 max-h-96 overflow-y-auto">
+        <div className="divide-y">
             {logs.map((log) => {
                 const actionInfo = ACTION_LABELS[log.action] || { label: log.action, color: "text-gray-700 bg-gray-50 border-gray-200" }
                 return (
-                    <div key={log.id} className="border rounded-lg px-3 py-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
+                    <div key={log.id} className="grid gap-x-4 gap-y-1 py-2 text-xs sm:grid-cols-[17rem_minmax(0,1fr)]">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 self-start">
                             <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${actionInfo.color}`}>
                                 {actionInfo.label}
                             </span>
@@ -107,7 +107,7 @@ export function AuditLogList({ logs, assignees, referrers }: AuditLogListProps) 
                                 : <span className="text-muted-foreground">変更した人の記録なし</span>}
                         </div>
                         {log.changes && log.changes.length > 0 && (
-                            <div className="space-y-0.5 mt-1">
+                            <div className="min-w-0 space-y-0.5 sm:pt-[3px]">
                                 {log.changes.map((c, i) => {
                                     const kind = getAuditFieldKind(c.field)
                                     const oldText = formatValue(c.old, kind, masters)
@@ -124,9 +124,9 @@ export function AuditLogList({ logs, assignees, referrers }: AuditLogListProps) 
                                                 <span className="text-gray-800">内容を変更（{newText}）</span>
                                             ) : (
                                                 <>
-                                                    <span className="text-gray-500 line-through truncate max-w-[120px]" title={oldText}>{oldText}</span>
+                                                    <span className="text-gray-500 line-through max-w-[120px] truncate sm:max-w-[260px]" title={oldText}>{oldText}</span>
                                                     <span className="text-muted-foreground">→</span>
-                                                    <span className="text-gray-800 truncate max-w-[120px]" title={newText}>{newText}</span>
+                                                    <span className="text-gray-800 max-w-[120px] truncate sm:max-w-[260px]" title={newText}>{newText}</span>
                                                 </>
                                             )}
                                         </div>

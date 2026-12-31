@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
 import { CurrencyField } from "@/components/ui/CurrencyField"
 import { SelectField } from "@/components/ui/SelectField"
-import { ArrowDownNarrowWide, Copy, Download, GripVertical, Trash2 } from "lucide-react"
+import { ArrowDownNarrowWide, Copy, Download, GripVertical, Plus, Trash2 } from "lucide-react"
 import type { CaseHeir, Expense } from "@/types/shared"
 import { EXPENSE_DESCRIPTION_PRESETS } from "@/types/constants"
 import { formatCurrency } from "@/lib/analytics-utils"
@@ -94,7 +94,7 @@ async function exportExpensesExcel(expenses: Expense[], total: number, deceasedN
 const OTHER_VALUE = "__other__"
 // lg（サイドバー込みで行の幅が 860px 前後）でも1行に収まる下限。広い画面では内容・法人・備考が上限まで伸びて止まる
 // 狭い画面は2列（つまみ｜操作、日付｜金額、内容、法人｜備考）に詰める。並び替えは order で行い、lg では見出しの順に戻す
-const EXPENSE_ROW_LAYOUT = "grid grid-cols-2 gap-2 lg:grid-cols-[24px_128px_minmax(160px,320px)_112px_minmax(140px,208px)_minmax(120px,320px)_104px]"
+const EXPENSE_ROW_LAYOUT = "grid grid-cols-2 gap-2 lg:grid-cols-[24px_128px_minmax(220px,320px)_104px_minmax(112px,208px)_minmax(112px,320px)_104px]"
 
 function isPresetValue(value: string): boolean {
     return (EXPENSE_DESCRIPTION_PRESETS as readonly string[]).includes(value)
@@ -126,7 +126,7 @@ function DescriptionField({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-11 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground whitespace-nowrap"
+                    className="h-11 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground whitespace-nowrap lg:px-1 xl:px-2"
                     onClick={() => { setFreeInput(false); onChange("") }}
                 >
                     一覧
@@ -242,7 +242,7 @@ function SortableExpenseRow({
                 <span className="mb-1 block text-xs text-muted-foreground lg:hidden">備考</span>
                 <Input
                     aria-label="立替金メモ"
-                    placeholder="備考（購入場所など）"
+                    placeholder="購入場所など"
                     value={expense.memo || ""}
                     onChange={(e) => onFieldChange(index, "memo", e.target.value)}
                 />
@@ -385,7 +385,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
         <div ref={editorRef} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">日付・内容・金額・立替えた法人・備考を入力</span>
-                <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     {unspecifiedCount > 0 && companyNames.length > 0 && (
                         <SelectField
                             aria-label="法人が未指定の行へまとめて設定"
@@ -403,14 +403,14 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
                         </Button>
                     )}
                     <Button type="button" variant="outline" size="sm" className="h-10 shrink-0 px-2.5 text-xs lg:h-9" onClick={handleAdd}>
-                        + 追加
+                        <Plus className="mr-1 h-3.5 w-3.5" />追加
                     </Button>
                 </div>
             </div>
 
             {expenses.length > 0 && (
                 <div className={`${EXPENSE_ROW_LAYOUT} hidden px-2 text-xs text-muted-foreground lg:grid`}>
-                    <span /><span>日付</span><span>内容</span><span className="text-right">金額</span><span>立替えた法人</span><span>備考（購入場所など）</span><span className="text-right">操作</span>
+                    <span /><span className="pl-3">日付</span><span className="pl-3">内容</span><span className="pr-3 text-right">金額</span><span className="pl-3">立替えた法人</span><span className="pl-3">備考</span><span className="text-right">操作</span>
                 </div>
             )}
 
@@ -441,7 +441,7 @@ export function ExpenseEditor({ expenses, deceasedName, heirs, hasUnsavedChanges
             {expenses.length > 0 && (
                 <div className="flex justify-end">
                     <Button type="button" variant="outline" size="sm" className="h-10 px-2.5 text-xs lg:h-9" onClick={handleAdd}>
-                        + 末尾に追加
+                        <Plus className="mr-1 h-3.5 w-3.5" />末尾に追加
                     </Button>
                 </div>
             )}

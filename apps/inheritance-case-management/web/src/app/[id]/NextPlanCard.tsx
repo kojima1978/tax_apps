@@ -52,7 +52,7 @@ export function NextPlanCard({ progress, nextStep, timing, isOverdue, onChange, 
                         </label>
                     )}
                     {!justDone && (
-                        <Button type="button" variant="outline" size="sm" className="shrink-0" aria-label={`次の予定「${progressStepLabel(nextStep)}」の完了日に今日を入れる`}
+                        <Button type="button" variant="outline" size="sm" className="h-11 shrink-0" aria-label={`次の予定「${progressStepLabel(nextStep)}」の完了日に今日を入れる`}
                             onClick={() => { onChange({ ...nextStep, date: today }); setJustDoneId(nextStep.id) }}>
                             <CalendarCheck className="mr-1.5 h-3.5 w-3.5" />今日完了
                         </Button>

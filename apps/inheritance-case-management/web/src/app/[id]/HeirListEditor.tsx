@@ -168,21 +168,20 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
 
     return (
         <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* 0件のときの追加ボタンは、下の案内の中の1つだけにする */}
+            {heirs.length > 0 && <div className="flex flex-wrap items-center justify-end gap-2">
                 {heirs.length > 1 && (
                     <Button type="button" variant="ghost" size="sm" onClick={handleResortByDateOfBirth} title="生年月日順に並びなおします">
                         <ArrowDownAZ className="h-3.5 w-3.5 mr-1" />生年月日順に並びなおす
                     </Button>
                 )}
-                {heirs.length > 0 && (
-                    <Button type="button" variant="ghost" size="sm" onClick={handleExportCsv} title="この案件の相続人をCSV出力">
-                        <Download className="h-3.5 w-3.5 mr-1" />CSV出力
-                    </Button>
-                )}
+                <Button type="button" variant="ghost" size="sm" onClick={handleExportCsv} title="この案件の相続人をCSV出力">
+                    <Download className="h-3.5 w-3.5 mr-1" />CSV出力
+                </Button>
                 <Button type="button" variant="outline" size="sm" onClick={openAddModal}>
                     <Plus className="h-3.5 w-3.5 mr-1" />相続人を追加
                 </Button>
-            </div>
+            </div>}
 
             {heirs.map((heir, index) => (
                 <HeirCard
@@ -197,10 +196,11 @@ export function HeirListEditor({ heirs, persons, dateOfDeath, deceasedName, onCh
 
             {heirs.length === 0 && (
                 <EmptyState
+                    compact
                     icon={UserPlus}
                     title="相続人が登録されていません"
-                    description="「相続人を追加」ボタンで人物マスタから追加できます"
-                    action={{ label: "+ 追加", onClick: openAddModal }}
+                    description="登録済みの人物から選ぶか、新しく登録して追加できます"
+                    action={{ label: "相続人を追加", icon: Plus, onClick: openAddModal }}
                 />
             )}
 

@@ -53,7 +53,7 @@ export function CaseTabNavigation({ tabs, activeTab, onSelect }: CaseTabNavigati
             ref={rowRef}
             role="tablist"
             aria-label="案件詳細の区分"
-            className="sticky top-14 z-30 lg:top-0 -mx-3 flex items-stretch gap-1 overflow-x-auto border-y bg-card/95 px-3 py-1.5 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:-mx-3.5 lg:px-3.5"
+            className="sticky top-14 z-30 lg:top-0 -mx-2.5 flex items-stretch gap-1 overflow-x-auto border-b bg-slate-50 px-2.5 py-1.5 lg:-mx-3 lg:px-3"
         >
             {tabs.map((tab, index) => {
                 const isActive = activeTab === tab.id
@@ -81,7 +81,7 @@ export function CaseTabNavigation({ tabs, activeTab, onSelect }: CaseTabNavigati
                             "flex min-h-10 w-20 shrink-0 items-center justify-center whitespace-nowrap rounded-md border px-1 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
                             isActive
                                 ? "border-primary bg-primary/10 text-primary"
-                                : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+                                : "border-transparent text-muted-foreground hover:bg-slate-200/60 hover:text-foreground",
                         )}
                     >
                         {tab.label}

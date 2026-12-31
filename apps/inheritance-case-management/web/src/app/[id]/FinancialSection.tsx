@@ -31,7 +31,7 @@ export function FinancialSection({
             <div className="space-y-4">
             <div className="rounded-lg border bg-white p-3">
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-                <div className="w-56 max-w-full space-y-1.5">
+                <div className="w-full space-y-1.5 sm:w-56">
                     <Label htmlFor="propertyValue" className="text-xs">
                         遺産総額
                     </Label>
@@ -44,7 +44,7 @@ export function FinancialSection({
                     />
                 </div>
 
-                <div className="w-56 max-w-full space-y-1.5">
+                <div className="w-full space-y-1.5 sm:w-56">
                     <Label htmlFor="taxAmount" className="text-xs">申告納税額</Label>
                     <CurrencyField
                         id="taxAmount"

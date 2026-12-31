@@ -12,10 +12,10 @@ interface SectionPanelProps {
 /** 見出し付きの枠。案件詳細はタブで切り替えるので、タブの中の区分はたたまない */
 export function SectionPanel({ title, icon: Icon, badge, compact = false, children }: SectionPanelProps) {
     return (
-        <section className="rounded-lg border">
+        <section className="rounded-lg border bg-card text-card-foreground">
             <div className={cn(
                 "flex items-center rounded-t-lg border-b bg-muted/30",
-                compact ? "gap-1.5 px-3 py-1.5" : "gap-2 px-4 py-2.5",
+                compact ? "min-h-10 gap-1.5 px-3 py-1" : "gap-2 px-4 py-2.5",
             )}>
                 {Icon && <Icon className={cn("text-muted-foreground", compact ? "h-3.5 w-3.5" : "h-4 w-4")} />}
                 <h2 className={cn("font-semibold", compact ? "text-xs" : "text-sm")}>{title}</h2>
