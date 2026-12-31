@@ -22,10 +22,10 @@ export function StaffDirectoryNotice({ sync, onResync }: StaffDirectoryNoticePro
     }
 
     return (
-        <div className="mb-6 rounded-lg border bg-card px-4 py-3 space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
+        <div className="mb-4 space-y-1.5 border-b pb-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p className="text-sm flex-1 min-w-[16rem]">
-                    担当者・部署は<strong>社員台帳</strong>で管理しています。追加・修正・退職は社員台帳で行ってください（台帳で保存すると数秒でここへ反映されます）。
+                    追加・修正・退職は<strong>社員台帳</strong>で行います（保存すると数秒でここへ反映されます）。
                 </p>
                 <a
                     href="/staff-directory/"

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { handleApiError } from '@/lib/api-error-handler';
-import { mergeCompanies } from '@/lib/services/merge-service';
+import { MergeError, mergeCompanies } from '@/lib/services/merge-service';
 import { z } from 'zod';
 
 const mergeSchema = z.object({
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     const result = await mergeCompanies(sourceId, targetId);
     return NextResponse.json(result);
   } catch (e) {
-    if (e instanceof Error && e.message.includes('マージ')) {
+    if (e instanceof MergeError) {
       return NextResponse.json({ error: e.message, code: 'MERGE_ERROR' }, { status: 400 });
     }
     return handleApiError(e);

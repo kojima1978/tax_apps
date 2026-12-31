@@ -22,11 +22,22 @@ export class ApiError extends Error {
   }
 }
 
+/** ブラウザの英語の文言（Failed to fetch など）を画面へ出さず、次にすることが分かる日本語にする。 */
+async function fetchOrExplain(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    // 呼んだ側が自分で止めた通信は、失敗として見せない
+    if (init.signal?.aborted) throw error;
+    throw new ApiError(0, 'NETWORK_ERROR', 'サーバーにつながりませんでした。通信を確かめて、もう一度お試しください。');
+  }
+}
+
 export async function apiClient<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const response = await fetch(`${API_URL}${normalizeEndpoint(endpoint)}`, {
+  const response = await fetchOrExplain(`${API_URL}${normalizeEndpoint(endpoint)}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -41,7 +52,7 @@ export async function apiClient<T>(
     throw new ApiError(
       response.status,
       error.code || 'UNKNOWN_ERROR',
-      error.message || error.error || 'An error occurred',
+      error.message || error.error || `サーバーでエラーが発生しました（HTTP ${response.status}）`,
       error.details
     );
   }

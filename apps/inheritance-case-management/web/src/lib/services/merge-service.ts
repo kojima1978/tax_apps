@@ -11,16 +11,19 @@ export interface MergeResult {
   casesReassigned: number;
 }
 
+/** まとめられない理由（画面へそのまま返してよい文言）。通信や DB の失敗とは分ける。 */
+export class MergeError extends Error {}
+
 export async function mergeCompanies(sourceId: number, targetId: number): Promise<MergeResult> {
   if (sourceId === targetId) {
-    throw new Error('同じ会社同士はマージできません');
+    throw new MergeError('同じ会社にはまとめられません');
   }
 
   return prisma.$transaction(async (tx: TxClient) => {
     const source = await tx.company.findUnique({ where: { id: sourceId } });
     const target = await tx.company.findUnique({ where: { id: targetId } });
-    if (!source) throw new Error('マージ元の会社が見つかりません');
-    if (!target) throw new Error('マージ先の会社が見つかりません');
+    if (!source) throw new MergeError('まとめる会社が見つかりません');
+    if (!target) throw new MergeError('まとめる先の会社が見つかりません');
 
     const sourceBranches = await tx.companyBranch.findMany({ where: { companyId: sourceId } });
     const targetBranches = await tx.companyBranch.findMany({ where: { companyId: targetId } });

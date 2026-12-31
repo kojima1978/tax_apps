@@ -4,9 +4,9 @@ import { Suspense, useMemo, useRef, useState, type ChangeEvent, type KeyboardEve
 import { Download, Upload } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
-import { Label } from "@/components/ui/Label"
 import { CurrencyField } from "@/components/ui/CurrencyField"
-import { MasterListPage, getMasterListPageProps, type ColumnDef } from "@/components/MasterListPage"
+import { MasterListPage, type ColumnDef } from "@/components/MasterListPage"
+import { MASTER_EDIT_INPUT_CLASS, MasterEditField, MasterEditRow } from "@/components/master-list/MasterEditRow"
 import { useMasterList, nextTempId, type MasterListConfig } from "@/hooks/use-master-list"
 import { useToast } from "@/components/ui/Toast"
 import { formatCurrency } from "@/lib/analytics-utils"
@@ -37,7 +37,7 @@ const COLUMNS: ColumnDef<AdministrativeFeeItem>[] = [
     {
         key: "unitPrice",
         label: "料金",
-        width: "120px",
+        width: "104px",
         cellClassName: "text-right tabular-nums",
         renderCell: (item) => <span className="text-sm font-medium">{formatCurrency(item.unitPrice)}</span>,
     },
@@ -46,7 +46,7 @@ const COLUMNS: ColumnDef<AdministrativeFeeItem>[] = [
         label: "備考",
         width: "260px",
         renderCell: (item) => item.note
-            ? <span className="block max-w-[220px] truncate text-xs text-muted-foreground">{item.note}</span>
+            ? <span className="text-xs text-muted-foreground">{item.note}</span>
             : <span className="text-muted-foreground">-</span>,
     },
 ]
@@ -98,20 +98,49 @@ const MASTER_CONFIG: MasterListConfig<AdministrativeFeeItem, CreateAdministrativ
             .some(value => value.toLowerCase().includes(q))
     },
     getDeleteLabel: (item) => `${item.category} / ${item.name}`,
+    getEditFields: (item) => ({
+        category: item.category,
+        name: item.name,
+        unitPrice: String(item.unitPrice),
+        note: item.note ?? "",
+    }),
+    validate: (item, others) => {
+        if (!item.category) return "手続き分類を選んでください"
+        if (!item.name) return "手続き内容を入力してください"
+        return others.some(other => other.category === item.category && other.name === item.name)
+            ? "同じ分類に同じ手続き内容の行があります"
+            : null
+    },
+    applyEdit: (item, fields) => ({ ...item, ...toFeeValues(fields) }),
 }
 
-const EDIT_INPUT_CLASS = "h-10 rounded-md border text-sm focus-visible:ring-1 focus-visible:ring-offset-0"
+/** 入力欄の文字を、行の値へ直す（追加欄と編集欄で共通）。 */
+function toFeeValues(fields: Record<string, string>) {
+    const category = (fields.category || "").trim()
+    return {
+        category,
+        categoryOrder: administrativeFeeCategoryOrder(category),
+        name: (fields.name || "").trim(),
+        unitPrice: Number(fields.unitPrice) || 0,
+        note: (fields.note || "").trim() || null,
+    }
+}
+
+const EMPTY_NEW_FIELDS = { name: "", unitPrice: "", note: "" }
+const SELECT_CLASS = "flex h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
 
 function AdministrativeFeesContent() {
     const toast = useToast()
-    const ml = useMasterList(MASTER_CONFIG)
+    const [newFields, setNewFields] = useState<Record<string, string>>({
+        category: ADMINISTRATIVE_FEE_CATEGORIES[0],
+        ...EMPTY_NEW_FIELDS,
+    })
+    // 分類は続けて足せるように残すので、書きかけには数えない
+    const hasNewItemInput = [newFields.name, newFields.unitPrice, newFields.note].some(value => value.trim() !== "")
+    const resetNewItem = () => setNewFields(f => ({ ...f, ...EMPTY_NEW_FIELDS }))
+    const ml = useMasterList(MASTER_CONFIG, hasNewItemInput)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [isImporting, setIsImporting] = useState(false)
-
-    const [newCategory, setNewCategory] = useState<string>(ADMINISTRATIVE_FEE_CATEGORIES[0])
-    const [newName, setNewName] = useState("")
-    const [newUnitPrice, setNewUnitPrice] = useState("")
-    const [newNote, setNewNote] = useState("")
 
     /** 既定の分類＋いま登録されている分類（Excel で足された分類も選べるように） */
     const categories = useMemo(
@@ -119,79 +148,20 @@ function AdministrativeFeesContent() {
         [ml.items],
     )
 
-    const handleAdd = () => {
-        const name = newName.trim()
-        const category = newCategory.trim()
-        if (!category) {
-            toast.warning("手続き分類を選んでください")
-            return
-        }
-        if (!name) {
-            toast.warning("手続き内容を入力してください")
-            return
-        }
-        const duplicate = ml.items.some(item => item.category === category && item.name === name)
-        if (duplicate) {
-            toast.warning("同じ分類に同じ手続き内容の行があります")
-            return
-        }
+    const handleAdd = (): boolean => {
+        const values = toFeeValues(newFields)
         const sortOrder = Math.max(
             0,
-            ...ml.items.filter(item => item.category === category).map(item => item.sortOrder + 1),
+            ...ml.items.filter(item => item.category === values.category).map(item => item.sortOrder + 1),
         )
-        ml.handleAdd({
-            id: nextTempId(),
-            category,
-            categoryOrder: administrativeFeeCategoryOrder(category),
-            name,
-            unitPrice: Number(newUnitPrice) || 0,
-            note: newNote.trim() || null,
-            sortOrder,
-            active: true,
-        })
-        setNewName("")
-        setNewUnitPrice("")
-        setNewNote("")
-    }
-
-    const handleStartEdit = (item: AdministrativeFeeItem) => {
-        ml.handleStartEdit(item, {
-            category: item.category,
-            name: item.name,
-            unitPrice: String(item.unitPrice),
-            note: item.note ?? "",
-        })
-    }
-
-    const handleSaveEdit = () => {
-        ml.handleSaveEdit(
-            () => {
-                if (!ml.editingFields.category?.trim()) {
-                    toast.warning("手続き分類を選んでください")
-                    return false
-                }
-                if (!ml.editingFields.name?.trim()) {
-                    toast.warning("手続き内容を入力してください")
-                    return false
-                }
-                return true
-            },
-            (item) => {
-                const category = (ml.editingFields.category || "").trim()
-                return {
-                    ...item,
-                    category,
-                    categoryOrder: administrativeFeeCategoryOrder(category),
-                    name: (ml.editingFields.name || "").trim(),
-                    unitPrice: Number(ml.editingFields.unitPrice) || 0,
-                    note: (ml.editingFields.note || "").trim() || null,
-                }
-            },
-        )
+        const added = ml.handleAdd({ id: nextTempId(), ...values, sortOrder, active: true })
+        if (added) resetNewItem()
+        return added
     }
 
     const handleEditKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter") handleSaveEdit()
+        if (e.nativeEvent.isComposing) return
+        if (e.key === "Enter") ml.handleSaveEdit()
         if (e.key === "Escape") ml.handleCancelEdit()
     }
 
@@ -253,154 +223,121 @@ function AdministrativeFeesContent() {
         }
     }
 
-    const renderEditCell = (column: ColumnDef<AdministrativeFeeItem>) => {
-        switch (column.key) {
-            case "name":
-                return (
-                    <div className="flex min-w-0 items-center gap-2">
-                        <select
-                            aria-label="手続き分類"
-                            value={ml.editingFields.category || ""}
-                            onChange={(e) => ml.setEditingFields(f => ({ ...f, category: e.target.value }))}
-                            className="flex h-10 w-[150px] shrink-0 rounded-md border bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                        >
-                            {categories.map(category => <option key={category} value={category}>{category}</option>)}
-                        </select>
-                        <Input
-                            aria-label="手続き内容"
-                            value={ml.editingFields.name || ""}
-                            onChange={(e) => ml.setEditingFields(f => ({ ...f, name: e.target.value }))}
-                            onKeyDown={handleEditKeyDown}
-                            className={EDIT_INPUT_CLASS}
-                            autoFocus
-                        />
-                    </div>
-                )
-            case "unitPrice":
-                return (
-                    <CurrencyField
-                        aria-label="料金"
-                        value={ml.editingFields.unitPrice || undefined}
-                        onValueChange={(value) => ml.setEditingFields(f => ({ ...f, unitPrice: value || "" }))}
-                        className={`${EDIT_INPUT_CLASS} text-right tabular-nums`}
-                    />
-                )
-            case "note":
-                return (
-                    <Input
-                        aria-label="備考"
-                        value={ml.editingFields.note || ""}
-                        onChange={(e) => ml.setEditingFields(f => ({ ...f, note: e.target.value }))}
-                        onKeyDown={handleEditKeyDown}
-                        placeholder="備考"
-                        className={EDIT_INPUT_CLASS}
-                    />
-                )
-            default:
-                return null
-        }
-    }
-
-    const newItemForm = (
+    /** 追加欄と編集欄は同じ4項目・同じ並び。 */
+    const renderFields = ({ idPrefix, values, onChange, onKeyDown, autoFocus = false }: {
+        idPrefix: string
+        values: Record<string, string>
+        onChange: (field: string, value: string) => void
+        onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
+        autoFocus?: boolean
+    }) => (
         <div className="grid min-w-0 flex-1 items-end gap-3 md:grid-cols-[minmax(150px,180px)_minmax(200px,1fr)_minmax(120px,140px)_minmax(150px,1fr)]">
-            <div className="space-y-1">
-                <Label htmlFor="administrative-fee-new-category" className="text-xs text-muted-foreground">手続き分類</Label>
+            <MasterEditField id={`${idPrefix}-category`} label="手続き分類">
                 <select
-                    id="administrative-fee-new-category"
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    className="flex h-10 w-full min-w-0 rounded-md border bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    id={`${idPrefix}-category`}
+                    value={values.category || ""}
+                    onChange={(e) => onChange("category", e.target.value)}
+                    className={SELECT_CLASS}
                 >
                     {categories.map(category => <option key={category} value={category}>{category}</option>)}
                 </select>
-            </div>
-            <div className="space-y-1">
-                <Label htmlFor="administrative-fee-new-name" className="text-xs text-muted-foreground">手続き内容</Label>
+            </MasterEditField>
+            <MasterEditField id={`${idPrefix}-name`} label="手続き内容">
                 <Input
-                    id="administrative-fee-new-name"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+                    id={`${idPrefix}-name`}
+                    value={values.name || ""}
+                    onChange={(e) => onChange("name", e.target.value)}
+                    onKeyDown={onKeyDown}
                     placeholder="例: 戸籍謄本の取得"
-                    className="h-10 w-full text-sm"
+                    className={MASTER_EDIT_INPUT_CLASS}
+                    autoFocus={autoFocus}
                 />
-            </div>
-            <div className="space-y-1">
-                <Label htmlFor="administrative-fee-new-unit-price" className="text-xs text-muted-foreground">料金</Label>
+            </MasterEditField>
+            <MasterEditField id={`${idPrefix}-unit-price`} label="料金">
                 <CurrencyField
-                    id="administrative-fee-new-unit-price"
-                    value={newUnitPrice || undefined}
-                    onValueChange={(value) => setNewUnitPrice(value || "")}
-                    className="h-10 w-full text-right text-sm tabular-nums"
+                    id={`${idPrefix}-unit-price`}
+                    value={values.unitPrice || undefined}
+                    onValueChange={(value) => onChange("unitPrice", value || "")}
+                    className={`${MASTER_EDIT_INPUT_CLASS} w-full text-right tabular-nums`}
                 />
-            </div>
-            <div className="space-y-1">
-                <Label htmlFor="administrative-fee-new-note" className="text-xs text-muted-foreground">備考</Label>
+            </MasterEditField>
+            <MasterEditField id={`${idPrefix}-note`} label="備考">
                 <Input
-                    id="administrative-fee-new-note"
-                    value={newNote}
-                    onChange={(e) => setNewNote(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+                    id={`${idPrefix}-note`}
+                    value={values.note || ""}
+                    onChange={(e) => onChange("note", e.target.value)}
+                    onKeyDown={onKeyDown}
                     placeholder="例: 1通あたり"
-                    className="h-10 w-full text-sm"
+                    className={MASTER_EDIT_INPUT_CLASS}
                 />
-            </div>
+            </MasterEditField>
         </div>
     )
 
     return (
-        <>
-            <MasterListPage<AdministrativeFeeItem>
-                {...getMasterListPageProps(ml)}
-                title="遺産整理料金表"
-                entityLabel="料金表の行"
-                columns={COLUMNS}
-                searchPlaceholder="手続き分類・手続き内容・備考・料金で検索"
-                newItemForm={newItemForm}
-                onAdd={handleAdd}
-                renderEditCell={renderEditCell}
-                onStartEdit={handleStartEdit}
-                onSaveEdit={handleSaveEdit}
-                groupBy={(item) => item.category || "（未分類）"}
-                listToolbar={
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 rounded px-3 text-xs"
-                            onClick={() => { void handleExport() }}
-                        >
-                            <Download className="mr-1 h-3 w-3" />Excel出力
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 rounded px-3 text-xs"
-                            disabled={isImporting}
-                            onClick={() => fileInputRef.current?.click()}
-                        >
-                            <Upload className="mr-1 h-3 w-3" />{isImporting ? "取込中..." : "Excel取込"}
-                        </Button>
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".xlsx,.xls,.csv"
-                            className="hidden"
-                            aria-label="料金表の Excel ファイル"
-                            onChange={(e) => { void handleImportFile(e) }}
-                        />
+        <MasterListPage<AdministrativeFeeItem>
+            ml={ml}
+            title="遺産整理料金表"
+            entityLabel="手続き"
+            intro={
+                <details className="rounded-md border px-3 py-2 text-sm">
+                    <summary className="cursor-pointer font-medium">料金表の使い方</summary>
+                    <div className="mt-2 space-y-1 text-xs leading-relaxed text-muted-foreground">
+                        <p>案件詳細の「遺産整理」タブで、この表から手続きを選ぶと単価が入ります。案件側で単価を直しても、この表は変わりません。</p>
+                        <p>Excel出力した表を直して取り込むと、手続き分類＋手続き内容が同じ行は料金・備考を上書きし、無い行は追加します（表に無い行はこの画面から消してください）。</p>
+                        {ADMINISTRATIVE_FEE_NOTES.map(note => <p key={note}>※ {note}</p>)}
                     </div>
-                }
-            />
-            <div className="container mx-auto px-4 pb-10">
-                <div className="space-y-1 rounded-md border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
-                    <p className="font-medium text-foreground">料金表の使い方</p>
-                    <p>案件詳細の「遺産整理」タブで、この表から手続きを選ぶと単価が入ります。案件側で単価を直しても、この表は変わりません。</p>
-                    <p>Excel出力した表を直して取り込むと、手続き分類＋手続き内容が同じ行は料金・備考を上書きし、無い行は追加します（表に無い行はこの画面から消してください）。</p>
-                    {ADMINISTRATIVE_FEE_NOTES.map(note => <p key={note}>※ {note}</p>)}
+                </details>
+            }
+            columns={COLUMNS}
+            getItemLabel={(item) => item.name}
+            searchPlaceholder="手続き分類・手続き内容・備考・料金で検索"
+            newItemForm={renderFields({
+                idPrefix: "administrative-fee-new",
+                values: newFields,
+                onChange: (field, value) => setNewFields(f => ({ ...f, [field]: value })),
+                onKeyDown: (e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) handleAdd() },
+            })}
+            hasNewItemInput={hasNewItemInput}
+            onAdd={handleAdd}
+            onResetNewItem={resetNewItem}
+            renderEditRow={(item) => (
+                <MasterEditRow onConfirm={ml.handleSaveEdit} onCancel={ml.handleCancelEdit}>
+                    {renderFields({
+                        idPrefix: `administrative-fee-${item.id}`,
+                        values: ml.editingFields,
+                        onChange: (field, value) => ml.setEditingFields(f => ({ ...f, [field]: value })),
+                        onKeyDown: handleEditKeyDown,
+                        autoFocus: true,
+                    })}
+                </MasterEditRow>
+            )}
+            groupBy={(item) => item.category || "（未分類）"}
+            listToolbar={
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" className="h-10 rounded-md px-4" onClick={() => { void handleExport() }}>
+                        <Download className="mr-1.5 h-4 w-4" />Excel出力
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-10 rounded-md px-4"
+                        disabled={isImporting}
+                        onClick={() => fileInputRef.current?.click()}
+                    >
+                        <Upload className="mr-1.5 h-4 w-4" />{isImporting ? "取込中..." : "Excel取込"}
+                    </Button>
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        className="hidden"
+                        aria-label="料金表の Excel ファイル"
+                        onChange={(e) => { void handleImportFile(e) }}
+                    />
                 </div>
-            </div>
-        </>
+            }
+        />
     )
 }
 

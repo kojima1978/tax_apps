@@ -27,14 +27,14 @@
 | 案件詳細 | `/itcm/[id]` | 基本情報、進捗、報酬/見積、遺産整理業務、立替金、相続人/関係者、初回面談シート・工程表の印刷、帳票出力、監査ログ |
 | 印刷用紙 | `/itcm/papers` | お名前が空欄の初回面談シート・工程表（ご相談用）の印刷（案件の登録前に使う）。面談シートは「入力して印刷」もできる |
 | 経営分析 | `/itcm/analytics` | 売上、入金日基準の年計表、部門・担当者、紹介者分析 |
-| 設定 | `/itcm/settings` | 担当者・紹介元・料金表・標準工程・人物の登録、バックアップ/リストア、削除した案件の履歴と復元 |
+| 設定 | `/itcm/settings` | 担当者・紹介元・料金表・標準工程・人物の登録、バックアップと復元、削除した案件の履歴と復元 |
 | 担当者 | `/itcm/settings/staff` | 部署、担当者、社内紹介者に使う担当者マスタ（社員台帳の写し。退職日の翌日から使用停止＝候補から外れる。退職予定の人は退職日まで候補に残る。判定は `shared/staff-retirement`） |
 | 紹介元 | `/itcm/settings/referral-sources` | 会社、支店、社外紹介者のマスタ |
 | 遺産整理料金表 | `/itcm/settings/administrative-fees` | 遺産整理業務の手続きと料金のマスタ（Excel の書き出し・取込つき）。案件の「遺産整理」タブの選択肢になる |
 | 標準工程 | `/itcm/settings/schedule` | 工程表（お客様用）で選べる内容・作業と、会社の標準工程の並び |
 | 相続人 | `/itcm/settings/heir-persons` | 案件に紐づく相続人の人物マスタ |
 | 関係者 | `/itcm/settings/related-party-persons` | 税理士、司法書士、不動産業者など外部関係者の人物マスタ |
-| バックアップ | `/itcm/settings/backup` | JSONバックアップ、リストア |
+| バックアップ | `/itcm/settings/backup` | 全データの保存（JSON）と、保存したファイルからの復元 |
 | 削除した案件 | `/itcm/settings/deleted-cases` | 削除した案件の一覧と、1件ごとの変更履歴。「元に戻す」で案件一覧へ戻す。「完全に消す」で控えと履歴を消す |
 | 使い方 | `/itcm/help` | 利用者向けの操作説明書（目次＋15節、印刷で紙の手順書にもなる） |
 
@@ -200,8 +200,12 @@
 - 社外紹介者
 - 相続人マスタ
 - 関係者マスタ
-- 会社マージ
+- 会社をほかの会社へまとめる（紹介元。部門・紹介者・案件の紹介元も移す）
 - 有効/無効によるソフト削除
+- 料金表・相続人・関係者は共通の一覧（`MasterListPage`・`hooks/use-master-list.ts`）。追加・変更・無効化は画面にためておき、
+  「変更を保存」でまとめて保存する。未保存の件数を下の帯に出し、「取り消す」で最後に保存した内容へ戻す。
+  保存が途中で失敗したら、失敗した行だけを未保存で残す（`lib/master-list-changes.ts`）
+- 紹介元は1操作ごとにその場で保存する。左は選ぶだけ、名前の変更・まとめる・削除・部門の追加・選択肢に出すかは詳細側
 
 ### 相続人・関係者管理
 
@@ -247,11 +251,11 @@
 - 見積書は案件詳細の「見積書」欄の数字、請求書と請求書発行依頼票は「請求書」欄の数字を基準に出力
 - 立替金は請求書と請求書発行依頼票にのみ転記
 
-### バックアップ・リストア（画面）
+### バックアップと復元（画面）
 
 - JSON 形式で業務データの全テーブル（遺産整理の料金表・明細、工程表（お客様用）、標準工程を含む）をバックアップ。対象外は社員台帳の同期記録（`StaffDirectorySyncRun`）だけ
 - BOM 付き UTF-8 で出力
-- リストア前プレビュー
+- 復元前に、ファイルの中身のテーブル別の件数を出す
 - トランザクション内で全削除、再挿入、シーケンスリセット
 - 古いバックアップ形式への互換対応。遺産整理の料金表・明細を含まない旧形式（2026-11 より前）は、料金表を今の内容のまま残し、明細は同じ番号の案件があるものだけ残す。工程表を含まない旧形式（2026-12-26 より前）も、今の工程表のうち同じ番号の案件があるものだけ残す。標準工程を含まない旧形式は、今の標準工程をそのまま残す。削除した案件の控えは履歴と組なので、含まない旧形式では空になる
 - テーブルを足したら `web/src/types/backup.ts` の `BACKUP_TABLES` と `backup-service.ts` の `TABLE_DEFS` にも足す（`backup-service.test.ts` が schema のモデル・列との食い違いで落ちる）
@@ -522,7 +526,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 | `/itcm/api/assignees` | 担当者 |
 | `/itcm/api/departments` | 部署 |
 | `/itcm/api/companies` | 会社 |
-| `POST /itcm/api/companies/merge` | 会社のマージ |
+| `POST /itcm/api/companies/merge` | 会社をほかの会社へまとめる |
 | `/itcm/api/company-branches` | 会社支店 |
 | `/itcm/api/referrers` | 社外紹介者 |
 | `/itcm/api/heir-persons` | 相続人マスタ（`[id]/cases` で紐付いた案件） |
@@ -531,7 +535,7 @@ DB は空のボリュームを `POSTGRES_INITDB_ARGS` で照合順序 `C` に初
 | `/itcm/api/administrative-fee-items` | 遺産整理業務の料金表 |
 | `/itcm/api/staff-directory` | 社員台帳の写しの状況（GET は記録を読むだけ）、写し直し（POST。台帳からの知らせと「今すぐ読み直す」） |
 | `GET /itcm/api/staff-directory/workload` | 社員台帳が読む、台帳ID ごとの担当・社内紹介の件数（読むだけ・氏名は返さない）。「進行中」は `CLOSED_STATUSES`（見送り・入金済）を除いた数で、一覧の「終了案件を除外」と同じ定義（`src/types/constants.ts` の1か所を変えれば両方変わる） |
-| `/itcm/api/backup/restore` | JSONリストア |
+| `/itcm/api/backup/restore` | JSONからの復元 |
 | `GET /itcm/api/templates` | テンプレートの有無と中身（`type=estimate` / `invoice` / `invoice-request`） |
 | `/itcm/api/templates/generate` | 帳票生成 |
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useCallback, useEffect, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { MasterReturnLink } from "@/components/master-list/MasterReturnLink"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
@@ -17,7 +17,7 @@ import {
     findReferrer,
     getBranchesFor,
     getReferralNodeName,
-    isSameReferralNode,
+    resolveReferralNode,
     type ReferralTreeNode,
 } from "./referral-source-utils"
 
@@ -33,16 +33,13 @@ function ReferralSourcesContent() {
     // トーストは消えるので、読めなかったことは帯で残す（空の一覧と区別が付かなくなる）。
     const [loadError, setLoadError] = useState<string | null>(null)
 
-    const [expanded, setExpanded] = useState<Set<number>>(new Set())
-    const [selected, setSelected] = useState<ReferralTreeNode | null>(null)
-
-    const [addingCompany, setAddingCompany] = useState(false)
-    const [newCompanyName, setNewCompanyName] = useState("")
-    const [addingBranchFor, setAddingBranchFor] = useState<number | null>(null)
-    const [newBranchName, setNewBranchName] = useState("")
-
-    const [editingNode, setEditingNode] = useState<ReferralTreeNode | null>(null)
-    const [editName, setEditName] = useState("")
+    const [selectedNode, setSelected] = useState<ReferralTreeNode | null>(null)
+    // 読み直したあとの内容で引き直す（改名・削除が詳細に残らないように）
+    const selected = useMemo(
+        () => resolveReferralNode(selectedNode, companies, branches),
+        [selectedNode, companies, branches],
+    )
+    const [isUpdating, setIsUpdating] = useState(false)
 
     const [mergeSource, setMergeSource] = useState<Company | null>(null)
     const [mergeTargetId, setMergeTargetId] = useState<number | null>(null)
@@ -67,114 +64,72 @@ function ReferralSourcesContent() {
 
     useEffect(() => { reload() }, [reload])
 
-    const toggleExpand = (companyId: number) => {
-        setExpanded(prev => {
-            const next = new Set(prev)
-            if (next.has(companyId)) {
-                next.delete(companyId)
-            } else {
-                next.add(companyId)
-            }
-            return next
-        })
-    }
-
     const isCompanyReferrer = (companyId: number) => !!findReferrer(referrers, companyId, null)
     const isBranchReferrer = (companyId: number, branchId: number) => !!findReferrer(referrers, companyId, branchId)
 
-    const handleAddCompany = async () => {
-        const name = newCompanyName.trim()
-        if (!name) return
-
+    const handleAddCompany = async (name: string) => {
         try {
             const created = await createCompany({ name })
             await createReferrer({ companyId: created.id, branchId: null })
-            setNewCompanyName("")
-            setAddingCompany(false)
             await reload()
-            setExpanded(prev => new Set(prev).add(created.id))
+            setSelected({ type: "company", company: created })
             toast.success(`${name} を追加しました`)
+            return true
         } catch {
             toast.error("会社の追加に失敗しました")
+            return false
         }
     }
 
-    const handleAddBranch = async (companyId: number) => {
-        const name = newBranchName.trim()
-        if (!name) return
-
+    const handleAddBranch = async (companyId: number, name: string) => {
         try {
             const created = await createCompanyBranch({ companyId, name })
             await createReferrer({ companyId, branchId: created.id })
-            setNewBranchName("")
-            setAddingBranchFor(null)
             await reload()
             toast.success(`${name} を追加しました`)
+            return true
         } catch {
             toast.error("部門の追加に失敗しました")
+            return false
         }
     }
 
-    const handleToggleCompanyReferrer = async (company: Company) => {
-        const existing = findReferrer(referrers, company.id, null)
+    const handleToggleReferrer = async (node: ReferralTreeNode) => {
+        const branchId = node.type === "branch" ? node.branch.id : null
+        const existing = findReferrer(referrers, node.company.id, branchId)
+        const label = getReferralNodeName(node)
+        setIsUpdating(true)
         try {
-            if (existing) {
-                await deleteReferrer(existing.id)
-                toast.success(`${company.name}（会社全体）の紹介者登録を解除しました`)
-            } else {
-                await createReferrer({ companyId: company.id, branchId: null })
-                toast.success(`${company.name}（会社全体）を紹介者として登録しました`)
-            }
+            if (existing) await deleteReferrer(existing.id)
+            else await createReferrer({ companyId: node.company.id, branchId })
+            toast.success(existing ? `${label} を選択肢から外しました` : `${label} を選択肢に出しました`)
             await reload()
         } catch {
-            toast.error("紹介者の更新に失敗しました")
+            toast.error("選択肢の更新に失敗しました")
+        } finally {
+            setIsUpdating(false)
         }
     }
 
-    const handleToggleBranchReferrer = async (branch: CompanyBranch) => {
-        const existing = findReferrer(referrers, branch.companyId, branch.id)
+    const handleRename = async (node: ReferralTreeNode, name: string) => {
         try {
-            if (existing) {
-                await deleteReferrer(existing.id)
-                toast.success(`${branch.name} の紹介者登録を解除しました`)
-            } else {
-                await createReferrer({ companyId: branch.companyId, branchId: branch.id })
-                toast.success(`${branch.name} を紹介者として登録しました`)
-            }
+            if (node.type === "company") await updateCompany(node.company.id, { name })
+            else await updateCompanyBranch(node.branch.id, { companyId: node.company.id, name })
             await reload()
+            toast.success("名前を変えました")
+            return true
         } catch {
-            toast.error("紹介者の更新に失敗しました")
-        }
-    }
-
-    const handleStartEdit = (node: ReferralTreeNode) => {
-        setEditingNode(node)
-        setEditName(getReferralNodeName(node))
-    }
-
-    const handleSaveEdit = async () => {
-        if (!editingNode) return
-        const name = editName.trim()
-        if (!name) return
-
-        try {
-            if (editingNode.type === "company") {
-                await updateCompany(editingNode.company.id, { name })
-            } else {
-                await updateCompanyBranch(editingNode.branch.id, { companyId: editingNode.branch.companyId, name })
-            }
-            setEditingNode(null)
-            await reload()
-            toast.success("名称を更新しました")
-        } catch {
-            toast.error("更新に失敗しました")
+            toast.error("名前の変更に失敗しました")
+            return false
         }
     }
 
     const handleDelete = async (node: ReferralTreeNode) => {
         const label = getReferralNodeName(node)
-        if (!confirm(`「${label}」を削除しますか？紐付く紹介者も削除されます。`)) return
+        const scope = node.type === "company" ? "この会社の部門も削除され、" : ""
+        if (!confirm(`「${label}」を削除しますか？\n${scope}案件の紹介者として選べなくなります。`)) return
 
+        setIsUpdating(true)
         try {
             if (node.type === "company") {
                 const companyReferrers = referrers.filter(referrer => referrer.companyId === node.company.id)
@@ -182,16 +137,17 @@ function ReferralSourcesContent() {
                 for (const branch of getBranchesFor(branches, node.company.id)) await deleteCompanyBranch(branch.id)
                 await deleteCompany(node.company.id)
             } else {
-                const branchReferrer = findReferrer(referrers, node.branch.companyId, node.branch.id)
+                const branchReferrer = findReferrer(referrers, node.company.id, node.branch.id)
                 if (branchReferrer) await deleteReferrer(branchReferrer.id)
                 await deleteCompanyBranch(node.branch.id)
             }
-
-            if (isSameReferralNode(selected, node)) setSelected(null)
-            await reload()
             toast.success(`${label} を削除しました`)
         } catch {
             toast.error("削除に失敗しました。案件で使用中の可能性があります。")
+        } finally {
+            // 途中で失敗しても、済んだところまでを画面に出す
+            await reload()
+            setIsUpdating(false)
         }
     }
 
@@ -204,7 +160,7 @@ function ReferralSourcesContent() {
             setSelected(null)
             await reload()
         } catch {
-            toast.error("マージに失敗しました")
+            toast.error("会社をまとめられませんでした")
             setMergeSource(null)
         } finally {
             setMerging(false)
@@ -233,57 +189,34 @@ function ReferralSourcesContent() {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] gap-4">
-                <ReferralSourceTree
-                    companies={companies}
-                    branches={branches}
-                    expanded={expanded}
-                    selected={selected}
-                    addingCompany={addingCompany}
-                    newCompanyName={newCompanyName}
-                    addingBranchFor={addingBranchFor}
-                    newBranchName={newBranchName}
-                    editingNode={editingNode}
-                    editName={editName}
-                    isCompanyReferrer={isCompanyReferrer}
-                    isBranchReferrer={isBranchReferrer}
-                    onToggleExpand={toggleExpand}
-                    onSelect={setSelected}
-                    onStartAddingCompany={() => {
-                        setAddingCompany(true)
-                        setAddingBranchFor(null)
-                    }}
-                    onCancelAddingCompany={() => {
-                        setAddingCompany(false)
-                        setNewCompanyName("")
-                    }}
-                    onNewCompanyNameChange={setNewCompanyName}
-                    onAddCompany={handleAddCompany}
-                    onStartAddingBranch={(companyId) => {
-                        setAddingBranchFor(companyId)
-                        setAddingCompany(false)
-                    }}
-                    onCancelAddingBranch={() => {
-                        setAddingBranchFor(null)
-                        setNewBranchName("")
-                    }}
-                    onNewBranchNameChange={setNewBranchName}
-                    onAddBranch={handleAddBranch}
-                    onStartEdit={handleStartEdit}
-                    onEditNameChange={setEditName}
-                    onSaveEdit={handleSaveEdit}
-                    onCancelEdit={() => setEditingNode(null)}
-                    onDelete={handleDelete}
-                />
+            {/* 狭い画面では、選ぶと一覧に代えて詳細を出す（下に並べると選んだことが分からない） */}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-[320px_1fr] md:items-start">
+                <div className={selected ? "hidden md:block" : ""}>
+                    <ReferralSourceTree
+                        companies={companies}
+                        branches={branches}
+                        selected={selected}
+                        isCompanyReferrer={isCompanyReferrer}
+                        isBranchReferrer={isBranchReferrer}
+                        onSelect={setSelected}
+                        onAddCompany={handleAddCompany}
+                    />
+                </div>
 
                 <ReferralSourceDetails
+                    key={selected ? `${selected.type}-${selected.type === "branch" ? selected.branch.id : selected.company.id}` : "none"}
                     selected={selected}
-                    companies={companies}
                     branches={branches}
+                    canMerge={companies.length >= 2}
+                    isUpdating={isUpdating}
                     isCompanyReferrer={isCompanyReferrer}
                     isBranchReferrer={isBranchReferrer}
-                    onToggleCompanyReferrer={handleToggleCompanyReferrer}
-                    onToggleBranchReferrer={handleToggleBranchReferrer}
+                    onBack={() => setSelected(null)}
+                    onSelect={setSelected}
+                    onRename={handleRename}
+                    onDelete={handleDelete}
+                    onAddBranch={handleAddBranch}
+                    onToggleReferrer={handleToggleReferrer}
                     onStartMerge={(company) => {
                         setMergeSource(company)
                         setMergeTargetId(null)

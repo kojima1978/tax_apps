@@ -1,219 +1,166 @@
 "use client"
 
-import { useMemo, type ReactNode } from "react"
-import { Plus } from "lucide-react"
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
+import { Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/Button"
-import { Label } from "@/components/ui/Label"
 import { StickyActionBar } from "@/components/ui/StickyActionBar"
 import { MasterReturnLink } from "@/components/master-list/MasterReturnLink"
 import { MasterListTable } from "@/components/master-list/MasterListTable"
 import { MasterLoadError } from "@/components/master-list/MasterLoadError"
 import { MasterSearchControl } from "@/components/master-list/MasterSearchControl"
 import { Pagination } from "@/components/cases/Pagination"
+import type { useMasterList } from "@/hooks/use-master-list"
 import type { ColumnDef, MasterListItem } from "@/components/master-list/types"
 
 export type { ColumnDef } from "@/components/master-list/types"
 
+const PAGE_SIZES = [25, 50, 100]
+
 interface MasterListPageProps<T extends MasterListItem> {
+    /** useMasterList の返り値。一覧・編集・保存の状態はここから読む。 */
+    ml: ReturnType<typeof useMasterList<T, never, never>>
     title: string
     entityLabel: string
-    returnTo: string | null
-    isDirty: boolean
-    isSaving: boolean
-    isLoading: boolean
-    /** 一覧の読み込みに失敗した理由。空の一覧と区別して出すために受け取る。 */
-    loadError?: string | null
-    onReload?: () => void
-    items: T[]
-    filteredItems: T[]
-    searchValue?: string
-    searchPlaceholder?: string
-    onSearchChange?: (value: string) => void
-    showInactive: boolean
-    onToggleShowInactive: () => void
-    editingId: number | null
+    /** 見出しの下に置く案内（たたんだ使い方など）。 */
+    intro?: ReactNode
+    searchPlaceholder: string
     columns: ColumnDef<T>[]
+    getItemLabel: (item: T) => string
     newItemForm: ReactNode
-    onAdd: () => void
-    renderEditCell?: (column: ColumnDef<T>) => ReactNode
-    renderEditRow?: (item: T) => ReactNode
-    onStartEdit: (item: T) => void
-    onSaveEdit: () => void
-    onCancelEdit: () => void
-    onToggleActive: (id: number) => void
-    onPermanentDelete: (id: number) => void
-    onSave: () => void
-    onSort: (field: string) => void
-    page: number
-    pageSize: number
-    totalPages: number
-    onPageChange: (page: number) => void
-    onPageSizeChange: (size: number) => void
+    hasNewItemInput: boolean
+    /** 追加欄の内容を一覧へ足す。不備があれば false。 */
+    onAdd: () => boolean
+    onResetNewItem: () => void
+    renderEditRow: (item: T) => ReactNode
     groupBy?: (item: T) => string
     listToolbar?: ReactNode
 }
 
-/** useMasterList の返り値から MasterListPage の共通 props を抽出するヘルパー */
-export function getMasterListPageProps<T extends MasterListItem>(
-    ml: {
-        returnTo: string | null
-        isDirty: boolean
-        isSaving: boolean
-        isLoading: boolean
-        loadError: string | null
-        reload: () => void
-        items: T[]
-        filteredAndSortedItems: T[]
-        searchQuery: string
-        showInactive: boolean
-        handleSearchChange: (value: string) => void
-        handleToggleShowInactive: () => void
-        editingId: number | null
-        handleCancelEdit: () => void
-        handleToggleActive: (id: number) => void
-        handlePermanentDelete: (id: number) => void
-        handleSave: () => void
-        handleSort: (field: string) => void
-        page: number
-        pageSize: number
-        totalPages: number
-        handlePageChange: (page: number) => void
-        handlePageSizeChange: (size: number) => void
-    }
-): Pick<MasterListPageProps<T>,
-    'returnTo' | 'isDirty' | 'isSaving' | 'isLoading' | 'loadError' | 'onReload' | 'items' | 'filteredItems' |
-    'searchValue' | 'onSearchChange' | 'showInactive' | 'onToggleShowInactive' | 'editingId' | 'onCancelEdit' |
-    'onToggleActive' | 'onPermanentDelete' | 'onSave' | 'onSort' |
-    'page' | 'pageSize' | 'totalPages' | 'onPageChange' | 'onPageSizeChange'
-> {
-    return {
-        returnTo: ml.returnTo,
-        isDirty: ml.isDirty,
-        isSaving: ml.isSaving,
-        isLoading: ml.isLoading,
-        loadError: ml.loadError,
-        onReload: ml.reload,
-        items: ml.items,
-        filteredItems: ml.filteredAndSortedItems,
-        searchValue: ml.searchQuery,
-        onSearchChange: ml.handleSearchChange,
-        showInactive: ml.showInactive,
-        onToggleShowInactive: ml.handleToggleShowInactive,
-        editingId: ml.editingId,
-        onCancelEdit: ml.handleCancelEdit,
-        onToggleActive: ml.handleToggleActive,
-        onPermanentDelete: ml.handlePermanentDelete,
-        onSave: ml.handleSave,
-        onSort: ml.handleSort,
-        page: ml.page,
-        pageSize: ml.pageSize,
-        totalPages: ml.totalPages,
-        onPageChange: ml.handlePageChange,
-        onPageSizeChange: ml.handlePageSizeChange,
-    }
-}
-
 export function MasterListPage<T extends MasterListItem>({
+    ml,
     title,
     entityLabel,
-    returnTo,
-    isDirty,
-    isSaving,
-    isLoading,
-    loadError,
-    onReload,
-    items,
-    filteredItems,
-    searchValue,
-    searchPlaceholder = "検索",
-    onSearchChange,
-    showInactive,
-    onToggleShowInactive,
-    editingId,
+    intro,
+    searchPlaceholder,
     columns,
+    getItemLabel,
     newItemForm,
+    hasNewItemInput,
     onAdd,
-    renderEditCell,
+    onResetNewItem,
     renderEditRow,
-    onStartEdit,
-    onSaveEdit,
-    onCancelEdit,
-    onToggleActive,
-    onPermanentDelete,
-    onSave,
-    onSort,
-    page,
-    pageSize,
-    totalPages,
-    onPageChange,
-    onPageSizeChange,
     groupBy,
     listToolbar,
 }: MasterListPageProps<T>) {
+    const { items, page, pageSize, isDirty, isSaving } = ml
+    const filteredItems = ml.filteredAndSortedItems
     const paginatedItems = useMemo(() => {
         const start = (page - 1) * pageSize
         return filteredItems.slice(start, start + pageSize)
     }, [filteredItems, page, pageSize])
 
+    // 追加欄は使うときだけ開く。常に出すと、スマホでは一覧が画面の外へ押し出される
+    const [isAddOpen, setIsAddOpen] = useState(false)
+    const addFormRef = useRef<HTMLDivElement>(null)
+    const addFormId = useId()
+    const focusAddForm = () => addFormRef.current?.querySelector<HTMLElement>("input, select")?.focus()
+    useEffect(() => {
+        if (isAddOpen) focusAddForm()
+    }, [isAddOpen])
+
+    const handleAdd = () => {
+        if (onAdd()) focusAddForm()
+    }
+    const handleCloseAdd = () => {
+        if (hasNewItemInput && !confirm("入力した内容を消して閉じますか？")) return
+        onResetNewItem()
+        setIsAddOpen(false)
+    }
+    /** 追加欄に書いたまま保存を押したときは、追加してから保存する。 */
+    const handleSave = () => {
+        if (hasNewItemInput && !onAdd()) return
+        void ml.handleSave()
+    }
+    const handleDiscard = () => {
+        if (ml.handleDiscard()) onResetNewItem()
+    }
+
     return (
         <div className="container mx-auto py-10 max-w-[1180px] relative pb-24 px-4">
-            <MasterReturnLink returnTo={returnTo} />
+            <MasterReturnLink returnTo={ml.returnTo} />
 
-            <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <h1 className="text-xl font-bold">{title}</h1>
-                    {isDirty && <span className="text-sm text-gray-700 font-bold">※ 未保存の変更あり</span>}
-                </div>
-                <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
-                    {onSearchChange && (
-                        <MasterSearchControl
-                            value={searchValue ?? ""}
-                            placeholder={searchPlaceholder}
-                            onChange={onSearchChange}
-                        />
-                    )}
-                    <Button variant="outline" size="sm" onClick={onToggleShowInactive} className="h-10 shrink-0 rounded-md px-4">
-                        {showInactive ? "有効のみ表示" : "すべて表示"}
-                    </Button>
-                </div>
+            <div className="mb-4 flex items-center justify-between gap-3">
+                <h1 className="text-xl font-bold">{title}</h1>
+                <Button
+                    variant="outline"
+                    onClick={isAddOpen ? handleCloseAdd : () => setIsAddOpen(true)}
+                    aria-expanded={isAddOpen}
+                    aria-controls={addFormId}
+                    className="h-10 shrink-0 rounded-md px-4"
+                >
+                    {isAddOpen ? <X className="mr-1.5 h-4 w-4" /> : <Plus className="mr-1.5 h-4 w-4" />}
+                    {isAddOpen ? "追加欄を閉じる" : `${entityLabel}を追加`}
+                </Button>
             </div>
 
-            <div className="space-y-5">
-                <div className="border-y py-3">
+            <div className={isSaving ? "pointer-events-none space-y-4 opacity-70" : "space-y-4"} aria-busy={isSaving}>
+                {intro}
+
+                <div id={addFormId} ref={addFormRef} hidden={!isAddOpen} className="border-y py-3">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
                         {newItemForm}
-                        <Button onClick={onAdd} variant="outline" className="h-10 shrink-0 rounded-md px-5 lg:self-end">
-                            <Plus className="h-4 w-4 mr-2" />
-                            追加
+                        <Button onClick={handleAdd} variant="outline" className="h-10 shrink-0 rounded-md px-5 lg:self-end">
+                            一覧に追加
                         </Button>
                     </div>
                 </div>
 
-                <div className="space-y-3">
-                    {/* 狭い画面では見出しと操作が潰れるので折り返す（見出しは1行のまま） */}
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                            <Label className="whitespace-nowrap">登録済み{entityLabel}</Label>
-                            {listToolbar}
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <select
-                                value={pageSize}
-                                onChange={(e) => onPageSizeChange(Number(e.target.value))}
-                                className="h-7 rounded border text-xs bg-background pl-1.5 pr-5"
-                            >
-                                <option value={25}>25件</option>
-                                <option value={50}>50件</option>
-                                <option value={100}>100件</option>
-                            </select>
-                            <span className="shrink-0 text-xs text-muted-foreground">{filteredItems.length} / {items.length} 件</span>
-                        </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <MasterSearchControl
+                        value={ml.searchQuery}
+                        placeholder={searchPlaceholder}
+                        label={`${title}を検索`}
+                        onChange={ml.handleSearchChange}
+                    />
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
+                        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={ml.showInactive}
+                                onChange={ml.handleToggleShowInactive}
+                                className="h-4 w-4"
+                            />
+                            無効も表示
+                        </label>
+                        {listToolbar}
                     </div>
-                    {isLoading ? (
+                </div>
+
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                        <span>
+                            {filteredItems.length === items.length
+                                ? `${items.length}件`
+                                : `${items.length}件中 ${filteredItems.length}件を表示`}
+                        </span>
+                        {filteredItems.length > PAGE_SIZES[0] && (
+                            <label className="flex items-center gap-2">
+                                1ページの件数
+                                <select
+                                    value={pageSize}
+                                    onChange={(e) => ml.handlePageSizeChange(Number(e.target.value))}
+                                    className="h-9 rounded border bg-background pl-2 pr-6 text-xs"
+                                >
+                                    {PAGE_SIZES.map(size => <option key={size} value={size}>{size}件</option>)}
+                                </select>
+                            </label>
+                        )}
+                    </div>
+                    {ml.isLoading ? (
                         <p className="text-muted-foreground text-sm">読み込み中...</p>
-                    ) : loadError ? (
+                    ) : ml.loadError ? (
                         /* 「登録されていません」と出すと読めなかったことが隠れる。理由と読み直す口を出す。 */
-                        <MasterLoadError label={`${entityLabel}の一覧`} message={loadError} onReload={onReload} />
+                        <MasterLoadError label={`${entityLabel}の一覧`} message={ml.loadError} onReload={ml.reload} />
                     ) : items.length === 0 ? (
                         <p className="text-muted-foreground text-sm">{entityLabel}が登録されていません。</p>
                     ) : filteredItems.length === 0 ? (
@@ -223,36 +170,42 @@ export function MasterListPage<T extends MasterListItem>({
                             <MasterListTable
                                 columns={columns}
                                 filteredItems={paginatedItems}
-                                editingId={editingId}
-                                renderEditCell={renderEditCell}
+                                rowChanges={ml.rowChanges}
+                                editingId={ml.editingId}
+                                getItemLabel={getItemLabel}
                                 renderEditRow={renderEditRow}
-                                onStartEdit={onStartEdit}
-                                onSaveEdit={onSaveEdit}
-                                onCancelEdit={onCancelEdit}
-                                onToggleActive={onToggleActive}
-                                onPermanentDelete={onPermanentDelete}
-                                onSort={onSort}
+                                onStartEdit={ml.handleStartEdit}
+                                onToggleActive={ml.handleToggleActive}
+                                onPermanentDelete={ml.handlePermanentDelete}
+                                sortFields={ml.sortFields}
+                                sortField={ml.sortField}
+                                sortOrder={ml.sortOrder}
+                                onSort={ml.handleSort}
                                 groupBy={groupBy}
                             />
                             <Pagination
                                 page={page}
                                 pageSize={pageSize}
                                 total={filteredItems.length}
-                                totalPages={totalPages}
-                                onPageChange={onPageChange}
+                                totalPages={ml.totalPages}
+                                onPageChange={ml.handlePageChange}
                             />
                         </>
                     )}
                 </div>
             </div>
 
-            <StickyActionBar>
-                <Button
-                    onClick={onSave}
-                    disabled={isSaving || !isDirty}
-                    className="min-w-[120px]"
-                >
-                    {isSaving ? "処理中..." : "変更を保存"}
+            <StickyActionBar className="items-center">
+                <p className="mr-auto min-w-0 text-sm" aria-live="polite">
+                    {isDirty && <span className="font-bold">未保存: {ml.changeSummary}</span>}
+                </p>
+                {isDirty && (
+                    <Button variant="ghost" onClick={handleDiscard} disabled={isSaving} className="px-3">
+                        取り消す
+                    </Button>
+                )}
+                <Button onClick={handleSave} disabled={isSaving || !isDirty} className="min-w-[120px]">
+                    {isSaving ? "保存中..." : "変更を保存"}
                 </Button>
             </StickyActionBar>
         </div>

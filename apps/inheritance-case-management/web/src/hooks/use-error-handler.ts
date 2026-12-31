@@ -11,10 +11,10 @@ export type ErrorInfo = {
 };
 
 export function parseError(error: unknown): ErrorInfo {
-  // Network error (fetch failed)
-  if (error instanceof TypeError && error.message.includes("fetch")) {
+  // 通信そのものの失敗（文言は apiClient が付ける）
+  if (error instanceof ApiError && error.code === "NETWORK_ERROR") {
     return {
-      message: "ネットワークエラーが発生しました。接続を確認してください。",
+      message: error.message,
       code: "NETWORK_ERROR",
       isNetworkError: true,
       isNotFound: false,

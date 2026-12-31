@@ -1,57 +1,85 @@
 import React, { type ReactNode } from "react"
-import { ArrowUpDown } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { SortableHeader } from "@/components/ui/SortableHeader"
 import { cn } from "@/lib/utils"
-import { EditActionButtons, RowActionButtons } from "@/components/master-list/MasterListActions"
+import { RowActionButtons } from "@/components/master-list/MasterListActions"
 import type { ColumnDef, MasterListItem } from "@/components/master-list/types"
+
+/** 狭い画面では表が横に流れるので、操作の列だけ右端に留めて、横に動かさなくても押せるようにする。 */
+const ACTION_CELL_CLASS = "max-md:sticky max-md:right-0 max-md:bg-slate-50"
+
+const BADGE_CLASS = "rounded border px-1.5 text-[11px] font-normal leading-5"
 
 interface MasterListTableProps<T extends MasterListItem> {
     columns: ColumnDef<T>[]
     filteredItems: T[]
+    rowChanges: Map<number, "added" | "changed">
     editingId: number | null
-    renderEditCell?: (column: ColumnDef<T>) => ReactNode
-    renderEditRow?: (item: T) => ReactNode
+    getItemLabel: (item: T) => string
+    renderEditRow: (item: T) => ReactNode
     onStartEdit: (item: T) => void
-    onSaveEdit: () => void
-    onCancelEdit: () => void
     onToggleActive: (id: number) => void
     onPermanentDelete: (id: number) => void
+    sortFields: string[]
+    sortField: string | null
+    sortOrder: "asc" | "desc"
     onSort: (field: string) => void
     groupBy?: (item: T) => string
+}
+
+/** 無効・未保存は、行の色だけでなく言葉でも出す。 */
+function RowMarks({ active, change }: { active: boolean; change?: "added" | "changed" }) {
+    if (active && !change) return null
+    return (
+        <div className="mt-1 flex flex-wrap gap-1">
+            {!active && <span className={cn(BADGE_CLASS, "text-muted-foreground")}>無効</span>}
+            {change && (
+                <span className={cn(BADGE_CLASS, "border-primary/40 text-primary")}>
+                    {change === "added" ? "追加・未保存" : "変更・未保存"}
+                </span>
+            )}
+        </div>
+    )
 }
 
 export function MasterListTable<T extends MasterListItem>({
     columns,
     filteredItems,
+    rowChanges,
     editingId,
-    renderEditCell,
+    getItemLabel,
     renderEditRow,
     onStartEdit,
-    onSaveEdit,
-    onCancelEdit,
     onToggleActive,
     onPermanentDelete,
+    sortFields,
+    sortField,
+    sortOrder,
     onSort,
     groupBy,
 }: MasterListTableProps<T>) {
     return (
         /* 狭い画面では列を潰さず横スクロールさせる（table-fixed は幅が足りないと1文字ずつ折り返す） */
         <div className="border-y overflow-x-auto">
-            <Table className="table-fixed min-w-[640px]">
+            <Table className="table-fixed min-w-[600px] max-md:[&_td]:px-2 max-md:[&_th]:px-2">
                 <TableHeader>
                     <TableRow>
-                        {columns.map(col => (
-                            <TableHead key={col.key} style={col.width ? { width: col.width } : undefined}>
-                                <button
-                                    onClick={() => onSort(col.key)}
-                                    className="flex items-center gap-1 hover:text-foreground"
+                        {columns.map(col => {
+                            const direction = sortField === col.key ? sortOrder : null
+                            const isSortable = sortFields.includes(col.key)
+                            return (
+                                <TableHead
+                                    key={col.key}
+                                    style={col.width ? { width: col.width } : undefined}
+                                    aria-sort={isSortable && direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
                                 >
-                                    {col.label}
-                                    <ArrowUpDown className="h-3 w-3" />
-                                </button>
-                            </TableHead>
-                        ))}
-                        <TableHead className="w-[100px]"></TableHead>
+                                    {isSortable
+                                        ? <SortableHeader label={col.label} direction={direction} onToggle={() => onSort(col.key)} />
+                                        : <span className="text-xs">{col.label}</span>}
+                                </TableHead>
+                            )
+                        })}
+                        <TableHead className={cn("w-[84px] md:w-[130px]", ACTION_CELL_CLASS)}><span className="sr-only">操作</span></TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -69,31 +97,22 @@ export function MasterListTable<T extends MasterListItem>({
                                     </TableRow>
                                 )}
                                 <TableRow className={item.active === false ? "bg-muted/50" : ""}>
-                                    {editingId === item.id && renderEditRow ? (
+                                    {editingId === item.id ? (
                                         <TableCell colSpan={columns.length + 1} className="bg-muted/10 p-0 align-top">
                                             {renderEditRow(item)}
                                         </TableCell>
-                                    ) : editingId === item.id && renderEditCell ? (
-                                        <>
-                                            {columns.map(col => (
-                                                <TableCell key={col.key} className={col.cellClassName}>
-                                                    {renderEditCell(col)}
-                                                </TableCell>
-                                            ))}
-                                            <TableCell className="text-right">
-                                                <EditActionButtons onSaveEdit={onSaveEdit} onCancelEdit={onCancelEdit} />
-                                            </TableCell>
-                                        </>
                                     ) : (
                                         <>
                                             {columns.map((col, i) => (
-                                                <TableCell key={col.key} className={cn(i === 0 && "font-medium", col.cellClassName)}>
-                                                    {col.renderCell ? col.renderCell(item) : String((item as Record<string, unknown>)[col.key] ?? "-")}
+                                                <TableCell key={col.key} className={cn("whitespace-normal break-words align-top", i === 0 && "font-medium", col.cellClassName)}>
+                                                    {col.renderCell ? col.renderCell(item) : String((item as Record<string, unknown>)[col.key] || "-")}
+                                                    {i === 0 && <RowMarks active={item.active !== false} change={rowChanges.get(item.id)} />}
                                                 </TableCell>
                                             ))}
-                                            <TableCell className="text-right">
+                                            <TableCell className={cn("py-1 text-right align-top max-md:!px-1", ACTION_CELL_CLASS)}>
                                                 <RowActionButtons
                                                     item={item}
+                                                    label={getItemLabel(item)}
                                                     onStartEdit={onStartEdit}
                                                     onToggleActive={onToggleActive}
                                                     onPermanentDelete={onPermanentDelete}

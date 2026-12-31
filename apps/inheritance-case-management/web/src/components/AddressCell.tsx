@@ -17,27 +17,22 @@ export function AddressCell({ postalCode, address, addressFromPostalCode, addres
         addressFromPostalCode,
         addressManual,
     })
-    const title = [formattedPostalCode, normalizedAddress]
-        .filter(Boolean)
-        .join(" ")
 
-    if (!title) {
+    if (!formattedPostalCode && !normalizedAddress) {
         return <span className="text-muted-foreground">-</span>
     }
 
     return (
         <div
-            className={cn("w-full min-w-0 max-w-[360px] space-y-0.5", className)}
-            title={title}
-            aria-label={title}
+            className={cn("w-full min-w-0 space-y-0.5", className)}
         >
             {formattedPostalCode && (
-                <div className="truncate text-xs leading-4 text-muted-foreground">
+                <div className="text-xs leading-4 text-muted-foreground">
                     {formattedPostalCode}
                 </div>
             )}
             {normalizedAddress && (
-                <div className="truncate text-sm leading-5 text-foreground">
+                <div className="whitespace-normal break-words text-sm leading-5 text-foreground">
                     {normalizedAddress}
                 </div>
             )}

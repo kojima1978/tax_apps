@@ -9,7 +9,7 @@ const tx = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/prisma', () => ({ prisma: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) } }));
 
-import { mergeCompanies } from './merge-service';
+import { MergeError, mergeCompanies } from './merge-service';
 
 type Row = { id: number; active: boolean };
 /** 会社1を会社2へ統合する。部門はどちらも「本店」、紹介者は部門ごとに1人 */
@@ -36,6 +36,12 @@ describe('mergeCompanies', () => {
     expect(tx.companyBranch.delete).toHaveBeenCalledWith({ where: { id: 10 } });
     // 削除した案件の控えの紹介元も付け替える
     expect(tx.$executeRaw.mock.calls[0].slice(1)).toEqual([200, 100]);
+  });
+
+  it('同じ会社・見つからない会社は、画面へそのまま返せる理由で断る', async () => {
+    await expect(mergeCompanies(1, 1)).rejects.toBeInstanceOf(MergeError);
+    tx.company.findUnique.mockResolvedValue(null);
+    await expect(mergeCompanies(1, 2)).rejects.toBeInstanceOf(MergeError);
   });
 
   it('統合元が無効なら、統合先の有効・無効は変えない', async () => {

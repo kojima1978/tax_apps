@@ -29,6 +29,7 @@ function StaffContent() {
 
     const [sync, setSync] = useState<StaffDirectorySyncResult | null>(null)
 
+    const [searchQuery, setSearchQuery] = useState("")
     const [filterDept, setFilterDept] = useState<string>("")
     const [expandedDepts, setExpandedDepts] = useState<Set<string>>(new Set())
 
@@ -58,8 +59,8 @@ function StaffContent() {
     const activeDepts = useMemo(() => departments.filter(d => d.active), [departments])
 
     const groupedAssignees = useMemo(() => {
-        return getGroupedAssignees({ assignees, activeDepts, showInactive, filterDept })
-    }, [assignees, activeDepts, showInactive, filterDept])
+        return getGroupedAssignees({ assignees, activeDepts, showInactive, filterDept, searchQuery })
+    }, [assignees, activeDepts, showInactive, filterDept, searchQuery])
 
     const toggleDeptExpanded = useCallback((key: string) => {
         setExpandedDepts(prev => {
@@ -78,6 +79,7 @@ function StaffContent() {
         setExpandedDepts(new Set())
     }, [])
 
+    const isNarrowed = filterDept !== "" || searchQuery.trim() !== ""
     const allExpanded = groupedAssignees.length > 0 && groupedAssignees.every(({ dept }) => expandedDepts.has(dept ? String(dept.id) : "none"))
 
     const handleResync = useCallback(async () => {
@@ -102,7 +104,7 @@ function StaffContent() {
         <div className="container mx-auto py-10 max-w-3xl px-4">
             <MasterReturnLink returnTo={returnTo} />
 
-            <h1 className="mb-5 text-xl font-bold">担当者</h1>
+            <h1 className="mb-3 text-xl font-bold">担当者</h1>
 
             <StaffDirectoryNotice sync={sync} onResync={handleResync} />
 
@@ -113,6 +115,9 @@ function StaffContent() {
             )}
 
             <StaffToolbar
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                canToggleAll={!isNarrowed}
                 activeDepts={activeDepts}
                 filterDept={filterDept}
                 showInactive={showInactive}
@@ -125,6 +130,7 @@ function StaffContent() {
             <StaffGroupList
                 groups={groupedAssignees}
                 expandedDepts={expandedDepts}
+                forceExpanded={isNarrowed}
                 onToggleDeptExpanded={toggleDeptExpanded}
             />
         </div>

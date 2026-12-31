@@ -23,7 +23,7 @@ function BackupContent() {
     try {
       await exportBackup()
     } catch {
-      toast.error("エクスポートに失敗しました")
+      toast.error("データの保存に失敗しました")
     } finally {
       setExporting(false)
     }
@@ -43,7 +43,7 @@ function BackupContent() {
         const parsed = backupDataSchema.parse(json)
         setBackupData(parsed)
       } catch {
-        setParseError("無効なバックアップファイルです。正しいJSONファイルを選択してください。")
+        setParseError("このファイルは読めません。「ファイルに保存」で作ったファイル（.json）を選んでください。")
       }
     }
     reader.readAsText(file, 'UTF-8')
@@ -68,7 +68,7 @@ function BackupContent() {
       const res = await restoreBackup(backupData)
       if (res.success) {
         const total = getBackupCountsTotal(res.counts)
-        toast.success(`リストアが完了しました。合計 ${total} 件のレコードを復元しました。`)
+        toast.success(`復元しました（合計 ${total} 件）。`)
         setBackupData(null)
         setFileName("")
         setConfirmInput("")
@@ -76,7 +76,7 @@ function BackupContent() {
       }
     } catch (err) {
       const detail = err instanceof Error ? err.message : ""
-      toast.error(detail ? `リストアに失敗しました: ${detail}` : "リストアに失敗しました。データを確認してください。")
+      toast.error(detail ? `復元できませんでした: ${detail}` : "復元できませんでした。ファイルを確認してください。")
     } finally {
       setRestoring(false)
     }
@@ -91,31 +91,31 @@ function BackupContent() {
 
   return (
     <div className="container mx-auto py-10 max-w-2xl px-4">
-      <h1 className="mb-5 text-xl font-bold">バックアップ / リストア</h1>
+      <h1 className="mb-5 text-xl font-bold">バックアップと復元</h1>
 
       {/* Export Section */}
       <section className="border rounded-xl bg-white p-6 mb-6">
-        <h2 className="text-lg font-semibold mb-2">エクスポート</h2>
+        <h2 className="text-lg font-semibold mb-2">データを保存する</h2>
         <p className="text-sm text-muted-foreground mb-4">
-          全データをJSON形式でダウンロードします。バックアップや別環境への移行に使用できます。
+          案件・担当者・料金表など、全部のデータを1つのファイルにして、このパソコンへ保存します。
         </p>
         <Button onClick={handleExport} disabled={exporting}>
           <Download className="h-4 w-4 mr-2" />
-          {exporting ? "エクスポート中..." : "JSONエクスポート"}
+          {exporting ? "保存中..." : "ファイルに保存"}
         </Button>
       </section>
 
       {/* Import Section */}
       <section className="border rounded-xl bg-white p-6">
-        <h2 className="text-lg font-semibold mb-2">リストア</h2>
+        <h2 className="text-lg font-semibold mb-2">保存したファイルから復元する</h2>
         <p className="text-sm text-muted-foreground mb-4">
-          エクスポートしたJSONファイルからデータを復元します。
+          ファイルを選ぶと中身の件数を確認できます。選んだだけでは、今のデータは変わりません。
         </p>
 
         {/* File Drop Zone */}
         <button
           type="button"
-          aria-label="バックアップのJSONファイルを選択"
+          aria-label="復元するファイルを選択"
           disabled={restoring}
           className={`block w-full border border-dashed rounded-lg p-6 sm:p-8 text-center cursor-pointer transition-colors mb-4 ${
             dragging ? "border-primary bg-primary/5" : "border-muted-foreground/30 hover:border-primary/50"
@@ -127,7 +127,7 @@ function BackupContent() {
         >
           <Upload className="h-8 w-8 mx-auto mb-2 text-blue-700" aria-hidden="true" />
           <span className="block text-sm text-muted-foreground">
-            JSONファイルをドラッグ＆ドロップ、またはクリックして選択
+            ここを押してファイルを選ぶか、ファイルをここへ重ねて離してください
           </span>
           {fileName && <span className="block break-all text-sm mt-2 font-medium">{fileName}</span>}
         </button>
@@ -151,13 +151,13 @@ function BackupContent() {
         {backupData && (
           <div className="space-y-4">
             <div className="text-sm text-muted-foreground">
-              エクスポート日時: {new Date(backupData.exportedAt).toLocaleString("ja-JP")}
+              保存した日時: {new Date(backupData.exportedAt).toLocaleString("ja-JP")}
             </div>
 
             <table className="w-full text-sm border rounded-lg overflow-hidden">
               <thead>
                 <tr className="bg-muted/50">
-                  <th className="text-left px-4 py-2 font-medium">テーブル</th>
+                  <th className="text-left px-4 py-2 font-medium">データの種類</th>
                   <th className="text-right px-4 py-2 font-medium">件数</th>
                 </tr>
               </thead>
@@ -183,7 +183,7 @@ function BackupContent() {
             <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-sm">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p>リストアを実行すると、現在の全データが削除され、アップロードしたデータに置き換わります。</p>
+                <p>復元すると、今のデータはすべて消えて、このファイルの内容に置き換わります。先に上の「ファイルに保存」で今のデータを残しておいてください。</p>
                 {isLegacyBackup && (
                   <p>このファイルは遺産整理の料金表・明細を含まない旧形式です。料金表は今の内容を残し、明細は同じ番号の案件があるものだけ残します。</p>
                 )}
@@ -199,7 +199,7 @@ function BackupContent() {
             {/* Confirmation Input */}
             <div className="space-y-2">
               <label htmlFor="restore-confirm-count" className="text-sm font-medium">
-                確認のため、案件数「<span className="font-mono font-bold">{caseCount}</span>」を入力してください
+                確認のため、上の表の案件数「<span className="font-mono font-bold">{caseCount}</span>」を入力してください
               </label>
               <input
                 id="restore-confirm-count"
@@ -208,8 +208,7 @@ function BackupContent() {
                 autoComplete="off"
                 value={confirmInput}
                 onChange={(e) => setConfirmInput(e.target.value)}
-                placeholder={String(caseCount)}
-                className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="block w-32 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
 
@@ -220,7 +219,7 @@ function BackupContent() {
               disabled={!confirmValid || restoring}
             >
               <Upload className="h-4 w-4 mr-2" />
-              {restoring ? "リストア実行中..." : "リストアを実行"}
+              {restoring ? "復元しています..." : "このファイルの内容に置き換える"}
             </Button>
           </div>
         )}
@@ -232,7 +231,7 @@ function BackupContent() {
 
 export default function BackupSettingsPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<p className="p-4 text-muted-foreground">読み込み中...</p>}>
       <BackupContent />
     </Suspense>
   )

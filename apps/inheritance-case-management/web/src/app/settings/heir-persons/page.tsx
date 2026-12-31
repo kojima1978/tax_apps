@@ -1,18 +1,16 @@
 "use client"
 
 import { Suspense, useCallback, useState } from "react"
-import { Check, Download, X } from "lucide-react"
+import { Download } from "lucide-react"
 import { AddressCell } from "@/components/AddressCell"
 import { Button } from "@/components/ui/Button"
-import { Input } from "@/components/ui/Input"
 import { JpDateInput } from "@/components/ui/JpDateInput"
-import { Label } from "@/components/ui/Label"
 import type { ColumnDef } from "@/components/MasterListPage"
-import { PersonAddressFields } from "@/components/person-master/PersonAddressFields"
 import {
     PersonMasterSettingsPage,
+    PersonMemoCell,
+    PersonNameCell,
     createPersonMasterConfig,
-    type PersonEditRowContext,
     type PersonExtraField,
 } from "@/components/person-master/PersonMasterSettingsPage"
 import { useToast } from "@/components/ui/Toast"
@@ -28,15 +26,7 @@ const COLUMNS: ColumnDef<HeirPerson>[] = [
         key: "name",
         label: "氏名",
         width: "190px",
-        cellClassName: "align-top",
-        renderCell: (item) => (
-            <div className="min-w-0 leading-tight">
-                {item.nameKana && (
-                    <div className="truncate text-[11px] font-normal text-muted-foreground">{item.nameKana}</div>
-                )}
-                <div className="truncate font-medium">{item.name}</div>
-            </div>
-        ),
+        renderCell: (item) => <PersonNameCell name={item.name} nameKana={item.nameKana} />,
     },
     {
         key: "dateOfBirth",
@@ -52,8 +42,7 @@ const COLUMNS: ColumnDef<HeirPerson>[] = [
     {
         key: "address",
         label: "住所",
-        width: "380px",
-        cellClassName: "align-top",
+        width: "320px",
         renderCell: (item) => (
             <AddressCell
                 postalCode={item.postalCode}
@@ -75,24 +64,8 @@ const COLUMNS: ColumnDef<HeirPerson>[] = [
             />
         ),
     },
-    { key: "memo", label: "メモ", renderCell: (item) =>
-        item.memo ? (
-            <span className="text-sm text-muted-foreground truncate max-w-[200px] block">{item.memo}</span>
-        ) : (
-            <span className="text-muted-foreground">-</span>
-        )
-    },
+    { key: "memo", label: "メモ", renderCell: (item) => <PersonMemoCell memo={item.memo} /> },
 ]
-
-const EDIT_INPUT_CLASS = "h-10 rounded-md border text-sm focus-visible:ring-1 focus-visible:ring-offset-0"
-
-const MASTER_CONFIG = createPersonMasterConfig({
-    api: { fetchAll: getHeirPersons, create: createHeirPerson, update: updateHeirPerson, remove: deleteHeirPerson },
-    entityLabel: "相続人",
-    savedParam: "heir-persons",
-    sortFields: ["name", "phone", "address"],
-    getExtraPayload: (item: HeirPerson) => ({ dateOfBirth: item.dateOfBirth || null }),
-})
 
 /** 生年月日は編集でだけ入れる（追加欄には出さない）。 */
 const DATE_OF_BIRTH_FIELD: PersonExtraField = {
@@ -105,71 +78,14 @@ const DATE_OF_BIRTH_FIELD: PersonExtraField = {
     ),
 }
 
-function renderEditRow({ fieldId, bind, onKeyDown, extraInput, addressFieldsProps, save, cancel }: PersonEditRowContext) {
-    return (
-        <div className="py-3 px-2">
-            <div className="max-w-[740px] mx-auto rounded-lg border shadow-sm bg-background">
-                <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/30 rounded-t-lg">
-                    <span className="text-xs font-medium text-muted-foreground">人物情報を編集</span>
-                    <div className="flex items-center gap-1.5">
-                        <Button variant="outline" size="sm" className="h-7 px-3 text-xs rounded" onClick={save} title="保存">
-                            <Check className="h-3 w-3 mr-1" />保存
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 rounded text-muted-foreground hover:text-foreground" onClick={cancel} title="キャンセル">
-                            <X className="h-3.5 w-3.5" />
-                        </Button>
-                    </div>
-                </div>
-                <div className="px-4 py-3 space-y-3">
-                    <div className="grid items-end gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                        <div className="space-y-0.5">
-                            <Label htmlFor={fieldId("nameKana")} className="text-[11px] text-muted-foreground">フリガナ</Label>
-                            <Input
-                                {...bind("nameKana")}
-                                onKeyDown={onKeyDown}
-                                placeholder="ヤマダ ハナコ"
-                                className="h-6 rounded border text-xs focus-visible:ring-1 focus-visible:ring-offset-0"
-                                autoFocus
-                            />
-                        </div>
-                        <div className="space-y-0.5">
-                            <Label htmlFor={fieldId("phone")} className="text-xs text-muted-foreground">電話番号</Label>
-                            <Input {...bind("phone")} onKeyDown={onKeyDown} placeholder="03-1234-5678" className={EDIT_INPUT_CLASS} />
-                        </div>
-                        <div className="space-y-0.5">
-                            <Label htmlFor={fieldId("name")} className="text-xs text-muted-foreground">氏名</Label>
-                            <Input {...bind("name")} onKeyDown={onKeyDown} placeholder="山田 花子" className={EDIT_INPUT_CLASS} />
-                        </div>
-                        <div className="space-y-0.5">
-                            <Label htmlFor={fieldId("dateOfBirth")} className="text-xs text-muted-foreground">生年月日</Label>
-                            {extraInput}
-                        </div>
-                    </div>
-                    <hr className="border-muted" />
-                    <div className="grid items-end gap-x-4 gap-y-1.5 sm:grid-cols-2">
-                        <PersonAddressFields
-                            {...addressFieldsProps}
-                            inputClassName={EDIT_INPUT_CLASS}
-                            searchButtonClassName="h-10 w-10 shrink-0 rounded"
-                            addressManualFieldClassName="sm:col-span-2"
-                            addressManualLabel="住所補足（番地・建物名など手入力）"
-                        />
-                    </div>
-                    <hr className="border-muted" />
-                    <div className="space-y-0.5">
-                        <Label htmlFor={fieldId("memo")} className="text-xs text-muted-foreground">メモ</Label>
-                        <textarea
-                            {...bind("memo")}
-                            placeholder="備考・メールアドレス等"
-                            rows={2}
-                            className="w-full border rounded px-2.5 py-1.5 text-sm bg-background resize-y focus:outline-none focus:ring-1 focus:ring-primary min-h-[40px]"
-                        />
-                    </div>
-                </div>
-            </div>
-        </div>
-    )
-}
+const MASTER_CONFIG = createPersonMasterConfig({
+    api: { fetchAll: getHeirPersons, create: createHeirPerson, update: updateHeirPerson, remove: deleteHeirPerson },
+    entityLabel: "相続人",
+    savedParam: "heir-persons",
+    sortFields: ["name", "dateOfBirth", "phone", "address"],
+    extraField: DATE_OF_BIRTH_FIELD,
+    getExtraPayload: (item: HeirPerson) => ({ dateOfBirth: item.dateOfBirth || null }),
+})
 
 /** 絞り込み・並び替え後の一覧を、関連案件の名前つきで CSV に書き出す。 */
 function HeirPersonsCsvButton({ persons }: { persons: HeirPerson[] }) {
@@ -201,11 +117,11 @@ function HeirPersonsCsvButton({ persons }: { persons: HeirPerson[] }) {
         <Button
             variant="outline"
             size="sm"
-            className="h-7 px-3 text-xs rounded"
+            className="h-10 rounded-md px-4"
             disabled={isExporting}
             onClick={() => { void handleExportCSV() }}
         >
-            <Download className="h-3 w-3 mr-1" />{isExporting ? "出力中..." : "CSV出力"}
+            <Download className="mr-1.5 h-4 w-4" />{isExporting ? "出力中..." : "CSV出力"}
         </Button>
     )
 }
@@ -221,7 +137,7 @@ export default function HeirPersonsPage() {
                 searchPlaceholder="氏名・フリガナ・電話番号・住所で検索"
                 newPlaceholders={{ name: "例: 山田 花子", nameKana: "例: ヤマダ ハナコ" }}
                 extraField={DATE_OF_BIRTH_FIELD}
-                renderEditRow={renderEditRow}
+                memoPlaceholder="備考・メールアドレスなど"
                 renderListToolbar={(persons) => <HeirPersonsCsvButton persons={persons} />}
             />
         </Suspense>
