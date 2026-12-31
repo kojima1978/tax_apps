@@ -1,5 +1,6 @@
 "use client"
 
+import { SettingsHeading } from "@/components/SettingsHeading"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -121,10 +122,7 @@ export default function DeletedCasesPage() {
 
     return (
         <div className="max-w-4xl">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">削除した案件</h1>
-            <p className="mb-5 mt-2 text-sm leading-relaxed text-slate-600">
-                行を押すと、作成から削除までの変更履歴が開きます。「元に戻す」で、削除したときの内容のまま案件一覧に戻せます。残す必要がなくなった案件は、行を開いて「完全に消す」で消せます。
-            </p>
+            <SettingsHeading title="削除した案件" description="行を押すと、作成から削除までの変更履歴が開きます。「元に戻す」で、削除したときの内容のまま案件一覧に戻せます。残す必要がなくなった案件は、行を開いて「完全に消す」で消せます。" />
             {isError ? (
                 <ErrorDisplay error="削除した案件を読み込めませんでした" onRetry={() => { void refetch() }} />
             ) : !data ? (

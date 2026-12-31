@@ -1,5 +1,6 @@
 "use client"
 
+import { SettingsHeading } from "@/components/SettingsHeading"
 import { useState, type KeyboardEvent } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useLinkLeaveGuard } from "@/hooks/use-link-leave-guard"
@@ -272,10 +273,7 @@ export default function ScheduleStandardPage() {
     })
     return (
         <div className="max-w-4xl">
-            <h1 className="mb-2 text-xl font-bold">標準工程</h1>
-            <p className="mb-5 text-sm leading-relaxed text-slate-600">
-                変えたいところだけ「直す」を押してください。順番は左のつまみで動かせます。案件に保存済みの工程表は変わりません。
-            </p>
+            <SettingsHeading title="標準工程" description="変えたいところだけ「直す」を押してください。順番は左のつまみで動かせます。案件に保存済みの工程表は変わりません。" />
             {data ? <ScheduleStandardEditor saved={data} />
                 : isError && !isFetching ? <MasterLoadError label="標準工程" message={error.message} onReload={() => refetch()} />
                 : <p role="status" className="text-sm text-muted-foreground">読み込み中...</p>}

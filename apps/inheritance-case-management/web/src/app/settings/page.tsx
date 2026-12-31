@@ -1,3 +1,4 @@
+import { SettingsHeading } from "@/components/SettingsHeading"
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { SETTINGS_GROUPS, SETTINGS_MENU } from "@/components/settings/settings-menu"
@@ -5,7 +6,7 @@ import { SETTINGS_GROUPS, SETTINGS_MENU } from "@/components/settings/settings-m
 export default function SettingsMenuPage() {
     return (
         <div>
-            <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-900">設定</h1>
+            <SettingsHeading title="設定" />
             <div className="grid gap-x-3 gap-y-5 md:grid-cols-2">
                 {SETTINGS_GROUPS.map(group => {
                     const groupItems = SETTINGS_MENU.filter(item => item.group === group.id)

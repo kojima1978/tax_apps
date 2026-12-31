@@ -1,5 +1,6 @@
 "use client"
 
+import { SettingsHeading } from "@/components/SettingsHeading"
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { MasterReturnLink } from "@/components/master-list/MasterReturnLink"
@@ -181,7 +182,7 @@ function ReferralSourcesContent() {
         <div>
             <MasterReturnLink returnTo={returnTo} />
 
-            <h1 className="mb-4 text-xl font-bold">紹介元</h1>
+            <SettingsHeading title="紹介元" />
 
             {loadError && (
                 <div className="mb-6">

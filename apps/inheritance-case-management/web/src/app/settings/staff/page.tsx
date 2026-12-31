@@ -1,5 +1,6 @@
 "use client"
 
+import { SettingsHeading } from "@/components/SettingsHeading"
 import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { MasterReturnLink } from "@/components/master-list/MasterReturnLink"
@@ -104,7 +105,7 @@ function StaffContent() {
         <div className="max-w-5xl">
             <MasterReturnLink returnTo={returnTo} />
 
-            <h1 className="mb-4 text-xl font-bold">担当者</h1>
+            <SettingsHeading title="担当者" />
 
             <StaffDirectoryNotice sync={sync} onResync={handleResync} />
 

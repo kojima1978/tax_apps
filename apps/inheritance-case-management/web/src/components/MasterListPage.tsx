@@ -1,5 +1,6 @@
 "use client"
 
+import { SettingsHeading } from "@/components/SettingsHeading"
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/Button"
@@ -89,8 +90,7 @@ export function MasterListPage<T extends MasterListItem>({
         <div>
             <MasterReturnLink returnTo={ml.returnTo} />
 
-            <div className="mb-4 flex items-center justify-between gap-3">
-                <h1 className="text-xl font-bold">{title}</h1>
+            <SettingsHeading title={title}>
                 <Button
                     variant="outline"
                     onClick={isAddOpen ? handleCloseAdd : () => setIsAddOpen(true)}
@@ -101,7 +101,7 @@ export function MasterListPage<T extends MasterListItem>({
                     {isAddOpen ? <X className="mr-1.5 h-4 w-4" /> : <Plus className="mr-1.5 h-4 w-4" />}
                     {isAddOpen ? "追加欄を閉じる" : `${entityLabel}を追加`}
                 </Button>
-            </div>
+            </SettingsHeading>
 
             <div className={isSaving ? "pointer-events-none space-y-4 opacity-70" : "space-y-4"} aria-busy={isSaving}>
                 {intro}

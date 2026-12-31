@@ -1,5 +1,6 @@
 "use client"
 
+import { SettingsHeading } from "@/components/SettingsHeading"
 import { useState, useRef, Suspense, type DragEvent, type ChangeEvent } from "react"
 import { Download, Upload, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/Button"
@@ -91,7 +92,7 @@ function BackupContent() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="mb-4 text-xl font-bold">バックアップと復元</h1>
+      <SettingsHeading title="バックアップと復元" />
 
       {/* Export Section */}
       <section className="mb-4 rounded-lg border bg-white p-4 sm:p-5">
