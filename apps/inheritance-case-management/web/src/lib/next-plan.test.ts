@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ProgressStep } from "@/types/shared"
-import { findCurrentScheduleId, findNextStep, formatCompactPlan, formatShortTiming, isTimingPast, resolveNextPlan } from "./next-plan"
+import { findCurrentScheduleId, findNextStep, formatCompactTiming, formatShortTiming, isTimingPast, resolveNextPlan } from "./next-plan"
 import type { ScheduleStep } from "./schedule-plan"
 
 const row = (id: string, name: string, date: string | null = null): ProgressStep => ({ id, name, date })
@@ -66,12 +66,12 @@ describe("formatShortTiming", () => {
     })
 })
 
-describe("formatCompactPlan", () => {
-    it("回と時期だけにし、回が無ければ内容の名前で出す", () => {
-        expect(formatCompactPlan({ label: "第1回 初回面談（資料集め）", timing: "2026-11" })).toBe("第1回 11月")
-        expect(formatCompactPlan({ label: "第10回 申告と納付", timing: "2027-01-05" })).toBe("第10回 1/5（火）")
-        expect(formatCompactPlan({ label: "第2回 財産の評価", timing: "" })).toBe("第2回")
-        expect(formatCompactPlan({ label: "追加の打合せ", timing: "2026-12" })).toBe("追加の打合せ 12月")
+describe("formatCompactTiming", () => {
+    it("日付は短く書き、今年でなければ年を付ける", () => {
+        expect(formatCompactTiming("2027-01-05", "2027-01-01")).toBe("1/5（火）")
+        expect(formatCompactTiming("2026-12-27", "2027-01-01")).toBe("2026/12/27（日）")
+        expect(formatCompactTiming("2026-07", "2027-01-01")).toBe("2026年7月ごろ")
+        expect(formatCompactTiming("", "2027-01-01")).toBe("")
     })
 })
 

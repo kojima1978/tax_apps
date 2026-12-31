@@ -143,7 +143,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第1列：識別と基本属性 ─────────────────────────────────
     {
         accessorKey: "deceasedName",
-        size: 145,
+        size: 140,
         header: "被相続人",
         cell: ({ row }) => {
             const c = row.original
@@ -176,7 +176,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第2列：時間管理（デッドライン） ───────────────────────
     {
         accessorKey: "dateOfDeath",
-        size: 190,
+        size: 172,
         header: "申告期限",
         cell: ({ row }) => {
             const c = row.original
@@ -209,7 +209,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第3列：フェーズと詳細進捗 ─────────────────────────────
     {
         accessorKey: "status",
-        size: 136,
+        size: 132,
         header: "進捗",
         cell: ({ row }) => {
             const c = row.original
@@ -219,14 +219,14 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     // ── 第4列：担当・リレーション ──────────────────────────────
     {
         id: "assignee",
-        size: 80,
+        size: 100,
         header: "担当",
         cell: ({ row }) => <AssigneeSummary caseData={row.original} />,
     },
     // ── 第5列：報酬・売上管理 ──────────────────────────────────
     {
         id: "amount",
-        size: 122,
+        size: 124,
         header: "売上",
         cell: ({ row }) => <AmountSummary caseData={row.original} />,
     },
@@ -244,7 +244,7 @@ export function createColumns({ rowNumberOffset, selectedIds, onToggleSelected, 
     },
     {
         accessorKey: "summary",
-        size: 115,
+        size: 120,
         header: () => <span className="inline-flex items-center h-8">特記事項</span>,
         cell: ({ row }) => {
             const c = row.original

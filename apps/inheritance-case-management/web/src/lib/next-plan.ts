@@ -1,5 +1,5 @@
 import type { ProgressStep } from "@/types/shared"
-import { copyScheduleToProgress, isScheduleProgress, progressStepLabel, scheduleProgressId, splitRound } from "./progress-utils"
+import { copyScheduleToProgress, isScheduleProgress, progressStepLabel, scheduleProgressId } from "./progress-utils"
 import { resolveScheduleTimings, weekdayMark, type ScheduleStep } from "./schedule-plan"
 
 /** 案件一覧に出す「次の予定」。timing は `YYYY-MM`（月だけ）か `YYYY-MM-DD`。未入力は空文字 */
@@ -36,11 +36,10 @@ export function formatShortTiming(timing: string, today: string): string {
 /** `2026-12-15` → `12/15（火）` */
 export const formatCompactDate = (isoDate: string): string => `${Number(isoDate.slice(5, 7))}/${Number(isoDate.slice(8))}${weekdayMark(isoDate)}`
 
-/** 一覧の表に1行で出す予定。`第1回 11月` / `第2回 12/15（火）`。回の無い工程は内容の名前で出す */
-export function formatCompactPlan({ label, timing }: NextPlan): string {
-    const { round, title } = splitRound(label)
-    const [, month, day] = timing.split("-").map(Number)
-    return [round || title, month && (day ? formatCompactDate(timing) : `${month}月`)].filter(Boolean).join(" ")
+/** 案件一覧に1行で出す時期。日付は `12/15（火）`、今年でなければ `2026/12/27（日）`。月だけの予定は formatShortTiming と同じ */
+export function formatCompactTiming(timing: string, today: string): string {
+    if (timing.length < 10) return formatShortTiming(timing, today)
+    return (timing.slice(0, 4) === today.slice(0, 4) ? "" : `${timing.slice(0, 4)}/`) + formatCompactDate(timing)
 }
 
 /** 工程表の回と、工程メモの行の id を対応させた予定の時期 */

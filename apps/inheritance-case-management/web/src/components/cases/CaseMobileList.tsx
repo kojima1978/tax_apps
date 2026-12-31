@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { CalendarClock, ChevronRight, CircleDollarSign, UserRound } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import type { CaseListItem, CaseStatus } from "@/types/shared"
 import { getDeadlineDate, getDeadlineStatus } from "@/lib/deadline-utils"
 import { isDeadlineTracked, isHandlingEnded, STATUS_STYLES } from "@/types/constants"
@@ -37,14 +37,14 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                 const tracked = isDeadlineTracked(caseItem.status, caseItem.isUndivided)
 
                 return (
-                    <li key={caseItem.id} data-case-id={caseItem.id} className="relative">
+                    <li key={caseItem.id} data-case-id={caseItem.id} className="relative overflow-hidden rounded-xl border bg-card">
                         <label className="absolute left-2 top-2 z-10 flex h-11 w-11 items-center justify-center">
                             <input type="checkbox" aria-label={`${caseItem.deceasedName}様の案件を選択`} checked={selectedIds.has(caseItem.id)} onChange={() => onToggleSelected(caseItem.id)} className="h-5 w-5 accent-blue-700" />
                         </label>
                         <Link
                             href={`/${caseItem.id}`}
                             aria-label={`${caseItem.deceasedName}様の案件詳細を開く`}
-                            className={`block rounded-xl border bg-card p-4 pl-14 shadow-sm transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isEnded ? "opacity-65" : ""}`}
+                            className={`block p-3 pl-14 transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${isEnded ? "opacity-65" : ""}`}
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
@@ -64,45 +64,39 @@ export function CaseMobileList({ data, selectedIds, onToggleSelected, visibleCol
                                 </div>
                             </div>
 
-                            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                                {shows("dateOfDeath") && <div>
-                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <CalendarClock className="h-4 w-4" aria-hidden="true" />
-                                        申告期限
-                                    </dt>
-                                    <dd className={`mt-1 font-medium tabular-nums ${tracked ? deadlineStatus.className : "text-muted-foreground"}`}>
+                            <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                                {shows("dateOfDeath") && <div className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <dt className="text-xs text-muted-foreground">申告期限</dt>
+                                    <dd className={`flex items-center gap-2 font-medium tabular-nums ${tracked ? deadlineStatus.className : "text-muted-foreground"}`}>
                                         {formatDate(deadline)}
-                                        {tracked && <span className={`mt-1 block w-fit rounded px-1.5 py-0.5 text-xs ${deadlineStatus.badgeClassName}`}>{deadlineStatus.badge}</span>}
+                                        {tracked && <span className={`rounded px-1.5 py-0.5 text-xs ${deadlineStatus.badgeClassName}`}>{deadlineStatus.badge}</span>}
                                     </dd>
                                 </div>}
-                                {shows("assignee") && <div>
-                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <UserRound className="h-4 w-4" aria-hidden="true" />
-                                        担当
-                                    </dt>
-                                    <dd className="mt-1"><AssigneeSummary caseData={caseItem} /></dd>
+                                {/* 担当・売上は値の側に「担当」「確定」などの見出しが付いている */}
+                                {shows("assignee") && <div className="min-w-0">
+                                    <dt className="sr-only">担当</dt>
+                                    <dd><AssigneeSummary caseData={caseItem} /></dd>
                                 </div>}
-                                {shows("amount") && <div>
-                                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                        <CircleDollarSign className="h-4 w-4" aria-hidden="true" />
-                                        売上
-                                    </dt>
-                                    <dd className="mt-1"><AmountSummary caseData={caseItem} /></dd>
+                                {shows("amount") && <div className="min-w-0">
+                                    <dt className="sr-only">売上</dt>
+                                    <dd><AmountSummary caseData={caseItem} /></dd>
                                 </div>}
-                                {shows("summary") && <div>
-                                    <dt className="text-xs text-muted-foreground">{showFiscalYear ? "年度・特記事項" : "特記事項"}</dt>
-                                    <dd className="mt-1 truncate font-medium">{showFiscalYear && `${caseItem.fiscalYear}年度・`}{caseItem.summary || "なし"}</dd>
+                                {shows("summary") && (caseItem.summary || showFiscalYear) && <div className="col-span-2 flex min-w-0 items-baseline gap-2">
+                                    <dt className="shrink-0 text-xs text-muted-foreground">{caseItem.summary ? "特記事項" : "年度"}</dt>
+                                    <dd className="truncate">{[caseItem.summary, showFiscalYear && `${caseItem.fiscalYear}年度`].filter(Boolean).join("・")}</dd>
                                 </div>}
-                                {shows("paymentDates") && <div className="col-span-2">
-                                    <dt className="text-xs text-muted-foreground">請求・入金日</dt>
-                                    <dd className="mt-1 font-medium tabular-nums">請求 {caseItem.billedDate ? formatDate(caseItem.billedDate) : "未入力"} / 入金 {caseItem.paidDate ? formatDate(caseItem.paidDate) : "未入力"}</dd>
+                                {shows("paymentDates") && <div className="col-span-2 flex flex-wrap items-baseline gap-x-2">
+                                    <dt className="shrink-0 text-xs text-muted-foreground">請求・入金日</dt>
+                                    <dd className="tabular-nums">{caseItem.billedDate ? formatDate(caseItem.billedDate) : "未入力"} / {caseItem.paidDate ? formatDate(caseItem.paidDate) : "未入力"}</dd>
                                 </div>}
                             </dl>
                         </Link>
-                        <button type="button" onClick={() => onPreview(caseItem)} className="mt-1 min-h-10 rounded-lg border bg-white px-4 text-sm text-blue-800 hover:bg-blue-50">案件概要{caseItem.hasMemo ? "・メモ" : ""}</button>
-                        {shows("status") && tracked && caseItem.nextPlan && <Link href={`/${caseItem.id}?tab=progress`} className="mt-1 block rounded-lg border bg-blue-50 px-4 py-3 text-sm text-blue-800 hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                            <NextPlanNote plan={caseItem.nextPlan} compact />
-                        </Link>}
+                        <div className="flex items-center justify-between gap-2 border-t pl-14 pr-2">
+                            {shows("status") && tracked && caseItem.nextPlan ? <Link href={`/${caseItem.id}?tab=progress`} className="flex min-h-11 min-w-0 items-center text-sm text-blue-800 hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                                <NextPlanNote plan={caseItem.nextPlan} compact />
+                            </Link> : <span />}
+                            <button type="button" onClick={() => onPreview(caseItem)} className="min-h-11 shrink-0 rounded-lg px-2 text-sm text-blue-800 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">案件概要{caseItem.hasMemo ? "・メモ" : ""}</button>
+                        </div>
                     </li>
                 )
             })}

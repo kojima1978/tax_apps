@@ -21,6 +21,7 @@ import type { CaseListItem } from "@/types/shared"
 import { ATTENTION_FILTERS, type AttentionFilter } from "@/types/constants"
 import { Star } from "lucide-react"
 import { CasePreviewPanel } from "@/components/cases/CasePreviewPanel"
+import { formatCurrency } from "@/lib/analytics-utils"
 import { CaseListTableSection } from "./CaseListTableSection"
 import { CaseListToolbar } from "./CaseListToolbar"
 import { CaseListPreferences } from "./CaseListPreferences"
@@ -266,7 +267,7 @@ function InheritanceMockupPageContent() {
             if (!cases.some(item => item.id === openedId)) return
             saveCaseListNavigation({ query: toCaseListUrlSearch(queryParams), scrollY: window.scrollY, openedId, cases: cases.map(item => ({ id: item.id, name: item.deceasedName })) })
         }}>
-            <div className="flex justify-between items-center mb-3 flex-wrap gap-2">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 sm:mb-3">
                 <h1 className="text-xl font-bold">相続税申告案件一覧</h1>
                 <CaseListToolbar
                     isFetching={isFetching}
@@ -294,7 +295,7 @@ function InheritanceMockupPageContent() {
                 />
             )}
 
-            <div className="mb-4 rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="案件の検索ツール">
+            <div className="mb-4 rounded-xl border border-slate-200 bg-white" aria-label="案件の検索ツール">
             <FilterBar
                 queryParams={queryParams}
                 searchInput={searchInput}
@@ -313,33 +314,34 @@ function InheritanceMockupPageContent() {
                 fiscalYears={kpiData?.fiscalYears}
                 allYears={allYears}
                 onSortChange={handleSortChange}
+                shortcuts={<>
+                    <CaseListPreferences params={{ ...queryParams, search: searchInput }} onApply={params => { setQueryParams(params); setSearchInput(params.search ?? "") }} />
+                    <CaseShortcuts />
+                </>}
             />
 
-            <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 sm:px-4" aria-label="よく使う担当者">
+            {(preferences.favoriteAssigneeIds.length > 0 || queryParams.assigneeId) && <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 sm:px-4" role="group" aria-label="よく使う担当者">
                 <span className="text-xs font-medium text-slate-600">よく使う担当者</span>
                 {preferences.favoriteAssigneeIds.map(id => {
                     const staff = assignees.find(item => item.id === id)
                     return staff && <button key={id} type="button" aria-pressed={queryParams.assigneeId === id} className={`min-h-9 rounded-md border px-3 text-xs font-medium ${queryParams.assigneeId === id ? "bg-blue-100 text-blue-800" : "bg-white hover:bg-slate-100"}`} onClick={() => handleFilterChange("assigneeId", queryParams.assigneeId === id ? undefined : String(id))}>{staff.name}</button>
                 })}
                 {queryParams.assigneeId && <button type="button" onClick={saveFavoriteAssignee} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border bg-white px-3 text-xs text-blue-800 hover:bg-blue-50"><Star className={`h-3.5 w-3.5 ${preferences.favoriteAssigneeIds.includes(queryParams.assigneeId) ? "fill-blue-600" : ""}`} />{preferences.favoriteAssigneeIds.includes(queryParams.assigneeId) ? "登録解除" : "選択中の担当者を登録"}</button>}
-                {!queryParams.assigneeId && preferences.favoriteAssigneeIds.length === 0 && <span className="text-xs text-slate-500">担当者を選ぶと登録できます。</span>}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t bg-slate-50/70 px-3 py-2 sm:px-4">
+            </div>}
+            <div className={`${mobileFiltersOpen || preferences.savedSearches.length > 0 ? "flex" : "hidden"} flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t bg-slate-50/70 px-3 py-1.5 sm:px-4 md:flex`}>
                 <div className={`${mobileFiltersOpen ? "flex" : "hidden"} min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:flex`} role="group" aria-label="対応待ち案件">
                     <span className="mr-1 text-xs font-medium text-slate-600">対応待ち</span>
                     {quickFilters.map(([key, label], index) => {
                         const active = queryParams.attention === key
                         const count = quickCounts[index].data
-                        return <button key={key} type="button" aria-pressed={active} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-blue-100 text-blue-800 ring-1 ring-blue-400" : "bg-white text-slate-700 hover:bg-blue-50"}`} onClick={() => setQueryParams(prev => quickFilterParams(prev, active ? undefined : key))}>
-                            {label}<span className={`rounded-full px-2 py-0.5 font-semibold tabular-nums ${(count ?? 0) > 0 ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{count === undefined ? "—" : `${count}件`}</span>
+                        return <button key={key} type="button" aria-pressed={active} className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active ? "bg-blue-100 text-blue-800 ring-1 ring-blue-400" : `bg-white hover:bg-blue-50 ${count ? "text-slate-700" : "text-slate-500"}`}`} onClick={() => setQueryParams(prev => quickFilterParams(prev, active ? undefined : key))}>
+                            {label}<span className={`tabular-nums ${count ? "rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900" : ""}`}>{count === undefined ? "—" : `${count}件`}</span>
                         </button>
                     })}
                 </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-1" aria-label="一覧の便利機能">
-                <CaseListPreferences params={{ ...queryParams, search: searchInput }} onApply={params => { setQueryParams(params); setSearchInput(params.search ?? "") }} />
-                <CaseShortcuts />
+            {preferences.savedSearches.length > 0 && <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label="保存した検索条件">
                 {preferences.savedSearches.slice(0, 3).map(item => <button type="button" key={item.id} className="min-h-11 max-w-full truncate rounded-lg px-2.5 text-xs text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { const params = parseCaseListUrlParams(new URLSearchParams(item.query)); setQueryParams(params); setSearchInput(params.search ?? "") }}>{item.name}</button>)}
-            </div>
+            </div>}
             </div>
             </div>
 
@@ -347,11 +349,16 @@ function InheritanceMockupPageContent() {
                 <span>{selectedIds.size}件を選択中</span>
                 <button type="button" className="min-h-11 px-2 underline" onClick={() => setSelection({ data, ids: new Set() })}>選択を解除</button>
             </div>}
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div role="group" aria-label="業務別の一覧表示" className="inline-flex flex-wrap rounded-lg border bg-white p-0.5">
                     {Object.entries(LIST_VIEWS).map(([key, view]) => <button key={key} type="button" aria-pressed={preferences.listView === key && !preferences.columns} className={`min-h-9 rounded-md px-3 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring ${preferences.listView === key && !preferences.columns ? "bg-blue-100 text-blue-800" : "text-slate-600 hover:bg-slate-100"}`} onClick={() => { if (!updatePreferences(current => ({ ...current, listView: key as keyof typeof LIST_VIEWS, columns: undefined }))) toast.error("表示設定を保存できませんでした") }}>{view.label}</button>)}
                 </div>
-                <div className="hidden items-center gap-2 md:flex">
+                {data?.amountTotals && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-slate-600" role="group" aria-label="検索条件に一致する全件の売上合計" title="表示対象の全件（ほかのページも含む）の合計です。紹介料を引く前の金額です。">
+                    <span>売上合計 <strong className="text-sm tabular-nums text-slate-900">{formatCurrency(data.amountTotals.total)}</strong></span>
+                    <span className="tabular-nums">確定 {formatCurrency(data.amountTotals.confirmed)}</span>
+                    <span className="tabular-nums">見込 {formatCurrency(data.amountTotals.estimate)}</span>
+                </div>}
+                <div className="ml-auto hidden items-center gap-2 md:flex">
                 <span className="text-xs text-slate-600">表示密度</span>
                 <div role="group" aria-label="一覧の表示密度" className="inline-flex rounded-lg border bg-white p-0.5">
                     {(["standard", "compact"] as const).map(density => <button key={density} type="button" aria-pressed={preferences.density === density}
@@ -372,7 +379,6 @@ function InheritanceMockupPageContent() {
                 onToggleSelected={onToggleSelected}
                 columns={tableColumns}
                 hasFilters={hasFilters}
-                filteredAmountTotals={data?.amountTotals}
                 density={preferences.density}
                 visibleColumnIds={visibleColumnIds}
                 showFiscalYear={showFiscalYear}

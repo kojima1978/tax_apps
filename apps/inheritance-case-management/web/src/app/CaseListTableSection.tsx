@@ -6,11 +6,9 @@ import { DataTable, type EmptyNotice } from "@/components/cases/data-table"
 import { Pagination } from "@/components/cases/Pagination"
 import { ErrorDisplay } from "@/components/ui/ErrorDisplay"
 import { TableSkeleton } from "@/components/ui/Skeleton"
-import { formatCurrency } from "@/lib/analytics-utils"
 import { parseError } from "@/hooks/use-error-handler"
 import type { CaseListItem } from "@/types/shared"
 import type { CaseSort, CaseSortKey } from "@/lib/case-sort"
-import type { CaseListAmountTotals } from "./case-list-utils"
 
 interface CaseListPagination {
     page: number
@@ -29,7 +27,6 @@ interface CaseListTableSectionProps {
     cases: CaseListItem[]
     columns: ColumnDef<CaseListItem>[]
     hasFilters: boolean
-    filteredAmountTotals?: CaseListAmountTotals
     density?: "standard" | "compact"
     visibleColumnIds?: readonly string[]
     showFiscalYear: boolean
@@ -54,7 +51,6 @@ export function CaseListTableSection({
     onToggleSelected,
     columns,
     hasFilters,
-    filteredAmountTotals,
     density,
     visibleColumnIds,
     showFiscalYear,
@@ -84,17 +80,6 @@ export function CaseListTableSection({
                         <RefreshCw className="h-4 w-4 animate-spin" />
                         更新中...
                     </div>
-                </div>
-            )}
-            {filteredAmountTotals && (
-                <div className="mb-2 space-y-2 rounded-lg border bg-muted/50 px-3 py-2 text-xs md:mb-0 md:rounded-b-none">
-                    {filteredAmountTotals && <div className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="検索条件に一致する全件の売上合計">
-                        <span className="font-medium">条件一致の全件合計</span>
-                        <span className="text-sm font-bold">{formatCurrency(filteredAmountTotals.total)}</span>
-                        <span>確定 {formatCurrency(filteredAmountTotals.confirmed)}</span>
-                        <span>見込 {formatCurrency(filteredAmountTotals.estimate)}</span>
-                        <span className="text-muted-foreground">/ {pagination?.total ?? cases.length}件（紹介料控除前）</span>
-                    </div>}
                 </div>
             )}
             <DataTable

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { AssigneeFilter } from "./AssigneeFilter"
 import { Input } from "@/components/ui/Input"
 import { SelectField } from "@/components/ui/SelectField"
@@ -50,6 +50,8 @@ interface FilterBarProps {
     departments: Department[]
     totalCount?: number
     isUpdating?: boolean
+    /** 検索の行の右端に置く操作（条件の保存・最近開いた案件） */
+    shortcuts?: ReactNode
     hasFilters: boolean
     /** 案件のある年度（KPI の応答）。読み込み中は undefined */
     fiscalYears?: number[]
@@ -61,7 +63,7 @@ interface FilterBarProps {
 const STATUS_FILTER_DEF: FilterDef = { key: "status", placeholder: "ステータス", options: CASE_STATUS_FILTER_OPTIONS, multiSelect: true }
 
 export function FilterBar({
-    queryParams, searchInput, setSearchInput, onSearch, onFilterChange, onClearAll, onResetDefaults, assignees, departments, totalCount, isUpdating, fiscalYears, mobileOpen, onToggleMobile, allYears, onSortChange,
+    queryParams, searchInput, setSearchInput, onSearch, onFilterChange, onClearAll, onResetDefaults, assignees, departments, totalCount, isUpdating, shortcuts, fiscalYears, mobileOpen, onToggleMobile, allYears, onSortChange,
 }: FilterBarProps) {
     const mobileVisibility = mobileOpen ? "flex" : "hidden"
     const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(
@@ -220,7 +222,7 @@ export function FilterBar({
                 key={key}
                 aria-label={`${placeholder}で絞り込み`}
                 wrapperClassName={wrapperClassName || FILTER_SELECT_WRAPPER}
-                className="h-11 px-3 sm:h-10"
+                className={`h-11 px-3 sm:h-10 ${queryParams[key] ? "" : "text-muted-foreground"}`}
                 value={String(queryParams[key] || "")}
                 onChange={(e) => onFilterChange(key, e.target.value || undefined)}
             >
@@ -318,6 +320,7 @@ export function FilterBar({
                     {CASE_SORT_OPTIONS.map(item => <option key={item.label} value={`${item.sortBy}:${item.sortOrder}`}>並び順：{item.label}</option>)}
                 </SelectField>
                 </div>
+                {shortcuts && <div className="ml-auto flex items-center gap-1" role="group" aria-label="一覧の便利機能">{shortcuts}</div>}
             </div>
 
             <section aria-label="現在の絞り込み条件" aria-busy={isUpdating || searchPending} className="border-t border-slate-100 pt-3">

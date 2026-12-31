@@ -35,8 +35,8 @@ export function AssigneeFilter({ assignees, value, onChange }: {
         }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
             <button ref={trigger} type="button" aria-expanded={open} aria-controls="case-assignee-options"
                 onClick={() => setOpen(v => !v)}
-                className="flex h-11 items-center gap-2 rounded-lg border bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-                担当者{selected ? `: ${selected.name}` : ""}<ChevronDown className="h-4 w-4" />
+                className={`flex h-11 items-center gap-2 rounded-lg border bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:h-10 ${selected ? "border-primary text-foreground" : "text-muted-foreground"}`}>
+                担当者{selected ? `: ${selected.name}` : ""}<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
             {open && <div id="case-assignee-options" className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl border bg-white p-2 shadow-lg" aria-label="担当者で絞り込み">
                 <label className="flex items-center gap-2 rounded-lg border px-2">
