@@ -1,4 +1,5 @@
 import { RankingTable } from "./RankingTable"
+import { AnalyticsHeading } from "./AnalyticsHeading"
 import { AnalyticsRules } from "./AnalyticsRules"
 import { formatCurrency, LABEL_NONE, type CompanyRankingData } from "@/lib/analytics-utils"
 import { appendAnalyticsStatuses, appendSelectedYears } from "./drilldown-utils"
@@ -28,13 +29,11 @@ export function ReferrerTab({ companyRanking, companySort, onCompanySort, select
     const countTotal = referred.reduce((sum, row) => sum + row.count, 0)
 
     return (
-        <div className="space-y-3">
-            <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2">
-                <h2 className="text-lg font-semibold">外部紹介者</h2>
+        <div className="space-y-4">
+            <AnalyticsHeading title="外部紹介者" note="会社名から対象案件を開けます。支店の内訳は左の矢印で開きます。">
                 <span className="font-semibold tabular-nums">紹介料合計 {formatCurrency(feeTotal)}</span>
                 <span className="tabular-nums text-slate-600">紹介のあった案件 {countTotal}件</span>
-            </div>
-            <p className="text-sm text-slate-600">会社名から対象案件を開けます。支店の内訳は左の矢印で開きます。</p>
+            </AnalyticsHeading>
             <RankingTable
                 data={companyRanking}
                 onSort={onCompanySort}

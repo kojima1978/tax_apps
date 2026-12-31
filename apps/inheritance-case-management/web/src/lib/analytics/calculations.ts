@@ -59,10 +59,10 @@ export function formatCurrency(amount: number): string {
 }
 
 function signOf(value: number): string {
-    return value > 0 ? "+" : value < 0 ? "−" : "±"
+    return value > 0 ? "+" : value < 0 ? "△" : "±"
 }
 
-/** 差額（例: "+￥1,000" / "−￥1,000" / "±￥0"） */
+/** 差額（例: "+￥1,000" / "△￥1,000" / "±￥0"） */
 export function formatSignedCurrency(diff: number): string {
     return `${signOf(diff)}${formatCurrency(Math.abs(diff))}`
 }

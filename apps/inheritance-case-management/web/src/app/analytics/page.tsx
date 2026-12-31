@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button"
 import { parseError } from "@/hooks/use-error-handler"
 import { useRankingSort } from "@/hooks/use-ranking-sort"
 import { YearFilter } from "./YearFilter"
+import { TrendFilter } from "./TrendFilter"
 import { OverviewTab } from "./OverviewTab"
 import { BreakdownTab } from "./BreakdownTab"
 import { ReferrerTab } from "./ReferrerTab"
@@ -239,9 +240,12 @@ export default function AnalyticsPage() {
                 ))}
             </div>
 
-            {activeTab !== "trend" ? <div className="border-t px-3 py-2">
-                <YearFilter years={years} selected={selectedYears} onChange={setSelectedYears} mode={activeTab === "overview" ? "compare" : "total"} />
-            </div> : <p className="border-t px-3 py-2 text-sm text-slate-600">入金日基準 · {annualBaseMonth.replace("-", "年")}月までの24か月 · {annualDepartmentName || "全部門"}</p>}
+            {/* 対象を選ぶ行。どのタブも同じ高さにして、切り替えても下の中身がずれないようにする */}
+            <div className="border-t px-3 py-2">
+                {activeTab === "trend"
+                    ? <TrendFilter baseMonth={annualBaseMonth} onBaseMonthChange={handleAnnualBaseMonthChange} departmentOptions={annualDepartmentOptions} selectedDepartment={validAnnualDepartment} onDepartmentChange={setAnnualDepartment} />
+                    : <YearFilter years={years} selected={selectedYears} onChange={setSelectedYears} mode={activeTab === "overview" ? "compare" : "total"} />}
+            </div>
             </div>
 
             <div id={`analytics-panel-${activeTab}`} role="tabpanel" aria-labelledby={`analytics-tab-${activeTab}`} className="space-y-4">
@@ -260,10 +264,7 @@ export default function AnalyticsPage() {
                     data={rollingAnnualData}
                     unpaid={unpaid}
                     baseMonth={annualBaseMonth}
-                    onBaseMonthChange={handleAnnualBaseMonthChange}
-                    departmentOptions={annualDepartmentOptions}
                     selectedDepartment={validAnnualDepartment}
-                    onDepartmentChange={setAnnualDepartment}
                 />
             )}
 

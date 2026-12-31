@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react"
 import Link from "next/link"
 import { ChevronRight, ChevronsUpDown } from "lucide-react"
+import { AnalyticsHeading } from "./AnalyticsHeading"
 import { AnalyticsRules } from "./AnalyticsRules"
 import { SortHeader } from "./SortHeader"
 import { formatCurrency, type RankingData } from "@/lib/analytics-utils"
@@ -64,9 +65,8 @@ export function BreakdownTab({ departmentGroups, selectedYears }: BreakdownTabPr
     }
 
     return (
-        <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2">
-                <h2 className="text-lg font-semibold">部門・担当者</h2>
+        <div className="space-y-4">
+            <AnalyticsHeading title="部門・担当者" note="担当分と社内紹介分の合計です。件数は担当と社内紹介の延べで、担当者名から対象案件を開けます。">
                 <span className="font-semibold tabular-nums">合計 {formatCurrency(overall.feeTotal)}</span>
                 <button
                     type="button"
@@ -77,8 +77,7 @@ export function BreakdownTab({ departmentGroups, selectedYears }: BreakdownTabPr
                     <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />
                     {isAllExpanded ? "担当者をすべて閉じる" : "担当者をすべて開く"}
                 </button>
-            </div>
-            <p className="text-sm text-slate-600">担当分と社内紹介分の合計です。件数は担当と社内紹介の延べで、担当者名から対象案件を開けます。</p>
+            </AnalyticsHeading>
             {groups.length === 0 ? <div className="rounded-xl border bg-white p-8 text-center text-slate-600">選択年度の部門・担当者実績はありません。</div> : <>
                 <div className="space-y-3 md:hidden" aria-label="部門・担当者のモバイル表示">
                     <label className="flex items-center gap-2 text-sm text-slate-600">

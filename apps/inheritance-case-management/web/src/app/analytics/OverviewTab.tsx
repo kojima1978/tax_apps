@@ -1,3 +1,4 @@
+import { AnalyticsHeading } from "./AnalyticsHeading"
 import { AnalyticsRules } from "./AnalyticsRules"
 import { formatCurrency, formatSignedCurrency, fiscalYearWareki } from "@/lib/analytics-utils"
 import type { AnnualData } from "@/lib/analytics-utils"
@@ -29,8 +30,8 @@ const STATUS_TABLES: StatusTableConfig[] = [
 
 const SUMMARY_CARDS = [
     { title: "売上の見通し", detail: "確定＋見込", cardClass: "bg-blue-700 text-white", valueClass: "text-2xl font-bold text-white lg:text-3xl", icon: CircleDollarSign, statuses: ANALYTICS_STATUS_CSV },
-    { title: "確定売上", detail: "請求済・入金済", cardClass: "border-l-4 border-l-teal-600 bg-white", valueClass: "text-2xl font-bold text-teal-800 lg:text-3xl", icon: CheckCircle2, statuses: ANALYTICS_CONFIRMED_STATUSES.join(",") },
-    { title: "見込売上", detail: "受託〜申告済", cardClass: "border-l-4 border-l-amber-500 bg-white", valueClass: "text-2xl font-bold text-amber-900 lg:text-3xl", icon: Clock3, statuses: ANALYTICS_ESTIMATE_STATUSES.join(",") },
+    { title: "確定売上", detail: "請求済・入金済", cardClass: "bg-white", valueClass: "text-2xl font-bold text-teal-800 lg:text-3xl", icon: CheckCircle2, statuses: ANALYTICS_CONFIRMED_STATUSES.join(",") },
+    { title: "見込売上", detail: "受託〜申告済", cardClass: "bg-white", valueClass: "text-2xl font-bold text-amber-900 lg:text-3xl", icon: Clock3, statuses: ANALYTICS_ESTIMATE_STATUSES.join(",") },
 ] as const
 
 interface SummaryTotals {
@@ -63,8 +64,7 @@ export function OverviewTab({ summaryTotals, allYears, yearLabel, selectedYears 
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{yearLabel}の売上サマリー</h2><span className="text-xs text-slate-600">税抜・社外紹介手数料控除後</span></div>
-            {/* Summary Cards */}
+            <AnalyticsHeading title={`${yearLabel}の売上・件数`} note="金額は税抜で、社外紹介手数料を差し引いた後です。" />
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {SUMMARY_CARDS.map((card, i) => {
                     const params = new URLSearchParams({ status: card.statuses, hideClosed: "false" })
@@ -89,7 +89,7 @@ export function OverviewTab({ summaryTotals, allYears, yearLabel, selectedYears 
                             <summary className="min-h-11 w-fit cursor-pointer py-3">計算内訳</summary>
                             <div className="space-y-1 pt-2">
                                 <p>{i === 2 ? "見積総額" : i === 0 ? "報酬・見積総額" : "報酬総額"}：{formatCurrency(cardData[i].gross)}</p>
-                                <p>社外紹介手数料：−{formatCurrency(cardData[i].refExternal)}</p>
+                                <p>社外紹介手数料：△{formatCurrency(cardData[i].refExternal)}</p>
                             </div>
                         </details>
                         <Link href={`/?${params}`} className={`inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-offset-2 ${i === 0 ? "text-white hover:bg-blue-600 focus-visible:ring-white" : "text-blue-800 hover:bg-blue-50 focus-visible:ring-blue-600"}`}>対象案件を見る<ArrowUpRight className="h-4 w-4" /></Link>

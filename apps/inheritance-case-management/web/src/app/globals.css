@@ -29,6 +29,9 @@
   *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: #e2e8f0; }
 }
 
+/* 縦に長い画面と短い画面を行き来しても横にずれないよう、スクロールバーの幅を常に空けておく */
+@media screen { html { scrollbar-gutter: stable; } }
+
 body {
   background: var(--background);
   color: var(--foreground);

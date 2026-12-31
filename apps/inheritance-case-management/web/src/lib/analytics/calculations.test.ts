@@ -111,9 +111,9 @@ describe('ネット売上', () => {
 describe('差の表示', () => {
   it('増減の符号を付け、同じなら±にする', () => {
     expect(formatSignedCurrency(1000)).toBe(`+${formatCurrency(1000)}`);
-    expect(formatSignedCurrency(-1000)).toBe(`−${formatCurrency(1000)}`);
+    expect(formatSignedCurrency(-1000)).toBe(`△${formatCurrency(1000)}`);
     expect(formatSignedCurrency(0)).toBe(`±${formatCurrency(0)}`);
-    expect(formatSignedCount(-3)).toBe('−3件');
+    expect(formatSignedCount(-3)).toBe('△3件');
   });
 });
 
