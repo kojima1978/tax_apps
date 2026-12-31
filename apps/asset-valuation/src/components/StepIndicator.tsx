@@ -28,7 +28,7 @@ function stepState(
 }
 
 const PILL_CLASS: Record<StepState, string> = {
-  current: 'border-emerald-600 bg-emerald-600 text-white cursor-default',
+  current: 'border-emerald-700 bg-emerald-700 text-white cursor-default',
   done: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 cursor-pointer',
   reached: 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50 cursor-pointer',
   locked: 'border-dashed border-slate-300 bg-slate-50 text-slate-400 cursor-not-allowed',
@@ -36,7 +36,7 @@ const PILL_CLASS: Record<StepState, string> = {
 
 const BADGE_CLASS: Record<StepState, string> = {
   current: 'bg-white text-emerald-700',
-  done: 'bg-emerald-600 text-white',
+  done: 'bg-emerald-700 text-white',
   reached: 'bg-emerald-100 text-emerald-800',
   locked: 'bg-slate-200 text-slate-500',
 };

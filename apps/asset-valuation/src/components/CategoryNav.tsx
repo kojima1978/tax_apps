@@ -26,7 +26,7 @@ export function CategoryNav({ groups, issueCounts }: Props) {
 
   return (
     <nav
-      className="flex flex-wrap gap-1.5 bg-white rounded-md border border-gray-200 px-3 py-2"
+      className="flex flex-wrap gap-1.5"
       aria-label="カテゴリ一覧"
     >
       {groups.map(([label, assets]) => {
@@ -36,12 +36,12 @@ export function CategoryNav({ groups, issueCounts }: Props) {
           <button
             key={label}
             onClick={() => scrollToCategory(label)}
-            className="flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-gray-200 bg-gray-50 text-gray-700 hover:border-green-400 hover:bg-green-50 hover:text-green-800 cursor-pointer transition-colors"
+            className="flex items-center min-h-8 gap-1.5 px-2.5 py-1 text-xs rounded border border-gray-200 bg-gray-50 text-gray-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 cursor-pointer transition-colors"
             title={`${label} へ移動`}
           >
             {within3 > 0 && (
               <span
-                className="w-1.5 h-1.5 rounded-full bg-yellow-400 shrink-0"
+                className="w-2 h-2 rounded-full bg-yellow-400 shrink-0"
                 aria-label={`3年以内取得 ${within3}件`}
               />
             )}
@@ -49,7 +49,7 @@ export function CategoryNav({ groups, issueCounts }: Props) {
             <span className="text-gray-500">{assets.length}件</span>
             {issues && issues.errors > 0 && (
               <span
-                className="rounded bg-red-100 px-1 text-[10px] font-bold text-red-700"
+                className="rounded bg-red-100 px-1 text-xs font-bold text-red-700"
                 title={`エラー ${issues.errors}件`}
               >
                 エラー{issues.errors}
@@ -57,7 +57,7 @@ export function CategoryNav({ groups, issueCounts }: Props) {
             )}
             {issues && issues.warnings > 0 && (
               <span
-                className="rounded bg-yellow-100 px-1 text-[10px] font-bold text-yellow-800"
+                className="rounded bg-yellow-100 px-1 text-xs font-bold text-yellow-800"
                 title={`警告 ${issues.warnings}件`}
               >
                 警告{issues.warnings}

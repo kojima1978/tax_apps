@@ -17,7 +17,7 @@ export type CategorySelectTone = 'error' | 'auto' | 'normal';
 
 const TONE_CLASS: Record<CategorySelectTone, string> = {
   error: 'border-red-300 bg-red-50',
-  auto: 'border-green-300 bg-green-50',
+  auto: 'border-emerald-300 bg-emerald-50',
   normal: 'border-gray-300 bg-white',
 };
 
@@ -55,7 +55,7 @@ export function CategorySelect({ value, onChange, tone = 'normal', compact = fal
   const sizeClass = compact
     ? 'px-1.5 py-0.5 text-xs'
     : 'min-h-11 px-3 py-2 text-base sm:text-sm';
-  const selectClass = `${sizeClass} border rounded-md cursor-pointer focus:outline-none focus:ring-1 focus:ring-green-500 disabled:cursor-not-allowed disabled:text-gray-500 ${TONE_CLASS[tone]}`;
+  const selectClass = `${sizeClass} border rounded-md cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:text-gray-500 ${TONE_CLASS[tone]}`;
 
   return (
     <div className="flex flex-1 items-center gap-2">

@@ -119,7 +119,7 @@ export function CsvImportStep({
           <button
             type="button"
             onClick={onResumeCase}
-            className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 cursor-pointer"
+            className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 cursor-pointer"
           >
             データ確認・編集へ戻る <ChevronRight size={16} aria-hidden="true" />
           </button>
@@ -136,12 +136,12 @@ export function CsvImportStep({
         }}
         className={`bg-white rounded-lg border-2 border-dashed p-5 text-center transition-colors sm:p-8 ${
           isDragOver
-            ? 'border-green-500 bg-green-50'
-            : 'border-gray-300 hover:border-green-500'
+            ? 'border-emerald-500 bg-emerald-50'
+            : 'border-gray-300 hover:border-emerald-500'
         }`}
       >
         {loading ? (
-          <Loader2 size={48} className="mx-auto text-green-500 mb-4 animate-spin" />
+          <Loader2 size={48} className="mx-auto text-emerald-500 mb-4 animate-spin" />
         ) : (
           <Upload size={48} className="mx-auto text-gray-400 mb-4" />
         )}
@@ -153,7 +153,7 @@ export function CsvImportStep({
         <div className="flex flex-col gap-3 justify-center sm:flex-row">
           <button
             onClick={() => csvInputRef.current?.click()}
-            className="min-h-11 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors cursor-pointer"
+            className="min-h-11 px-4 py-2 bg-emerald-700 text-white rounded-md hover:bg-emerald-800 transition-colors cursor-pointer"
           >
             CSVファイルを選択
           </button>
@@ -201,7 +201,7 @@ export function CsvImportStep({
       </div>
 
       {csvFileName && (
-        <div role="status" className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-md p-3 text-sm text-green-800">
+        <div role="status" className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-md p-3 text-sm text-emerald-800">
           <CircleCheck size={18} aria-hidden="true" />
           読込済み: {csvFileName}（{csvData?.rows.length ?? 0}件）
         </div>
@@ -239,7 +239,7 @@ export function CsvImportStep({
           <button
             type="button"
             onClick={onNext}
-            className="flex min-h-11 items-center gap-1 rounded-md bg-green-600 px-6 py-2 font-medium text-white transition-colors hover:bg-green-700 cursor-pointer"
+            className="flex min-h-11 items-center gap-1 rounded-md bg-emerald-700 px-6 py-2 font-medium text-white transition-colors hover:bg-emerald-800 cursor-pointer"
           >
             カラムマッピングへ <ChevronRight size={16} aria-hidden="true" />
           </button>

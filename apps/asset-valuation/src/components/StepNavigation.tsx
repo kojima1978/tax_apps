@@ -7,6 +7,8 @@ interface Props {
   nextDisabled?: boolean;
   nextLabel?: string;
   nextIcon?: React.ReactNode;
+  /** 主役のボタンが別にある画面で、枠線だけの控えめな見た目にする */
+  nextSecondary?: boolean;
   /** 次へ進めない理由など、ボタンの横に出す短い案内 */
   hint?: string | null;
 }
@@ -22,6 +24,7 @@ export function StepNavigation({
   nextDisabled = false,
   nextLabel = '次へ',
   nextIcon,
+  nextSecondary = false,
   hint,
 }: Props) {
   return (
@@ -32,13 +35,13 @@ export function StepNavigation({
           onClick={onGoToStep1}
           className="flex min-h-11 items-center gap-1 rounded-md border border-gray-200 px-3 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-800 cursor-pointer"
         >
-          <RotateCcw size={14} aria-hidden="true" /> Step 1に戻る
+          <RotateCcw size={14} className="hidden sm:block" aria-hidden="true" /> Step 1に戻る
         </button>
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="flex min-h-11 items-center gap-1 rounded-md border border-gray-300 px-5 py-2 transition-colors hover:bg-gray-50 cursor-pointer"
+            className="flex min-h-11 items-center gap-1 rounded-md border border-gray-300 px-3 py-2 text-sm transition-colors hover:bg-gray-50 cursor-pointer"
           >
             <ChevronLeft size={16} aria-hidden="true" /> 戻る
           </button>
@@ -56,10 +59,12 @@ export function StepNavigation({
             onClick={onNext}
             disabled={nextDisabled}
             aria-describedby={hint ? 'step-nav-hint' : undefined}
-            className={`flex min-h-11 shrink-0 items-center gap-1 rounded-md px-6 py-2 font-medium transition-colors ${
+            className={`flex min-h-11 shrink-0 items-center gap-1 rounded-md px-4 py-2 text-sm font-medium sm:px-6 transition-colors ${
               nextDisabled
                 ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                : 'bg-green-600 text-white hover:bg-green-700 cursor-pointer'
+                : nextSecondary
+                  ? 'border border-gray-300 text-gray-800 hover:bg-gray-50 cursor-pointer'
+                  : 'bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer'
             }`}
           >
             {nextLabel} {nextIcon ?? <ChevronRight size={16} aria-hidden="true" />}

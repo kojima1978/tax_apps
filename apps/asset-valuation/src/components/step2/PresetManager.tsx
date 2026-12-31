@@ -53,12 +53,12 @@ export function PresetManager({
             <div
               key={preset.name}
               onClick={() => onLoadPreset(preset)}
-              className="flex items-center gap-1 bg-white rounded-md border border-gray-300 px-2 py-1 cursor-pointer hover:bg-green-50 hover:border-green-300 transition-colors"
+              className="flex items-center gap-1 bg-white rounded-md border border-gray-300 px-2 py-1 cursor-pointer hover:bg-emerald-50 hover:border-emerald-300 transition-colors"
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && onLoadPreset(preset)}
             >
-              <span className="text-sm text-green-700">
+              <span className="text-sm text-emerald-700">
                 {preset.name}
               </span>
               <button
@@ -87,14 +87,14 @@ export function PresetManager({
           value={newPresetName}
           onChange={(e) => setNewPresetName(e.target.value)}
           placeholder="プリセット名"
-          className="min-h-9 min-w-0 flex-1 px-2 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500"
+          className="min-h-9 min-w-0 flex-1 px-2 py-1 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-emerald-500"
           onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSave()}
           aria-label="新規プリセット名"
         />
         <button
           onClick={handleSave}
           disabled={!newPresetName.trim()}
-          className="flex min-h-9 shrink-0 items-center gap-1 px-3 py-1 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="flex min-h-9 shrink-0 items-center gap-1 px-3 py-1 text-sm bg-emerald-700 text-white rounded-md hover:bg-emerald-800 disabled:bg-gray-300 disabled:cursor-not-allowed cursor-pointer transition-colors"
         >
           <Save size={14} /> 保存
         </button>

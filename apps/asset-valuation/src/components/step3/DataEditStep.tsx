@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GripVertical, AlertTriangle, CircleAlert, Check, CloudOff, FileJson, Plus, Undo2 } from 'lucide-react';
+import { AlertTriangle, CircleAlert, Check, CloudOff, FileJson, Plus, Undo2 } from 'lucide-react';
 import { StepNavigation } from '@/components/StepNavigation';
 import { CategoryNav } from '@/components/CategoryNav';
 import { CategorySelect } from '@/components/CategorySelect';
@@ -170,13 +170,13 @@ export function DataEditStep({
               }`}
               title="該当行へ移動"
             >
-              <span className="shrink-0 font-mono tabular-nums opacity-70">
+              <span className="shrink-0 tabular-nums opacity-70">
                 NO {asset?.no || '—'}
               </span>
               <span className="min-w-0 shrink truncate">
                 {asset?.name || '（名称未入力）'}
               </span>
-              <span className="shrink-0 text-[11px] opacity-70">
+              <span className="shrink-0 text-xs opacity-70">
                 {asset?.categoryLabel}
               </span>
               <span className="min-w-0">{result.message}</span>
@@ -211,14 +211,14 @@ export function DataEditStep({
         </span>
         <span className="shrink-0 text-gray-600">
           取得価額合計{' '}
-          <strong className="font-mono text-sm text-gray-800">
+          <strong className="tabular-nums text-sm text-gray-800">
             ¥{formatYen(totals.acquisition)}
           </strong>
         </span>
-        <span className="shrink-0 text-green-700">
+        <span className="shrink-0 text-emerald-700">
           相続税評価額合計{' '}
           {taxDate ? (
-            <strong className="font-mono text-sm text-green-800">¥{formatYen(totals.evaluation)}</strong>
+            <strong className="tabular-nums text-sm text-emerald-800">¥{formatYen(totals.evaluation)}</strong>
           ) : (
             <span className="text-gray-600">（課税時期を入れると計算します）</span>
           )}
@@ -232,7 +232,7 @@ export function DataEditStep({
           type="button"
           onClick={onUndo}
           disabled={!undoTarget}
-          className="ml-auto flex shrink-0 items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-gray-700 transition-colors hover:border-green-400 hover:text-green-700 cursor-pointer disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400"
+          className="ml-auto flex shrink-0 items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-gray-700 transition-colors hover:border-emerald-400 hover:text-emerald-700 cursor-pointer disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400"
           title="直前の並べ替え・行の削除を取り消す（ほかの修正はそのまま残ります）"
         >
           <Undo2 size={12} aria-hidden="true" /> {undoTarget ? `${undoTarget}を元に戻す` : '元に戻す'}
@@ -245,7 +245,7 @@ export function DataEditStep({
             </>
           ) : savedAt ? (
             <>
-              <Check size={13} className="text-green-600" aria-hidden="true" />
+              <Check size={13} className="text-emerald-600" aria-hidden="true" />
               自動保存 {formatDateTime(savedAt)}
             </>
           ) : null}
@@ -317,47 +317,47 @@ export function DataEditStep({
 
       {assets.length > 0 && (
       <>
-      {/* 凡例・操作の案内 */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-600">
-        <span className="flex items-center gap-1.5">
-          <span className="w-4 h-4 bg-yellow-100 border border-yellow-300 rounded" />
-          3年以内取得
-        </span>
-        <span className="hidden text-gray-400 md:inline">|</span>
-        <span className="hidden items-center gap-1 text-xs text-gray-500 md:flex">
-          <GripVertical size={13} className="text-gray-400" />
-          行頭のチェックで選択（Shift+クリックで範囲）→「ここに挿入」でまとめて移動。Enterで次の行へ
-        </span>
-        <label className="flex min-h-11 w-full items-center gap-2 rounded-md bg-gray-50 px-3 text-sm text-gray-700 cursor-pointer md:ml-auto md:w-auto md:bg-transparent md:px-0 md:text-xs">
-          <input
-            type="checkbox"
-            checked={showDetail}
-            onChange={(e) => setShowDetail(e.target.checked)}
-            className="h-5 w-5 rounded cursor-pointer md:h-4 md:w-4"
-          />
-          詳細列（経過年数・償却額・評価根拠）
-        </label>
-      </div>
+      {/* カテゴリの一覧（クリックで移動）・並び順の保存・表の表示と操作の案内 */}
+      <section aria-label="カテゴリ" className="rounded-md border border-gray-200 bg-white px-4 py-3">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h3 className="text-sm font-bold text-gray-700">カテゴリ</h3>
+          <label className="flex min-h-11 w-full items-center gap-2 text-sm text-gray-700 cursor-pointer md:ml-auto md:min-h-8 md:w-auto md:text-xs">
+            <input
+              type="checkbox"
+              checked={showDetail}
+              onChange={(e) => setShowDetail(e.target.checked)}
+              className="h-5 w-5 rounded cursor-pointer md:h-4 md:w-4"
+            />
+            詳細列（経過年数・償却額・評価根拠）
+          </label>
+          <div className="hidden md:block">
+            <CategoryOrderBar
+              currentOrder={navGroups.map(([label]) => label)}
+              orderPresets={orderPresets}
+              onApplyOrder={onApplyCategoryOrder}
+              onSavePreset={onSaveOrderPreset}
+              onDeletePreset={onDeleteOrderPreset}
+              onResetCategoryOrder={onResetCategoryOrder}
+              isCustomCategoryOrder={isCustomCategoryOrder}
+            />
+          </div>
+        </div>
 
-      {/* カテゴリ順の操作（標準に戻す・プリセット） */}
-      <div className="hidden md:block">
-        <CategoryOrderBar
-          currentOrder={navGroups.map(([label]) => label)}
-          orderPresets={orderPresets}
-          onApplyOrder={onApplyCategoryOrder}
-          onSavePreset={onSaveOrderPreset}
-          onDeletePreset={onDeleteOrderPreset}
-          onResetCategoryOrder={onResetCategoryOrder}
-          isCustomCategoryOrder={isCustomCategoryOrder}
-        />
-      </div>
+        <CategoryNav groups={navGroups} issueCounts={issueCounts} />
 
-      <p className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-relaxed text-blue-900 md:hidden">
-        各資産の「編集」を押すと入力項目が開きます。カテゴリ順や一括設定は、カテゴリ見出し内の設定から変更できます。
-      </p>
-
-      {/* カテゴリ間ナビゲーション */}
-      <CategoryNav groups={navGroups} issueCounts={issueCounts} />
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs leading-relaxed text-gray-600">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3.5 w-3.5 rounded border border-yellow-300 bg-yellow-100" />
+            3年以内取得
+          </span>
+          <span className="hidden md:inline">行の移動: 行頭をチェック（Shift+クリックで範囲）→「ここに挿入」</span>
+          <span className="hidden md:inline">カテゴリの順序: 見出しの ↑↓・「◯番目」（計算結果・Excelにも反映）</span>
+          <span className="hidden md:inline">Enterで次の行へ</span>
+          <span className="md:hidden">
+            各資産の「編集」で入力項目が開きます。カテゴリ順や一括設定は、カテゴリ見出しの中で変更できます。
+          </span>
+        </div>
+      </section>
 
       {/* 台帳などから自動で入った行の確認（取込の行があるときだけ） */}
       <IntakeReviewPanel assets={assets} onJump={jumpToAsset} onConfirm={onConfirmAssets} />
@@ -423,7 +423,7 @@ export function DataEditStep({
           type="button"
           onClick={() => newCategory && addAsset(newCategory, newCategory)}
           disabled={!newCategory}
-          className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700 cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+          className="flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 cursor-pointer disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
         >
           <Plus size={16} aria-hidden="true" /> 資産を追加
         </button>

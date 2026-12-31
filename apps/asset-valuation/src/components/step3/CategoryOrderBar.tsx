@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpDown, RotateCcw, Save, Trash2, Check, X } from 'lucide-react';
+import { RotateCcw, Save, Trash2, Check, X } from 'lucide-react';
 import type { CategoryOrderPreset } from '@/domain/types';
 
 interface Props {
@@ -54,97 +54,87 @@ export function CategoryOrderBar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm bg-white rounded-md border border-gray-200 px-4 py-2">
-      <span className="flex items-center gap-1.5 text-gray-600">
-        <ArrowUpDown size={14} className="text-gray-400" />
-        カテゴリの順序
-      </span>
-      <span className="text-xs text-gray-500">
-        見出しの ↑↓ / 「◯番目」で入れ替え（計算結果・Excel出力にも反映）
-      </span>
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      {isCustomCategoryOrder && (
+        <button
+          onClick={onResetCategoryOrder}
+          className="flex items-center gap-1 h-8 px-2 text-xs rounded border border-gray-300 text-gray-700 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer transition-colors"
+          title="カテゴリの順序を資産区分順に戻す"
+        >
+          <RotateCcw size={14} /> 標準の順序に戻す
+        </button>
+      )}
 
-      <div className="flex items-center gap-1.5 ml-auto">
-        {isCustomCategoryOrder && (
-          <button
-            onClick={onResetCategoryOrder}
-            className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 text-gray-600 hover:border-green-400 hover:text-green-700 cursor-pointer transition-colors"
-            title="カテゴリの順序を資産区分順に戻す"
-          >
-            <RotateCcw size={12} /> 標準の順序に戻す
-          </button>
-        )}
+      {orderPresets.length > 0 && (
+        <select
+          value={selected}
+          onChange={(e) => handleApply(e.target.value)}
+          className="h-8 px-2 text-xs rounded border border-gray-300 bg-white text-gray-700 cursor-pointer"
+          aria-label="カテゴリ順のプリセットを適用"
+        >
+          <option value="">プリセットを選択</option>
+          {orderPresets.map((p) => (
+            <option key={p.name} value={p.name}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {selected && (
+        <button
+          onClick={handleDelete}
+          onBlur={() => setPendingDelete(false)}
+          className={`flex items-center gap-1 h-8 px-2 text-xs rounded border cursor-pointer transition-colors ${
+            pendingDelete
+              ? 'bg-red-600 border-red-600 text-white'
+              : 'border-gray-300 text-gray-700 hover:border-red-400 hover:text-red-700'
+          }`}
+          title={`プリセット「${selected}」を削除`}
+        >
+          <Trash2 size={14} /> {pendingDelete ? 'もう一度で削除' : '削除'}
+        </button>
+      )}
 
-        {orderPresets.length > 0 && (
-          <select
-            value={selected}
-            onChange={(e) => handleApply(e.target.value)}
-            className="px-2 py-1 text-xs rounded border border-gray-300 bg-white text-gray-700 cursor-pointer"
-            aria-label="カテゴリ順のプリセットを適用"
-          >
-            <option value="">プリセットを選択</option>
-            {orderPresets.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        )}
-        {selected && (
+      {newName === null ? (
+        <button
+          onClick={() => setNewName(selected)}
+          className="flex items-center gap-1 h-8 px-2 text-xs rounded border border-gray-300 text-gray-700 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer transition-colors"
+          title="現在のカテゴリ順に名前を付けて保存"
+        >
+          <Save size={14} /> 順序を保存
+        </button>
+      ) : (
+        <>
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter') handleSave();
+              if (e.key === 'Escape') setNewName(null);
+            }}
+            placeholder="プリセット名"
+            autoFocus
+            className="h-8 px-2 text-xs rounded border border-gray-300 w-32"
+            aria-label="カテゴリ順プリセット名"
+          />
           <button
-            onClick={handleDelete}
-            onBlur={() => setPendingDelete(false)}
-            className={`flex items-center gap-1 px-2 py-1 text-xs rounded border cursor-pointer transition-colors ${
-              pendingDelete
-                ? 'bg-red-600 border-red-600 text-white'
-                : 'border-gray-300 text-gray-600 hover:border-red-400 hover:text-red-700'
-            }`}
-            title={`プリセット「${selected}」を削除`}
+            onClick={handleSave}
+            disabled={!newName.trim()}
+            className="flex items-center gap-1 h-8 px-2 text-xs rounded bg-emerald-700 text-white cursor-pointer transition-colors hover:bg-emerald-800 disabled:bg-gray-300 disabled:cursor-not-allowed"
           >
-            <Trash2 size={12} /> {pendingDelete ? 'もう一度で削除' : '削除'}
+            <Check size={14} /> 保存
           </button>
-        )}
-
-        {newName === null ? (
           <button
-            onClick={() => setNewName(selected)}
-            className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 text-gray-600 hover:border-green-400 hover:text-green-700 cursor-pointer transition-colors"
-            title="現在のカテゴリ順に名前を付けて保存"
+            onClick={() => setNewName(null)}
+            className="flex h-8 w-8 items-center justify-center rounded text-gray-500 hover:text-gray-700 cursor-pointer"
+            aria-label="保存をキャンセル"
           >
-            <Save size={12} /> 順序を保存
+            <X size={14} />
           </button>
-        ) : (
-          <>
-            <input
-              type="text"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing) return;
-                if (e.key === 'Enter') handleSave();
-                if (e.key === 'Escape') setNewName(null);
-              }}
-              placeholder="プリセット名"
-              autoFocus
-              className="px-2 py-1 text-xs rounded border border-gray-300 w-32"
-              aria-label="カテゴリ順プリセット名"
-            />
-            <button
-              onClick={handleSave}
-              disabled={!newName.trim()}
-              className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-green-600 text-white cursor-pointer transition-colors hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
-            >
-              <Check size={12} /> 保存
-            </button>
-            <button
-              onClick={() => setNewName(null)}
-              className="p-1 rounded text-gray-500 hover:text-gray-700 cursor-pointer"
-              aria-label="保存をキャンセル"
-            >
-              <X size={12} />
-            </button>
-          </>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

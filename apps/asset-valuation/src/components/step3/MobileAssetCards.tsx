@@ -40,7 +40,7 @@ interface Props {
 const fieldClass =
   'min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-emerald-500';
 /** 数値入力は桁を読みやすくするため右詰め・等幅 */
-const numberFieldClass = `${fieldClass} text-right font-mono tabular-nums`;
+const numberFieldClass = `${fieldClass} text-right tabular-nums`;
 
 export function MobileAssetCards({
   groups,
@@ -101,7 +101,7 @@ export function MobileAssetCards({
                 <button
                   type="button"
                   onClick={() => onAddEmptyAsset(category, label)}
-                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 cursor-pointer"
+                  className="flex min-h-11 shrink-0 items-center gap-1 rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 cursor-pointer"
                 >
                   <Plus size={16} aria-hidden="true" /> 行追加
                 </button>
@@ -199,11 +199,11 @@ export function MobileAssetCards({
                       <dl className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-sm">
                         <div>
                           <dt className="text-xs text-slate-500">取得価額</dt>
-                          <dd className="mt-0.5 font-mono font-semibold">{formatYen(asset.acquisitionCost)}円</dd>
+                          <dd className="mt-0.5 tabular-nums font-semibold">{formatYen(asset.acquisitionCost)}円</dd>
                         </div>
                         <div>
                           <dt className="text-xs text-slate-500">相続税評価額</dt>
-                          <dd className="mt-0.5 font-mono font-semibold text-emerald-800">
+                          <dd className="mt-0.5 tabular-nums font-semibold text-emerald-800">
                             {!hasTaxDate || asset.evaluationAmount === null ? '―' : `${formatYen(asset.evaluationAmount)}円`}
                           </dd>
                         </div>

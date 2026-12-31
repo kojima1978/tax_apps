@@ -90,14 +90,14 @@ export function ResultStep({
           <button
             onClick={handleExcelExport}
             disabled={excelLoading}
-            className="flex min-h-11 items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 cursor-pointer transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
+            className="flex min-h-11 items-center gap-2 px-4 py-2 bg-emerald-700 text-sm font-medium text-white rounded-md hover:bg-emerald-800 cursor-pointer transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
           >
             {excelLoading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             {excelLoading ? '出力中...' : 'Excel出力'}
           </button>
           <button
             onClick={onExportJson}
-            className="flex min-h-11 items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 transition-colors hover:bg-gray-50 cursor-pointer"
+            className="flex min-h-11 items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm transition-colors hover:bg-gray-50 cursor-pointer"
           >
             <FileJson size={16} aria-hidden="true" /> JSONバックアップ
           </button>
@@ -111,11 +111,12 @@ export function ResultStep({
       )}
 
       {/* 印刷設定はライブラリ側で出力できないため、手順を案内する */}
-      <details className="rounded-md border border-blue-200 print:hidden bg-blue-50 text-xs text-blue-900">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 font-medium">
+      <details className="group -mt-2 text-xs text-gray-600 print:hidden">
+        <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 hover:text-emerald-700">
           <Info size={15} className="shrink-0" aria-hidden="true" /> Excelを印刷するときの設定
+          <ChevronRight size={14} className="shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
         </summary>
-        <p className="border-t border-blue-200 px-3 py-3 leading-relaxed">
+        <p className="pl-5 leading-relaxed">
           Excelで開いた後に［ページレイアウト］→［印刷の向き: 横］、［拡大縮小: すべての列を1ページに印刷］を指定してください。
         </p>
       </details>
@@ -124,13 +125,13 @@ export function ResultStep({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 print:grid-cols-2">
         <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm print:p-3 print:shadow-none">
           <div className="text-sm text-gray-500">取得価額合計（{assets.length}件）</div>
-          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-gray-800">
+          <div className="mt-1 text-2xl font-bold tabular-nums text-gray-800">
             ¥{formatYen(grandTotalAcquisition)}
           </div>
         </div>
         <div className="rounded-lg border border-emerald-200 border-l-4 border-l-emerald-600 bg-emerald-50 p-4 shadow-sm print:p-3 print:shadow-none">
           <div className="text-sm font-medium text-emerald-700">相続税評価額合計</div>
-          <div className="mt-1 text-2xl font-bold font-mono tabular-nums text-emerald-900">
+          <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-900">
             ¥{formatYen(grandTotalEvaluation)}
           </div>
         </div>
@@ -164,12 +165,12 @@ export function ResultStep({
                   <ChevronRight size={15} className="shrink-0 text-emerald-600 print:hidden" aria-hidden="true" />
                   <span className="break-words">{label}（{catAssets.length}件）</span>
                   {within3 > 0 && (
-                    <span className="shrink-0 whitespace-nowrap px-1 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-[10px]">
+                    <span className="shrink-0 whitespace-nowrap px-1 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-xs">
                       3年以内 {within3}件
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 font-mono tabular-nums text-gray-800">{formatYen(total)}</span>
+                <span className="shrink-0 tabular-nums text-gray-800">{formatYen(total)}</span>
               </button>
             );
           })}
@@ -199,7 +200,7 @@ export function ResultStep({
                 <div className="space-y-1 pl-2">
                   {catAssets.map((asset) => (
                     <div key={asset.id} className="flex flex-wrap gap-x-2 break-inside-avoid sm:flex-nowrap">
-                      <span className="w-14 shrink-0 text-right font-mono tabular-nums text-gray-500">
+                      <span className="w-14 shrink-0 tabular-nums text-gray-500">
                         {asset.no}
                       </span>
                       <span className="min-w-0 flex-1 break-words text-gray-600 sm:w-48 sm:flex-none">
@@ -222,6 +223,7 @@ export function ResultStep({
         onNext={onStartNewCase}
         onGoToStep1={onGoToStep1}
         nextLabel="新規案件を開始"
+        nextSecondary
         nextIcon={<FilePlus2 size={16} />}
       />
     </div>

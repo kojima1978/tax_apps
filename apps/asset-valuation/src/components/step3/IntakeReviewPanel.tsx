@@ -123,9 +123,9 @@ export function IntakeReviewPanel({ assets, onJump, onConfirm }: Props) {
                     className={`flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 rounded px-1 py-0.5 text-left text-xs transition-colors cursor-pointer ${TONE[s.tone].hover}`}
                     title={`該当行へ移動${asset.source ? `\n取込元: ${sourceOf(asset)}` : ''}`}
                   >
-                    <span className="shrink-0 font-mono tabular-nums opacity-70">NO {asset.no || '—'}</span>
+                    <span className="shrink-0 tabular-nums opacity-70">NO {asset.no || '—'}</span>
                     <span className="min-w-0 max-w-full truncate">{asset.name || '（名称未入力）'}</span>
-                    <span className="shrink-0 text-[11px] opacity-70">{asset.categoryLabel}</span>
+                    <span className="shrink-0 text-xs opacity-70">{asset.categoryLabel}</span>
                     {/* スマホ幅では理由を次の行へ回す（横に詰めると1文字ずつ折り返す） */}
                     <span className="min-w-0 basis-full text-gray-700 sm:basis-auto">{detail}</span>
                   </button>
@@ -133,7 +133,7 @@ export function IntakeReviewPanel({ assets, onJump, onConfirm }: Props) {
                     <button
                       type="button"
                       onClick={() => onConfirm([asset.id])}
-                      className="shrink-0 rounded border border-gray-300 bg-white px-2 py-0.5 text-[11px] text-gray-700 transition-colors hover:bg-gray-50 cursor-pointer"
+                      className="shrink-0 rounded border border-gray-300 bg-white px-2 py-0.5 text-xs text-gray-700 transition-colors hover:bg-gray-50 cursor-pointer"
                       aria-label={`NO ${asset.no || '—'} ${asset.name || '（名称未入力）'} を確認済みにする`}
                     >
                       確認済み

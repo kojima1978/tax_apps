@@ -37,14 +37,14 @@ export function ExcelPreview({ caseName, taxDate, assets, labelOrder }: Props) {
     setCollapsed(allCollapsed ? new Set() : new Set(groups.map(([l]) => l)));
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-4 font-mono text-xs sm:p-6 print:border-0 print:p-0">
+    <div className="bg-white rounded-lg border border-gray-200 p-4 tabular-nums text-xs sm:p-6 print:border-0 print:p-0">
       <div className="flex items-start justify-between gap-3">
         <div className="font-bold text-sm mb-1">{caseName}</div>
         {groups.length > 1 && (
           <button
             type="button"
             onClick={toggleAll}
-            className="print:hidden shrink-0 flex items-center gap-1 px-2 py-1 text-xs font-sans rounded border border-gray-300 text-gray-600 hover:border-green-400 hover:text-green-700 cursor-pointer transition-colors"
+            className="print:hidden shrink-0 flex items-center gap-1 px-2 py-1 text-xs rounded border border-gray-300 text-gray-600 hover:border-emerald-400 hover:text-emerald-700 cursor-pointer transition-colors"
           >
             {allCollapsed ? <ChevronsUpDown size={12} /> : <ChevronsDownUp size={12} />}
             {allCollapsed ? 'すべて展開' : 'すべて折りたたむ'}
@@ -74,7 +74,7 @@ export function ExcelPreview({ caseName, taxDate, assets, labelOrder }: Props) {
             {/* 見出しクリックで折りたたみ。閉じているときは件数と評価額合計だけ見せる */}
             <button
               onClick={() => toggleGroup(label)}
-              className="w-full flex items-center gap-1 font-bold mb-1 print:break-after-avoid text-left cursor-pointer hover:text-green-700 transition-colors"
+              className="w-full flex items-center gap-1 font-bold mb-1 print:break-after-avoid text-left cursor-pointer hover:text-emerald-700 transition-colors"
               aria-expanded={!isCollapsed}
             >
               {isCollapsed ? <ChevronRight size={14} className="print:hidden" /> : <ChevronDown size={14} className="print:hidden" />}
@@ -87,19 +87,19 @@ export function ExcelPreview({ caseName, taxDate, assets, labelOrder }: Props) {
             </button>
             <div className={`space-y-2 sm:hidden print:hidden! ${isCollapsed ? 'hidden' : ''}`}>
               {catAssets.map((asset) => (
-                <div key={asset.id} className="rounded-md border border-slate-200 bg-slate-50 p-3 font-sans">
+                <div key={asset.id} className="rounded-md border border-slate-200 bg-slate-50 p-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-slate-500">NO {asset.no}</p>
+                      <p className="text-xs font-semibold text-slate-500">NO {asset.no}</p>
                       <p className="break-words text-sm font-semibold text-slate-900">{asset.name}</p>
                     </div>
-                    <span className="shrink-0 font-mono text-sm font-bold text-emerald-800">
+                    <span className="shrink-0 tabular-nums text-sm font-bold text-emerald-800">
                       {asset.evaluationAmount === null ? '―' : `${formatYen(asset.evaluationAmount)}円`}
                     </span>
                   </div>
-                  <dl className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+                  <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600">
                     <div><dt>取得年月</dt><dd className="mt-0.5 text-slate-900">{formatDateWithEra(asset.acquisitionDate)}</dd></div>
-                    <div><dt>取得価額</dt><dd className="mt-0.5 font-mono text-slate-900">{formatYen(asset.acquisitionCost)}円</dd></div>
+                    <div><dt>取得価額</dt><dd className="mt-0.5 tabular-nums text-slate-900">{formatYen(asset.acquisitionCost)}円</dd></div>
                   </dl>
                 </div>
               ))}
@@ -160,7 +160,7 @@ export function ExcelPreview({ caseName, taxDate, assets, labelOrder }: Props) {
                     <td className="border px-1 py-0.5 text-right">
                       {formatYen(a.bookValue)}
                     </td>
-                    <td className="border px-1 py-0.5 text-left text-[9px]">
+                    <td className="border px-1 py-0.5 text-left print:text-[9px]">
                       {a.evaluationBasis}
                     </td>
                   </tr>

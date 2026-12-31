@@ -47,11 +47,19 @@ const JUMP_ROWS = 5;
 
 /** スティッキーカラムの背景色（選択中 > 3年以内 > 通常） */
 const stickyBg = (isHighlight: boolean, isSelected = false) =>
-  isSelected ? 'bg-green-100' : isHighlight ? 'bg-yellow-50' : 'bg-white';
+  isSelected ? 'bg-emerald-100' : isHighlight ? 'bg-yellow-50' : 'bg-white';
 
-/** 行内の数値欄（金額・耐用年数）の見た目 */
-const NUMBER_CELL =
-  'w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums';
+/** 行内の入力欄の見た目。同じ行の文字・ボタンも高さ 1.75rem（h-7 / leading-7）でそろえる */
+const TEXT_CELL = 'h-7 w-full rounded border border-gray-300 bg-white px-1.5 text-[13px]';
+const NUMBER_CELL = `${TEXT_CELL} text-right tabular-nums`;
+
+/** カテゴリ見出しの小さいボタン */
+const HEADER_BUTTON =
+  'flex h-7 items-center gap-1 rounded border px-2 cursor-pointer transition-colors';
+
+/** 行の右端のアイコンボタン */
+const ROW_BUTTON =
+  'flex h-7 min-w-7 items-center justify-center rounded cursor-pointer transition-colors';
 
 interface Props {
   groupedAssets: Map<string, Asset[]>;
@@ -296,7 +304,7 @@ export function AssetTable({
         <button
           type="button"
           onClick={() => insertAt(label, slot)}
-          className="flex w-full cursor-pointer items-center justify-center gap-1 border-y border-dashed border-green-400 bg-green-50 py-0.5 text-[10px] font-medium text-green-700 transition-colors hover:bg-green-200"
+          className="flex w-full cursor-pointer items-center justify-center gap-1 border-y border-dashed border-emerald-400 bg-emerald-50 py-0.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-200"
         >
           <CornerDownLeft size={11} /> ここに挿入
         </button>
@@ -340,9 +348,7 @@ export function AssetTable({
         const leadSpan = 6 + (showDetail ? 1 : 0); // 選択・ハンドル〜耐用年数
         const trailSpan =
           (showDetail ? 1 : 0) + // 評価根拠
-          (config.hasFixedAssetTaxRecord ? 1 : 0) +
-          (config.hasRental ? 1 : 0) +
-          1; // 操作列
+          3; // 固資税・賃貸・操作列（無いカテゴリも空けておき、表どうしの列位置をそろえる）
         const colCount = leadSpan + (showDetail ? 4 : 3) + trailSpan;
 
         return (
@@ -352,7 +358,7 @@ export function AssetTable({
             className="bg-white rounded-lg border border-gray-200 scroll-mt-28"
           >
             {/* カテゴリヘッダー。スクロール中もどのカテゴリを見ているか分かるよう追従させる */}
-            <div className="sticky top-[5.75rem] z-20 bg-green-50 border-b px-4 py-2 flex items-center justify-between gap-3">
+            <div className="sticky top-[5.75rem] z-20 bg-emerald-50 border-b px-4 py-2 flex items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 min-w-0">
                 {/* カテゴリの並べ替え（表の順序＝Excel出力の順序） */}
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -365,11 +371,11 @@ export function AssetTable({
                           ? groupIndex === 0
                           : groupIndex === groups.length - 1
                       }
-                      className="p-1 rounded border border-transparent text-green-700 cursor-pointer transition-colors hover:bg-green-100 hover:border-green-300 disabled:text-gray-300 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-transparent"
+                      className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-emerald-700 cursor-pointer transition-colors hover:bg-emerald-100 hover:border-emerald-300 disabled:text-gray-300 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-transparent"
                       aria-label={`${label} を${moveLabel}移動`}
                       title={`このカテゴリを${moveLabel}移動`}
                     >
-                      <Icon size={14} />
+                      <Icon size={16} />
                     </button>
                   ))}
                   {/* 離れた位置へは1段ずつ押さずに直接指定できるようにする */}
@@ -377,7 +383,7 @@ export function AssetTable({
                     <select
                       value={groupIndex}
                       onChange={(e) => onMoveCategoryTo(label, Number(e.target.value))}
-                      className="ml-0.5 px-1 py-0.5 text-xs rounded border border-green-300 bg-white text-green-800 cursor-pointer"
+                      className="ml-0.5 h-7 px-1 text-xs rounded border border-emerald-300 bg-white text-emerald-800 cursor-pointer"
                       aria-label={`${label} の位置（全${groups.length}件中）`}
                       title="このカテゴリを◯番目へ移動"
                     >
@@ -389,21 +395,21 @@ export function AssetTable({
                     </select>
                   )}
                 </div>
-                <h3 className="font-bold text-green-800 shrink-0 flex items-center gap-2">
+                <h3 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-bold text-emerald-900">
                   {label}（{assets.length}件）
                   {within3 > 0 && (
                     <span className="px-1.5 py-0.5 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-xs font-normal">
                       3年以内 {within3}件
                     </span>
                   )}
-                  <span className="text-xs font-normal text-green-700">
-                    評価額 <span className="font-mono">{hasTaxDate ? formatYen(totalEvaluation) : '—'}</span>
+                  <span className="text-sm font-normal text-emerald-800">
+                    評価額 <span className="font-bold tabular-nums">{hasTaxDate ? formatYen(totalEvaluation) : '—'}</span>
                   </span>
                 </h3>
               </div>
               <div className="flex items-center gap-2 flex-wrap justify-end">
                 {config.hasFixedAssetTaxRecord && (
-                  <label className="flex items-center gap-1 text-xs text-gray-600 cursor-pointer">
+                  <label className="flex h-7 items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={assets.every((a) => a.hasFixedAssetTaxRecord)}
@@ -424,10 +430,10 @@ export function AssetTable({
                       <button
                         key={key}
                         onClick={() => handleSort(label, key)}
-                        className={`flex items-center gap-0.5 px-1.5 py-1 rounded border cursor-pointer transition-colors ${
+                        className={`${HEADER_BUTTON} ${
                           active
-                            ? 'bg-green-600 border-green-600 text-white'
-                            : 'bg-white border-gray-300 text-gray-600 hover:border-green-400 hover:text-green-700'
+                            ? 'bg-emerald-700 border-emerald-700 text-white'
+                            : 'bg-white border-gray-300 text-gray-700 hover:border-emerald-400 hover:text-emerald-700'
                         }`}
                         aria-label={
                           active
@@ -454,23 +460,25 @@ export function AssetTable({
                 </div>
                 <button
                   onClick={() => onAddEmptyAsset(category, label)}
-                  className="flex items-center gap-1 px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700 cursor-pointer transition-colors"
+                  className={`${HEADER_BUTTON} border-emerald-700 bg-emerald-700 text-xs font-medium text-white hover:bg-emerald-800`}
                 >
-                  <Plus size={12} /> 行追加
+                  <Plus size={14} /> 行追加
                 </button>
               </div>
             </div>
 
             {/* テーブル */}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table
+                className={`w-full table-fixed text-[13px] ${showDetail ? 'min-w-[1232px]' : 'min-w-[968px]'}`}
+              >
                 <caption className="sr-only">
                   {label}{' '}
                   資産一覧（左端のチェックで選択して挿入位置を指定、ハンドルをドラッグ、または ↑↓
                   キーで並べ替え。Enterで同じ列の次の行へ移動）
                 </caption>
                 <thead>
-                  <tr className="bg-gray-50 border-b">
+                  <tr className="border-b bg-gray-50 text-xs text-gray-700 [&>th]:whitespace-nowrap">
                     <th className="w-8 sticky left-0 bg-gray-50 z-10">
                       <input
                         type="checkbox"
@@ -484,29 +492,33 @@ export function AssetTable({
                     <th className="w-7 sticky left-8 bg-gray-50 z-10">
                       <span className="sr-only">並べ替え</span>
                     </th>
-                    <th className="px-2 py-1.5 text-right w-20 sticky left-[60px] bg-gray-50 z-10">NO</th>
-                    <th className="px-2 py-1.5 text-left w-40 sticky left-[140px] bg-gray-50 z-10">名称</th>
-                    <th className="px-2 py-1.5 text-left w-28">取得年月日</th>
+                    <th className="px-2 py-1.5 text-right w-16 sticky left-[60px] bg-gray-50 z-10">NO</th>
+                    <th className="px-2 py-1.5 text-left sticky left-[124px] bg-gray-50 z-10">名称</th>
+                    <th className="px-2 py-1.5 text-left w-[8.5rem]">取得年月日</th>
                     {showDetail && (
-                      <th className="px-2 py-1.5 text-right w-14">経過年数</th>
+                      <th className="px-2 py-1.5 text-right w-16">経過年数</th>
                     )}
-                    <th className="px-2 py-1.5 text-right w-14">耐用年数</th>
-                    <th className="px-2 py-1.5 text-right w-24">取得価額</th>
+                    <th className="px-2 py-1.5 text-right w-16">耐用年数</th>
+                    <th className="px-2 py-1.5 text-right w-[7.5rem]">取得価額</th>
                     {showDetail && (
-                      <th className="px-2 py-1.5 text-right w-24">{config.headerLabel}</th>
+                      <th className="px-2 py-1.5 text-right w-[5.5rem]">{config.headerLabel}</th>
                     )}
                     <th className="px-2 py-1.5 text-right w-24">相続税評価額</th>
-                    <th className="px-2 py-1.5 text-right w-24">期末簿価</th>
+                    <th className="px-2 py-1.5 text-right w-[7.5rem]">期末簿価</th>
                     {showDetail && (
-                      <th className="px-2 py-1.5 text-center w-28">評価根拠</th>
+                      <th className="px-2 py-1.5 text-center w-[5.75rem]">評価根拠</th>
                     )}
-                    {config.hasFixedAssetTaxRecord && (
-                      <th className="px-2 py-1.5 text-center w-16">固資税</th>
+                    {config.hasFixedAssetTaxRecord ? (
+                      <th className="px-1 py-1.5 text-center w-[3.25rem]">固資税</th>
+                    ) : (
+                      <td className="w-[3.25rem]" />
                     )}
-                    {config.hasRental && (
-                      <th className="px-2 py-1.5 text-center w-12">賃貸</th>
+                    {config.hasRental ? (
+                      <th className="px-1 py-1.5 text-center w-11">賃貸</th>
+                    ) : (
+                      <td className="w-11" />
                     )}
-                    <th className="px-2 py-1.5 w-14">
+                    <th className="px-1 py-1.5 w-[4.5rem]">
                       <span className="sr-only">操作</span>
                     </th>
                   </tr>
@@ -546,14 +558,14 @@ export function AssetTable({
                         setDrag(null);
                         setHandleRow(null);
                       }}
-                      className={`border-b scroll-mt-40 hover:bg-gray-50 ${
+                      className={`border-b scroll-mt-40 leading-7 hover:bg-gray-50 [&>td]:align-top ${
                         isSelected
-                          ? 'bg-green-100'
+                          ? 'bg-emerald-100'
                           : asset.isWithin3Years
                             ? 'bg-yellow-50'
                             : ''
                       } ${isDragging ? 'opacity-40' : ''} ${
-                        isDropTarget ? 'border-t-2 border-t-green-500' : ''
+                        isDropTarget ? 'border-t-2 border-t-emerald-500' : ''
                       } ${
                         flashAssetId === asset.id
                           ? 'outline outline-2 -outline-offset-2 outline-red-500'
@@ -561,7 +573,7 @@ export function AssetTable({
                       }`}
                     >
                       <td
-                        className={`px-1 text-center sticky left-0 z-10 ${stickyBg(asset.isWithin3Years, isSelected)}`}
+                        className={`px-1 py-1 text-center sticky left-0 z-10 ${stickyBg(asset.isWithin3Years, isSelected)}`}
                       >
                         <input
                           type="checkbox"
@@ -574,13 +586,13 @@ export function AssetTable({
                         />
                       </td>
                       <td
-                        className={`sticky left-8 z-10 ${stickyBg(asset.isWithin3Years, isSelected)}`}
+                        className={`py-1 sticky left-8 z-10 ${stickyBg(asset.isWithin3Years, isSelected)}`}
                       >
                         <button
                           onMouseDown={() => setHandleRow(asset.id)}
                           onMouseUp={() => setHandleRow(null)}
                           onKeyDown={(e) => handleGripKey(e, label, assets, asset.id)}
-                          className="flex w-full justify-center text-gray-300 hover:text-gray-600 cursor-grab active:cursor-grabbing"
+                          className="flex h-7 w-full items-center justify-center text-gray-400 hover:text-gray-700 cursor-grab active:cursor-grabbing"
                           aria-label={`${asset.name || '資産'} の位置を変更（ドラッグ、↑↓ キーで1行、Alt+↑↓ で${JUMP_ROWS}行、Shift+↑↓ で先頭・末尾へ、Space で選択）`}
                           title={`ドラッグ / ↑↓=1行 / Alt+↑↓=${JUMP_ROWS}行 / Shift+↑↓=先頭・末尾へ / Space=選択`}
                         >
@@ -596,13 +608,13 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { no: e.target.value })}
                           onKeyDown={handleCellKey}
                           data-col="no"
-                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs text-right font-mono tabular-nums"
+                          className={NUMBER_CELL}
                           aria-label={`${asset.name || '資産'} NO`}
                         />
                         <ReviewBadge asset={asset} />
                       </td>
                       <td
-                        className={`px-2 py-1 sticky left-[140px] z-10 ${stickyBg(asset.isWithin3Years, isSelected)}`}
+                        className={`px-2 py-1 sticky left-[124px] z-10 ${stickyBg(asset.isWithin3Years, isSelected)}`}
                       >
                         <input
                           type="text"
@@ -610,7 +622,8 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { name: e.target.value })}
                           onKeyDown={handleCellKey}
                           data-col="name"
-                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs"
+                          title={asset.name}
+                          className={TEXT_CELL}
                           aria-label="資産名称"
                         />
                       </td>
@@ -621,22 +634,22 @@ export function AssetTable({
                           onChange={(e) => onUpdateAsset(asset.id, { acquisitionDate: e.target.value })}
                           onKeyDown={handleCellKey}
                           data-col="acquisitionDate"
-                          className="w-full px-1 py-0.5 border border-gray-300 rounded text-xs"
+                          className={TEXT_CELL}
                           aria-label={`${asset.name || '資産'} 取得年月日`}
                         />
                         {asset.acquisitionDate && (
-                          <span className="block whitespace-nowrap px-1 text-[10px] text-gray-500">
+                          <span className="block whitespace-nowrap px-1 text-xs leading-5 text-gray-600">
                             {toWareki(asset.acquisitionDate)}
                           </span>
                         )}
                         {asset.isWithin3Years && (
-                          <span className="inline-block mt-0.5 px-1 rounded bg-yellow-100 border border-yellow-300 text-yellow-800 text-[10px]">
+                          <span className="block w-fit whitespace-nowrap rounded border border-yellow-300 bg-yellow-100 px-1 text-xs leading-4 text-yellow-800">
                             3年以内 → 簿価
                           </span>
                         )}
                       </td>
                       {showDetail && (
-                        <td className="px-2 py-1 text-right font-mono tabular-nums">
+                        <td className="px-2 py-1 text-right tabular-nums">
                           {hasTaxDate ? asset.elapsedYears : '—'}
                         </td>
                       )}
@@ -661,11 +674,11 @@ export function AssetTable({
                         />
                       </td>
                       {showDetail && (
-                        <td className="px-2 py-1 text-right font-mono">
+                        <td className="px-2 py-1 text-right tabular-nums">
                           {hasTaxDate ? formatDepreciation(category, asset.depreciationAmountOrRate) : '—'}
                         </td>
                       )}
-                      <td className="px-2 py-1 text-right font-mono">
+                      <td className="px-2 py-1 text-right tabular-nums">
                         {!hasTaxDate ? (
                           <span className="text-gray-400" title="課税時期を入力すると計算します">—</span>
                         ) : asset.evaluationAmount === null ? (
@@ -685,12 +698,12 @@ export function AssetTable({
                         />
                       </td>
                       {showDetail && (
-                        <td className="px-2 py-1 text-center text-[10px] text-gray-600">
+                        <td className="px-0.5 pb-1 pt-2.5 text-center text-xs leading-4 text-gray-700">
                           {hasTaxDate ? asset.evaluationBasis : '—'}
                         </td>
                       )}
-                      {config.hasFixedAssetTaxRecord && (
-                        <td className="px-2 py-1 text-center">
+                      {config.hasFixedAssetTaxRecord ? (
+                        <td className="px-1 py-1 text-center">
                           <input
                             type="checkbox"
                             checked={asset.hasFixedAssetTaxRecord}
@@ -699,9 +712,11 @@ export function AssetTable({
                             aria-label={`${asset.name || '資産'} 固定資産税評価明細`}
                           />
                         </td>
+                      ) : (
+                        <td />
                       )}
-                      {config.hasRental && (
-                        <td className="px-2 py-1 text-center">
+                      {config.hasRental ? (
+                        <td className="px-1 py-1 text-center">
                           <input
                             type="checkbox"
                             checked={asset.isRental}
@@ -710,36 +725,39 @@ export function AssetTable({
                             aria-label={`${asset.name || '資産'} 賃貸`}
                           />
                         </td>
+                      ) : (
+                        <td />
                       )}
-                      <td className="px-2 py-1">
-                        <div className="flex items-center gap-1">
+                      <td className="px-1 py-1">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() =>
                               setCategoryRow((prev) => (prev === asset.id ? null : asset.id))
                             }
-                            className={`cursor-pointer transition-colors ${
+                            className={`${ROW_BUTTON} ${
                               categoryRow === asset.id
-                                ? 'text-green-600'
-                                : 'text-gray-400 hover:text-green-600'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'text-gray-500 hover:bg-emerald-50 hover:text-emerald-700'
                             }`}
                             aria-label={`${asset.name || '資産'} のカテゴリを変更`}
                             title="カテゴリを変更"
                           >
-                            <ArrowRightLeft size={14} />
+                            <ArrowRightLeft size={16} />
                           </button>
                           <button
                             onClick={() => handleDelete(asset.id)}
                             onBlur={() => setPendingDelete(null)}
-                            className={`flex items-center gap-0.5 cursor-pointer transition-colors whitespace-nowrap ${
+                            className={`${ROW_BUTTON} whitespace-nowrap ${
                               pendingDelete === asset.id
-                                ? 'text-red-600 hover:text-red-700'
-                                : 'text-gray-400 hover:text-red-500'
+                                ? 'bg-red-600 text-white hover:bg-red-700'
+                                : 'text-gray-500 hover:bg-red-50 hover:text-red-600'
                             }`}
                             aria-label={`${asset.name || '資産'} を削除`}
                           >
-                            <Trash2 size={14} />
-                            {pendingDelete === asset.id && (
-                              <span className="text-[10px] font-medium">確認</span>
+                            {pendingDelete === asset.id ? (
+                              <span className="text-xs font-medium">確認</span>
+                            ) : (
+                              <Trash2 size={16} />
                             )}
                           </button>
                         </div>
@@ -747,7 +765,7 @@ export function AssetTable({
                     </tr>
                     {/* カテゴリ変更パネル（開いた行の直下） */}
                     {categoryRow === asset.id && (
-                      <tr className="border-b bg-green-50/60">
+                      <tr className="border-b bg-emerald-50/60">
                         <td colSpan={colCount} className="px-3 py-2">
                           <div className="flex items-center gap-3">
                             <span className="text-xs text-gray-600 shrink-0">
@@ -762,7 +780,7 @@ export function AssetTable({
                             </div>
                             <button
                               onClick={() => setCategoryRow(null)}
-                              className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                              className={`${ROW_BUTTON} text-gray-500 hover:text-gray-800`}
                               aria-label="カテゴリ変更を閉じる"
                             >
                               <X size={14} />
@@ -781,14 +799,14 @@ export function AssetTable({
                     <td colSpan={leadSpan} className="px-2 py-1.5 text-right sticky left-0 bg-gray-50 z-10">
                       合　計
                     </td>
-                    <td className="px-2 py-1.5 text-right font-mono">
+                    <td className="px-2 py-1.5 text-right tabular-nums">
                       {formatYen(totalAcquisition)}
                     </td>
                     {showDetail && <td />}
-                    <td className="px-2 py-1.5 text-right font-mono">
+                    <td className="px-2 py-1.5 text-right tabular-nums">
                       {hasTaxDate ? formatYen(totalEvaluation) : '—'}
                     </td>
-                    <td className="px-2 py-1.5 text-right font-mono">
+                    <td className="px-2 py-1.5 text-right tabular-nums">
                       {formatYen(totalBookValue)}
                     </td>
                     <td colSpan={trailSpan} />
@@ -804,8 +822,8 @@ export function AssetTable({
       {/* 移動中のフローティングバー。長距離スクロールしても操作を見失わないよう画面下（操作列の上）に固定する */}
       {selection && (
         <div className="fixed inset-x-0 bottom-20 z-40 hidden justify-center px-4 md:flex">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-green-500 bg-white px-4 py-2 text-xs shadow-lg">
-            <strong className="text-sm text-green-800">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-emerald-500 bg-white px-4 py-2 text-xs shadow-lg">
+            <strong className="text-sm text-emerald-800">
               {selection.ids.length}件を移動中
             </strong>
             <span className="text-gray-600">
@@ -815,26 +833,26 @@ export function AssetTable({
               <button
                 onClick={() => stepSelection(-1)}
                 disabled={!canStepUp}
-                className="flex items-center gap-1 rounded border border-green-500 px-2 py-1 text-green-700 cursor-pointer transition-colors hover:bg-green-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
+                className="flex items-center gap-1 rounded border border-emerald-500 px-2 py-1 text-emerald-700 cursor-pointer transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
               >
                 <ArrowUp size={12} /> 1つ上へ
               </button>
               <button
                 onClick={() => stepSelection(1)}
                 disabled={!canStepDown}
-                className="flex items-center gap-1 rounded border border-green-500 px-2 py-1 text-green-700 cursor-pointer transition-colors hover:bg-green-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
+                className="flex items-center gap-1 rounded border border-emerald-500 px-2 py-1 text-emerald-700 cursor-pointer transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
               >
                 <ArrowDown size={12} /> 1つ下へ
               </button>
               <button
                 onClick={() => insertAt(selection.label, 0)}
-                className="flex items-center gap-1 rounded border border-green-500 bg-green-600 px-2 py-1 text-white cursor-pointer transition-colors hover:bg-green-700"
+                className="flex items-center gap-1 rounded border border-emerald-500 bg-emerald-700 px-2 py-1 text-white cursor-pointer transition-colors hover:bg-emerald-800"
               >
                 <ChevronsUp size={12} /> 先頭へ
               </button>
               <button
                 onClick={() => insertAt(selection.label, selectedGroup.length)}
-                className="flex items-center gap-1 rounded border border-green-500 bg-green-600 px-2 py-1 text-white cursor-pointer transition-colors hover:bg-green-700"
+                className="flex items-center gap-1 rounded border border-emerald-500 bg-emerald-700 px-2 py-1 text-white cursor-pointer transition-colors hover:bg-emerald-800"
               >
                 <ChevronsDown size={12} /> 末尾へ
               </button>

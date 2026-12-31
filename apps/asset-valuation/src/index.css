@@ -33,10 +33,6 @@ summary::-webkit-details-marker {
   display: none;
 }
 
-.font-mono-num {
-  font-family: 'Roboto Mono', monospace;
-}
-
 /* テーブル内のtext-xs(12px)でも読みやすくするためfont-weight: 500 */
 table {
   font-weight: 500;
@@ -47,7 +43,7 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 2px solid #16a34a;
+  outline: 2px solid #059669;
   outline-offset: 2px;
 }
 

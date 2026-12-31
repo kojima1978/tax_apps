@@ -11,7 +11,7 @@ export function ReviewBadge({ asset }: { asset: AssetInput }) {
   const attention = mark === 'attention';
   return (
     <span
-      className={`inline-block cursor-help whitespace-nowrap rounded border px-1 text-[10px] leading-4 print:hidden ${
+      className={`inline-block cursor-help whitespace-nowrap rounded border px-1 text-xs leading-4 print:hidden ${
         attention
           ? 'border-red-300 bg-red-100 text-red-800'
           : 'border-purple-300 bg-purple-100 text-purple-800'

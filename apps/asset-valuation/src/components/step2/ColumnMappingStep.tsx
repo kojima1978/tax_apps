@@ -182,7 +182,7 @@ export function ColumnMappingStep({
                   <span className="text-red-500 ml-1">*</span>
                 )}
                 {autoFilled.has(field.key) && columnMapping[field.key] && (
-                  <span className="ml-2 text-xs text-green-600">自動</span>
+                  <span className="ml-2 text-xs text-emerald-600">自動</span>
                 )}
               </label>
               <select
@@ -191,7 +191,7 @@ export function ColumnMappingStep({
                 onChange={(e) =>
                   handleFieldChange(field.key, e.target.value)
                 }
-                className={`w-full mt-1 min-h-11 px-2 py-1.5 text-base sm:text-sm border rounded-md cursor-pointer focus:outline-none focus:ring-1 focus:ring-green-500 ${
+                className={`w-full mt-1 min-h-11 px-2 py-1.5 text-base sm:text-sm border rounded-md cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
                   field.required && !columnMapping[field.key]
                     ? 'border-red-300 bg-red-50'
                     : 'border-gray-300'
@@ -240,7 +240,7 @@ export function ColumnMappingStep({
                       }
                     />
                     <span
-                      className={`w-8 shrink-0 text-xs text-green-600 ${
+                      className={`w-8 shrink-0 text-xs text-emerald-600 ${
                         autoMatch && !categoryMapping[csvCat] ? '' : 'invisible'
                       }`}
                     >
@@ -261,7 +261,7 @@ export function ColumnMappingStep({
                           onClick={() =>
                             handleCategoryMap(csvCat, defaultCategoryOf(cls))
                           }
-                          className="px-1.5 py-0.5 rounded border border-green-300 bg-green-50 text-green-800 hover:bg-green-100 cursor-pointer transition-colors"
+                          className="px-1.5 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 cursor-pointer transition-colors"
                         >
                           {cls}
                         </button>
