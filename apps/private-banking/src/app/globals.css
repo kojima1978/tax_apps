@@ -3343,8 +3343,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-labels li > * { position: relative; bottom: var(--at); grid-row: 1; place-self: end; transform: translateY(50%); line-height: 14px; white-space: nowrap; background: #fff; }
 .progressive-tax-foot { width: 0; min-width: 100%; margin-top: 8px; font-size: var(--font-body); font-weight: 700; line-height: 1.5; }
 .progressive-tax-foot.grouped { width: max-content; max-width: 380px; }
-.progressive-tax-foot span, .progressive-tax-foot b { display: inline-block; }
-.progressive-tax-foot span:nth-last-child(2) { padding-right: .6em; }
+.progressive-tax-foot > span, .progressive-tax-foot > b { display: inline-block; }
+.progressive-tax-foot > span:nth-last-child(2) { padding-right: .6em; }
 .progressive-tax-foot b { font-size: 15px; font-weight: 800; }
 .progressive-tax-labels li > span { grid-column: 1; }
 .progressive-tax-labels .progressive-tax-amount span { grid-column: 1 / -1; justify-self: start; font-weight: 700; }
