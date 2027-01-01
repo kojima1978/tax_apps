@@ -3,17 +3,19 @@ import { dateJaWithWareki } from "@/lib/format";
 import { type Portfolio, type PrintSection, type Snapshot, fiscalYearLabelWithWareki } from "@/lib/portfolio-view";
 
 /** 印刷に含められるセクション。目次の並びもこの順に従う。 */
-export const PRINT_SECTION_META: ReadonlyArray<{ key: PrintSection; title: string; description: string }> = [
-  { key: "profile-family", title: "本人・家族情報", description: "本人の基本情報と親族構成、法定相続分および年齢" },
-  { key: "tax-calculation", title: "相続税の概算", description: "概算税額および計算根拠" },
-  { key: "progressive-tax", title: "超過累進税率の計算", description: "各人の税額を税率の段ごとに足し上げたグラフと内訳" },
-  { key: "secondary-inheritance", title: "二次相続の試算", description: "配偶者の取得割合ごとの一次・二次の相続税" },
-  { key: "tax-quick-table", title: "相続税の早見表", description: "同じ相続人の構成で、課税価格の前後の相続税額と負担率" },
-  { key: "balance", title: "貸借対照表", description: "現在価値と相続時予測による資産・負債の構成" },
-  { key: "position-list", title: "財産目録・分割案", description: "全区分の名称・評価額／給付額・相続税額の一覧" },
-  { key: "details", title: "資産・負債詳細", description: "入力画面と同じ科目別の資産・負債明細" },
-  { key: "property-plan", title: "不動産の今後の方針", description: "物件の基本情報・評価額と今後の方針" },
-  { key: "history", title: "年度比較", description: "年度ごとの残高推移" },
+/** 印刷の選択画面での見出し。並びは PRINT_SECTION_META の順のまま区切るだけなので、読む順＝印刷の順になる。 */
+export const PRINT_SECTION_GROUPS = ["本人・相続税", "資産・負債"] as const;
+export const PRINT_SECTION_META: ReadonlyArray<{ key: PrintSection; group: (typeof PRINT_SECTION_GROUPS)[number]; title: string; description: string }> = [
+  { key: "profile-family", group: "本人・相続税", title: "本人・家族情報", description: "本人の基本情報と親族構成、法定相続分および年齢" },
+  { key: "tax-calculation", group: "本人・相続税", title: "相続税の概算", description: "概算税額および計算根拠" },
+  { key: "progressive-tax", group: "本人・相続税", title: "超過累進税率の計算", description: "各人の税額を税率の段ごとに足し上げたグラフと内訳" },
+  { key: "secondary-inheritance", group: "本人・相続税", title: "二次相続の試算", description: "配偶者の取得割合ごとの一次・二次の相続税" },
+  { key: "tax-quick-table", group: "本人・相続税", title: "相続税の早見表", description: "同じ相続人の構成で、課税価格の前後の相続税額と負担率" },
+  { key: "balance", group: "資産・負債", title: "貸借対照表", description: "現在価値と相続時予測による資産・負債の構成" },
+  { key: "position-list", group: "資産・負債", title: "財産目録・分割案", description: "全区分の名称・評価額／給付額・相続税額の一覧" },
+  { key: "details", group: "資産・負債", title: "資産・負債詳細", description: "入力画面と同じ科目別の資産・負債明細" },
+  { key: "property-plan", group: "資産・負債", title: "不動産の今後の方針", description: "物件の基本情報・評価額と今後の方針" },
+  { key: "history", group: "資産・負債", title: "年度比較", description: "年度ごとの残高推移" },
 ];
 
 /** 印刷時だけ出す表紙と目次（目次ページの下端に免責事項）。画面では `aria-hidden` で読み飛ばす。 */

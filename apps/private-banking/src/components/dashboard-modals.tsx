@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { DateInput } from "@/components/date-input";
 import { CommaNumberInput } from "@/components/form-fields";
-import { PRINT_SECTION_META } from "@/components/print-front-matter";
+import { PRINT_SECTION_GROUPS, PRINT_SECTION_META } from "@/components/print-front-matter";
 import { compactYen } from "@/lib/format";
 import { currencyOptions, positionCurrencies } from "@/lib/fx-rates";
 import { type Portfolio, type PrintSection, type Section, type Snapshot, fiscalYearLabel, printSectionForSection, trendValues } from "@/lib/portfolio-view";
@@ -18,7 +18,7 @@ import { useModalDialog } from "@/components/use-modal-dialog";
 export function PrintGuideModal({ section, unavailable, onClose, onPrint }: { section: Section; unavailable: Partial<Record<PrintSection, string>>; onClose: () => void; onPrint: (sections: PrintSection[]) => void }) {
   const { dialogRef, onKeyDown } = useModalDialog<HTMLDivElement>({ onEscape: onClose, initialFocus: 'input[type="checkbox"]' });
   // 並びは目次と同じ（PRINT_SECTION_META）。選べない理由は呼び出し側から受け取る。
-  const options = PRINT_SECTION_META.map(({ key, title }) => ({ value: key, label: title, disabledNote: unavailable[key] }));
+  const options = PRINT_SECTION_META.map(({ key, group, title }) => ({ value: key, group, label: title, disabledNote: unavailable[key] }));
   // 開いている画面に対応する様式を既定にする。それが選べないときだけ貸借対照表にする。
   const natural = printSectionForSection(section);
   const defaultSection: PrintSection = natural && !unavailable[natural] ? natural : "balance";
@@ -35,19 +35,27 @@ export function PrintGuideModal({ section, unavailable, onClose, onPrint }: { se
     });
   }
 
-  return <div className="modal-layer" role="presentation" onKeyDown={onKeyDown}><div ref={dialogRef} tabIndex={-1} className="modal delete-modal print-guide-modal" role="dialog" aria-modal="true" aria-labelledby="print-guide-title" aria-describedby="print-guide-description">
+  return <div className="modal-layer" role="presentation" onKeyDown={onKeyDown}><div ref={dialogRef} tabIndex={-1} className="modal print-guide-modal" role="dialog" aria-modal="true" aria-labelledby="print-guide-title" aria-describedby="print-guide-description">
     <header><div><h2 id="print-guide-title">印刷・PDF出力</h2></div><button type="button" className="icon-button" aria-label="閉じる" onClick={onClose}><X /></button></header>
-    <div className="delete-modal-body">
-      <p id="print-guide-description">印刷する資料を選択してください。</p>
-      <fieldset className="print-section-options">
-        <legend>印刷対象</legend>
-        {options.map((option) => <label key={option.value} aria-disabled={Boolean(option.disabledNote)}><input type="checkbox" checked={!option.disabledNote && selected.has(option.value)} disabled={Boolean(option.disabledNote)} onChange={() => toggleSection(option.value)} /><span>{option.label}{option.disabledNote ? `（${option.disabledNote}）` : ""}</span></label>)}
-        <button type="button" className="text-button compact print-select-all" onClick={() => setSelected(allSelected ? new Set() : new Set(selectable))}>{allSelected ? "すべて外す" : "すべて選ぶ"}</button>
-      </fieldset>
+    <div className="print-guide-body">
+      <div className="print-guide-heading">
+        <p id="print-guide-description">印刷する資料を選択してください。</p>
+        <button type="button" className="text-button compact" onClick={() => setSelected(allSelected ? new Set() : new Set(selectable))}>{allSelected ? "すべて外す" : "すべて選ぶ"}</button>
+      </div>
+      <div className="print-section-groups">
+        {PRINT_SECTION_GROUPS.map((group) => <fieldset key={group} className="print-section-options">
+          <legend>{group}</legend>
+          {options.filter((option) => option.group === group).map((option) => <label key={option.value} aria-disabled={Boolean(option.disabledNote)}>
+            <input type="checkbox" checked={!option.disabledNote && selected.has(option.value)} disabled={Boolean(option.disabledNote)} onChange={() => toggleSection(option.value)} />
+            <span>{option.label}{option.disabledNote ? <small>{option.disabledNote}</small> : null}</span>
+          </label>)}
+        </fieldset>)}
+      </div>
       {/* 表紙と目次は選んだ様式だけを載せて必ず付く。PDF はブラウザの印刷画面から作る。 */}
-      <p className="print-guide-example">表紙と目次を付けて、選んだ順に印刷します。PDFにするときは、このあと開くブラウザの印刷画面で「送信先」に「PDFに保存」を選んでください。</p>
-      <footer><button type="button" className="button secondary" onClick={onClose}>キャンセル</button><button type="button" className="button primary" disabled={selectedAvailable.length === 0} onClick={() => onPrint(selectedAvailable)}><Printer />選択して印刷</button></footer>
+      <p className="print-guide-note">表紙と目次が付きます。PDFにするときは、次の画面の「送信先」で「PDFに保存」を選んでください。</p>
     </div>
+    {/* 資料が多くても押せるよう、ボタンは送り（スクロール）の外に置く。 */}
+    <footer><p className="print-guide-count" role="status">{selectedAvailable.length}件を選択中</p><button type="button" className="button secondary" onClick={onClose}>キャンセル</button><button type="button" className="button primary" disabled={selectedAvailable.length === 0} onClick={() => onPrint(selectedAvailable)}><Printer />選択して印刷</button></footer>
   </div></div>;
 }
 

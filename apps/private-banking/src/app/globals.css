@@ -725,7 +725,7 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .delete-modal { width: min(520px, 100%); }
 .delete-modal-body { padding: 24px; }
 .delete-modal-body > p { margin: 0 0 18px; color: var(--slate-700); font-size: 13px; line-height: 1.7; }
-.print-guide-modal { width: min(480px, 100%); }
+.print-guide-modal { width: min(640px, 100%); overflow: hidden; display: flex; flex-direction: column; }
 /* overflow は指定しない。中に自前のスクロール領域を持たないフォームなので、`.modal` の
    max-height + overflow-y: auto をそのまま使う（hidden にすると背の低い画面や1列に畳んだ
    狭い画面で下の入力欄が切れたまま辿れなくなる。実測 1280x450 で106px、390x700 で122px）。 */
@@ -845,15 +845,26 @@ tfoot td { color: var(--navy-950); background: #f7f9fa; border: 0; font-weight: 
 .text-button.danger-text-button { color: var(--danger); }
 .text-button.danger-text-button:hover { color: #852f2b; }
 .text-button.danger-text-button:disabled { color: #b98d8a; }
-.print-section-options { margin: 0 0 16px; padding: 0; border: 0; display: grid; gap: 7px; }
-.print-section-options legend { margin-bottom: 7px; color: var(--navy-950); font-size: var(--font-note); font-weight: 800; }
-.print-section-options label { min-height: 46px; padding: 10px 13px; background: #fff; border: 1px solid var(--line); border-radius: 7px; display: flex; align-items: center; gap: 11px; color: var(--navy-950); font-size: var(--font-body); font-weight: 700; cursor: pointer; transition: border-color .2s, background-color .2s; }
-.print-section-options label:hover { background: #f8fdfc; border-color: #86efe4; }
-.print-section-options input { width: 18px; height: 18px; margin: 0; accent-color: #16a395; cursor: pointer; }
+.print-guide-modal > header { min-height: 64px; padding-block: 10px; flex: 0 0 auto; }
+.print-guide-body { min-height: 0; padding: 14px 24px 18px; overflow-y: auto; }
+.print-guide-heading { margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.print-guide-heading p { margin: 0; color: var(--slate-700); font-size: var(--font-body); }
+.print-guide-heading button { flex: 0 0 auto; }
+.print-section-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px 20px; }
+.print-section-options { min-width: 0; margin: 0; padding: 0; border: 0; }
+.print-section-options legend { width: 100%; padding: 0 0 6px; color: var(--slate-700); border-bottom: 1px solid var(--line); font-size: var(--font-note); font-weight: 800; }
+.print-section-options label { min-height: 48px; padding: 6px 10px; border-radius: 6px; display: flex; align-items: center; gap: 11px; color: var(--navy-950); font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .2s; }
+.print-section-options legend + label { margin-top: 6px; }
+.print-section-options label + label { margin-top: 2px; }
+.print-section-options label:hover { background: var(--slate-50); }
+.print-section-options label:has(input:checked) { background: #f0fdfc; }
+.print-section-options input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: #16a395; cursor: pointer; }
+.print-section-options input:disabled { cursor: not-allowed; }
 .print-section-options input:focus-visible { outline: 3px solid #bbf7f1; outline-offset: 2px; }
-/* チェックボックスの並びの最後に右寄せで置く。5つを1つずつ押させない。 */
-.print-select-all { justify-self: end; }
-.print-guide-modal .print-guide-example { margin-bottom: 0; padding: 12px 14px; color: #414f62; background: #f0fdfc; border: 1px solid #bbf7f1; border-radius: 7px; font-size: var(--font-note); }
+.print-section-options small { display: block; font-size: var(--font-note); font-weight: 500; line-height: 1.4; }
+.print-guide-note { margin: 14px 0 0; color: var(--slate-500); font-size: var(--font-note); line-height: 1.6; }
+.modal.print-guide-modal > footer { margin: 0; padding: 12px 24px calc(12px + env(safe-area-inset-bottom, 0px)); flex: 0 0 auto; align-items: center; }
+.print-guide-count { margin: 0 auto 0 0; color: var(--navy-950); font-size: var(--font-body); font-weight: 700; font-variant-numeric: tabular-nums; }
 .print-only-document { display: none; }
 .delete-modal dl { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .delete-modal dl > div { min-height: 48px; padding: 9px 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; }
@@ -1374,7 +1385,7 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .birth-date-age { display: block; color: var(--slate-500); font-size: var(--font-note); font-weight: 600; }
 .tax-calc-notes { margin-top: 10px; color: var(--slate-500); font-size: var(--font-note); line-height: 1.55; }
 .tax-calc-notes p { margin: 2px 0; }
-.print-section-options label[aria-disabled="true"] { color: var(--slate-400); background: var(--slate-50); cursor: not-allowed; }
+.print-section-options label[aria-disabled="true"] { color: var(--slate-500); background: none; cursor: not-allowed; }
 
 @media (min-width: 821px) {
   .sidebar, .main-area { transition: width .2s ease, margin-left .2s ease; }
@@ -1545,6 +1556,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
   .position-modal form > footer:has(.modal-close-confirm-message) .position-modal-summary { flex-basis: 100%; }
   .classification-row { align-items: stretch; flex-direction: column; gap: 5px; }
   .client-create-form footer { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .print-section-groups { grid-template-columns: 1fr; }
+  .print-guide-modal > header, .print-guide-body, .modal.print-guide-modal > footer { padding-inline: 16px; }
   .bulk-modal-body { padding-inline: 12px; }
   .bulk-help > summary { width: 100%; min-height: 44px; }
   .bulk-modal-body > footer { margin-inline: -12px; padding-inline: 12px; }
