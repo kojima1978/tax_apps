@@ -3323,7 +3323,10 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-scroll { margin-top: 16px; padding-top: 4px; }
 .progressive-tax-chart { --progressive-tax-height: clamp(230px, 100dvh - 460px, 300px); min-width: min-content; display: flex; gap: 6px; color: var(--rpt-ink); font-size: var(--font-note); font-variant-numeric: tabular-nums; }
 .progressive-tax-axis, .progressive-tax-grid, .progressive-tax-plot { height: var(--progressive-tax-height); }
-.progressive-tax-axis { position: relative; width: 66px; flex: 0 0 auto; color: var(--rpt-ink-sub); }
+.progressive-tax-side { min-width: 66px; flex: 0 0 auto; display: flex; flex-direction: column; }
+.progressive-tax-side-foot.progressive-tax-foot { width: auto; }
+.progressive-tax-side:has(.progressive-tax-total) + .progressive-tax-columns { padding-left: 16px; }
+.progressive-tax-axis { position: relative; color: var(--rpt-ink-sub); }
 .progressive-tax-axis span { position: absolute; right: 0; transform: translateY(50%); line-height: 1; white-space: nowrap; }
 .progressive-tax-columns { position: relative; flex: 1 1 auto; display: flex; justify-content: space-around; gap: 4px; }
 .progressive-tax-grid { position: absolute; inset: 0 0 auto; }
@@ -3346,9 +3349,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-foot p { min-height: 1.5em; margin: 0; }
 .progressive-tax-foot p > span { display: inline-block; }
 .progressive-tax-foot dl { width: max-content; margin: 0; display: grid; grid-template-columns: max-content max-content; gap: 0 10px; align-items: baseline; }
-.progressive-tax-amounts { margin-top: auto; display: flex; align-items: stretch; gap: 10px; font-size: 14px; }
-.progressive-tax-times { padding-left: 10px; display: flex; align-items: center; border-left: 1px solid var(--rpt-ink-sub); white-space: nowrap; }
-.progressive-tax-foot dt { font-weight: 500; }
+.progressive-tax-amounts { margin-top: auto; display: flex; align-items: stretch; gap: 10px; font-size: 14px; font-weight: 400; }
+.progressive-tax-times { padding-left: 10px; display: flex; align-items: center; border-left: 1px solid var(--rpt-ink-sub); white-space: nowrap; font-weight: inherit; }
 .progressive-tax-foot dd { margin: 0; text-align: right; }
 .progressive-tax-labels li > span { grid-column: 1; }
 .progressive-tax-labels li > b { padding-left: 4px; grid-column: 2; }
@@ -3357,13 +3359,14 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-chart.rate-only .progressive-tax-bar { width: 14px; }
 .progressive-tax-chart.rate-only .progressive-tax-leaders { width: 8px; }
 .progressive-tax-chart.rate-only .progressive-tax-labels b { padding-left: 0; }
-.progressive-tax-total-row { box-sizing: border-box; padding-left: 72px; color: var(--rpt-ink); font-variant-numeric: tabular-nums; }
+.progressive-tax-total-row { color: var(--rpt-ink); font-variant-numeric: tabular-nums; }
 .progressive-tax-law { margin-top: 14px; color: var(--rpt-ink); font-size: var(--font-note); line-height: 1.7; }
 .progressive-tax-law h2 { margin: 0 0 4px; font-size: var(--font-body); font-weight: 700; }
 .progressive-tax-law table, .progressive-tax-law tbody { width: 100%; display: block; }
 .progressive-tax-law tbody { display: grid; grid-template: repeat(4, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: 40px; }
-.progressive-tax-law tr { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em; }
+.progressive-tax-law tr { display: grid; grid-template-columns: minmax(0, 1fr) 5em; }
 .progressive-tax-law th, .progressive-tax-law td { padding: 3px 8px; border-bottom: 1px solid var(--rpt-rule); color: inherit; background: transparent; font-size: inherit; font-weight: 500; text-align: left; white-space: nowrap; }
+.progressive-tax-law td { text-align: right; }
 .report-document .progressive-tax-law td { font-weight: 800; }
 @media (max-width: 760px) { .progressive-tax-law tbody { grid-template: none / minmax(0, 1fr); grid-auto-flow: row; } }
 .progressive-tax-swatch { width: 11px; height: 11px; margin-right: 6px; display: inline-block; vertical-align: -1px; border: 1px solid #2f8f86; }
@@ -3379,4 +3382,5 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .progressive-tax-law { margin-top: 3mm; font-size: 10.5px; line-height: 1.6; }
   .progressive-tax-law tbody { grid-template: repeat(4, auto) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; }
   #print-section-progressive-tax .progressive-tax-law th, #print-section-progressive-tax .progressive-tax-law td { padding: .5mm 2mm; font-size: 10.5px; text-align: left; }
+  #print-section-progressive-tax .progressive-tax-law td { text-align: right; }
 }

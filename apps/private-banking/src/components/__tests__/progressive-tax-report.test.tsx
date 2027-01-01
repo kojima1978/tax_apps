@@ -34,15 +34,14 @@ describe("超過累進税率の計算", () => {
     expect(columns[0].querySelectorAll(".progressive-tax-segment")).toHaveLength(2);
   });
 
-  it("相続税法第16条の税率の表を載せ、区分は計算に使う税率と同じ並びにする", () => {
+  it("相続税法第16条の税率の表を、万円とパーセントで載せる", () => {
     show();
     expect(screen.getByRole("heading", { name: "相続税法 第16条（相続税の総額）の税率" })).toBeTruthy();
     const rows = [...document.querySelectorAll("table tr")].map((row) => [...row.children].map((cell) => cell.textContent));
     expect(rows).toHaveLength(INHERITANCE_TAX_BRACKETS.length);
-    expect(rows[0]).toEqual(["千万円以下の金額", "百分の十"]);
-    const digits = "〇一二三四五六七八九";
-    const number = (text: string) => { const [tens, ones] = text.split("十"); return (tens ? digits.indexOf(tens) : 1) * 10 + (ones ? digits.indexOf(ones) : 0); };
-    expect(rows.map(([, rate]) => number(rate!.replace("百分の", "")))).toEqual(INHERITANCE_TAX_BRACKETS.map(({ ratePercent }) => ratePercent));
+    expect(rows[0]).toEqual(["1,000万円以下", "10%"]);
+    expect(rows[1]).toEqual(["1,000万円超 3,000万円以下", "15%"]);
+    expect(rows[7]).toEqual(["60,000万円超", "55%"]);
     expect(screen.queryByText(/出典/)).toBeNull();
   });
 
@@ -55,6 +54,8 @@ describe("超過累進税率の計算", () => {
     expect(feet.map((foot) => foot.querySelector(".progressive-tax-times")?.textContent)).toEqual([undefined, "×4"]);
     // 合計は棒の本数ではなく人数分を足す。
     expect(document.querySelector(".progressive-tax-total")?.textContent).toBe("取得金額の合計7,632万円税額の合計891万円");
+    // 置き場所は縦軸の下（左端）。
+    expect(document.querySelector(".progressive-tax-side .progressive-tax-total")).toBeTruthy();
   });
 
   it("まとめても5本以上なら、段の説明は「税率＝税額」だけにする", () => {

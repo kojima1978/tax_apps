@@ -110,47 +110,44 @@ function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
   const maxJpy = Math.max(...columns.map((column) => column.legalShareAmountJpy));
   const gap = LABEL_GAP;
   const rateOnly = columns.length > PROGRESSIVE_TAX_MAX_COLUMNS;
-  // 棒が3本以上だと右端に合計を置く幅が無い（横スクロールで隠れる）ので、グラフのすぐ下の行に出す。
+  // 合計は縦軸の下（左端）に置く。棒が3本以上だと縦軸の幅を広げる余地が無いので、グラフのすぐ下の行の左端に出す。
   const totalsBeside = columns.length <= 2;
   const ticks = axisTicks(maxJpy, gap);
   // 氏名のある人が1人でもいれば全員に氏名の行を取り、金額の行の高さを棒どうしでそろえる。
   const showNames = columns.some((column) => column.members.some(hasRealName));
   return <ScrollRegion label="相続人ごとの超過累進税率のグラフ" className="table-scroll progressive-tax-scroll">
     <div className={`progressive-tax-chart ${columns.length >= PROGRESSIVE_TAX_MAX_COLUMNS ? "dense" : ""} ${rateOnly ? "rate-only" : ""}`} role="group" aria-label="相続人ごとの超過累進税率のグラフ">
-      <div className="progressive-tax-axis" aria-hidden="true">
-        <span style={{ bottom: 0 }}>0</span>
-        {ticks.filter((tick) => tick.labelled).map((tick) => <span key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }}>{boundaryLabel(tick.upToJpy)}万円</span>)}
+      <div className="progressive-tax-side">
+        <div className="progressive-tax-axis" aria-hidden="true">
+          <span style={{ bottom: 0 }}>0</span>
+          {ticks.filter((tick) => tick.labelled).map((tick) => <span key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }}>{boundaryLabel(tick.upToJpy)}万円</span>)}
+        </div>
+        {totalsBeside ? <div className="progressive-tax-foot progressive-tax-side-foot"><Totals columns={columns} /></div> : null}
       </div>
       <div className="progressive-tax-columns">
         <div className="progressive-tax-grid" aria-hidden="true">{ticks.map((tick) => <i key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }} />)}</div>
         {columns.map((column, index) => <Column key={`${column.share}-${index}`} column={column} maxJpy={maxJpy} gap={gap} rateOnly={rateOnly} showNames={showNames} />)}
-        {totalsBeside ? <div className="progressive-tax-column"><div className="progressive-tax-plot" /><div className="progressive-tax-foot grouped"><Totals columns={columns} /></div></div> : null}
       </div>
     </div>
     {totalsBeside ? null : <div className="progressive-tax-foot progressive-tax-total-row"><Totals columns={columns} /></div>}
   </ScrollRegion>;
 }
 
-/** 相続税法第16条の表。区分と税率は条文のとおり漢数字で書く（並びは INHERITANCE_TAX_BRACKETS と同じ）。 */
-const ARTICLE_16_RATES = [
-  ["千万円以下の金額", "百分の十"],
-  ["千万円を超え三千万円以下の金額", "百分の十五"],
-  ["三千万円を超え五千万円以下の金額", "百分の二十"],
-  ["五千万円を超え一億円以下の金額", "百分の三十"],
-  ["一億円を超え二億円以下の金額", "百分の四十"],
-  ["二億円を超え三億円以下の金額", "百分の四十五"],
-  ["三億円を超え六億円以下の金額", "百分の五十"],
-  ["六億円を超える金額", "百分の五十五"],
-] as const;
+/** 税率の表の区分。金額はグラフの目盛りと同じ万円で書く。 */
+function bracketRange(level: number) {
+  const { upToJpy } = INHERITANCE_TAX_BRACKETS[level];
+  const over = level > 0 ? `${boundaryLabel(INHERITANCE_TAX_BRACKETS[level - 1].upToJpy)}万円超` : "";
+  return [over, Number.isFinite(upToJpy) ? `${boundaryLabel(upToJpy)}万円以下` : ""].filter(Boolean).join(" ");
+}
 
 /** グラフの計算の根拠になる税率の表（条文の文章は載せない）。表の色の印はグラフの段の色と同じで、凡例を兼ねる。 */
 function Article16() {
   return <section className="progressive-tax-law" aria-labelledby="progressive-tax-law-title">
     <h2 id="progressive-tax-law-title">相続税法 第16条（相続税の総額）の税率</h2>
     <table aria-label="相続税法第16条の税率の表"><tbody>
-      {ARTICLE_16_RATES.map(([range, rate], level) => <tr key={range}>
-        <th scope="row"><i className={`progressive-tax-swatch progressive-tax-level-${level}`} aria-hidden="true" />{range}</th>
-        <td>{rate}</td>
+      {INHERITANCE_TAX_BRACKETS.map(({ ratePercent }, level) => <tr key={ratePercent}>
+        <th scope="row"><i className={`progressive-tax-swatch progressive-tax-level-${level}`} aria-hidden="true" />{bracketRange(level)}</th>
+        <td>{ratePercent}%</td>
       </tr>)}
     </tbody></table>
   </section>;
