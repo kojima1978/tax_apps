@@ -6,6 +6,7 @@ import { type Portfolio, type PrintSection, type Snapshot, fiscalYearLabelWithWa
 export const PRINT_SECTION_META: ReadonlyArray<{ key: PrintSection; title: string; description: string }> = [
   { key: "profile-family", title: "本人・家族情報", description: "本人の基本情報と親族構成、法定相続分および年齢" },
   { key: "tax-calculation", title: "相続税の概算", description: "概算税額および計算根拠" },
+  { key: "progressive-tax", title: "超過累進税率の計算", description: "各人の税額を税率の段ごとに足し上げたグラフと内訳" },
   { key: "secondary-inheritance", title: "二次相続の試算", description: "配偶者の取得割合ごとの一次・二次の相続税" },
   { key: "tax-quick-table", title: "相続税の早見表", description: "同じ相続人の構成で、課税価格の前後の相続税額と負担率" },
   { key: "balance", title: "貸借対照表", description: "現在価値と相続時予測による資産・負債の構成" },

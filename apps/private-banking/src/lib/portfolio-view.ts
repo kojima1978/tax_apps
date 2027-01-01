@@ -70,7 +70,7 @@ export type Portfolio = {
   snapshots: Snapshot[];
 };
 /** サイドバーのメニュー key。そのまま URL の `/customers/<id>/<key>` になる。 */
-export type Section = "balance" | "position-list" | "positions" | "property-plan" | "tax" | "secondary-inheritance" | "profile" | "family" | "history" | "activity" | "backup";
+export type Section = "balance" | "position-list" | "positions" | "property-plan" | "tax" | "progressive-tax" | "secondary-inheritance" | "profile" | "family" | "history" | "activity" | "backup";
 /** 顧客の画面の名前。サイドバーの項目名とブラウザのタブ名の両方に使う。並びはサイドバーの順＝仕事の順（人 → 登録 → 帳票 → 税額 → 控え）。 */
 export const sectionLabels = {
   profile: "本人情報",
@@ -79,6 +79,7 @@ export const sectionLabels = {
   "position-list": "財産目録・分割案",
   balance: "貸借対照表",
   tax: "相続税の概算",
+  "progressive-tax": "超過累進税率の計算",
   "secondary-inheritance": "二次相続の試算",
   "property-plan": "不動産の今後の方針",
   history: "年度比較",
@@ -91,7 +92,7 @@ export type BulkPositionRowOrder = {
   rows: Array<{ id: number } | { newIndex: number }>;
 };
 export type BalanceScenario = "without-tax" | "with-tax";
-export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "secondary-inheritance" | "tax-quick-table" | "position-list" | "details" | "property-plan" | "history";
+export type PrintSection = "profile-family" | "balance" | "tax-calculation" | "progressive-tax" | "secondary-inheritance" | "tax-quick-table" | "position-list" | "details" | "property-plan" | "history";
 
 /** 画面に対応する印刷の様式。対応する様式が無い画面（バックアップ）は null。 */
 export const printSectionForSection = (section: Section): PrintSection | null =>
@@ -100,6 +101,7 @@ export const printSectionForSection = (section: Section): PrintSection | null =>
       : section === "position-list" ? "position-list"
       : section === "positions" ? "details"
         : section === "tax" ? "tax-calculation"
+          : section === "progressive-tax" ? "progressive-tax"
           : section === "secondary-inheritance" ? "secondary-inheritance"
           : section === "property-plan" ? "property-plan"
           : section === "history" ? "history"
@@ -115,7 +117,7 @@ export const printSectionForSection = (section: Section): PrintSection | null =>
  * 全行に「データなし」と出す。表の下の注記（history-view.tsx の `trend-print-note`）は紙だけ。
  */
 export const unprintableSections = (snapshot: Snapshot, secondaryState: SecondaryInheritanceState, quickTableState: TaxQuickTableState): Partial<Record<PrintSection, string>> => ({
-  ...(snapshot.inheritanceTaxCalculation ? {} : { "tax-calculation": "計算後に選択可" }),
+  ...(snapshot.inheritanceTaxCalculation ? {} : { "tax-calculation": "計算後に選択可", "progressive-tax": "計算後に選択可" }),
   // 二次相続は前提が変わった試算を刷らない（数字が今の B/S と合わない）。判定は secondaryInheritanceState 1本。
   ...(secondaryState === "fresh" ? {} : { "secondary-inheritance": SECONDARY_UNPRINTABLE_REASON[secondaryState] }),
   // 早見表は今の入力に合う概算からだけ作る。行は印刷ダイアログを開いたときに取りに行く。

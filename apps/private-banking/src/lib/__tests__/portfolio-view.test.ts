@@ -133,7 +133,7 @@ describe("印刷の対象", () => {
   it("画面ごとに対応する様式を返し、様式が無い画面では null を返す", () => {
     const expected: Record<Section, ReturnType<typeof printSectionForSection>> = {
       profile: "profile-family", family: "profile-family", balance: "balance", "property-plan": "property-plan",
-      "position-list": "position-list", positions: "details", tax: "tax-calculation", "secondary-inheritance": "secondary-inheritance", history: "history", activity: null, backup: null,
+      "position-list": "position-list", positions: "details", tax: "tax-calculation", "progressive-tax": "progressive-tax", "secondary-inheritance": "secondary-inheritance", history: "history", activity: null, backup: null,
     };
     for (const [section, printSection] of Object.entries(expected)) {
       expect(printSectionForSection(section as Section)).toBe(printSection);
@@ -144,7 +144,7 @@ describe("印刷の対象", () => {
     const calculated = { inheritanceTaxCalculation: {} } as unknown as Snapshot;
     const notCalculated = { inheritanceTaxCalculation: null } as unknown as Snapshot;
     expect(unprintableSections(calculated, "fresh", "ready")).toEqual({});
-    expect(Object.keys(unprintableSections(notCalculated, "fresh", "ready"))).toEqual(["tax-calculation", "tax-quick-table"]);
+    expect(Object.keys(unprintableSections(notCalculated, "fresh", "ready"))).toEqual(["tax-calculation", "progressive-tax", "tax-quick-table"]);
     // 早見表は概算がある年度だけ。行を読み込み中・読めなかったときは理由を添えて選べない。
     expect(unprintableSections(calculated, "fresh", "loading")).toEqual({ "tax-quick-table": "読み込み中" });
     expect(unprintableSections(calculated, "fresh", "stale")).toEqual({ "tax-quick-table": "再計算後に選択可" });

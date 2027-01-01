@@ -65,3 +65,76 @@ export function legalShareTaxRows(calculation: Pick<InheritanceTaxCalculation, "
       };
     });
 }
+
+/** 取得金額のうち、1つの税率の段に入る部分。 */
+export type ProgressiveTaxSlice = {
+  /** INHERITANCE_TAX_BRACKETS の何段目か（0始まり）。段の色はこれで決める。 */
+  level: number;
+  fromJpy: number;
+  /** この段に入った金額（段の幅ではなく、実際に入った分）。 */
+  amountJpy: number;
+  ratePercent: number;
+  taxJpy: number;
+};
+
+/** 取得金額を下の段から順に分け、段ごとの税額を出す。税額の合計は速算表の結果と同じになる。 */
+export function progressiveTaxSlices(amountJpy: number): ProgressiveTaxSlice[] {
+  return INHERITANCE_TAX_BRACKETS.flatMap((bracket, level) => {
+    const fromJpy = level === 0 ? 0 : INHERITANCE_TAX_BRACKETS[level - 1].upToJpy;
+    const inBracket = Math.min(amountJpy, bracket.upToJpy) - fromJpy;
+    return inBracket > 0
+      ? [{ level, fromJpy, amountJpy: inBracket, ratePercent: bracket.ratePercent, taxJpy: Math.round(inBracket * bracket.ratePercent / 100) }]
+      : [];
+  });
+}
+
+/** この人数までは相続人1人に棒1本。超えたら取得金額が同じ人を1本にまとめる（A4 横1枚・1024px の画面に収めるため）。 */
+export const PROGRESSIVE_TAX_MAX_COLUMNS = 5;
+
+export type ProgressiveTaxColumn = {
+  label: string;
+  named: boolean;
+  /** この棒が表す人数。2人以上なら金額は1人あたり。 */
+  people: number;
+  share: string;
+  legalShareAmountJpy: number;
+  slices: ProgressiveTaxSlice[];
+  taxJpy: number;
+};
+
+/** 超過累進税率の縦グラフの棒。相続税の総額の計算に出てくる相続人（法定相続分のある人）だけを並べる。 */
+export function progressiveTaxColumns(calculation: Pick<InheritanceTaxCalculation, "heirs">): ProgressiveTaxColumn[] {
+  const columns = legalShareTaxRows(calculation).map((row): ProgressiveTaxColumn => ({
+    label: row.label,
+    named: row.named,
+    people: 1,
+    share: row.share,
+    legalShareAmountJpy: row.legalShareAmountJpy,
+    slices: progressiveTaxSlices(row.legalShareAmountJpy),
+    taxJpy: row.taxJpy,
+  }));
+  if (columns.length <= PROGRESSIVE_TAX_MAX_COLUMNS) return columns;
+  const groups = new Map<string, ProgressiveTaxColumn>();
+  for (const column of columns) {
+    const key = `${column.share}:${column.legalShareAmountJpy}:${column.taxJpy}`;
+    const group = groups.get(key);
+    if (group) group.people += 1;
+    else groups.set(key, column);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * 棒の横に置く説明の縦位置（下端からの px）。段の中央を基本に、狭い段では重ならないよう間を空ける。
+ * 下から順に押し上げ、上にはみ出した分は上から押し下げる。
+ */
+export function spreadLabels(centers: number[], minGap: number, height: number): number[] {
+  const placed = [...centers];
+  for (let index = 0; index < placed.length; index += 1) {
+    placed[index] = Math.max(placed[index], index === 0 ? minGap / 2 : placed[index - 1] + minGap);
+  }
+  for (let index = placed.length - 1; index >= 0; index -= 1) {
+    placed[index] = Math.min(placed[index], index === placed.length - 1 ? height - minGap / 2 : placed[index + 1] - minGap);
+  }
+  return placed;
+}

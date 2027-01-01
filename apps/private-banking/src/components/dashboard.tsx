@@ -27,6 +27,7 @@ import { PositionDetailNavigation, PositionDetailsView } from "@/components/posi
 import { PositionListView } from "@/components/position-list-view";
 import { PositionDetailsPrintView } from "@/components/position-details-print-view";
 import { PropertyPlanReport } from "@/components/property-plan-report";
+import { ProgressiveTaxEmpty, ProgressiveTaxReport } from "@/components/progressive-tax-report";
 import { buildPositionTaxBurden } from "@/lib/position-tax-burden";
 import type { DetailPage } from "@/lib/position-detail-pages";
 import { restoreHiddenIds } from "@/lib/position-order";
@@ -538,6 +539,12 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
               </div>
               : null}
           </div> : null}
+          {section === "progressive-tax" || printIncludes("progressive-tax") ? <div
+            id="print-section-progressive-tax"
+            className={`report-document ${section !== "progressive-tax" ? "print-only-document" : ""} ${printIncludes("progressive-tax") ? "" : "print-excluded-document"}`}
+          >{reportSnapshot.inheritanceTaxCalculation
+            ? <ProgressiveTaxReport snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} taxHref={sectionHref("tax", reportSnapshot.id)} />
+            : <ProgressiveTaxEmpty taxHref={sectionHref("tax", reportSnapshot.id)} />}</div> : null}
           {section === "secondary-inheritance" ? <div className="report-document print-excluded-document"><SecondaryInheritanceSimulator key={reportSnapshot.id} householdId={portfolio.household.id} snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} familyHref={sectionHref("family")} onSaved={load} /></div> : null}
           {printIncludes("secondary-inheritance") && reportSnapshot.secondaryInheritanceSimulation?.result ? <div id="print-section-secondary-inheritance" className="report-document print-only-document"><SecondaryInheritancePrintView snapshot={reportSnapshot} simulation={{ ...reportSnapshot.secondaryInheritanceSimulation, result: reportSnapshot.secondaryInheritanceSimulation.result }} /></div> : null}
           {printIncludes("tax-quick-table") && quickTable.table ? <div id="print-section-tax-quick-table" className="report-document print-only-document"><TaxQuickTablePrintView snapshot={reportSnapshot} table={quickTable.table} /></div> : null}
