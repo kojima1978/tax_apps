@@ -53,7 +53,7 @@ describe("超過累進税率の計算", () => {
     expect(feet[1].querySelector("dl")?.textContent).toBe("取得金額1,272万円税額140万円");
     expect(feet.map((foot) => foot.querySelector(".progressive-tax-times")?.textContent)).toEqual([undefined, "×4"]);
     // 合計は棒の本数ではなく人数分を足す。
-    expect(document.querySelector(".progressive-tax-side .progressive-tax-total")?.textContent).toBe("891万円");
+    expect(screen.queryByText("891万円")).toBeNull();
     expect(screen.queryByText(/の合計/)).toBeNull();
   });
 

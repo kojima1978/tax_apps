@@ -65,7 +65,7 @@ function Column({ column, maxJpy, gap, rateOnly, showNames }: { column: Progress
         />)}
       </div>
       <svg className="progressive-tax-leaders" viewBox={`0 0 ${LEADER_WIDTH} 100`} preserveAspectRatio="none" aria-hidden="true">
-        {centers.map((center, index) => <line key={column.slices[index].level} x1={1} y1={100 - center} x2={LEADER_WIDTH - 2} y2={100 - labels[index]} vectorEffect="non-scaling-stroke" />)}
+        {centers.map((center, index) => <line key={column.slices[index].level} x1={0} y1={100 - center} x2={LEADER_WIDTH - 2} y2={100 - labels[index]} vectorEffect="non-scaling-stroke" />)}
       </svg>
       <ul className="progressive-tax-labels">
         {column.slices.map((slice, index) => <li key={slice.level} style={at(index)}>
@@ -83,24 +83,18 @@ function Column({ column, maxJpy, gap, rateOnly, showNames }: { column: Progress
   </div>;
 }
 
-/** 縦軸の目盛り（税率の境目）。詰まって重なるものは線だけ残して文字を省く。 */
+/** 縦軸の目盛り（税率の境目）。詰まって文字が重なるものは、線ごと省く。 */
 function axisTicks(maxJpy: number, gap: number) {
-  const ticks: { upToJpy: number; bottom: number; labelled: boolean }[] = [];
+  const ticks: { upToJpy: number; bottom: number }[] = [];
   let lastLabel = 0;
   for (const { upToJpy } of INHERITANCE_TAX_BRACKETS) {
     if (upToJpy > maxJpy) break;
     const bottom = upToJpy / maxJpy * 100;
-    const labelled = bottom - lastLabel >= gap;
-    if (labelled) lastLabel = bottom;
-    ticks.push({ upToJpy, bottom, labelled });
+    if (bottom - lastLabel < gap) continue;
+    lastLabel = bottom;
+    ticks.push({ upToJpy, bottom });
   }
   return ticks;
-}
-
-/** 税額の合計（まとめた棒は人数分を足す）。縦軸の下、棒の下の「税額」と同じ行に金額だけを出す。 */
-function TotalTax({ columns }: { columns: ProgressiveTaxColumn[] }) {
-  const total = `${manYen(columns.reduce((sum, column) => sum + column.taxJpy * column.members.length, 0))}万円`;
-  return <div className="progressive-tax-foot progressive-tax-side-foot"><div className="progressive-tax-amounts progressive-tax-total" role="img" aria-label={`税額の合計 ${total}`}>{total}</div></div>;
 }
 
 function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
@@ -112,12 +106,9 @@ function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
   const showNames = columns.some((column) => column.members.some(hasRealName));
   return <ScrollRegion label="相続人ごとの超過累進税率のグラフ" className="table-scroll progressive-tax-scroll">
     <div className={`progressive-tax-chart ${columns.length >= PROGRESSIVE_TAX_MAX_COLUMNS ? "dense" : ""} ${rateOnly ? "rate-only" : ""}`} role="group" aria-label="相続人ごとの超過累進税率のグラフ">
-      <div className="progressive-tax-side">
-        <div className="progressive-tax-axis" aria-hidden="true">
-          <span style={{ bottom: 0 }}>0</span>
-          {ticks.filter((tick) => tick.labelled).map((tick) => <span key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }}>{boundaryLabel(tick.upToJpy)}万円</span>)}
-        </div>
-        <TotalTax columns={columns} />
+      <div className="progressive-tax-axis" aria-hidden="true">
+        <span style={{ bottom: 0 }}>0</span>
+        {ticks.map((tick) => <span key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }}>{boundaryLabel(tick.upToJpy)}万円</span>)}
       </div>
       <div className="progressive-tax-columns">
         <div className="progressive-tax-grid" aria-hidden="true">{ticks.map((tick) => <i key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }} />)}</div>
