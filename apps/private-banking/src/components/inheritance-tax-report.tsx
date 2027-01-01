@@ -1,4 +1,5 @@
-import { AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ChartColumnStacked, AlertTriangle, Calculator, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { PersonName } from "@/components/person-name";
 import { ScrollRegion } from "@/components/scroll-region";
 import { compactYen, yenNumber } from "@/lib/format";
@@ -43,7 +44,7 @@ function MoneyRow({
 }
 
 /** 相続税の総額の計算過程。相続人ごとに法定取得額へ速算表を当て、税額を合計する。 */
-function LegalShareTaxTable({ calculation }: { calculation: InheritanceTaxCalculation }) {
+function LegalShareTaxTable({ calculation, chartHref }: { calculation: InheritanceTaxCalculation; chartHref?: string }) {
   const rows = legalShareTaxRows(calculation);
   if (calculation.taxableEstateJpy <= 0) return <p>課税遺産総額が0円のため、相続税はかかりません。</p>;
   // 相続人ごとの内訳を持たない計算結果は無い想定だが、そのときは説明文だけにする。
@@ -78,6 +79,7 @@ function LegalShareTaxTable({ calculation }: { calculation: InheritanceTaxCalcul
         <td>{displayManYen(calculation.totalTaxBeforeDeductionsJpy)}</td>
       </tr></tfoot>
     </table></ScrollRegion>
+    {chartHref ? <Link className="tax-calc-chart-link" href={chartHref}><ChartColumnStacked />税率の段ごとの計算をグラフで見る</Link> : null}
   </>;
 }
 
@@ -88,6 +90,7 @@ export function InheritanceTaxReport({
   calculation,
   onRecalculate,
   recalculating,
+  progressiveTaxHref,
 }: {
   snapshot: Snapshot;
   planning: Portfolio["planning"];
@@ -95,6 +98,8 @@ export function InheritanceTaxReport({
   calculation: InheritanceTaxCalculation;
   onRecalculate?: () => void;
   recalculating?: boolean;
+  /** 同じ計算を段ごとに積み上げて見せる「超過累進税率の計算」の画面。 */
+  progressiveTaxHref?: string;
 }) {
   const staleness = inheritanceTaxStaleness({ planning, familyMembers }, snapshot, calculation);
   const smallLotReduction = calculation.source.smallLotReductionJpy ?? 0;
@@ -154,7 +159,7 @@ export function InheritanceTaxReport({
           <li><strong>② 死亡退職金の非課税額（生命保険金とは別枠）</strong><p>非課税限度額：500万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(retirementNonTaxableLimit)}。</p></li>
           {calculation.giftAdjustmentsApplied && (snapshot.giftAdjustments?.assets.length ?? 0) > 0 ? <li><strong>生前贈与の加算</strong><p>登録済みの加算対象額を相続税計算上の遺産額に含めています。</p></li> : null}
           <li><strong>③ 基礎控除額</strong><p>3,000万円 ＋ 600万円 × 法定相続人 {calculation.legalHeirCount}人 ＝ {compactYen(calculation.basicDeductionJpy)}。</p></li>
-          <li><strong>相続税の総額</strong><LegalShareTaxTable calculation={calculation} /></li>
+          <li><strong>相続税の総額</strong><LegalShareTaxTable calculation={calculation} chartHref={progressiveTaxHref} /></li>
         </ol>
         <div className="tax-calc-assumptions">
           <strong>概算の前提</strong>

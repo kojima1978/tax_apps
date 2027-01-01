@@ -1252,6 +1252,8 @@ input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-i
 .tax-calc-recalc:hover:not(:disabled) { background: #fde68a; }
 .tax-calc-recalc:disabled { opacity: .6; cursor: default; }
 .tax-calc-recalc svg { width: 14px; height: 14px; }
+.tax-calc-chart-link { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--teal-700, #0f766e); font-size: var(--font-note); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.tax-calc-chart-link svg { width: 16px; height: 16px; }
 .tax-calc-columns { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 18px; }
 .tax-calc-statement, .tax-calc-basis { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .tax-calc-statement h2, .tax-calc-basis h2 { min-height: 39px; margin: 0; padding: 8px 12px; color: #fff; background: #183f3b; display: flex; align-items: center; gap: 7px; font-size: 16px; }
@@ -2670,7 +2672,7 @@ body:has(.gift-delete-confirm) .toast-region { bottom: 168px; }
   .detail-page-heading h1 { margin: 1px 0 2px; font-size: 18px; }
   .detail-heading-meta { gap: 6px; font-size: 9.5px; }
   .detail-status.current::after { display: none !important; }
-  .position-table-tools, .list-pager, .tax-empty-state .button, .tax-calc-recalc, .secondary-sim { display: none !important; }
+  .position-table-tools, .list-pager, .tax-empty-state .button, .tax-calc-recalc, .tax-calc-chart-link, .secondary-sim { display: none !important; }
   .tax-calculation-document { margin-top: 0; }
   .inheritance-tax-report { width: 100%; height: auto; max-height: none; padding: 4mm 5mm 3mm; border: 1px solid var(--line); border-radius: 0; box-shadow: none; overflow: visible; break-inside: avoid; page-break-inside: avoid; }
   .inheritance-tax-report-heading { min-height: 18mm; padding: 0 1mm 3mm; gap: 8mm; }
@@ -3319,8 +3321,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-level-7 { background: #0b4f49; }
 .progressive-tax-none { margin: 20px 0 8px; font-size: var(--font-body); }
 .progressive-tax-unit { margin: 12px 0 0; color: var(--rpt-ink-sub); font-size: var(--font-note); text-align: right; }
-.progressive-tax-scroll { margin-top: 2px; padding-top: 10px; }
-.progressive-tax-chart { --progressive-tax-height: 300px; min-width: max-content; display: flex; gap: 6px; color: var(--rpt-ink); font-size: var(--font-note); font-variant-numeric: tabular-nums; }
+.progressive-tax-scroll { margin-top: 2px; padding-top: 4px; }
+.progressive-tax-chart { --progressive-tax-height: clamp(335px - 21px * var(--progressive-tax-levels), 100dvh - 455px - 30px * var(--progressive-tax-levels), 300px); min-width: max-content; display: flex; gap: 6px; color: var(--rpt-ink); font-size: var(--font-note); font-variant-numeric: tabular-nums; }
 .progressive-tax-axis, .progressive-tax-grid, .progressive-tax-plot { height: var(--progressive-tax-height); }
 .progressive-tax-axis { position: relative; width: 54px; flex: 0 0 auto; color: var(--rpt-ink-sub); }
 .progressive-tax-axis span { position: absolute; right: 0; transform: translateY(50%); line-height: 1; white-space: nowrap; }
@@ -3338,11 +3340,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-leaders line { stroke: #94a3b8; stroke-width: 1; }
 .progressive-tax-labels { position: relative; margin: 0; padding: 0; list-style: none; display: grid; }
 /* 全部を同じマスに重ねて下端から持ち上げる。幅はいちばん長い式に合う。 */
-.progressive-tax-labels li { position: relative; grid-area: 1 / 1; place-self: end start; transform: translateY(50%); line-height: 17px; white-space: nowrap; background: #fff; }
-.progressive-tax-foot { margin-top: 8px; display: grid; gap: 2px; line-height: 1.4; }
-.progressive-tax-foot strong { max-width: 160px; font-weight: 700; overflow-wrap: anywhere; }
-.progressive-tax-foot > span { color: var(--rpt-ink-sub); }
-.progressive-tax-foot .progressive-tax-sum { color: var(--rpt-ink); }
+.progressive-tax-labels li { position: relative; grid-area: 1 / 1; place-self: end start; transform: translateY(50%); line-height: 14px; white-space: nowrap; background: #fff; }
+.progressive-tax-foot { max-width: 160px; margin-top: 8px; font-size: var(--font-body); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .progressive-tax-sum b { font-size: 15px; font-weight: 800; }
 .progressive-tax-people { font-weight: 500; white-space: nowrap; }
 .progressive-tax-foot .progressive-tax-people { display: block; }
@@ -3355,9 +3354,8 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
   .progressive-tax-unit { margin-top: 2mm; }
   .progressive-tax-scroll { overflow: visible; }
   .progressive-tax-chart { --progressive-tax-height: calc(335px - 21px * var(--progressive-tax-levels)); }
-  .progressive-tax-labels li { line-height: 14px; }
+  .progressive-tax-foot { font-size: var(--font-note); }
   #print-section-progressive-tax .tax-calc-share-scroll { margin-top: 3mm; }
   #print-section-progressive-tax .progressive-tax-table th, #print-section-progressive-tax .progressive-tax-table td { padding: .7mm 2mm; font-size: 10.5px; }
   .progressive-tax-note { margin-top: 1.5mm; }
-  .progressive-tax-report .tax-calc-recalc { display: none; }
 }

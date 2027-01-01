@@ -27,19 +27,20 @@ describe("超過累進税率の計算", () => {
     show();
     const columns = [...document.querySelectorAll(".progressive-tax-column")];
     expect(columns).toHaveLength(3);
-    expect([...columns[0].querySelectorAll("li")].map((item) => item.textContent)).toEqual(["1,000×10%＝100", "1,544×15%＝231.6"]);
-    expect(columns[0].querySelector(".progressive-tax-sum")?.textContent).toBe("税額 331");
+    expect([...columns[0].querySelectorAll("li")].map((item) => item.textContent)).toEqual(["1,000×10%＝100", "1,544×15%＝231.6", "税額 331"]);
+    expect(columns[0].querySelector(".progressive-tax-foot")?.textContent).toBe("配偶者");
     expect(columns[0].querySelectorAll(".progressive-tax-segment")).toHaveLength(2);
   });
 
-  it("表は円単位で段ごとに足し上げ、合計は概算の相続税の総額と同じ", () => {
+  it("表は万円単位（小数の桁をそろえる）で段ごとに足し上げ、合計は概算の相続税の総額と同じ", () => {
     show();
     const rows = [...document.querySelectorAll("table tr")].map((row) => [...row.children].map((cell) => cell.textContent));
-    expect(rows[1]).toEqual(["0～1,000万円", "10%", "1,000,000", "1,000,000", "1,000,000", "3,000,000"]);
-    expect(rows[2]).toEqual(["1,000万円～3,000万円", "15%", "2,316,000", "408,000", "408,000", "3,132,000"]);
+    expect(rows[1]).toEqual(["法定相続分", "", "1/2", "1/4", "1/4", ""]);
+    expect(rows[2]).toEqual(["0～1,000万円", "10%", "100.0", "100.0", "100.0", "300.0"]);
+    expect(rows[3]).toEqual(["1,000～3,000万円", "15%", "231.6", "40.8", "40.8", "313.2"]);
     // 概算は各人の税額を1万円未満切捨てで出す。差は行に出して、縦に足して合うようにする。
-    expect(rows[3]).toEqual(["1万円未満の切捨て", "", "△6,000", "△8,000", "△8,000", "△22,000"]);
-    expect(rows[4]).toEqual(["税額の合計", "", "3,310,000", "1,400,000", "1,400,000", "6,110,000"]);
+    expect(rows[4]).toEqual(["1万円未満の切捨て", "", "△0.6", "△0.8", "△0.8", "△2.2"]);
+    expect(rows[5]).toEqual(["税額の合計", "", "331.0", "140.0", "140.0", "611.0"]);
   });
 
   it("切捨てが無ければ、その行は出さない", () => {

@@ -21,13 +21,20 @@ const LEADER_WIDTH = 12;
 const manYenNumber = new Intl.NumberFormat("ja-JP", { maximumFractionDigits: 4 });
 const manYen = (jpy: number) => manYenNumber.format(jpy / 10_000);
 
-/** 段の境目の金額。1億円以上は「億」で書く。 */
-const boundaryLabel = (jpy: number) => jpy >= 100_000_000 ? `${jpy / 100_000_000}億円` : `${yenNumber.format(jpy / 10_000)}万円`;
+/** 段の境目の金額（万円）。 */
+const boundaryLabel = (jpy: number) => yenNumber.format(jpy / 10_000);
+
+/** 万円で書いたときに要る小数の桁数（0～4）。 */
+function decimalPlaces(jpy: number) {
+  let digits = 0;
+  for (let unit = 10_000; digits < 4 && jpy % unit !== 0; unit /= 10) digits += 1;
+  return digits;
+}
 
 function bracketRange(level: number) {
   const from = level === 0 ? "0" : boundaryLabel(INHERITANCE_TAX_BRACKETS[level - 1].upToJpy);
   const { upToJpy } = INHERITANCE_TAX_BRACKETS[level];
-  return Number.isFinite(upToJpy) ? `${from}～${boundaryLabel(upToJpy)}` : `${from}超`;
+  return Number.isFinite(upToJpy) ? `${from}～${boundaryLabel(upToJpy)}万円` : `${from}万円超`;
 }
 
 function HeirName({ column }: { column: ProgressiveTaxColumn }) {
@@ -37,11 +44,11 @@ function HeirName({ column }: { column: ProgressiveTaxColumn }) {
   </>;
 }
 
-/** 相続人1人の棒。下から税率の低い順に積み、段ごとの「金額×税率＝税額」を横に添える。 */
+/** 相続人1人の棒。下から税率の低い順に積み、段ごとの「金額×税率＝税額」と、いちばん上に足した税額を横に添える。 */
 function Column({ column, maxJpy, gap }: { column: ProgressiveTaxColumn; maxJpy: number; gap: number }) {
   const percent = (jpy: number) => jpy / maxJpy * 100;
   const centers = column.slices.map((slice) => percent(slice.fromJpy + slice.amountJpy / 2));
-  const labels = spreadLabels(centers, gap, 100);
+  const labels = spreadLabels([...centers, percent(column.legalShareAmountJpy)], gap, 100);
   return <div className="progressive-tax-column">
     <div className="progressive-tax-plot">
       <div className="progressive-tax-bar">
@@ -58,13 +65,10 @@ function Column({ column, maxJpy, gap }: { column: ProgressiveTaxColumn; maxJpy:
         {column.slices.map((slice, index) => <li key={slice.level} style={{ bottom: `${labels[index]}%` }}>
           {manYen(slice.amountJpy)}×{slice.ratePercent}%＝<b>{manYen(slice.taxJpy)}</b>
         </li>)}
+        <li className="progressive-tax-sum" style={{ bottom: `${labels[column.slices.length]}%` }}>税額 <b>{manYen(column.taxJpy)}</b></li>
       </ul>
     </div>
-    <div className="progressive-tax-foot">
-      <strong><HeirName column={column} /></strong>
-      <span>法定相続分 {column.share}</span>
-      <span className="progressive-tax-sum">税額 <b>{manYen(column.taxJpy)}</b></span>
-    </div>
+    <strong className="progressive-tax-foot"><HeirName column={column} /></strong>
   </div>;
 }
 
@@ -104,7 +108,7 @@ function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
 }
 
 /**
- * グラフと同じ内訳を円単位で足し上げる表。
+ * グラフと同じ内訳を足し上げる表（万円）。小数の桁数は表の中でそろえ、縦に位が並ぶようにする。
  * 概算は各人の税額を1万円未満切捨てで出すので、段の合計との差があれば切捨ての行に出し、縦に足して合うようにする。
  */
 function SumTable({ columns, totalTaxJpy }: { columns: ProgressiveTaxColumn[]; totalTaxJpy: number }) {
@@ -112,20 +116,27 @@ function SumTable({ columns, totalTaxJpy }: { columns: ProgressiveTaxColumn[]; t
   const everyone = (value: (column: ProgressiveTaxColumn) => number) => columns.reduce((sum, column) => sum + value(column) * column.people, 0);
   const taxAt = (column: ProgressiveTaxColumn, level: number) => column.slices[level]?.taxJpy ?? 0;
   const roundedOff = (column: ProgressiveTaxColumn) => column.slices.reduce((sum, slice) => sum + slice.taxJpy, 0) - column.taxJpy;
-  const minus = (value: number) => value === 0 ? "0" : `${value > 0 ? "△" : ""}${yenNumber.format(Math.abs(value))}`;
+  const digits = Math.max(...columns.flatMap((column) => column.slices.map((slice) => decimalPlaces(slice.taxJpy))));
+  const number = new Intl.NumberFormat("ja-JP", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const format = (jpy: number) => number.format(jpy / 10_000);
+  const minus = (jpy: number) => `${jpy > 0 ? "△" : ""}${format(Math.abs(jpy))}`;
   return <ScrollRegion label="税率の段ごとの税額" className="table-scroll tax-calc-share-scroll"><table className="tax-calc-share-table progressive-tax-table">
-    <caption>単位：円</caption>
     <thead><tr>
       <th scope="col">取得金額の段</th><th scope="col">税率</th>
       {columns.map((column, index) => <th scope="col" key={`${column.label}-${index}`}><HeirName column={column} /></th>)}
       <th scope="col">合計</th>
     </tr></thead>
     <tbody>
+      <tr>
+        <th scope="row">法定相続分</th><td />
+        {columns.map((column, index) => <td key={`${column.label}-${index}`}>{column.share}</td>)}
+        <td />
+      </tr>
       {Array.from({ length: levels }, (_, level) => <tr key={level}>
         <th scope="row"><i className={`progressive-tax-swatch progressive-tax-level-${level}`} aria-hidden="true" />{bracketRange(level)}</th>
         <td>{INHERITANCE_TAX_BRACKETS[level].ratePercent}%</td>
-        {columns.map((column, index) => <td key={`${column.label}-${index}`}>{column.slices[level] ? yenNumber.format(taxAt(column, level)) : "—"}</td>)}
-        <td>{yenNumber.format(everyone((column) => taxAt(column, level)))}</td>
+        {columns.map((column, index) => <td key={`${column.label}-${index}`}>{column.slices[level] ? format(taxAt(column, level)) : "—"}</td>)}
+        <td>{format(everyone((column) => taxAt(column, level)))}</td>
       </tr>)}
       {columns.some((column) => roundedOff(column) !== 0) ? <tr>
         <th scope="row">1万円未満の切捨て</th><td />
@@ -135,8 +146,8 @@ function SumTable({ columns, totalTaxJpy }: { columns: ProgressiveTaxColumn[]; t
     </tbody>
     <tfoot><tr>
       <th scope="row">税額の合計</th><td />
-      {columns.map((column, index) => <td key={`${column.label}-${index}`}>{yenNumber.format(column.taxJpy)}</td>)}
-      <td>{yenNumber.format(totalTaxJpy)}</td>
+      {columns.map((column, index) => <td key={`${column.label}-${index}`}>{format(column.taxJpy)}</td>)}
+      <td>{format(totalTaxJpy)}</td>
     </tr></tfoot>
   </table></ScrollRegion>;
 }

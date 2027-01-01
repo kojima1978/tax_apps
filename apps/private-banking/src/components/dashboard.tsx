@@ -527,7 +527,7 @@ export function Dashboard({ householdId, section }: { householdId: number; secti
           >
             {reportSnapshot.inheritanceTaxCalculation
               ? <>
-                <InheritanceTaxReport snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxCalculating} />
+                <InheritanceTaxReport snapshot={reportSnapshot} planning={portfolio.planning} familyMembers={portfolio.familyMembers} calculation={reportSnapshot.inheritanceTaxCalculation} onRecalculate={section === "tax" ? () => void calculateInheritanceTaxViaApi() : undefined} recalculating={taxCalculating} progressiveTaxHref={sectionHref("progressive-tax", reportSnapshot.id)} />
               </>
               : section === "tax" ? <div className="tax-empty-state">
                 {/* 計算ボタンは未計算のときだけ。計算後は、内容が変わったときだけ概算の注意に「再計算」が出る
