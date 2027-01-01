@@ -15,7 +15,7 @@ export function FamilyDiagram({ body, heirs, tree = layoutFamily(body), maxWidth
   return (
     <svg viewBox={`-2 -2 ${tree.width + 4} ${tree.height + 4}`} style={{ width: tree.width + 4, maxWidth: maxWidth ?? '100%', height: 'auto' }} role="img" aria-label={label} fontFamily="inherit">
       {tree.lines.map((line, index) => line.double
-        ? [-2, 2].map((shift) => <line key={`${index}:${shift}`} x1={line.points[0][0]} y1={line.points[0][1] + shift} x2={line.points[1][0]} y2={line.points[1][1] + shift} stroke="#334155" />)
+        ? [-2, 2].map((shift) => <line key={`${index}:${shift}`} x1={line.points[0][0] + shift} y1={line.points[0][1]} x2={line.points[1][0] + shift} y2={line.points[1][1]} stroke="#334155" />)
         : <polyline key={index} data-family={line.family} points={line.points.map((point) => point.join(',')).join(' ')} fill="none" stroke="#334155" strokeWidth={1.25} strokeDasharray={line.dashed ? '5 4' : undefined} />)}
       {tree.nodes.map(({ id, person, x, y, placeholder }) => {
         if (placeholder) return (

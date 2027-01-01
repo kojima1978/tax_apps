@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Plus, Table2 } from 'lucide-react';
 import { MAX_PERSONS, PARENT_OF } from '@/src/lib/family-entry';
 import { ageOn } from '@/src/lib/dates';
@@ -54,6 +54,8 @@ export function FamilyTab() {
   const age = ageOn(testator.birthDate, today);
   const tree = useMemo(() => layoutFamily({ persons: body.persons }), [body.persons]);
   const diagramPanels = useMemo(() => familyDiagramPanels({ persons: body.persons }, FAMILY_PRINT_LIMITS.landscape), [body.persons]);
+  // 親・本人・子の3世代までは、割合の表を図の右に並べられる。
+  const sideBySide = tree.width <= 500;
   const panelIndex = Math.min(diagramIndex, diagramPanels.length - 1);
   const branchView = diagramView === 'branches' && diagramPanels.length > 1;
 
@@ -109,7 +111,7 @@ export function FamilyTab() {
       </div>
 
       <div className="min-w-0">
-        <div className={`grid grid-cols-1 items-start gap-4 ${tree.width > 500 ? '' : 'min-[1000px]:grid-cols-2'}`}>
+        <div className={`grid grid-cols-1 items-start gap-4 ${sideBySide ? 'min-[1000px]:grid-cols-[minmax(0,var(--diagram-width))_minmax(20rem,1fr)]' : ''}`} style={{ '--diagram-width': `${Math.max(tree.width + 48, 440)}px` } as CSSProperties}>
           <Section id="family-diagram" title="相続関係図" action={<button type="button" className="btn btn-small" onClick={() => printAs(exportFileName([body.testator.name, '相続関係図'], 'pdf'))}>相続関係図を印刷</button>}>
             {diagramPanels.length > 1 && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="bulk-type-switch" role="group" aria-label="相続関係図の表示範囲">
@@ -119,7 +121,7 @@ export function FamilyTab() {
               {branchView && <div className="flex items-center gap-2"><button type="button" className="btn btn-small" disabled={panelIndex === 0} onClick={() => setDiagramIndex(panelIndex - 1)}>前へ</button><span className="hint">{panelIndex + 1} / {diagramPanels.length}</span><button type="button" className="btn btn-small" disabled={panelIndex === diagramPanels.length - 1} onClick={() => setDiagramIndex(panelIndex + 1)}>次へ</button></div>}
             </div>}
             <div className="family-diagram-scroll overflow-x-auto" role="region" aria-label="相続関係図の表示" tabIndex={0}><FamilyDiagram body={body} heirs={heirs} tree={branchView ? diagramPanels[panelIndex].tree : tree} maxWidth="none" /></div>
-            <p className="hint mt-2">{familyDiagramLegend(body, heirs)}{branchView ? '　同じ人が別の図にも登場します。' : tree.width > 500 ? '　横にスクロールして全体を確認できます。' : ''}</p>
+            <p className="hint mt-2">{familyDiagramLegend(body, heirs)}{branchView && '　同じ人が別の図にも登場します。'}{tree.width > 300 && <span className={sideBySide ? 'min-[700px]:hidden' : ''}>　図が枠からはみ出すときは、横にスクロールできます。</span>}</p>
           </Section>
           <Section id="manual" title="相続人と割合">
             {body.persons.some((person) => person.renounced) && <p className="notice mb-2">{RENUNCIATION_NOTICE}</p>}

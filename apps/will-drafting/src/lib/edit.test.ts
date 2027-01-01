@@ -94,23 +94,35 @@ describe('相続関係図', () => {
     const tree = layoutFamily({ persons: [relative('sp', 'spouse'), relative('c', 'child')] });
     const pair = tree.lines.find((line) => line.double)!;
     const child = tree.nodes.find((node) => node.id === 'c')!;
-    const center = (pair.points[0][0] + pair.points[1][0]) / 2;
+    const center = (pair.points[0][1] + pair.points[1][1]) / 2;
     const line = tree.lines.find((entry) => !entry.double)!;
-    expect(line.points[0]).toEqual([center, pair.points[0][1]]);
-    expect(child.x + NODE.width / 2).toBe(center);
-    expect(line.points.every(([x]) => x === center)).toBe(true);
+    expect(line.points[0]).toEqual([pair.points[0][0], center]);
+    expect(child.y + NODE.height / 2).toBe(center);
+    expect(line.points.every(([, y]) => y === center)).toBe(true);
   });
   it('子が複数いても共通の起点から分岐し、配偶者がいない場合は本人から伸びる', () => {
     const children = [relative('c1', 'child'), relative('c2', 'child'), relative('c3', 'child')];
     const tree = layoutFamily({ persons: [relative('sp', 'spouse'), ...children] });
     const pair = tree.lines.find((line) => line.double)!;
-    const center = (pair.points[0][0] + pair.points[1][0]) / 2;
+    const center = (pair.points[0][1] + pair.points[1][1]) / 2;
     const lines = tree.lines.filter((entry) => !entry.double);
     expect(lines).toHaveLength(children.length + 2);
-    expect(lines[0].points[0]).toEqual([center, pair.points[0][1]]);
+    expect(lines[0].points[0]).toEqual([pair.points[0][0], center]);
     const single = layoutFamily({ persons: children });
     const testator = single.nodes.find((node) => node.id === '#testator')!;
-    expect(single.lines[0].points[0]).toEqual([testator.x + NODE.width / 2, testator.y + NODE.height]);
+    expect(single.lines[0].points[0]).toEqual([testator.x + NODE.width, testator.y + NODE.height / 2]);
+  });
+  it('世代は左から右、子は登録順に上から下、配偶者は遺言者の下に並び、子が増えても幅は変わらない', () => {
+    const at = (tree: FamilyTree, id: string) => tree.nodes.find((node) => node.id === id)!;
+    const tree = layoutFamily({ persons: people });
+    const generations = ['gf', 'f', '#testator', 'c1', 'g1', 'gg'].map((id) => at(tree, id).x);
+    expect(generations).toEqual([...generations].sort((a, b) => a - b));
+    expect(new Set(generations).size).toBe(generations.length);
+    expect(at(tree, 'sp').x).toBe(at(tree, '#testator').x);
+    expect(at(tree, 'sp').y).toBeGreaterThan(at(tree, '#testator').y);
+    expect(at(tree, 'c2').y).toBeGreaterThan(at(tree, 'c1').y);
+    const withChildren = (count: number) => layoutFamily({ persons: [relative('sp', 'spouse'), ...Array.from({ length: count }, (_, i) => relative(`k${i}`, 'child'))] });
+    expect(withChildren(6).width).toBe(withChildren(1).width);
   });
   const many = [
     relative('sp', 'spouse'),
@@ -139,10 +151,10 @@ describe('相続関係図', () => {
     const pair = tree.lines.find((line) => line.double)!;
     const old = tree.lines.find((line) => line.family === '#testator-other-parent')!;
     const current = tree.lines.find((line) => line.family === '#testator')!;
-    expect(old.points[0]).toEqual([testator.x + NODE.width / 2, testator.y + NODE.height]);
-    expect(current.points[0]).toEqual([(pair.points[0][0] + pair.points[1][0]) / 2, pair.points[0][1]]);
-    const horizontalY = (family: string) => tree.lines.filter((line) => line.family === family).flatMap((line) => line.points.slice(1).flatMap((point, i) => point[1] === line.points[i][1] ? [point[1]] : []));
-    expect(horizontalY('#testator-other-parent').some((y) => horizontalY('#testator').includes(y))).toBe(false);
+    expect(old.points[0]).toEqual([testator.x + NODE.width, testator.y + NODE.height / 2]);
+    expect(current.points[0]).toEqual([pair.points[0][0], (pair.points[0][1] + pair.points[1][1]) / 2]);
+    const verticalX = (family: string) => tree.lines.filter((line) => line.family === family).flatMap((line) => line.points.slice(1).flatMap((point, i) => point[0] === line.points[i][0] ? [point[0]] : []));
+    expect(verticalX('#testator-other-parent').some((x) => verticalX('#testator').includes(x))).toBe(false);
     expectNoOverlappingBranches(tree);
     for (const limit of Object.values(FAMILY_PRINT_LIMITS)) {
       const panels = familyDiagramPanels({ persons }, limit);
@@ -160,7 +172,7 @@ describe('相続関係図', () => {
     expect(tree.lines.filter((line) => line.family === parent.id).every((line) => line.dashed)).toBe(true);
     for (const id of ['s1', 's2', '#testator']) {
       const child = tree.nodes.find((node) => node.id === id)!;
-      expect(tree.lines.some((line) => line.family === parent.id && line.points.at(-1)?.join() === [child.x + NODE.width / 2, child.y].join())).toBe(true);
+      expect(tree.lines.some((line) => line.family === parent.id && line.points.at(-1)?.join() === [child.x, child.y + NODE.height / 2].join())).toBe(true);
     }
     expectNoOverlappingBranches(tree);
   });
@@ -197,7 +209,7 @@ describe('相続関係図', () => {
     expectNoOverlappingBranches(tree);
     for (const person of many.filter((person) => person.parentPersonId)) {
       const node = tree.nodes.find((entry) => entry.id === person.id)!;
-      expect(tree.lines.some((line) => line.family === person.parentPersonId && line.points.at(-1)?.[0] === node.x + NODE.width / 2 && line.points.at(-1)?.[1] === node.y)).toBe(true);
+      expect(tree.lines.some((line) => line.family === person.parentPersonId && line.points.at(-1)?.[0] === node.x && line.points.at(-1)?.[1] === node.y + NODE.height / 2)).toBe(true);
     }
   });
   it.each(Object.values(FAMILY_PRINT_LIMITS))('印刷用に分割しても全員と各親子の接続を保持する (%o)', (limit) => {
@@ -212,7 +224,7 @@ describe('相続関係図', () => {
     for (const person of many.filter((person) => person.parentPersonId)) {
       expect(panels.some(({ tree }) => {
         const node = tree.nodes.find((entry) => entry.id === person.id);
-        return node && tree.lines.some((line) => line.family === person.parentPersonId && line.points.at(-1)?.[0] === node.x + NODE.width / 2 && line.points.at(-1)?.[1] === node.y);
+        return node && tree.lines.some((line) => line.family === person.parentPersonId && line.points.at(-1)?.[0] === node.x && line.points.at(-1)?.[1] === node.y + NODE.height / 2);
       })).toBe(true);
     }
   });
@@ -227,7 +239,7 @@ describe('相続関係図', () => {
     const persons = [relative('sp', 'spouse'), relative('c', 'child'), ...Array.from({ length: 15 }, (_, i) => relative(`d${i}`, 'descendant', { parentPersonId: i ? `d${i-1}` : 'c' }))];
     const panels = familyDiagramPanels({ persons }, FAMILY_PRINT_LIMITS.landscape);
     expect(panels.length).toBeGreaterThan(1);
-    for (const panel of panels) expect(panel.tree.height).toBeLessThanOrEqual(FAMILY_PRINT_LIMITS.landscape.height);
+    for (const panel of panels) expect(panel.tree.width).toBeLessThanOrEqual(FAMILY_PRINT_LIMITS.landscape.width);
     for (const person of persons.filter((person) => person.parentPersonId)) expect(panels.some((panel) => panel.personIds.includes(person.id) && panel.personIds.includes(person.parentPersonId!))).toBe(true);
   });
   it.each([['全員', people], ['配偶者だけ', people.slice(0, 1)], ['だれもいない', []], ['父母と子', people.filter((person) => ['f', 'm', 'c1'].includes(person.id)).map((person) => ({ ...person, parentPersonId: null }))]])('%s: 全員が重ならずに図の中へ入る', (_name, persons) => {
@@ -235,7 +247,7 @@ describe('相続関係図', () => {
     expect(tree.nodes).toHaveLength(persons.length + 1);
     for (const node of tree.nodes) {
       expect(node.x >= 0 && node.y >= 0 && node.x + NODE.width <= tree.width && node.y + NODE.height <= tree.height).toBe(true);
-      expect(tree.nodes.filter((other) => other !== node && other.y === node.y && Math.abs(other.x - node.x) < NODE.width)).toEqual([]);
+      expect(tree.nodes.filter((other) => other !== node && Math.abs(other.y - node.y) < NODE.height && Math.abs(other.x - node.x) < NODE.width)).toEqual([]);
     }
     expect(tree.lines.flatMap((line) => line.points).flat().every(Number.isFinite)).toBe(true);
   });
