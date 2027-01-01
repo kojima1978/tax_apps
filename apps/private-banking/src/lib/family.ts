@@ -12,6 +12,15 @@ export const relationshipOptions = [
   { value: "OTHER", label: "その他" },
 ] as const;
 
+const relationshipWords = [
+  ...relationshipOptions.map(({ label }) => label),
+  "夫", "妻", "父", "母", "祖父", "祖母", "養子", "兄", "弟", "姉", "妹", "甥", "姪", "[長次二三四五]男", "[長次二三四五]女",
+].join("|");
+const relationshipNamePattern = new RegExp(`^(?:${relationshipWords})[\\s　]*[0-9０-９]*$`);
+
+/** 氏名の欄に「配偶者」「子1」のような続柄だけが入っているか（氏名がまだ分からないときの仮の登録）。 */
+export const isRelationshipOnlyName = (name: string) => relationshipNamePattern.test(name.trim());
+
 export const relativeRelationshipOptions = relationshipOptions.filter(({ value }) => value !== "SELF");
 
 export const acquisitionReasonOptions = [

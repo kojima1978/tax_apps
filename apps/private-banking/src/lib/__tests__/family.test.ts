@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FamilyMember, ageOnDate, defaultSpecialTaxAddition, familyComposition, formatShareText, legalShareFor, parseShareText, taxAdjustmentsFor } from "@/lib/family";
+import { type FamilyMember, ageOnDate, defaultSpecialTaxAddition, familyComposition, formatShareText, legalShareFor, parseShareText, taxAdjustmentsFor, isRelationshipOnlyName } from "@/lib/family";
 
 const member = (relationship: "SELF" | "SPOUSE" | "CHILD" | "PARENT" | "SIBLING", acquisitionReason = "INHERITANCE") => ({
   relationship,
@@ -137,4 +137,9 @@ describe("taxAdjustmentsFor", () => {
     const child = relative({ birthDate: null });
     expect(adjustments(child, [child]).minorCredit).toBeNull();
   });
+});
+
+describe("isRelationshipOnlyName", () => {
+  it.each(["配偶者", "子1", "子２", "子 3", "孫", "長男", "妻", "甥・姪1"])("%s は続柄だけ", (name) => expect(isRelationshipOnlyName(name)).toBe(true));
+  it.each(["架空 一郎", "子安 花子", "妻木 太郎", "母里", "孫 正"])("%s は氏名", (name) => expect(isRelationshipOnlyName(name)).toBe(false));
 });

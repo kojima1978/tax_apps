@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProgressiveTaxEmpty, ProgressiveTaxReport } from "@/components/progressive-tax-report";
+import { INHERITANCE_TAX_BRACKETS } from "@/lib/inheritance-tax-brackets";
 import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 import type { Portfolio, Snapshot } from "@/lib/portfolio-view";
 
@@ -27,21 +28,22 @@ describe("超過累進税率の計算", () => {
     show();
     const columns = [...document.querySelectorAll(".progressive-tax-column")];
     expect(columns).toHaveLength(3);
-    expect([...columns[0].querySelectorAll("li")].map((item) => item.textContent)).toEqual(["1,000万円×10%＝100.0万円", "1,544万円×15%＝231.6万円", "取得金額 2,544万円"]);
-    expect(columns[0].querySelector(".progressive-tax-foot")?.textContent).toBe("配偶者税額 331万円");
+    expect([...columns[0].querySelectorAll("li")].map((item) => item.textContent)).toEqual(["1,000万円×10%＝100.0万円", "1,544万円×15%＝231.6万円"]);
+    expect(columns[0].querySelector(".progressive-tax-foot")?.textContent).toBe("取得金額2,544万円税額331万円");
+    expect(columns[1].querySelector(".progressive-tax-foot p")?.textContent).toContain("架空 一郎");
     expect(columns[0].querySelectorAll(".progressive-tax-segment")).toHaveLength(2);
   });
 
-  it("表は万円単位（小数の桁をそろえる）で段ごとに足し上げ、合計は概算の相続税の総額と同じ", () => {
+  it("相続税法第16条の条文と税率の表を載せ、区分は計算に使う税率と同じ並びにする", () => {
     show();
+    expect(screen.getByRole("heading", { name: "相続税法 第16条（相続税の総額）" })).toBeTruthy();
     const rows = [...document.querySelectorAll("table tr")].map((row) => [...row.children].map((cell) => cell.textContent));
-    expect(rows[1]).toEqual(["法定相続分", "", "1/2", "1/4", "1/4", ""]);
-    expect(rows[2]).toEqual(["取得金額", "", "2,544.0", "1,272.0", "1,272.0", "5,088.0"]);
-    expect(rows[3]).toEqual(["0～1,000万円", "10%", "100.0", "100.0", "100.0", "300.0"]);
-    expect(rows[4]).toEqual(["1,000～3,000万円", "15%", "231.6", "40.8", "40.8", "313.2"]);
-    // 概算は各人の税額を1万円未満切捨てで出す。差は行に出して、縦に足して合うようにする。
-    expect(rows[5]).toEqual(["1万円未満の切捨て", "", "△0.6", "△0.8", "△0.8", "△2.2"]);
-    expect(rows[6]).toEqual(["税額の合計", "", "331.0", "140.0", "140.0", "611.0"]);
+    expect(rows).toHaveLength(INHERITANCE_TAX_BRACKETS.length);
+    expect(rows[0]).toEqual(["千万円以下の金額", "百分の十"]);
+    const digits = "〇一二三四五六七八九";
+    const number = (text: string) => { const [tens, ones] = text.split("十"); return (tens ? digits.indexOf(tens) : 1) * 10 + (ones ? digits.indexOf(ones) : 0); };
+    expect(rows.map(([, rate]) => number(rate!.replace("百分の", "")))).toEqual(INHERITANCE_TAX_BRACKETS.map(({ ratePercent }) => ratePercent));
+    expect(screen.queryByText("税額の合計")).toBeNull();
   });
 
   it("5本以上になるときは同じ税額の人を1本にまとめ、全員の氏名を書く", () => {
@@ -49,7 +51,7 @@ describe("超過累進税率の計算", () => {
     const feet = [...document.querySelectorAll(".progressive-tax-foot")];
     expect(feet).toHaveLength(2);
     for (const name of ["一郎", "次郎", "三郎", "四郎"]) expect(feet[1].textContent).toContain(name);
-    expect(feet[1].querySelector("b")?.textContent).toBe("税額 各140万円");
+    expect(feet[1].querySelector("dl")?.textContent).toBe("取得金額（各）1,272万円税額（各）140万円");
   });
 
   it("まとめても5本以上なら、段の説明は「税率＝税額」だけにする", () => {
@@ -58,9 +60,20 @@ describe("超過累進税率の計算", () => {
     expect(document.querySelector(".progressive-tax-labels li")?.textContent).toBe("10%＝90万円");
   });
 
-  it("切捨てが無ければ、その行は出さない", () => {
+  it("氏名の欄が続柄だけの人は、棒の下に出さない", () => {
+    show({ ...calculation, heirs: [calculation.heirs[0], child("11", "子1"), child("12", "架空 次郎")] });
+    const feet = [...document.querySelectorAll(".progressive-tax-foot")];
+    expect(feet.map((foot) => foot.querySelector("p")?.textContent?.includes("架空 次郎"))).toEqual([false, false, true]);
+    expect(feet[1].querySelector("p")?.textContent).toBe("");
+    expect(screen.queryByText(/子1/)).toBeNull();
+  });
+
+  it("切捨てがあるときだけ、その旨を注記する", () => {
+    show();
+    expect(screen.getByText(/1万円未満を切り捨てています/)).toBeTruthy();
+    cleanup();
     show({ ...calculation, totalTaxBeforeDeductionsJpy: 1_000_000, heirs: [{ ...calculation.heirs[0], legalShareRatio: 1, legalShareAmountJpy: 10_000_000, taxOnLegalShareJpy: 1_000_000 }] });
-    expect(screen.queryByText("1万円未満の切捨て")).toBeNull();
+    expect(screen.queryByText(/1万円未満/)).toBeNull();
   });
 
   it("課税遺産総額が0円なら、グラフを出さずにその旨を書く", () => {
