@@ -3353,7 +3353,7 @@ body:has(.gift-editor-modal) .toast-region { z-index: 50; }
 .progressive-tax-times { padding-left: 10px; display: flex; align-items: center; border-left: 1px solid var(--rpt-ink-sub); white-space: nowrap; font-weight: inherit; }
 .progressive-tax-foot dd { margin: 0; text-align: right; }
 .progressive-tax-labels li > span { grid-column: 1; }
-.progressive-tax-labels li > b { padding-left: 4px; grid-column: 2; }
+.progressive-tax-labels li > b { padding-left: 4px; grid-column: 2; font-weight: 400; }
 .progressive-tax-chart.dense .progressive-tax-bar { width: 24px; }
 .progressive-tax-chart.rate-only .progressive-tax-columns { gap: 2px; }
 .progressive-tax-chart.rate-only .progressive-tax-bar { width: 14px; }
