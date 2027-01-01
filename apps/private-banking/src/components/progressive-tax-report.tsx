@@ -55,7 +55,6 @@ function Column({ column, maxJpy, gap, rateOnly, showNames }: { column: Progress
   const taxText = manYenFormatter(column.slices.map((slice) => slice.taxJpy));
   const at = (index: number) => ({ "--at": `${labels[index]}%` }) as CSSProperties;
   const names = column.members.filter(hasRealName);
-  const each = column.members.length > 1 ? "（各）" : "";
   return <div className="progressive-tax-column" role="group" aria-label={column.members.map((member) => member.label).join("・")}>
     <div className="progressive-tax-plot">
       <div className="progressive-tax-bar">
@@ -76,10 +75,10 @@ function Column({ column, maxJpy, gap, rateOnly, showNames }: { column: Progress
     </div>
     <div className={`progressive-tax-foot ${column.members.length > 1 ? "grouped" : ""}`}>
       {showNames ? <p>{names.map((member, index) => <span key={`${member.label}-${index}`}>{memberName(member)}{index < names.length - 1 ? "・" : ""}</span>)}</p> : null}
-      <dl>
-        <dt>取得金額{each}</dt><dd>{manYen(column.legalShareAmountJpy)}万円</dd>
-        <dt>税額{each}</dt><dd>{manYen(column.taxJpy)}万円</dd>
-      </dl>
+      <div className="progressive-tax-amounts"><dl>
+        <dt>取得金額</dt><dd>{manYen(column.legalShareAmountJpy)}万円</dd>
+        <dt>税額</dt><dd>{manYen(column.taxJpy)}万円</dd>
+      </dl>{column.members.length > 1 ? <b className="progressive-tax-times" role="img" aria-label={`${column.members.length}人分`}>×{column.members.length}</b> : null}</div>
     </div>
   </div>;
 }
@@ -130,7 +129,6 @@ const ARTICLE_16_RATES = [
   ["三億円を超え六億円以下の金額", "百分の五十"],
   ["六億円を超える金額", "百分の五十五"],
 ] as const;
-const ARTICLE_16_URL = "https://lawzilla.jp/law/325AC0000000073?n=ln16";
 
 /** グラフの計算の根拠になる税率の表（条文の文章は載せない）。表の色の印はグラフの段の色と同じで、凡例を兼ねる。 */
 function Article16() {
@@ -142,7 +140,6 @@ function Article16() {
         <td>{rate}</td>
       </tr>)}
     </tbody></table>
-    <p className="progressive-tax-source">出典：Lawzilla <a href={ARTICLE_16_URL} target="_blank" rel="noreferrer">{ARTICLE_16_URL}</a></p>
   </section>;
 }
 
@@ -159,6 +156,7 @@ export function ProgressiveTaxReport({ snapshot, planning, familyMembers, calcul
   taxHref: string;
 }) {
   const columns = progressiveTaxColumns(calculation);
+  const total = (amount: (column: ProgressiveTaxColumn) => number) => manYen(columns.reduce((sum, column) => sum + amount(column) * column.members.length, 0));
   const roundedOff = columns.some((column) => column.slices.reduce((sum, slice) => sum + slice.taxJpy, 0) !== column.taxJpy);
   const stale = inheritanceTaxStaleness({ planning, familyMembers }, snapshot, calculation) !== "fresh";
   return <section className="inheritance-tax-report progressive-tax-report" aria-labelledby="progressive-tax-title">
@@ -171,6 +169,10 @@ export function ProgressiveTaxReport({ snapshot, planning, familyMembers, calcul
       ? <p className="progressive-tax-none">課税遺産総額が0円のため、相続税はかかりません。</p>
       : <>
         <Chart columns={columns} />
+        <dl className="progressive-tax-total">
+          <div><dt>取得金額の合計</dt><dd>{total((column) => column.legalShareAmountJpy)}万円</dd></div>
+          <div><dt>税額の合計</dt><dd>{total((column) => column.taxJpy)}万円</dd></div>
+        </dl>
         <p className="progressive-tax-note">各人の税額は、法定相続分どおりに取得したものとして相続税の総額を求めるための金額です。実際に納める税額ではありません。{roundedOff ? "棒の下の税額は、1万円未満を切り捨てています。" : ""}</p>
         <Article16 />
       </>}

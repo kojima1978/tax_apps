@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PROGRESSIVE_TAX_MAX_COLUMNS, inheritanceTaxBracket, legalShareFraction, legalShareTaxRows, progressiveTaxColumns, progressiveTaxSlices, spreadLabels } from "@/lib/inheritance-tax-brackets";
+import { inheritanceTaxBracket, legalShareFraction, legalShareTaxRows, progressiveTaxColumns, progressiveTaxSlices, spreadLabels } from "@/lib/inheritance-tax-brackets";
 import type { InheritanceTaxCalculation } from "@/lib/inheritance-tax-calculation";
 
 describe("相続税の速算表", () => {
@@ -78,10 +78,8 @@ describe("超過累進税率（段ごとの足し上げ）", () => {
     { id: "x", label: "受遺者", type: "other", legalShareRatio: 0, legalShareAmountJpy: 0, taxOnLegalShareJpy: 0 },
   ] }) as unknown as InheritanceTaxCalculation;
 
-  it("棒は法定相続分のある人だけ。上限の人数までは1人1本、超えたら同じ金額の人を1本にまとめる", () => {
-    const separate = progressiveTaxColumns(heirs(PROGRESSIVE_TAX_MAX_COLUMNS - 1));
-    expect(separate).toHaveLength(PROGRESSIVE_TAX_MAX_COLUMNS);
-    expect(separate.every((column) => column.members.length === 1)).toBe(true);
+  it("棒は法定相続分のある人だけ。同じ金額の人は1本にまとめる", () => {
+    expect(progressiveTaxColumns(heirs(2)).map(({ members }) => members.length)).toEqual([1, 2]);
     expect(progressiveTaxColumns(heirs(8)).map(({ members }) => [members[0].label, members.length])).toEqual([["配偶者", 1], ["架空 0", 8]]);
   });
 

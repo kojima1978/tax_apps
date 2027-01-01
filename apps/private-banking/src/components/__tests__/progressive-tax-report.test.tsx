@@ -27,10 +27,10 @@ describe("超過累進税率の計算", () => {
   it("相続人ごとの棒に、段ごとの「金額×税率＝税額」と税額を添える", () => {
     show();
     const columns = [...document.querySelectorAll(".progressive-tax-column")];
-    expect(columns).toHaveLength(3);
+    expect(columns).toHaveLength(2);
     expect([...columns[0].querySelectorAll("li")].map((item) => item.textContent)).toEqual(["1,000万円×10%＝100.0万円", "1,544万円×15%＝231.6万円"]);
     expect(columns[0].querySelector(".progressive-tax-foot")?.textContent).toBe("取得金額2,544万円税額331万円");
-    expect(columns[1].querySelector(".progressive-tax-foot p")?.textContent).toContain("架空 一郎");
+    expect(columns[1].querySelector(".progressive-tax-foot p")?.textContent).toMatch(/架空 一郎.*・架空 次郎/);
     expect(columns[0].querySelectorAll(".progressive-tax-segment")).toHaveLength(2);
   });
 
@@ -43,15 +43,18 @@ describe("超過累進税率の計算", () => {
     const digits = "〇一二三四五六七八九";
     const number = (text: string) => { const [tens, ones] = text.split("十"); return (tens ? digits.indexOf(tens) : 1) * 10 + (ones ? digits.indexOf(ones) : 0); };
     expect(rows.map(([, rate]) => number(rate!.replace("百分の", "")))).toEqual(INHERITANCE_TAX_BRACKETS.map(({ ratePercent }) => ratePercent));
-    expect(screen.queryByText("税額の合計")).toBeNull();
+    expect(screen.queryByText(/出典/)).toBeNull();
   });
 
-  it("5本以上になるときは同じ税額の人を1本にまとめ、全員の氏名を書く", () => {
+  it("取得金額と税額が同じ人は1本にまとめ、全員の氏名を書く", () => {
     show({ ...calculation, heirs: [calculation.heirs[0], ...["一郎", "次郎", "三郎", "四郎"].map((name, index) => child(`${index + 11}`, `架空 ${name}`))] });
     const feet = [...document.querySelectorAll(".progressive-tax-foot")];
     expect(feet).toHaveLength(2);
     for (const name of ["一郎", "次郎", "三郎", "四郎"]) expect(feet[1].textContent).toContain(name);
-    expect(feet[1].querySelector("dl")?.textContent).toBe("取得金額（各）1,272万円税額（各）140万円");
+    expect(feet[1].querySelector("dl")?.textContent).toBe("取得金額1,272万円税額140万円");
+    expect(feet.map((foot) => foot.querySelector(".progressive-tax-times")?.textContent)).toEqual([undefined, "×4"]);
+    // 合計は棒の本数ではなく人数分を足す。
+    expect(document.querySelector(".progressive-tax-total")?.textContent).toBe("取得金額の合計7,632万円税額の合計891万円");
   });
 
   it("まとめても5本以上なら、段の説明は「税率＝税額」だけにする", () => {
@@ -61,7 +64,7 @@ describe("超過累進税率の計算", () => {
   });
 
   it("氏名の欄が続柄だけの人は、棒の下に出さない", () => {
-    show({ ...calculation, heirs: [calculation.heirs[0], child("11", "子1"), child("12", "架空 次郎")] });
+    show({ ...calculation, heirs: [calculation.heirs[0], child("11", "子1"), { ...child("12", "架空 次郎"), legalShareAmountJpy: 12_000_000, taxOnLegalShareJpy: 1_300_000 }] });
     const feet = [...document.querySelectorAll(".progressive-tax-foot")];
     expect(feet.map((foot) => foot.querySelector("p")?.textContent?.includes("架空 次郎"))).toEqual([false, false, true]);
     expect(feet[1].querySelector("p")?.textContent).toBe("");
