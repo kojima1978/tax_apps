@@ -81,8 +81,8 @@ describe("超過累進税率（段ごとの足し上げ）", () => {
   it("棒は法定相続分のある人だけ。上限の人数までは1人1本、超えたら同じ金額の人を1本にまとめる", () => {
     const separate = progressiveTaxColumns(heirs(PROGRESSIVE_TAX_MAX_COLUMNS - 1));
     expect(separate).toHaveLength(PROGRESSIVE_TAX_MAX_COLUMNS);
-    expect(separate.every((column) => column.people === 1)).toBe(true);
-    expect(progressiveTaxColumns(heirs(8)).map(({ label, people }) => [label, people])).toEqual([["配偶者", 1], ["架空 0", 8]]);
+    expect(separate.every((column) => column.members.length === 1)).toBe(true);
+    expect(progressiveTaxColumns(heirs(8)).map(({ members }) => [members[0].label, members.length])).toEqual([["配偶者", 1], ["架空 0", 8]]);
   });
 
   it("狭い段の説明は重ならない間隔まで離し、上下にはみ出さない", () => {

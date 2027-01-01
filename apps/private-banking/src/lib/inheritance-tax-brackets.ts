@@ -88,14 +88,12 @@ export function progressiveTaxSlices(amountJpy: number): ProgressiveTaxSlice[] {
   });
 }
 
-/** この人数までは相続人1人に棒1本。超えたら取得金額が同じ人を1本にまとめる（A4 横1枚・1024px の画面に収めるため）。 */
-export const PROGRESSIVE_TAX_MAX_COLUMNS = 5;
+/** この人数までは相続人1人に棒1本。超えたら取得金額が同じ人を1本にまとめる（A4 横1枚に収めるため）。 */
+export const PROGRESSIVE_TAX_MAX_COLUMNS = 4;
 
 export type ProgressiveTaxColumn = {
-  label: string;
-  named: boolean;
-  /** この棒が表す人数。2人以上なら金額は1人あたり。 */
-  people: number;
+  /** この棒が表す人。2人以上なら金額は1人あたり。 */
+  members: { label: string; named: boolean }[];
   share: string;
   legalShareAmountJpy: number;
   slices: ProgressiveTaxSlice[];
@@ -105,9 +103,7 @@ export type ProgressiveTaxColumn = {
 /** 超過累進税率の縦グラフの棒。相続税の総額の計算に出てくる相続人（法定相続分のある人）だけを並べる。 */
 export function progressiveTaxColumns(calculation: Pick<InheritanceTaxCalculation, "heirs">): ProgressiveTaxColumn[] {
   const columns = legalShareTaxRows(calculation).map((row): ProgressiveTaxColumn => ({
-    label: row.label,
-    named: row.named,
-    people: 1,
+    members: [{ label: row.label, named: row.named }],
     share: row.share,
     legalShareAmountJpy: row.legalShareAmountJpy,
     slices: progressiveTaxSlices(row.legalShareAmountJpy),
@@ -118,7 +114,7 @@ export function progressiveTaxColumns(calculation: Pick<InheritanceTaxCalculatio
   for (const column of columns) {
     const key = `${column.share}:${column.legalShareAmountJpy}:${column.taxJpy}`;
     const group = groups.get(key);
-    if (group) group.people += 1;
+    if (group) group.members.push(...column.members);
     else groups.set(key, column);
   }
   return [...groups.values()];
