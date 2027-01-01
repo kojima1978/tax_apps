@@ -97,10 +97,21 @@ function axisTicks(maxJpy: number, gap: number) {
   return ticks;
 }
 
+/** 全員分の合計。まとめた棒は人数分を足す。 */
+function Totals({ columns }: { columns: ProgressiveTaxColumn[] }) {
+  const total = (amount: (column: ProgressiveTaxColumn) => number) => manYen(columns.reduce((sum, column) => sum + amount(column) * column.members.length, 0));
+  return <div className="progressive-tax-amounts progressive-tax-total"><dl>
+    <dt>取得金額の合計</dt><dd>{total((column) => column.legalShareAmountJpy)}万円</dd>
+    <dt>税額の合計</dt><dd>{total((column) => column.taxJpy)}万円</dd>
+  </dl></div>;
+}
+
 function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
   const maxJpy = Math.max(...columns.map((column) => column.legalShareAmountJpy));
   const gap = LABEL_GAP;
   const rateOnly = columns.length > PROGRESSIVE_TAX_MAX_COLUMNS;
+  // 棒が3本以上だと右端に合計を置く幅が無い（横スクロールで隠れる）ので、グラフのすぐ下の行に出す。
+  const totalsBeside = columns.length <= 2;
   const ticks = axisTicks(maxJpy, gap);
   // 氏名のある人が1人でもいれば全員に氏名の行を取り、金額の行の高さを棒どうしでそろえる。
   const showNames = columns.some((column) => column.members.some(hasRealName));
@@ -113,8 +124,10 @@ function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
       <div className="progressive-tax-columns">
         <div className="progressive-tax-grid" aria-hidden="true">{ticks.map((tick) => <i key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }} />)}</div>
         {columns.map((column, index) => <Column key={`${column.share}-${index}`} column={column} maxJpy={maxJpy} gap={gap} rateOnly={rateOnly} showNames={showNames} />)}
+        {totalsBeside ? <div className="progressive-tax-column"><div className="progressive-tax-plot" /><div className="progressive-tax-foot grouped"><Totals columns={columns} /></div></div> : null}
       </div>
     </div>
+    {totalsBeside ? null : <div className="progressive-tax-foot progressive-tax-total-row"><Totals columns={columns} /></div>}
   </ScrollRegion>;
 }
 
@@ -156,8 +169,6 @@ export function ProgressiveTaxReport({ snapshot, planning, familyMembers, calcul
   taxHref: string;
 }) {
   const columns = progressiveTaxColumns(calculation);
-  const total = (amount: (column: ProgressiveTaxColumn) => number) => manYen(columns.reduce((sum, column) => sum + amount(column) * column.members.length, 0));
-  const roundedOff = columns.some((column) => column.slices.reduce((sum, slice) => sum + slice.taxJpy, 0) !== column.taxJpy);
   const stale = inheritanceTaxStaleness({ planning, familyMembers }, snapshot, calculation) !== "fresh";
   return <section className="inheritance-tax-report progressive-tax-report" aria-labelledby="progressive-tax-title">
     <header className="inheritance-tax-report-heading">
@@ -169,11 +180,6 @@ export function ProgressiveTaxReport({ snapshot, planning, familyMembers, calcul
       ? <p className="progressive-tax-none">課税遺産総額が0円のため、相続税はかかりません。</p>
       : <>
         <Chart columns={columns} />
-        <dl className="progressive-tax-total">
-          <div><dt>取得金額の合計</dt><dd>{total((column) => column.legalShareAmountJpy)}万円</dd></div>
-          <div><dt>税額の合計</dt><dd>{total((column) => column.taxJpy)}万円</dd></div>
-        </dl>
-        <p className="progressive-tax-note">各人の税額は、法定相続分どおりに取得したものとして相続税の総額を求めるための金額です。実際に納める税額ではありません。{roundedOff ? "棒の下の税額は、1万円未満を切り捨てています。" : ""}</p>
         <Article16 />
       </>}
   </section>;

@@ -26,7 +26,7 @@ const show = (value = calculation) => render(<ProgressiveTaxReport planning={pla
 describe("超過累進税率の計算", () => {
   it("相続人ごとの棒に、段ごとの「金額×税率＝税額」と税額を添える", () => {
     show();
-    const columns = [...document.querySelectorAll(".progressive-tax-column")];
+    const columns = [...document.querySelectorAll(".progressive-tax-column[role=group]")];
     expect(columns).toHaveLength(2);
     expect([...columns[0].querySelectorAll("li")].map((item) => item.textContent)).toEqual(["1,000万円×10%＝100.0万円", "1,544万円×15%＝231.6万円"]);
     expect(columns[0].querySelector(".progressive-tax-foot")?.textContent).toBe("取得金額2,544万円税額331万円");
@@ -48,7 +48,7 @@ describe("超過累進税率の計算", () => {
 
   it("取得金額と税額が同じ人は1本にまとめ、全員の氏名を書く", () => {
     show({ ...calculation, heirs: [calculation.heirs[0], ...["一郎", "次郎", "三郎", "四郎"].map((name, index) => child(`${index + 11}`, `架空 ${name}`))] });
-    const feet = [...document.querySelectorAll(".progressive-tax-foot")];
+    const feet = [...document.querySelectorAll("[role=group] > .progressive-tax-foot")];
     expect(feet).toHaveLength(2);
     for (const name of ["一郎", "次郎", "三郎", "四郎"]) expect(feet[1].textContent).toContain(name);
     expect(feet[1].querySelector("dl")?.textContent).toBe("取得金額1,272万円税額140万円");
@@ -61,22 +61,21 @@ describe("超過累進税率の計算", () => {
     show({ ...calculation, heirs: Array.from({ length: 6 }, (_, index) => ({ ...child(`${index + 11}`, `架空 ${index}`), legalShareAmountJpy: 9_000_000 - index * 1_000_000 })) });
     expect(document.querySelectorAll(".progressive-tax-column")).toHaveLength(6);
     expect(document.querySelector(".progressive-tax-labels li")?.textContent).toBe("10%＝90万円");
+    // 棒が多いときの合計は、グラフのすぐ下の行に出す。
+    expect(document.querySelector(".progressive-tax-total-row")?.textContent).toContain("取得金額の合計3,900万円");
   });
 
   it("氏名の欄が続柄だけの人は、棒の下に出さない", () => {
     show({ ...calculation, heirs: [calculation.heirs[0], child("11", "子1"), { ...child("12", "架空 次郎"), legalShareAmountJpy: 12_000_000, taxOnLegalShareJpy: 1_300_000 }] });
-    const feet = [...document.querySelectorAll(".progressive-tax-foot")];
+    const feet = [...document.querySelectorAll("[role=group] > .progressive-tax-foot")];
     expect(feet.map((foot) => foot.querySelector("p")?.textContent?.includes("架空 次郎"))).toEqual([false, false, true]);
     expect(feet[1].querySelector("p")?.textContent).toBe("");
     expect(screen.queryByText(/子1/)).toBeNull();
   });
 
-  it("切捨てがあるときだけ、その旨を注記する", () => {
+  it("グラフの下に注記の文章を出さない", () => {
     show();
-    expect(screen.getByText(/1万円未満を切り捨てています/)).toBeTruthy();
-    cleanup();
-    show({ ...calculation, totalTaxBeforeDeductionsJpy: 1_000_000, heirs: [{ ...calculation.heirs[0], legalShareRatio: 1, legalShareAmountJpy: 10_000_000, taxOnLegalShareJpy: 1_000_000 }] });
-    expect(screen.queryByText(/1万円未満/)).toBeNull();
+    expect(screen.queryByText(/実際に納める税額|1万円未満/)).toBeNull();
   });
 
   it("課税遺産総額が0円なら、グラフを出さずにその旨を書く", () => {
