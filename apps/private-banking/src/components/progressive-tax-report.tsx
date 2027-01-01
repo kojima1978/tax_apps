@@ -12,8 +12,8 @@ import { fiscalYearLabel, sectionLabels, type Portfolio, type Snapshot } from "@
 
 /**
  * グラフの中の位置は、すべて縦の長さに対する % で置く（縦の長さは CSS が画面と印刷で変える）。
- * 文字どうしの最小の間隔は、短い方の印刷で字1行分（14px）が空く割合。
- * 印刷の縦の長さは globals.css の --progressive-tax-height（230px）と同じ。
+ * 文字どうしの最小の間隔は、一番短いときに字1行分（14px）が空く割合。
+ * 印刷の縦の長さは globals.css の --progressive-tax-height の一番短いとき（画面の 230px）と同じ。
  */
 const LABEL_GAP = 14 / 230 * 100;
 const LEADER_WIDTH = 12;
@@ -132,20 +132,17 @@ const ARTICLE_16_RATES = [
 ] as const;
 const ARTICLE_16_URL = "https://lawzilla.jp/law/325AC0000000073?n=ln16";
 
-/** グラフの計算の根拠になる条文。表の色の印はグラフの段の色と同じで、凡例を兼ねる。 */
+/** グラフの計算の根拠になる税率の表（条文の文章は載せない）。表の色の印はグラフの段の色と同じで、凡例を兼ねる。 */
 function Article16() {
   return <section className="progressive-tax-law" aria-labelledby="progressive-tax-law-title">
-    <div>
-      <h2 id="progressive-tax-law-title">相続税法 第16条（相続税の総額）</h2>
-      <p>相続税の総額は、同一の被相続人から相続又は遺贈により財産を取得した全ての者に係る相続税の課税価格に相当する金額の合計額からその遺産に係る基礎控除額を控除した残額を当該被相続人の前条第2項に規定する相続人の数に応じた相続人が民法第900条（法定相続分）及び第901条（代襲相続人の相続分）の規定による相続分に応じて取得したものとした場合におけるその各取得金額（当該相続人が、一人である場合又はない場合には、当該控除した残額）につきそれぞれその金額を次の表の上欄に掲げる金額に区分してそれぞれの金額に同表の下欄に掲げる税率を乗じて計算した金額を合計した金額とする。</p>
-      <p className="progressive-tax-source">出典：Lawzilla <a href={ARTICLE_16_URL} target="_blank" rel="noreferrer">{ARTICLE_16_URL}</a></p>
-    </div>
+    <h2 id="progressive-tax-law-title">相続税法 第16条（相続税の総額）の税率</h2>
     <table aria-label="相続税法第16条の税率の表"><tbody>
       {ARTICLE_16_RATES.map(([range, rate], level) => <tr key={range}>
         <th scope="row"><i className={`progressive-tax-swatch progressive-tax-level-${level}`} aria-hidden="true" />{range}</th>
         <td>{rate}</td>
       </tr>)}
     </tbody></table>
+    <p className="progressive-tax-source">出典：Lawzilla <a href={ARTICLE_16_URL} target="_blank" rel="noreferrer">{ARTICLE_16_URL}</a></p>
   </section>;
 }
 

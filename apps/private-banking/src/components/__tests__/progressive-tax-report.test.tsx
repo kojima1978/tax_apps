@@ -34,9 +34,9 @@ describe("超過累進税率の計算", () => {
     expect(columns[0].querySelectorAll(".progressive-tax-segment")).toHaveLength(2);
   });
 
-  it("相続税法第16条の条文と税率の表を載せ、区分は計算に使う税率と同じ並びにする", () => {
+  it("相続税法第16条の税率の表を載せ、区分は計算に使う税率と同じ並びにする", () => {
     show();
-    expect(screen.getByRole("heading", { name: "相続税法 第16条（相続税の総額）" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "相続税法 第16条（相続税の総額）の税率" })).toBeTruthy();
     const rows = [...document.querySelectorAll("table tr")].map((row) => [...row.children].map((cell) => cell.textContent));
     expect(rows).toHaveLength(INHERITANCE_TAX_BRACKETS.length);
     expect(rows[0]).toEqual(["千万円以下の金額", "百分の十"]);
