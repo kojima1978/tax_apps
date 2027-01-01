@@ -53,17 +53,14 @@ describe("超過累進税率の計算", () => {
     expect(feet[1].querySelector("dl")?.textContent).toBe("取得金額1,272万円税額140万円");
     expect(feet.map((foot) => foot.querySelector(".progressive-tax-times")?.textContent)).toEqual([undefined, "×4"]);
     // 合計は棒の本数ではなく人数分を足す。
-    expect(document.querySelector(".progressive-tax-total")?.textContent).toBe("取得金額の合計7,632万円税額の合計891万円");
-    // 置き場所は縦軸の下（左端）。
-    expect(document.querySelector(".progressive-tax-side .progressive-tax-total")).toBeTruthy();
+    expect(document.querySelector(".progressive-tax-side .progressive-tax-total")?.textContent).toBe("891万円");
+    expect(screen.queryByText(/の合計/)).toBeNull();
   });
 
   it("まとめても5本以上なら、段の説明は「税率＝税額」だけにする", () => {
     show({ ...calculation, heirs: Array.from({ length: 6 }, (_, index) => ({ ...child(`${index + 11}`, `架空 ${index}`), legalShareAmountJpy: 9_000_000 - index * 1_000_000 })) });
     expect(document.querySelectorAll(".progressive-tax-column")).toHaveLength(6);
     expect(document.querySelector(".progressive-tax-labels li")?.textContent).toBe("10%＝90万円");
-    // 棒が多いときの合計は、グラフのすぐ下の行に出す。
-    expect(document.querySelector(".progressive-tax-total-row")?.textContent).toContain("取得金額の合計3,900万円");
   });
 
   it("氏名の欄が続柄だけの人は、棒の下に出さない", () => {

@@ -97,21 +97,16 @@ function axisTicks(maxJpy: number, gap: number) {
   return ticks;
 }
 
-/** 全員分の合計。まとめた棒は人数分を足す。 */
-function Totals({ columns }: { columns: ProgressiveTaxColumn[] }) {
-  const total = (amount: (column: ProgressiveTaxColumn) => number) => manYen(columns.reduce((sum, column) => sum + amount(column) * column.members.length, 0));
-  return <div className="progressive-tax-amounts progressive-tax-total"><dl>
-    <dt>取得金額の合計</dt><dd>{total((column) => column.legalShareAmountJpy)}万円</dd>
-    <dt>税額の合計</dt><dd>{total((column) => column.taxJpy)}万円</dd>
-  </dl></div>;
+/** 税額の合計（まとめた棒は人数分を足す）。縦軸の下、棒の下の「税額」と同じ行に金額だけを出す。 */
+function TotalTax({ columns }: { columns: ProgressiveTaxColumn[] }) {
+  const total = `${manYen(columns.reduce((sum, column) => sum + column.taxJpy * column.members.length, 0))}万円`;
+  return <div className="progressive-tax-foot progressive-tax-side-foot"><div className="progressive-tax-amounts progressive-tax-total" role="img" aria-label={`税額の合計 ${total}`}>{total}</div></div>;
 }
 
 function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
   const maxJpy = Math.max(...columns.map((column) => column.legalShareAmountJpy));
   const gap = LABEL_GAP;
   const rateOnly = columns.length > PROGRESSIVE_TAX_MAX_COLUMNS;
-  // 合計は縦軸の下（左端）に置く。棒が3本以上だと縦軸の幅を広げる余地が無いので、グラフのすぐ下の行の左端に出す。
-  const totalsBeside = columns.length <= 2;
   const ticks = axisTicks(maxJpy, gap);
   // 氏名のある人が1人でもいれば全員に氏名の行を取り、金額の行の高さを棒どうしでそろえる。
   const showNames = columns.some((column) => column.members.some(hasRealName));
@@ -122,14 +117,13 @@ function Chart({ columns }: { columns: ProgressiveTaxColumn[] }) {
           <span style={{ bottom: 0 }}>0</span>
           {ticks.filter((tick) => tick.labelled).map((tick) => <span key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }}>{boundaryLabel(tick.upToJpy)}万円</span>)}
         </div>
-        {totalsBeside ? <div className="progressive-tax-foot progressive-tax-side-foot"><Totals columns={columns} /></div> : null}
+        <TotalTax columns={columns} />
       </div>
       <div className="progressive-tax-columns">
         <div className="progressive-tax-grid" aria-hidden="true">{ticks.map((tick) => <i key={tick.upToJpy} style={{ bottom: `${tick.bottom}%` }} />)}</div>
         {columns.map((column, index) => <Column key={`${column.share}-${index}`} column={column} maxJpy={maxJpy} gap={gap} rateOnly={rateOnly} showNames={showNames} />)}
       </div>
     </div>
-    {totalsBeside ? null : <div className="progressive-tax-foot progressive-tax-total-row"><Totals columns={columns} /></div>}
   </ScrollRegion>;
 }
 
